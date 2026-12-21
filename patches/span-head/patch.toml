@@ -1,0 +1,19 @@
+name = "span-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Unlock the SCALE popup (stock pins it to 1) to 1..4 and relabel it SPAN"
+
+[[site]]                # movs r3, #1 (max) -> movs r3, #4
+addr = 0x0800ad94
+old = "0123"
+new = "0423"
+
+[[site]]                # mov r2, r3 (min = max) -> movs r2, #1
+addr = 0x0800adb0
+old = "1a46"
+new = "0122"
+
+[[site]]                # "SCALE" -> "SPAN"
+addr = 0x0801ecf0
+old = "5343414c4500"
+new = "5350414e0000"
