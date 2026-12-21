@@ -1,0 +1,6 @@
+# vendor firmware, key material and build output stay out of git
+firmware/
+.g90key
+build/
+.venv/
+__pycache__/

@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["cryptography"]
+# ///
+"""Xiegu G90 firmware tool: inspect, decrypt, re-encrypt and patch official .xgf images.
+
+  uv run g90fw.py info    FILE.xgf...
+  uv run g90fw.py decrypt IN.xgf OUT.bin
+  uv run g90fw.py encrypt IN.bin OUT.xgf
+  uv run g90fw.py build   patches/NAME... [-o OUT.xgf]
+
+The AES key is read from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
+"""
+import argparse, hashlib, os, struct, subprocess, sys, tempfile, tomllib
+from pathlib import Path
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+ROOT = Path(__file__).resolve().parent
+STOCK = ROOT / "firmware" / "stock"
+BASE = 0x08004000                       # both units: the application follows a 16 KB bootloader
+UNITS = {0x2000C000: "head", 0x20030000: "main"}          # initial stack pointer, V1.77b and later
+LIMIT = {"head": 0x0803D000, "main": 0x08100000}          # head: settings pages start at 0x0803d000
+
+
+def die(msg):
+    raise SystemExit(f"error: {msg}")
+
+
+def cipher():
+    text = os.environ.get("G90_KEY") or ((ROOT / ".g90key").read_text() if (ROOT / ".g90key").exists() else "")
+    try:
+        key = bytes.fromhex(text.strip())
+    except ValueError:
+        key = b""
+    if len(key) != 32:
+        die("no AES key: put 64 hex digits in .g90key or $G90_KEY")
+    return Cipher(algorithms.AES(key), modes.ECB())
+
+
+def decrypt(xgf):
+    if not xgf or len(xgf) % 16:
+        die(f"{len(xgf)} bytes is not a whole number of AES blocks")
+    return cipher().decryptor().update(xgf)
+
+
+def encrypt(image):
+    return cipher().encryptor().update(image + bytes(-len(image) % 16))
+
+
+def unit_of(image):
+    sp, reset = struct.unpack_from("<II", image)
+    if sp not in UNITS or not (reset & 1 and BASE < reset < BASE + len(image)):
+        die("not a G90 V1.77b+ application image (bad vector table: wrong key or wrong file)")
+    return UNITS[sp]
+
+
+def assemble(path):
+    """Assemble with clang and return (code, {symbol: offset}). Relocations are refused: hooks are position independent."""
+    with tempfile.TemporaryDirectory() as tmp:
+        obj = Path(tmp) / "hook.o"
+        subprocess.run(["clang", "--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16",
+                        "-c", str(path), "-o", str(obj)], check=True)
+        elf = obj.read_bytes()
+    shoff, (shnum, shstr) = struct.unpack_from("<I", elf, 32)[0], struct.unpack_from("<HH", elf, 48)
+    heads = [struct.unpack_from("<10I", elf, shoff + 40 * i) for i in range(shnum)]
+    cstr = lambda sec, off: elf[heads[sec][4] + off:elf.index(b"\0", heads[sec][4] + off)].decode()
+    code, syms, text = b"", {}, None
+    for i, h in enumerate(heads):
+        name = cstr(shstr, h[0])
+        if name == ".text":
+            text, code = i, elf[h[4]:h[4] + h[5]]
+        elif h[1] in (4, 9) and h[5]:
+            die(f"{path}: unresolved relocations in {name}")
+    for h in heads:
+        if h[1] == 2:
+            for off in range(h[4], h[4] + h[5], 16):
+                name, value, _, info, _, shndx = struct.unpack_from("<IIIBBH", elf, off)
+                if shndx == text and info >> 4 == 1:
+                    syms[cstr(h[6], name)] = value & ~1
+    return code, syms
+
+
+def bl(src, dst):
+    off = dst - (src + 4)
+    if not -(1 << 24) <= off < 1 << 24:
+        die(f"bl from {src:#x} to {dst:#x} is out of range")
+    s, i1, i2 = off >> 24 & 1, off >> 23 & 1, off >> 22 & 1
+    return struct.pack("<HH", 0xF000 | s << 10 | off >> 12 & 0x3FF,
+                       0xD000 | (~(i1 ^ s) & 1) << 13 | (~(i2 ^ s) & 1) << 11 | off >> 1 & 0x7FF)
+
+
+def apply(image, patch_dirs):
+    """Apply patches to a stock image. Every site states the bytes it expects, and overlapping sites are refused."""
+    out, taken = bytearray(image), {}
+    for d in map(Path, patch_dirs):
+        spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
+        if "asm" in spec:
+            out += b"\xff" * (-len(out) % 16)
+            start = BASE + len(out)
+            code, offs = assemble(d / spec["asm"])
+            syms = {k: start + v for k, v in offs.items()}
+            out += code
+        for site in spec["site"]:
+            addr, old = site["addr"], bytes.fromhex(site["old"])
+            new = bytes.fromhex(site["new"]) if "new" in site else bl(addr, syms[site["bl"]])
+            new += bytes.fromhex("00bf") * ((len(old) - len(new)) // 2)       # pad with nops
+            at = addr - BASE
+            if len(new) != len(old) or image[at:at + len(old)] != old:
+                die(f"{spec['name']}: {addr:#x} holds {image[at:at + len(old)].hex()}, expected {old.hex()}")
+            for b in range(at, at + len(old)):
+                if taken.setdefault(b, spec["name"]) != spec["name"]:
+                    die(f"{spec['name']} and {taken[b]} both change {BASE + b:#x}")
+            out[at:at + len(new)] = new
+    out += bytes(-len(out) % 16)
+    if BASE + len(out) > LIMIT[unit_of(out)]:
+        die("patched image runs into reserved flash")
+    return bytes(out)
+
+
+def stock_for(patch_dirs):
+    specs = [tomllib.loads((Path(d) / "patch.toml").read_text()) for d in patch_dirs]
+    if len({s["base"] for s in specs}) != 1:
+        die("these patches are for different units or versions; build each unit separately")
+    for f in sorted(STOCK.glob("*.xgf")):
+        xgf = f.read_bytes()
+        if hashlib.sha256(xgf).hexdigest() == specs[0]["base"]:
+            image = decrypt(xgf)
+            if encrypt(image) != xgf or unit_of(image) != specs[0]["unit"]:
+                die(f"{f.name}: round trip or unit check failed")
+            return f, image
+    die(f"no stock image with sha256 {specs[0]['base']} in {STOCK}")
+
+
+def write_new(path, data):
+    try:
+        with open(path, "xb") as f:
+            f.write(data)
+    except FileExistsError:
+        die(f"{path} already exists")
+    print(f"{path}\n  {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("info").add_argument("files", nargs="+", type=Path)
+    for c in ("decrypt", "encrypt"):
+        p = sub.add_parser(c)
+        p.add_argument("src", type=Path)
+        p.add_argument("dst", type=Path)
+    p = sub.add_parser("build")
+    p.add_argument("patches", nargs="+", type=Path)
+    p.add_argument("-o", "--out", type=Path)
+    a = ap.parse_args()
+    if a.cmd == "info":
+        for f in a.files:
+            xgf = f.read_bytes()
+            image = decrypt(xgf)
+            print(f"{f.name}\n  {unit_of(image)} unit, {len(xgf)} bytes, ends at {BASE + len(image):#x}, "
+                  f"round trip {'ok' if encrypt(image) == xgf else 'FAILED'}\n  sha256 {hashlib.sha256(xgf).hexdigest()}")
+    elif a.cmd == "decrypt":
+        image = decrypt(a.src.read_bytes())
+        unit_of(image)
+        write_new(a.dst, image)
+    elif a.cmd == "encrypt":
+        image = a.src.read_bytes()
+        unit_of(image)
+        write_new(a.dst, encrypt(image))
+    else:
+        src, image = stock_for(a.patches)
+        out = apply(image, a.patches)
+        names = "+".join(p.resolve().name for p in a.patches)
+        dst = a.out or ROOT / "build" / f"{src.stem}_{names}.xgf"
+        dst.parent.mkdir(exist_ok=True)
+        changed = sum(x != y for x, y in zip(image, out))
+        print(f"base {src.name}: {changed} bytes changed in place, {len(out) - len(image)} appended")
+        write_new(dst, encrypt(out))
+
+
+if __name__ == "__main__":
+    main()
