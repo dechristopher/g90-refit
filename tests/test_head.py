@@ -1,7 +1,8 @@
 import struct
 
+import numpy as np
 import pytest
-from emu import ROOT, UC_ARM_REG_SP as SP, Machine, build, g90fw
+from emu import ROOT, UC_ARM_REG_SP as SP, Head, Machine, build, g90fw
 import test_zoom_main as main
 from test_zoom_main import SPANS
 
@@ -336,3 +337,44 @@ def test_patches_refuse_the_wrong_image():
     with pytest.raises(SystemExit):
         g90fw.apply(build("zoom-head")[0], [ROOT / "patches/zoom-head"])
 
+
+# ---- the transmit line ----
+
+def line_at(h, transmit=False):
+    """Column of the amber line in the drawn spectrum, None without one."""
+    h.lcd[:] = 0
+    h.spectrum([5] * 160, transmit)
+    columns = np.flatnonzero(np.count_nonzero(h.lcd == 0x05FF, axis=0) > 20)
+    assert len(columns) <= 1
+    return int(columns[0]) if len(columns) else None
+
+
+@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("mode,pitch,offset", [(2, 700, 0), (4, 700, 700), (4, 400, 400), (5, 700, -700), (6, 700, -100)])
+def test_line_marks_the_transmit_frequency(code, mode, pitch, offset):
+    for rit in (0, 500, -500):
+        h = Head("zoom-head", mode=mode, pitch=pitch)
+        h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, rit & 0xFFFF)
+        for transmit in (False, True):
+            assert line_at(h, transmit) == int(80 + offset / 300)         # RIT and span leave it alone
+
+
+@pytest.mark.parametrize("code,up", [(0, 3000), (0, -20000), (12, 1000), (12, -2000), (0, 30000), (39, 5000), (39, -5000), (0, 10_000_000)])
+def test_line_follows_the_other_vfo_in_split(code, up):
+    h = Head("zoom-head")
+    h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x14, 14_025_000 + up)
+    assert line_at(h) == 82                                               # split is off
+    h.write(SETTINGS + 0x24, h.word(SETTINGS + 0x24) | 2)
+    x = 80 + 700 / 300 + up * 160 / SPANS[code]
+    assert line_at(h) == (int(x) if 0 <= x < 160 else None)
+    assert line_at(h, transmit=True) == 82                                # the radio is tuned to it now
+
+
+def test_everything_but_the_line_is_stock():
+    pictures = []
+    for patch in ("head", "zoom-head"):
+        h = Head(patch, mode=2)
+        line_at(h)
+        pictures.append(h.lcd.copy())
+    differs = np.argwhere(pictures[0] != pictures[1])
+    assert len(differs) and set(differs[:, 1]) == {80}
