@@ -196,14 +196,21 @@ static void listen(struct ear *e, const struct keyer *k, int straight)
     }
 }
 
-/* Main loop, instead of the stock function that takes a received character. What the receiver makes of our own keying, or of the
- * gaps in it, is dropped, until a word space has passed. */
+/* Main loop, instead of the stock function that takes a received character. What the stock decoder makes of our own keying, or of the
+ * gaps in it, is dropped, until a word space has passed. decoder-main does not listen while we transmit, but takes its time: what
+ * it still prints then was heard before, so it goes first. */
 int decoded(void *decoder, char *c)
 {
     struct ear *e = &PLAY->ear;
     if (!LINE[0])                                             /* start with it full: stock swaps two characters when it gets there */
         for (int i = 0; i < 27; i++)
             LINE[i] = ' ';
+    if (RECEIVER == ENDING || RECEIVER == SHUT) {
+        if (stock_decoded(decoder, c))
+            return 1;
+        if (RECEIVER == ENDING)
+            return 0;
+    }
     if (e->out != e->in) {
         *c = e->text[e->out % sizeof e->text];
         e->out++;

@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main+decoder-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
 | 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head+voltage-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3. The two are independent this time: step 2 brings the paddle memory, step 3 the colour of the voltage.
+and 3. Only step 2 brings something new this time: the CW decoder.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-volume/`, the last ones known to
-work on the radio.
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-paddle/`, the build
+before this one.
 
 ## Checks after step 3
 
@@ -103,6 +103,14 @@ Paddle and supply voltage:
 23. The same into a dummy load at your usual speed.
 24. With an adjustable supply, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red after 11.4 V. Stay
     above 10.5 V. Transmitting does not change the colour.
+
+CW decoder on the air:
+
+25. With the decoder on and a 500 Hz filter, tune in a clear station by ear, not exactly: it is read up to 100 Hz to either side of
+    your CW tone. Try a slow and a fast one. On an empty frequency nothing, or very little, is printed.
+26. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
+    listen again: the answer is separated by a space.
+27. Zoom to 1.5 kHz with the decoder on, NR and NB on: no clicks or dropouts, and the paddle feels the same.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

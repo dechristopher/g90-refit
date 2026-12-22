@@ -32,3 +32,11 @@ static const unsigned char morse[64] = {
     ['U' - 32] = 0b1100,   ['V' - 32] = 0b11000,  ['W' - 32] = 0b1110,   ['X' - 32] = 0b11001,  ['Y' - 32] = 0b11101,
     ['Z' - 32] = 0b10011,  ['/' - 32] = 0b101001, ['?' - 32] = 0b1001100, ['.' - 32] = 0b1101010, [',' - 32] = 0b1110011,
     ['+' - 32] = 0b101010, ['=' - 32] = 0b110001, ['(' - 32] = 0b101101, ['>' - 32] = 0b1101000};
+
+/* What decoder-main is doing, for keyer-main. This word belongs to the stock decoder: 0 after start-up, and with it always small. */
+#define RECEIVER (*(volatile unsigned *)0x2000d390)
+enum {
+    OPEN = 0x4f50454e,                         /* listening */
+    ENDING,                                    /* we have started to transmit: it is still printing what came before */
+    SHUT,                                      /* that is done. OPEN again when we have not transmitted for 0.3 s */
+};

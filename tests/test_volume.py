@@ -59,7 +59,7 @@ class Main(Machine):
     firmware looks for them: a patch once read the volume from another address, and a test that made the same mistake let it pass."""
     FRAME, TOP, AUDIO = 0x2000D968, 0x0800B87E, 0x200001CC       # settings from the head; top of the loop; gain of received audio
     PLACES = {"changed": 0x0800BC52, "started": 0x0800B730, "received": 0x0800C368, "tuned": 0x0800C1C8}       # calls of the amplifier
-    BUFFERS = 0x20028000, 0x20028200, 0x20028400, 0x20028600     # audio out, in, out, in
+    BUFFERS = 0x20014000, 0x20014200, 0x20014400, 0x20014600     # audio out, in, out, in
 
     def __init__(self, *names, word=6, mode=4):
         super().__init__(*(names or MAIN))

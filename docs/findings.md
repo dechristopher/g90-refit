@@ -17,7 +17,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | XIT, sent keying in the decoder, filter centre stops at the edge | **radio** | `on-radio-2026-12-22-xit` |
 | No false carrier after transmitting, RIT and XIT label, decoder ticker | **radio**: "working great" | `on-radio-2026-12-22-decoder` |
 | 39 volume steps, solid bar, user define 2, "Hz" in the popup, messages survive a head flash | **radio** | `on-radio-2026-12-22-volume` |
-| Quick paddle presses, colour of the supply voltage | **emulated** only; built, no report from the radio yet | top level of `build/` |
+| Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
+| New CW decoder | **emulated** only | top level of `build/` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -68,11 +69,15 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`; `keyer-main` moves the heap up by 256 bytes. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
 | `0x2000d754` | calibration, read from the EEPROM at start-up; *not* the settings, which are at `0x2000d968` (`r8` in the main loop) |
 | `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
+| `0x080098e6` | receive interrupt: the audio at 12 kHz, in every mode, before AGC, volume and audio filter. The stock CW decoder starts here |
+| `0x2000bd48` | stock CW decoder. Its text goes into a ring of 128 at `+0x1740`; next to read `+0x17c5`, next to write `+0x17c6` |
+| `0x20005ae8` | 1 while transmitting. It decides which half of the receive interrupt runs. Bit 30 in the frame to the head follows up to 43 ms later |
+| `0x0800b87e` | start of every pass of the main loop |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
@@ -111,6 +116,7 @@ Two builds had faults that only the radio showed:
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
 | `volume-main` | main | Volume down to -29 dB |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
+| `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `voltage-head` | head | The supply voltage turns amber, then red |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
@@ -151,21 +157,54 @@ of readings, and goes back at 0.2 V above the limit. Nothing counts while transm
 stays. The four numbers are at the top of `patches/voltage-head/hook.c`. They suit a 4-cell LiFePO4 or a lead-acid battery; for 3-cell
 lithium-ion they are early. The radio needs at least 10.5 V.
 
-**XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds it at the only
-place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it applies to the other
-VFO. The amber line and the transmitted picture move with it, and the band limits are checked against the frequency plus XIT. It
-is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT is negative, so odd
-means none. The built-in tuner still tunes up on the dial frequency.
+**XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds
+it at the only place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it
+applies to the other VFO. The amber line and the transmitted picture move with it, and the band limits are checked against the
+frequency plus XIT. It is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT
+is negative, so odd means none. The built-in tuner still tunes up on the dial frequency.
 
 **RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
 line for ALC while transmitting, so there is no label then.
 
-**CW decoder.** The stock decoder runs in the main unit, in the receive interrupt (object `0x2000bd48`), and stops while
-transmitting. The main loop takes one character at a time (`0x0800cbdc`) and adds it to a line of 27 that goes to the head.
-`keyer-main` puts what the keyer sends into the same line: paddle, straight key and messages, not the editor. Received characters
-are dropped while keying and for seven dits after, because the receiver only hears the gaps. Stock swaps two characters, once,
-when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
+**CW decoder.** Stock's takes a dit to be 80 ms and compares with the tops of the marks, and its filter is narrow. So it needs a clean
+signal of about 18 to 22 WPM within 20 Hz of the CW tone. `decoder-main` replaces it; how it works is at the top of
+`patches/decoder-main/decoder.h`. In short: it finds the strongest keyed signal within 100 Hz of the tone and inside the filter that is
+set, follows its fading, and tries twelve speeds from 8 to 47 WPM side by side. Steady carriers are ignored.
+
+Wrong characters (**emulated**, "CQ CQ DE K1ABC K1ABC K" through the receive interrupt of both firmwares; SNR for 500 Hz):
+
+| Signal | Stock | New |
+|---|---|---|
+| 12, 15, 18, 22, 28 WPM, exactly on the tone | 64, 50, 5, 9, 18 % | 0 % |
+| 15 WPM, 15 Hz off | 50 % | 0 % |
+| 15 WPM, 30 or 60 Hz off | 95 % | 0 % |
+
+And the new one alone, on longer texts (simulated, the same code compiled for the Mac):
+
+| Signal | Wrong |
+|---|---|
+| 9 to 43 WPM, SNR 2 dB or better, up to 90 Hz off | under 0.5 % |
+| SNR 0 dB; -2 dB at 15 WPM | 0.5 %; 6 % |
+| Fading of 15 dB, a drifting or chirping transmitter, a steady carrier nearby | 0 % |
+| Lengths uneven by 15 %; by 25 % | 1 %; 15 % |
+| Another station 200 Hz away, as strong; 20 dB stronger | 0 %; 10 % |
+| Two others 70 and 80 Hz away, 6 dB weaker; a pile-up | 6 %; 18 % |
+| Two loud static crashes a second | 18 % |
+| Two operators in turn, one 12 dB weaker; one twice as fast on the same frequency | 3 %; 21 %, in the first words after each change |
+
+Noise alone prints nothing. A letter appears 0.6 to 0.8 s after its end. The first one comes about 1.5 s after a station starts (2
+s at 10 WPM), because it is held back until the speed is certain. A stray E or T can still come out just before a station starts,
+and when the noise gets louder at once.
+
+It costs the receive interrupt nothing extra (52 % of the processor, as before) and the main loop 3 % (**emulated**, estimated from
+instruction timings). The longest it holds up the main loop is 0.4 ms.
+
+The main loop takes one character at a time (`0x0800cbdc`) and adds it to a line of 27 that goes to the head. `keyer-main` puts
+what the keyer sends into the same line: paddle, straight key and messages, not the editor. The new decoder does not listen
+while the radio transmits, nor for 0.3 s after, so gaps in our own keying add nothing. When we start to transmit it finishes the last
+letters first, and only then does our own text follow. With QSK off, received characters are dropped while keying and for seven dits
+after. Stock swaps two characters, once, when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
 
 Stock centres the line, so it grows both ways, and 27 characters of 6 pixels do not fit on 160. `decoder-head` shows the last 25,
 entering at the right, with 5 pixels free at either end. The bar is 9 rows high instead of 15, and the newest 6 rows of the
@@ -233,7 +272,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (433 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (482 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -253,7 +292,8 @@ Run the tests with
 
 ## Open
 
-- Quick paddle presses and the voltage colours on the radio. If presses still go missing, suspect the paddle or its cable.
+- The new CW decoder and the voltage colours on the radio. Real bands are messier than the simulated ones: examples of what it gets
+  wrong, with speed and band conditions, would show what to work on.
 - Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
   receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
 - Comparison with `g90-open`, and the version number that the radio shows. Not looked at yet.
