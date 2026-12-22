@@ -55,39 +55,74 @@ def unit_of(image):
     return UNITS[sp]
 
 
-def assemble(path):
-    """Assemble with clang and return (code, {symbol: offset}). Relocations are refused: hooks are position independent."""
+CC = {"head": ["--target=thumbv7m-none-eabi", "-mcpu=cortex-m3", "-mfloat-abi=soft"],
+      "main": ["--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]}
+CFLAGS = ["-std=c11", "-O2", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables", "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
+
+
+def link(path, unit, start):
+    """Compile one C or assembly file and place it at flash address start. Returns (code, {symbol: address}).
+
+    Hooks get flash only: writable data is refused, so any RAM a hook uses is an explicit address in its source."""
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / "hook.o"
-        subprocess.run(["clang", "--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16",
-                        "-c", str(path), "-o", str(obj)], check=True)
+        if subprocess.run(["clang", *CC[unit], *(CFLAGS if path.suffix == ".c" else []), "-c", str(path), "-o", str(obj)]).returncode:
+            die(f"{path} does not compile")
         elf = obj.read_bytes()
     shoff, (shnum, shstr) = struct.unpack_from("<I", elf, 32)[0], struct.unpack_from("<HH", elf, 48)
     heads = [struct.unpack_from("<10I", elf, shoff + 40 * i) for i in range(shnum)]
     cstr = lambda sec, off: elf[heads[sec][4] + off:elf.index(b"\0", heads[sec][4] + off)].decode()
-    code, syms, text = b"", {}, None
-    for i, h in enumerate(heads):
-        name = cstr(shstr, h[0])
-        if name == ".text":
-            text, code = i, elf[h[4]:h[4] + h[5]]
-        elif h[1] in (4, 9) and h[5]:
-            die(f"{path}: unresolved relocations in {name}")
+    code, where = bytearray(), {}
+    for i, (_, kind, flags, _, off, size, _, _, align, _) in enumerate(heads):
+        if flags & 2 and size and kind != 0x70000001:                   # allocated, and not an unwind index
+            if flags & 1 or kind != 1:
+                die(f"{path}: writable data in {cstr(shstr, heads[i][0])}; use an explicit RAM address instead")
+            code += b"\xff" * (-len(code) % max(align, 1))
+            where[i] = start + len(code)
+            code += elf[off:off + size]
+    table = next(h for h in heads if h[1] == 2)
+    syms, names = [], {}
+    for off in range(table[4], table[4] + table[5], 16):
+        name, value, _, info, _, shndx = struct.unpack_from("<IIIBBH", elf, off)
+        name = cstr(table[6], name)
+        syms.append((name, where[shndx] + value if shndx in where else None))
+        if info >> 4 == 1 and shndx in where:
+            names[name] = where[shndx] + (value & ~1)
     for h in heads:
-        if h[1] == 2:
-            for off in range(h[4], h[4] + h[5], 16):
-                name, value, _, info, _, shndx = struct.unpack_from("<IIIBBH", elf, off)
-                if shndx == text and info >> 4 == 1:
-                    syms[cstr(h[6], name)] = value & ~1
-    return code, syms
+        if h[1] == 4:
+            die(f"{path}: unexpected RELA relocations")
+        if h[1] != 9 or h[7] not in where:
+            continue
+        for off in range(h[4], h[4] + h[5], 8):
+            place, info = struct.unpack_from("<II", elf, off)
+            (name, target), kind, place = syms[info >> 8], info & 255, where[h[7]] + place
+            if target is None:
+                die(f"{path}: undefined symbol {name}")
+            at = place - start
+            if kind == 2:                                               # R_ARM_ABS32
+                struct.pack_into("<I", code, at, target + struct.unpack_from("<I", code, at)[0] & 0xFFFFFFFF)
+            elif kind in (10, 30):                                      # R_ARM_THM_CALL, R_ARM_THM_JUMP24
+                if code[at:at + 4] != branch(0, 0, kind == 10):         # clang encodes the usual -4 addend
+                    die(f"{path}: unexpected branch addend at {place:#x}")
+                code[at:at + 4] = branch(place, target & ~1, kind == 10)
+            elif kind in (47, 48):                                      # R_ARM_THM_MOVW_ABS_NC, R_ARM_THM_MOVT_ABS
+                hi, lo = struct.unpack_from("<HH", code, at)
+                if hi & 0x40F or lo & 0x70FF:
+                    die(f"{path}: unexpected movw/movt addend at {place:#x}")
+                v = target >> (16 if kind == 48 else 0) & 0xFFFF
+                struct.pack_into("<HH", code, at, hi | v >> 12 | (v >> 11 & 1) << 10, lo | (v >> 8 & 7) << 12 | v & 255)
+            else:
+                die(f"{path}: relocation type {kind} is not supported")
+    return bytes(code), names
 
 
-def bl(src, dst):
+def branch(src, dst, link):
     off = dst - (src + 4)
     if not -(1 << 24) <= off < 1 << 24:
-        die(f"bl from {src:#x} to {dst:#x} is out of range")
+        die(f"branch from {src:#x} to {dst:#x} is out of range")
     s, i1, i2 = off >> 24 & 1, off >> 23 & 1, off >> 22 & 1
     return struct.pack("<HH", 0xF000 | s << 10 | off >> 12 & 0x3FF,
-                       0xD000 | (~(i1 ^ s) & 1) << 13 | (~(i2 ^ s) & 1) << 11 | off >> 1 & 0x7FF)
+                       (0xD000 if link else 0x9000) | (~(i1 ^ s) & 1) << 13 | (~(i2 ^ s) & 1) << 11 | off >> 1 & 0x7FF)
 
 
 def apply(image, patch_dirs):
@@ -95,15 +130,18 @@ def apply(image, patch_dirs):
     out, taken = bytearray(image), {}
     for d in map(Path, patch_dirs):
         spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
-        if "asm" in spec:
+        if "src" in spec:
             out += b"\xff" * (-len(out) % 16)
-            start = BASE + len(out)
-            code, offs = assemble(d / spec["asm"])
-            syms = {k: start + v for k, v in offs.items()}
+            code, syms = link(d / spec["src"], spec["unit"], BASE + len(out))
             out += code
         for site in spec["site"]:
             addr, old = site["addr"], bytes.fromhex(site["old"])
-            new = bytes.fromhex(site["new"]) if "new" in site else bl(addr, syms[site["bl"]])
+            if "new" in site:
+                new = bytes.fromhex(site["new"])
+            elif "word" in site:
+                new = struct.pack("<I", syms[site["word"]])
+            else:
+                new = branch(addr, syms[site.get("bl") or site["b"]], "bl" in site)
             new += bytes.fromhex("00bf") * ((len(old) - len(new)) // 2)       # pad with nops
             at = addr - BASE
             if len(new) != len(old) or image[at:at + len(old)] != old:
