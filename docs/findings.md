@@ -18,7 +18,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | No false carrier after transmitting, RIT and XIT label, decoder ticker | **radio**: "working great" | `on-radio-2026-12-22-decoder` |
 | 39 volume steps, solid bar, user define 2, "Hz" in the popup, messages survive a head flash | **radio** | `on-radio-2026-12-22-volume` |
 | Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
-| New CW decoder, battery type in the system menu | **emulated** only | top level of `build/` |
+| Debounce of a straight key | **radio**: "works great", the bug is much smoother and without artifacts | `on-radio-2026-12-22-debounce` |
+| New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -86,7 +87,7 @@ Two builds had faults that only the radio showed:
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode and the battery (`patches/menu.h`) |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode, the battery and the debounce time (`patches/menu.h`) |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused; `+0x14` is "User define" |
@@ -108,8 +109,8 @@ Two builds had faults that only the radio showed:
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency |
 | `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
-| `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle |
-| `keyer-head` | head | Four CW messages: keys, editor and storage |
+| `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
+| `keyer-head` | head | Four CW messages: keys, editor and storage. System menu item "Key Debounce" |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
@@ -146,7 +147,21 @@ ms early at 20 WPM loses up to 15 of 60 (**emulated**). Our earlier builds were 
 
 Now each paddle remembers one new press until its element begins, in MODE-A and MODE-B. New means that the paddle was open for 10 ms
 before and closed for 5, so a contact that bounces adds nothing. Holding and squeezing work exactly as in stock, and so does a
-straight key. Presses that stop a message are not remembered.
+straight key without debounce. Presses that stop a message are not remembered.
+
+**Straight key and bug.** The owner's bug sounded choppy, with muddy dits, and the question was whether our changes did it. They
+do not: from the contact to the sidetone samples, our earlier builds are the same as stock (**emulated**). But stock reads the
+contact once a ms and follows it exactly, so a contact that chatters or breaks is heard and transmitted. The tone takes about 5 ms
+to rise, and every break starts that again. Chatter in the first 5 ms of a 40 ms dit makes it 5 ms shorter, and later breaks dent
+it.
+
+Now a break of up to 5 ms does not count. The radio only knows afterwards that it was one, so all the keying comes 5 ms later, start
+and end alike, and lengths stay as they are keyed. A clean, a chattering and a breaking contact then give the same dit, sample for
+sample. The time is set with "Key Debounce" in the system menu, 1 to 15 ms, or Off, which is exactly stock. It has to stay well
+below the shortest gap between dits, 34 ms at 35 WPM and less with a heavy bug, or dits run together. Longer breaks, and a contact
+that closes when it should not, are not dealt with. Paddles do not use it.
+
+The time travels in the frames that go to the main unit when no message plays (`patches/keyer.h`). With an older head unit it is 5 ms.
 
 The timing of the keying is otherwise as in stock (**emulated**, both interrupts and the main loop sharing the processor's time, 25
 WPM, QSK time 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
@@ -284,7 +299,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (495 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (510 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -304,8 +319,8 @@ Run the tests with
 
 ## Open
 
-- The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones: examples of what it gets
-  wrong, with speed and band conditions, would show what to work on.
+- The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:
+  examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
   receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
 - Comparison with `g90-open`, and the version number that the radio shows. Not looked at yet.

@@ -5,6 +5,8 @@
  * While the head's message editor is open, it is told that QSK is off, so it cannot transmit.
  * It looks at the paddles only at certain moments, so it misses a quick press between them: any press in the gap after an element
  * that is over before the gap is, and a second press of the same paddle during the element. Here every new press counts.
+ * A straight key or a bug is keyed as its contact is, and stock follows every bounce. Here a contact that opens for a few ms only has
+ * not opened. That can only be known afterwards, so all of the keying comes that much later, and lengths stay as they were.
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
@@ -44,6 +46,8 @@ struct paddles {
     unsigned (*read)(void);
     unsigned char open[2], closed[2];                         /* ms; closed only counts a new press */
     unsigned char waiting;                                    /* a bit for each paddle: pressed, but its element has not begun */
+    unsigned char debounce;                                   /* ms, for a straight key */
+    unsigned contact;                                         /* its last 32 ms, latest in bit 0, 1 = closed; short breaks are filled in */
 };
 enum { REST = 10, PRESS = 5 };                                /* ms open before a press is a new one, not a bounce; ms it has to last */
 struct play {
@@ -93,6 +97,7 @@ static unsigned any_paddle(void)                              /* the stock one i
 static void forget(struct paddles *p)
 {
     p->open[0] = p->open[1] = p->closed[0] = p->closed[1] = p->waiting = 0;
+    p->contact = 0;
 }
 
 static unsigned remember(void)                                /* a paddle stays closed until its element begins */
@@ -118,19 +123,28 @@ static unsigned remember(void)                                /* a paddle stays 
     return now | p->waiting;
 }
 
+static unsigned steady(void)                                  /* a straight key, without its short breaks */
+{
+    struct paddles *p = &PLAY->paddles;
+    unsigned now = p->read(), past = p->contact << 1, closed = past & -past;   /* closed: the last time that it was */
+    forget(p);
+    if (now)
+        past |= closed && closed <= 2u << p->debounce ? closed | (closed - 1) : 1;
+    p->contact = past;
+    return p->debounce ? past >> p->debounce & 1 : now;
+}
+
 static void paddle_keyer(struct keyer *k)
 {
     struct paddles *p = &PLAY->paddles;
-    int left = k->left;
-    if (k->mode == STRAIGHT) {
-        forget(p);
-        stock_keyer(k);
-        return;
-    }
+    int left = k->left, straight = k->mode == STRAIGHT;
     p->read = k->paddle;
-    k->paddle = remember;
+    k->paddle = straight ? steady : remember;
     stock_keyer(k);
     k->paddle = p->read;
+    if (straight)
+        return;
+    p->contact = 0;
     if (!left && k->left) {                                   /* an element has begun: that press is dealt with */
         int i = (k->element == 2) != (k->mode == SWAPPED);
         p->closed[i] = 0;
@@ -252,6 +266,8 @@ void keyer(struct keyer *k)                                   /* every ms, just 
             p->got = p->pos = 0;
         }
     }
+    if (!number)
+        p->paddles.debounce = (word >> 6 & DEBOUNCE_MAX) ^ DEBOUNCE;
     if (p->running && part != RECORD_PART) {
         if (part == PAUSE_PART)
             p->pause = (unsigned short)(word >> 6);

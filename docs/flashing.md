@@ -53,7 +53,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head+voltage-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3. The two are independent this time: step 2 brings the CW decoder, step 3 the battery setting.
+and 3. Step 2 brings the CW decoder and 5 ms of debounce for a straight key, step 3 the battery setting and
+the setting for the debounce.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-paddle/`, the build
 before this one.
@@ -101,17 +102,19 @@ Paddle and supply voltage:
 22. FUNC, then MODE left, so that nothing is transmitted. Tap single dits and dahs quickly, a little ahead of the sidetone: every tap
     sounds. Hold a paddle: evenly spaced elements, and none too many after letting go. Then squeeze, as you usually do.
 23. The same into a dummy load at your usual speed.
-24. System menu, "Battery:" (next to last): choose LiFePO4, SAVE, and look again after switching off and on.
-25. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red
+24. Straight key or bug, into a dummy load or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
+    menu at Off, 5 and 10 ms. The dits should be fuller and more even with it.
+25. System menu, "Battery:" (next to last): choose LiFePO4, SAVE, and look again after switching off and on.
+26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red
     after 11.4 V. Stay above 10.5 V. Transmitting does not change the colour.
 
 CW decoder on the air:
 
-26. With the decoder on and a 500 Hz filter, tune in a clear station by ear, not exactly: it is read up to 100 Hz to either side of
+27. With the decoder on and a 500 Hz filter, tune in a clear station by ear, not exactly: it is read up to 100 Hz to either side of
     your CW tone. Try a slow and a fast one. On an empty frequency nothing, or very little, is printed.
-27. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
+28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
-28. Zoom to 1.5 kHz with the decoder on, NR and NB on: no clicks or dropouts, and the paddle feels the same.
+29. Zoom to 1.5 kHz with the decoder on, NR and NB on: no clicks or dropouts, and the paddle feels the same.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

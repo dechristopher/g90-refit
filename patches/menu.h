@@ -15,7 +15,7 @@ struct item {
     void (*apply)(int word);                                  /* after a turn of the knob, even if nothing changed */
     unsigned custom;
 };
-#define OUR_BYTES ((unsigned char *)0x20005848)               /* SETTINGS + 0x5c: 0 = filter mode, 1 = battery */
+#define OUR_BYTES ((unsigned char *)0x20005848)               /* SETTINGS + 0x5c: 0 = filter mode, 1 = battery, 2 = debounce */
 #define draw_line ((void (*)(const char *, const char *, const char *, int))0x08010581)       /* stock; cursor -1 = none */
 
 static inline int change_byte(unsigned char *byte, int delta, int low, int high)

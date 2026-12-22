@@ -423,8 +423,8 @@ def opened(m):
     return seen[0]
 
 
-@pytest.mark.parametrize("patches,ours", [(["filter-head"], ["Filter Mode:"]), (["keyer-head", "voltage-head"], ["Battery:"]),
-                                          (["filter-head", "keyer-head", "voltage-head"], ["Filter Mode:", "Battery:"])])
+@pytest.mark.parametrize("patches,ours", [(["filter-head"], ["Filter Mode:"]), (["keyer-head", "voltage-head"], ["Key Debounce:", "Battery:"]),
+                                          (["filter-head", "keyer-head", "voltage-head"], ["Filter Mode:", "Key Debounce:", "Battery:"])])
 def test_our_lines_come_before_the_last_one_of_the_system_menu(patches, ours):
     m = head(*patches)
     table, count = opened(m)

@@ -167,3 +167,30 @@ class Head(Machine):
         self.write(0x20005678, struct.pack("<III", 0x3000A0C8, 0x01810010, 0x40000000 if transmit else 0))
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
+
+    def system_menu(self, *script):
+        """Opens the stock system menu and does this in it: keys below the screen, ("turn", clicks) or "look". Returns the pictures."""
+        todo, polls, pictures = [0x14, 0, None], [], []              # the menu ignores the first key: it is the one that opened it
+        for act in script:
+            todo += [act, 0, None] if isinstance(act, int) else [act, None]
+
+        def knob(which, *_):
+            if which != 2:
+                return 0
+            polls.append(1)
+            assert len(polls) < 100 + 20 * len(script), "the menu stays open"
+            if len(polls) % 3 or not todo:
+                return 0
+            act = todo.pop(0)
+            if act == "look":
+                pictures.append(self.lcd.copy())
+            elif isinstance(act, int):
+                self.write(Head.KEYS, act)
+            elif act:
+                return act[1] & 0xFFFFFFFF
+            return 0
+
+        self.stub(0x08012EA4, 0x08012EA4, knob), self.u.ctl_flush_tb()
+        self.call(0x08010F18)
+        assert todo == [None]
+        return pictures

@@ -4,6 +4,7 @@
  * keyer.h explains how they reach the main unit, which does the sending. */
 #include "../zoom.h"
 #include "../keyer.h"
+#include "../menu.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
@@ -137,12 +138,34 @@ void before_crc(void)                                         /* timer interrupt
         }
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
-    } else if (PLAY->recording) {
-        word |= RECORD_PART << 24;
+    } else {
+        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : 0);
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     crc_reset();
 }
+
+/* ---- system menu: debounce of a straight key ---- */
+
+static int change_debounce(unsigned char *word, int delta, int low, int high)
+{
+    unsigned char ms = (word[2] & DEBOUNCE_MAX) ^ DEBOUNCE;
+    int result = change_byte(&ms, delta, low, high);
+    word[2] = ms ^ DEBOUNCE;
+    return result;
+}
+
+static void draw_debounce(const char *name, const char *number, const char *unit, int cursor)
+{
+    char ms[8];
+    (void)number, (void)cursor;
+    format(ms, "%d", (OUR_BYTES[2] & DEBOUNCE_MAX) ^ DEBOUNCE);
+    if (ms[0] == '0')
+        draw_line(name, "Off", 0, -1);
+    else
+        draw_line(name, ms, unit, -1);
+}
+const struct item key_debounce = {"Key Debounce:", "ms", 0, 0, OUR_BYTES, 0, 0, DEBOUNCE_MAX, 0, change_debounce, draw_debounce, 0, 0};
 
 /* ---- editor ---- */
 

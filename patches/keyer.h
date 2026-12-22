@@ -9,6 +9,9 @@
  * The main unit answers in the low bits of the third word of its own frame: play number, and RUNNING until it has finished or
  * the paddle has stopped it. Lost frames do no harm: the part comes round again, and the main unit waits for it.
  *
+ * While nothing plays, bits 6-9 are the debounce time for a straight key, in ms, XOR DEBOUNCE. So 0, which an older head sends,
+ * means the default.
+ *
  * While the editor is open, the head sends play number 0 with part RECORD_PART. The paddle then only makes sidetone, and what
  * is keyed comes back in the same word: the last three characters from bit HEARD on, latest one lowest, and above them a 5 bit
  * count, so the head knows how many of the three are new. */
@@ -19,6 +22,8 @@
 #define HEARD_COUNT 18                         /* bit above HEARD */
 #define END 63
 #define RUNNING 8
+#define DEBOUNCE 5                             /* ms, the default */
+#define DEBOUNCE_MAX 15
 
 /* By ASCII - 32, read from the right: 0 = dit, 1 = dah, and the leftmost 1 only marks the end. 0 = cannot be sent.
  * + = ( > are the prosigns AR, BT, KN and SK. */

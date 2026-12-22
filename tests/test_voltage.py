@@ -13,7 +13,7 @@ WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
 FRAME_MS = 43
 SECOND = 1000 // FRAME_MS + 1
 WITHOUT = tuple(p for p in HEAD if p != "voltage-head")
-OURS = SETTINGS + 0x5C                                           # a byte for the filter mode, then one for the battery
+OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
 LIFEPO4, LI_ION, LEAD, OFF = range(4)
 NEXT, PREV, SAVE, EXIT = 0x22, 0x14, 0x12, 0x24                  # keys below the screen
 
@@ -137,60 +137,32 @@ def test_our_ram_is_free_and_cleared():
 
 # ---- choosing the battery ----
 
-def system_menu(h, *script):
-    """Opens the stock system menu and does this in it: keys below the screen, ("turn", clicks) or "look". Returns the pictures."""
-    todo, polls, pictures = [PREV, 0, None], [], []              # the menu ignores the first key: it is the one that opened it
-    for act in script:
-        todo += [act, 0, None] if isinstance(act, int) else [act, None]
-
-    def knob(which, *_):
-        if which != 2:
-            return 0
-        polls.append(1)
-        assert len(polls) < 100 + 20 * len(script), "the menu stays open"
-        if len(polls) % 3 or not todo:
-            return 0
-        act = todo.pop(0)
-        if act == "look":
-            pictures.append(h.lcd.copy())
-        elif isinstance(act, int):
-            h.write(Head.KEYS, act)
-        elif act:
-            return act[1] & 0xFFFFFFFF
-        return 0
-
-    h.stub(0x08012EA4, 0x08012EA4, knob), h.u.ctl_flush_tb()
-    h.call(0x08010F18)
-    assert todo == [None]
-    return pictures
-
-
 def test_the_battery_is_chosen_in_the_system_menu():
     h = Head(*HEAD)
     h.write(OURS, 1)                                             # filter mode "Simple"
-    seen = system_menu(h, PREV, PREV, "look", ("turn", 1), "look", ("turn", 5), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -1),
+    seen = h.system_menu(PREV, PREV, "look", ("turn", 1), "look", ("turn", 5), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -1),
                        PREV, "look", NEXT, "look", SAVE)
     assert h.read(OURS, 4) == bytes([1, LEAD, 0, 0])
-    lifepo4, li_ion, lead, off, still_off, simple, again = (p[48:80] for p in seen)
+    lifepo4, li_ion, lead, off, still_off, debounce, again = (p[48:80] for p in seen)
     assert (off == still_off).all() and (again == lead).all()
-    different = [lifepo4, li_ion, lead, off, simple]
+    different = [lifepo4, li_ion, lead, off, debounce]
     assert all((a != b).any() for i, a in enumerate(different) for b in different[:i])
     assert all(p[48:80, 16:154].any() and not p[48:80, 154:].any() for p in seen)          # clear of the edge
-    assert (seen[0][:16] == seen[1][:16]).all() and (seen[0][:16] != seen[5][:16]).any()    # "11.Battery:", "10.Filter Mode:"
+    assert (seen[0][:16] == seen[1][:16]).all() and (seen[0][:16] != seen[5][:16]).any()    # "12.Battery:", "11.Key Debounce:"
 
 
 @pytest.mark.parametrize("before,clicks", [(0, 3), (1, -1)])
 def test_the_filter_mode_is_chosen_beside_it(before, clicks):
     h = Head(*HEAD)
     h.write(OURS, bytes([before, LEAD, 0, 0]))
-    system_menu(h, PREV, PREV, PREV, ("turn", clicks), EXIT)
+    h.system_menu(PREV, PREV, PREV, PREV, ("turn", clicks), EXIT)
     assert h.read(OURS, 4) == bytes([1 - before, LEAD, 0, 0])
 
 
 def test_a_new_battery_starts_from_white():
     s = Supply(LEAD)
     assert s.run(11.7, 10) == [WHITE, AMBER, RED]
-    system_menu(s.h, PREV, PREV, ("turn", -1), EXIT)             # Li-ion
+    s.h.system_menu(PREV, PREV, ("turn", -1), EXIT)             # Li-ion
     assert s.h.read(OURS + 1, 1)[0] == LI_ION and s.run(11.7, 10) == [WHITE]
 
 

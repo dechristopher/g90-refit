@@ -16,6 +16,7 @@ GRID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> "
 PRE, CMP, KEY, AGC, VM, DIAL, FILTER = 0x14, 0x12, 0x11, 0x24, 0x22, 0x101, 0x102
 SLOT = {1: 0x18, 2: 0x28, 3: 0x48, 4: 0x88}                    # MODE -, MODE +, BAND -, BAND +
 FLASH, PLAY, REPLY, KEYER, FRAME = 0x0803F000, 0x20008858, 0x2000D7F8, 0x2000BCF8, 0x2000D968
+OURS, DEBOUNCE = SETTINGS + 0x5C, SETTINGS + 0x5E               # our bytes in the settings; the debounce time, XOR 5
 
 
 def store(messages):
@@ -30,12 +31,13 @@ def store(messages):
     return body + struct.pack("<I", total)
 
 
-def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1):
+def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1, debounce=5):
     m = Machine(*(patches or MAIN))
     m.write(KEYER, struct.pack("<2I12i2f", 0x0800AD6D, 0x0800AD1D, wpm, mode, iambic, 0, 0, 1, qsk, 1, 0, 0, hang, 0, 1200 / wpm, 3))
     f = bytearray(0x60)
     f[9] = 4
     struct.pack_into("<I", f, 0x24, 0x30000)
+    struct.pack_into("<I", f, 0x58, (debounce ^ 5) << 6)         # 0 is the default, 5 ms
     m.write(FRAME, bytes(f))
     m.paddle = 0
     m.stub(0x08012504, 0x08012504, lambda port, pin, *_: 0 if m.paddle & pin >> 8 else 1)
@@ -134,15 +136,88 @@ def pair(**kw):
     return main_unit("main", **kw), main_unit(**kw)
 
 
-def test_straight_key_is_exactly_stock():
+def test_straight_key_is_exactly_stock_without_debounce():
     for hang, qsk in ((500, 1), (0, 1), (0, 0)):
-        a, b = pair(mode=0, hang=hang, qsk=qsk)
+        a, b = pair(mode=0, hang=hang, qsk=qsk, debounce=0)
         rng = random.Random(7)
         for _ in range(100):
             a.paddle = b.paddle = rng.choice((0, 0, 1, 2, 3))
             for _ in range(rng.choice((1, 2, 5, 15, 40))):
                 assert tick(a) == tick(b)
         assert a.read(KEYER, 0x4C) == b.read(KEYER, 0x4C)
+
+
+def steady(contact, ms):
+    """The contact without its breaks of up to ms, and as much later."""
+    times = [t for t, closed in enumerate(contact) if closed]
+    out = [0] * len(contact)
+    for a, b in zip(times, times[1:] + times[-1:]):
+        for t in range(a, b if b - a <= ms + 1 else a + 1) or [a]:
+            out[t] = 1
+    return [0] * ms + out[:len(out) - ms]
+
+
+@pytest.mark.parametrize("ms,hang,qsk", [(1, 0, 1), (2, 500, 1), (5, 500, 1), (5, 0, 0), (10, 100, 1), (15, 0, 1)])
+def test_a_straight_key_is_stock_with_a_steadier_contact(ms, hang, qsk):
+    rng, contact = random.Random(ms), []
+    while len(contact) < 6000:
+        if rng.random() < 0.5:                                   # keying, or a contact that is about to give up
+            contact += [rng.choice((1, 2, 3))] * rng.randrange(1, 60) + [0] * rng.randrange(1, 60)
+        else:
+            contact += [int(rng.random() < 0.3) for _ in range(rng.randrange(60))]
+    contact += [0] * 100
+    a, b = pair(mode=0, hang=hang, qsk=qsk, debounce=ms)
+    for real, wanted in zip(contact, steady(contact, ms)):
+        a.paddle, b.paddle = wanted, real
+        assert tick(a) == tick(b)
+
+
+def test_dits_from_a_bug_with_a_bad_contact():
+    """30 WPM. The contact chatters when it closes and when it opens, and breaks twice for up to 4 ms in between."""
+    rng, contact = random.Random(3), [0] * 50
+    for _ in range(50):
+        dit = [1] * 40
+        for at in (1, 3, 4, 35, 37, 38):
+            dit[at] = 0
+        for at in (rng.randrange(8, 15), rng.randrange(22, 30)):
+            for i in range(rng.randrange(1, 5)):
+                dit[at + i] = 0
+        contact += dit + [0] * 40
+    seen = []
+    for debounce in (0, 5):
+        m, log = main_unit(mode=0, debounce=debounce), []
+        for m.paddle in contact:
+            log.append(tick(m))
+        seen.append(runs(log))
+    assert len(seen[0]) > 400
+    assert seen[1] == ([(1, 40), (0, 40)] * 50)[:-1]
+
+
+def test_the_text_of_a_message_is_not_a_debounce_time():
+    """The head goes on sending it for a moment after the key has stopped the message."""
+    m = main_unit(mode=0)
+    tick(m)
+    m.write(FRAME + 0x58, struct.pack("<I", 1 << 29 | (ord("J") - 32) << 6))
+    for m.paddle, ms in ((0, 200), (1, 20), (0, 200)):
+        log = [tick(m)[0] for _ in range(ms)]
+    assert not any(log[-100:])
+    m.paddle = 1
+    assert [tick(m)[0] for _ in range(20)] == [0] * 5 + [1] * 15
+
+
+def test_nothing_of_a_straight_key_is_left_for_later():
+    for lost in ((0x2000D752, b"\1", b"\0"), (FRAME + 0x26, b"\0", b"\3"), (KEYER + 0xC, b"\1", b"\0")):      # link, band, type of key
+        m, (at, off, on) = main_unit(mode=0, debounce=15), lost
+        m.paddle = 1
+        log = [tick(m)[0] for _ in range(30)]
+        m.paddle = 0
+        log += [tick(m)[0]]
+        assert log == [0] * 15 + [1] * 16
+        m.write(at, off)
+        for _ in range(3):
+            tick(m)
+        m.write(at, on)
+        assert not any(tick(m)[0] for _ in range(100))
 
 
 @pytest.mark.parametrize("mode,iambic,hang,qsk", [(1, 1, 0, 1), (2, 0, 100, 1), (1, 0, 0, 0), (2, 1, 500, 1)])
@@ -406,11 +481,56 @@ def test_qsk_off_gives_sidetone_only():
 
 
 @pytest.mark.parametrize("junk", [0xFFFFFFFF, 0x2000001E, 31])
-def test_idle_frames_only_carry_the_zoom(junk):
+def test_idle_frames_only_carry_the_zoom_and_the_debounce_time(junk):
     r = Radio({1: ("CQ", 0)})
     r.head.write(SETTINGS + 0x58, junk)
-    r.run(200)
-    assert r.main.word(FRAME + 0x58) == junk & 63 and not any(map(any, r.log))
+    for byte in (0, 5, 0xF9):
+        r.head.write(DEBOUNCE, bytes([byte]))
+        r.run(200)
+        assert r.main.word(FRAME + 0x58) == junk & 63 | (byte & 15) << 6 and not any(map(any, r.log))
+
+
+def straight(r):
+    """Close the key for 40 ms, with a break of 1 ms, and return how late the tone was."""
+    start = len(r.log)
+    for contact, ms in ((1, 20), (0, 1), (1, 19), (0, 80)):
+        r.main.paddle = contact
+        r.run(ms)
+    down = [i for i, (d, _) in enumerate(r.log[start:]) if d]
+    assert len(down) == (40 if down[0] else 39) and down[-1] - down[0] == 39
+    return down[0]
+
+
+@pytest.mark.parametrize("ms", [0, 1, 5, 6, 15])
+def test_the_debounce_time_is_set_in_the_head(ms):
+    r = Radio({1: ("E", 0), 2: ("CQ TEST", 60)}, wpm=40)
+    r.main.write(KEYER + 0xC, struct.pack("<I", 0))
+    assert straight(r) == 5                                      # before the first frame
+    r.head.write(DEBOUNCE, bytes([ms ^ 5]))
+    r.run(100)
+    assert straight(r) == ms
+    r.hold(1), r.run(500)                                        # a message uses the same bits
+    assert straight(r) == ms
+    r.hold(2)
+    assert r.playing == 2
+    r.main.paddle = 1
+    r.run(10)                                                    # the key stops it, and is dead for a dit
+    r.main.paddle = 0
+    r.run(400)
+    assert not r.playing and straight(r) == ms
+    r.head.write(PLAY + 4, b"\1"), r.run(600)                    # the editor
+    assert straight(r) == ms and not any(tx for _, tx in r.log[-600:])
+
+
+def test_the_debounce_time_is_chosen_in_the_system_menu():
+    prev, leave = 0x14, 0x24
+    h = Head(*HEAD)
+    h.write(OURS, bytes([1, 2, 0, 0]))
+    seen = h.system_menu(prev, prev, prev, "look", ("turn", 3), "look", ("turn", -1), *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look",
+                         *[("turn", 1)] * 3, "look", leave)
+    assert h.read(OURS, 4) == bytes([1, 2, 3 ^ 5, 0])
+    assert all((a[48:80] != b[48:80]).any() for i, a in enumerate(seen) for b in seen[:i])        # 5, 6, 15, Off, 3
+    assert all((p[:16] == seen[0][:16]).all() and p[48:80, 16:154].any() and not p[48:80, 154:].any() for p in seen)
 
 
 def test_damaged_storage_counts_as_empty():
