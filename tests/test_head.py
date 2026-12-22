@@ -267,6 +267,19 @@ def test_the_filter_follows_the_tone():
     assert edges(before, CW) == (-250, 250)                      # stock mode, and filters that fit, stay as they are
 
 
+def test_cw_tone_range():
+    for patches, lowest in ((("head",), 500), (("tone-head",), 300), (("filter-head", "tone-head"), 300)):
+        m = head(*patches)
+        m.write(SETTINGS + 0x50, 0xABCD0007 | 700 << 4)
+        assert set_tone(m, 100) == lowest and set_tone(m, 1200) == 1100 and set_tone(m, 700) == 700
+        assert m.word(SETTINGS + 0x50) & 0xFFFFFFFF == 0xABCD0007 | 700 << 4  # the neighbouring settings are untouched
+    assert edges(m, CW) == (-250, 250)
+    m = simple(4, pitch=300)
+    m.call(FILTER_KNOB, 1), m.call(FILTER_KNOB, 1)
+    low, high, _ = sent_edges(m)
+    assert (50 + 50 * low, 50 + 50 * high) == (50, 650)          # 600 wide: the centre moved up
+
+
 @pytest.mark.parametrize("cls", [SSB, DIGITAL, CW])
 @pytest.mark.parametrize("pitch", [300, 550, 700, 1100])
 def test_no_turn_of_the_knob_is_ever_lost(cls, pitch):

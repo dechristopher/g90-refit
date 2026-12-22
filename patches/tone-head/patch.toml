@@ -1,0 +1,10 @@
+name = "tone-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "CW tone down to 300 Hz instead of 500."
+
+# 300 is as low as the stock 500 Hz filter fits: the radio passes no audio below 50 Hz.
+[[site]]                # cmp.w r4,#500; it lt; movlt.w r4,#500
+addr = 0x0800b6a2
+old = "b4f5fa7fb8bf4ff4fa74"
+new = "b4f5967fb8bf4ff49674"
