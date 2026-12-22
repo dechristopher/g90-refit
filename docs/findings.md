@@ -1,19 +1,32 @@
 # G90 V1.81 findings
 
-Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree. Evidence labels: **emulated** =
-the real routine was run in a Cortex-M4 emulator; **static** = read from disassembly; **reported** = someone else's claim.
-**radio** = seen working on the owner's radio. `zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work
-great and are reliable". RIT, the transmit view, the transmit line and the CW messages: **radio**, same day, one filter fault
-found (below). The reworked Simple filter, keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like
-a charm". The filled hole in the zoomed picture: **radio**, 2026-12-22, gone. XIT, sent keying in the decoder's line and the
-centre that stops at the edge were on the radio the same day; no fault reported except the false carrier after transmitting
-(below). The fix for that, the RIT and XIT label, and the decoder's ticker: **radio**, 2026-12-22, "working great", the jump
-after transmitting is gone. Later the same day the
-volume bar, user define 2 and "Hz" in the RIT and XIT popup were confirmed too (**radio**, "working perfectly"), but the volume did
-not change at all: `volume-main` read it from the calibration table, `0x2000d754`, instead of the settings, `0x2000d968`. The tests
-had made the same mistake, because they set the main loop's registers by hand. They now start the main unit's own loop. The fix:
-**radio**, same day, the volume steps and the sidetone "are both good now". The memory of quick paddle presses and the colour of the
-supply voltage (below) are only **emulated** so far.
+What is known about the official V1.81 images, and what our patches do to them. Supersedes `research.md` where they disagree. How
+the patches came about is in the git history.
+
+Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
+**static** = read from disassembly; **reported** = someone else's claim.
+
+## Status on 2026-12-22
+
+| Feature | Evidence | Build |
+|---|---|---|
+| Zoom ("FFT Span"), Simple filter | **radio**: "work great and are reliable" | `on-radio-2026-12-21` |
+| RIT moves the passband, transmitted carrier on the dial, amber line, CW messages and editor | **radio** | `on-radio-2026-12-21-keyer` |
+| Filter that no longer sticks, texts keyed into the editor, CW tone down to 300 Hz | **radio**: "works like a charm" | `on-radio-2026-12-22` |
+| Dead zone one pitch from the dial filled | **radio**: gone | `on-radio-2026-12-22-xit` |
+| XIT, sent keying in the decoder, filter centre stops at the edge | **radio** | `on-radio-2026-12-22-xit` |
+| No false carrier after transmitting, RIT and XIT label, decoder ticker | **radio**: "working great" | `on-radio-2026-12-22-decoder` |
+| 39 volume steps, solid bar, user define 2, "Hz" in the popup, messages survive a head flash | **radio** | `on-radio-2026-12-22-volume` |
+| Quick paddle presses, colour of the supply voltage | **emulated** only; built, no report from the radio yet | top level of `build/` |
+
+The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
+
+Two builds had faults that only the radio showed:
+
+- `volume-stuck-2026-12-22`: the volume never changed. `volume-main` read it from the calibration table, `0x2000d754`, instead of the
+  settings, `0x2000d968`. The tests had made the same mistake, because they set the main loop's registers by hand. They now start
+  the main unit's own loop. A hook and its test must not share an assumed address.
+- The first Simple filter got stuck after the CW tone was lowered; see below.
 
 ## Corrections to research.md
 
@@ -49,9 +62,11 @@ supply voltage (below) are only **emulated** so far.
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
 | `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
-| `0x0800add8` | 1 ms timer: takes frames, then runs the CW keyer `0x0800e024` |
+| `0x0800add8` | 1 ms timer (TIM2): takes frames, then runs the CW keyer `0x0800e024`. Its registers give 1071 Hz, not 1000, so stock times, the keyer's speed among them, run about 7 % fast (**static**). It has the lowest interrupt priority, below the audio |
+| `0x0800be9e` | main loop: sees that the keyer wants to transmit, and switches. So a long pass of the main loop delays the start of a transmission, but not the keying itself |
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
+| `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
@@ -133,7 +148,8 @@ lost. Transmission starts at most 3 ms later than with stock when a zoomed pictu
 
 **Supply voltage.** Amber below 12.0 V, red below 11.5 V, as shown. Each frame has one raw sample, so a colour changes only after 2 s
 of readings, and goes back at 0.2 V above the limit. Nothing counts while transmitting and for half a second after, but the colour
-stays. The four numbers are at the top of `patches/voltage-head/hook.c`.
+stays. The four numbers are at the top of `patches/voltage-head/hook.c`. They suit a 4-cell LiFePO4 or a lead-acid battery; for 3-cell
+lithium-ion they are early. The radio needs at least 10.5 V.
 
 **XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds it at the only
 place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it applies to the other
@@ -222,13 +238,22 @@ real passband is drawn in the middle of the painted one at every RIT and zoom tr
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
 units run together: every element and gap is 1, 3 or 7 dits to the millisecond at 20 to 60 WPM, the text decodes correctly even
-with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock,
-apart from the quick presses. Keying is read back correctly from paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys are tested with the stock graphics library
-and main loop.
+with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock, apart from the quick presses. Keying
+is read back correctly from paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys, the voltage and the
+volume bar are tested with the stock graphics library and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
 reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
+Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
+takes the main loop about twice as long as a stock one.
 
 Run the tests with
 
     uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 8 tests
+
+## Open
+
+- Quick paddle presses and the voltage colours on the radio. If presses still go missing, suspect the paddle or its cable.
+- Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
+  receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
+- Comparison with `g90-open`, and the version number that the radio shows. Not looked at yet.
