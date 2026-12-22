@@ -1,0 +1,89 @@
+"""What shows that this is not the stock firmware: the name on the start-up screen, and the Version line of the system menu."""
+import re
+import struct
+
+import numpy as np
+import pytest
+from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
+from test_keyer import HEAD, MAIN
+
+GOLD, WHITE = 0xF6BA41, 0xFFFFFF                                 # the nearest to #f6bc45 that the screen has
+VERSION = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
+
+
+def started(names, callsign=""):
+    """The screen, 0xRRGGBB, when the stock start-up routine switches the light on."""
+    h = Head(*names)
+    h.call(0x08017280), h.call(0x0801720C)                       # the graphics library starts afresh, as after power-on
+    h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x08013130, 0x08013114, 0x0800DF84)        # hardware, settings
+    if callsign:
+        h.write(0x2000587C, struct.pack("<2I", 0xAA, len(callsign)) + callsign.encode() + b"\0")
+    h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=0x0800A5E0, end=0x0800A5E0)
+    h.u.reg_write(UC_ARM_REG_SP, h.stack)
+    h.u.emu_start(0x0800A494 | 1, 0)
+    return h.rgb().astype(int) @ [0x10000, 0x100, 1]
+
+
+@pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P"])
+def test_the_name_is_golden_and_nothing_else(callsign):
+    ours, stock = started(HEAD, callsign), started(["head"], callsign)
+    name = slice(88, 106)
+    assert set(np.unique(stock)) == {0, WHITE} and (stock[name] == WHITE).sum() > 100
+    assert (ours[name] == np.where(stock[name], GOLD, 0)).all()
+    assert all(abs((GOLD >> s & 255) - (0xF6BC45 >> s & 255)) <= 4 for s in (0, 8, 16))
+    ours[name] = stock[name]
+    assert (ours == stock).all() and (stock[:88] == WHITE).sum() > 500
+
+
+class Link:
+    """Both units, as far as the Version page needs them: the main unit's start-up, its frame, and its answers to the head."""
+
+    def __init__(self, head, main):
+        self.h, self.m = Head(*head), Machine(*main)
+        m = self.m
+        m.stub(0x08012504, 0x08012504, lambda *_: 0)
+        m.u.reg_write(UC_ARM_REG_R4, 0x08017C58), m.u.reg_write(UC_ARM_REG_SP, m.stack)
+        m.u.emu_start(0x0800B470 | 1, 0x0800B492)                # start-up: the text and the number for the serial port
+        self.h.on_delay = self.exchange
+        self.h.write(0x2000813C, b"\0" * 4)
+
+    def exchange(self, _):
+        self.m.write(0x2000D968, self.h.read(SETTINGS, 0x60))
+        self.m.call(0x0800E65C), self.m.call(0x0800B3A4)
+        self.h.write(0x20005678, self.m.read(0x2000D7F0, 0x10)), self.h.write(0x20000334, b"\1")
+
+    def page(self):
+        self.exchange(0)
+        return self.h.system_menu(0x14, "look", 0x24)[0]
+
+
+def printed(h, lines):
+    """The rows below the title as the firmware's own font shows these lines, {row: text}."""
+    fresh = Head(*HEAD)
+    fresh.lcd[:] = 0
+    fresh.call(0x080153C4, 0x08022E34), fresh.call(0x080153E0, 0xFFFFFF)
+    for row, text in lines.items():
+        for i, c in enumerate(text):
+            fresh.call(0x08016F54, ord(c), 6 * i, row)
+    return fresh.lcd[24:96]
+
+
+def test_the_version_page_shows_both_units():
+    number = f"{VERSION >> 8:X}.{VERSION & 255:X}"
+    new = {40: "BASE:V" + number, 48: "from V1.81, Aug 25 2025", 64: "APP :V" + number, 72: "from V1.81, Aug 22 2025"}
+    link = Link(HEAD, MAIN)
+    assert (link.page()[24:96] == printed(link.h, new)).all()
+    link = Link(HEAD, ["main"])                                  # the main unit still has stock
+    assert (link.page()[24:96] == printed(link.h, new | {40: "BASE:V1.81", 48: "Aug 25 2025,09:48:02"})).all()
+    assert Link(HEAD, MAIN).m.word(0x2000BCA0) == VERSION
+
+
+def test_a_frame_differs_from_stocks_in_the_version_only():
+    frames = []
+    for names in (MAIN, ["main"]):
+        link = Link(HEAD, names)
+        link.m.write(0x2000D690, struct.pack("<3f", 0.4, 1.7, 138))
+        link.exchange(0)
+        frames.append(struct.unpack("<4I", link.m.read(0x2000D7F0, 0x10)))
+    (a0, a1, *a), (b0, b1, *b) = frames
+    assert (a0, a) == (b0, b) and a1 & 0xFFFF == b1 & 0xFFFF and (a1 >> 16, b1 >> 16) == (VERSION, 0x181)

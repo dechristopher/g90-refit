@@ -1,0 +1,20 @@
+name = "version-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "The main unit calls itself by the version in version.h, and says that it comes from V1.81."
+src = "hook.c"
+
+[[site]]                # frame to the head: orr r3,r3,#0x1800000 and orr r3,r3,#0x10000
+addr = 0x0800e6e8
+old = "43f0c07343f48033"
+bl = "frame_version"
+
+[[site]]                # start-up: movw r3,#0x181, for the line on the serial port
+addr = 0x0800b486
+old = "40f28113"
+bl = "serial_version"
+
+[[site]]                # start-up: "%s,%s" for the date and time of the build
+addr = 0x0800b7a4
+old = "507c0108"
+word = "version_text"

@@ -89,7 +89,7 @@ def link(path, unit, start):
         name = cstr(table[6], name)
         syms.append((name, where[shndx] + value if shndx in where else None))
         if info >> 4 == 1 and shndx in where:
-            names[name] = where[shndx] + (value & ~1)
+            names[name] = where[shndx] + (value & ~1 if info & 15 == 2 else value)      # Thumb functions have an odd address
     for h in heads:
         if h[1] == 4:
             die(f"{path}: unexpected RELA relocations")
