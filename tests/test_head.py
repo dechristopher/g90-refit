@@ -54,13 +54,13 @@ def test_span_knob(patches, vfo):
     m.stub(POPUP, POPUP, popup)
     before = m.read(SETTINGS, 0x60)
     m.call(0x0800B34C, 0)                                        # the stock SCALE/AVE handler: first press only shows it
-    assert (m.word(ZOOM), seen.pop()) == (0, ("SPAN", "48k"))
+    assert (m.word(ZOOM), seen.pop()) == (0, ("SPAN", "48 kHz"))
     shown = []
     for code in range(1, 43):
         assert m.call(0x0800B34C, 1) == 0
         assert m.word(ZOOM) == min(code, 39)
         shown.append(seen.pop())
-    assert ("SPAN", "17.5k") in shown and shown[-1] == ("SPAN", "1.5k")
+    assert ("SPAN", "17.5 kHz") in shown and shown[-1] == ("SPAN", "1.5 kHz")
     m.call(SPAN_KNOB, -100)
     assert m.word(ZOOM) == 0
     assert m.read(SETTINGS, 0x60) == before                      # nothing else was touched

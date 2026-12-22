@@ -29,7 +29,7 @@ int span_knob(int delta)                                      /* clockwise zooms
     clamp(&code, delta, 0, ZOOMS - 1);
     ZOOM = (unsigned)code;
     int tenths = span_hz[code] / 100;
-    popup(POPUP_CTX, "SPAN", tenths % 10 ? "%d.%dk" : "%dk", tenths / 10, tenths % 10);
+    popup(POPUP_CTX, "SPAN", tenths % 10 ? "%d.%d kHz" : "%d kHz", tenths / 10, tenths % 10);
     return 0;
 }
 
