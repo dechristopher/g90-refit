@@ -1,0 +1,10 @@
+name = "voltage-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "The supply voltage turns amber below 12.0 V and red below 11.5 V, judged while receiving. Needs keyer-head."
+src = "hook.c"
+
+[[site]]                # screen update, once for each frame from the main unit: set_colour(white) for the voltage
+addr = 0x0800c22c
+old = "09f0d8f8"
+bl = "voltage_colour"
