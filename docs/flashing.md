@@ -1,7 +1,8 @@
 # Flashing
 
-For radios whose serial number starts with V. Nothing in this repository has been run on a radio yet, so go one step at a
-time and stop at the first surprise. The stock bootloader is never touched, which should always leave a way back.
+For radios whose serial number starts with V. Step 1 below (stock V1.81 to both units from a Mac) was done successfully on
+2026-12-21. Nothing modified has been run on a radio yet, so go one step at a time and stop at the first surprise. The stock
+bootloader is never touched, which should always leave a way back.
 
 You need stock V1.81 for both units (`firmware/stock/`), the two files in `build/`, the USB cable, a 13.8 V supply, and
 [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) v1.9 (or any terminal program that can send XMODEM-1K at 115200 baud).
