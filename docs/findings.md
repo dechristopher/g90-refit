@@ -2,7 +2,8 @@
 
 Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree.
 Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
-disassembly; **reported** = someone else's claim. Nothing here has been run on a radio.
+disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
+`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable".
 
 ## Corrections to research.md
 

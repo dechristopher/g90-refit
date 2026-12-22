@@ -1,8 +1,7 @@
 # Flashing
 
-For radios whose serial number starts with V. Step 1 below (stock V1.81 to both units from a Mac) was done successfully on
-2026-12-21. Nothing modified has been run on a radio yet, so go one step at a time and stop at the first surprise. The stock
-bootloader is never touched, which should always leave a way back.
+For radios whose serial number starts with V. All three steps below were done from a Mac on 2026-12-21, and the owner reports that
+zoom and the Simple filter work well and reliably. The stock bootloader is never touched, which should always leave a way back.
 
 You need stock V1.81 for both units (`firmware/stock/`), the two files in `build/`, the USB cable, a 13.8 V supply, and
 [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) v1.9 (or any terminal program that can send XMODEM-1K at 115200 baud).
@@ -38,6 +37,8 @@ Only have the cable in the radio while flashing. The manual warns that powering 
 
 **Did it work?** Look for `Complete!`, which comes from the radio. `Upload complete.` comes from the program, which prints it even
 after giving up. An `R` among the dots is a block sent again. After ten of those it gives up.
+This happened once in four uploads: it stuck on block 27, whose bytes are the same in the stock file, and the same command worked
+on the second try. The program does not clear old replies before resending, so one glitch may be enough to use up all ten.
 
 **If not:** press Ctrl-C, switch the radio off and start that unit again. The old firmware is erased before the new one is
 written, so a failed attempt leaves that unit without working firmware until one succeeds. Do not cut the power during a transfer.
