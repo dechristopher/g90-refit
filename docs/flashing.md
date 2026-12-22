@@ -50,12 +50,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
 | 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head.xgf` | The checks below |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
 
-To go back, flash stock V1.81 to the unit in question, or the files in `build/on-radio-2026-12-21/`, the last ones known to work on
-the radio.
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-21-keyer/`, the last ones known to
+work on the radio.
 
 ## Checks after step 3
 
@@ -75,4 +75,7 @@ CW messages, into a dummy load:
 10. FUNC, then MODE left: the editor opens. Enter a short text, press REP+ a few times, SAVE. Open it again: the text is still there.
 11. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
     during the pause, and once with a button. It must not start again.
-12. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.
+12. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
+13. Simple filter in CW: turn Width all the way up, then Centre all the way down and up. Neither gets stuck. Set the tone to 300 Hz and
+    turn both again.
+14. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.

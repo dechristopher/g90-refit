@@ -3,8 +3,9 @@
 Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree.
 Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
 disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
-`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". Added since and only
-**emulated** so far: RIT, the transmit view, the transmit line and the CW messages.
+`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". RIT, the transmit
+view, the transmit line and the CW messages: **radio**, same day, one filter fault found (below). Added since and only **emulated** so
+far: the reworked Simple filter, keying a text into the editor, and the lower CW tone.
 
 ## Corrections to research.md
 
@@ -39,8 +40,9 @@ disassembly; **reported** = someone else's claim. **radio** = seen working on th
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
 | `0x0800add8` | 1 ms timer: takes frames, then runs the CW keyer `0x0800e024` |
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key), `+0x20` QSK, `+0x30` hang ms, `+0x38` dit ms, `+0x3c` dah ratio |
-| `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 3 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 128 bytes |
+| `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
+| `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
 
@@ -53,6 +55,7 @@ disassembly; **reported** = someone else's claim. **radio** = seen working on th
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}` |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
+| `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
 | `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)` |
@@ -67,6 +70,7 @@ disassembly; **reported** = someone else's claim. **radio** = seen working on th
 | `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
 | `keyer-main` | main | Plays the CW messages |
 | `keyer-head` | head | Four CW messages: keys, editor and storage |
+| `tone-head` | head | CW tone from 300 Hz instead of 500 |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
@@ -91,28 +95,38 @@ the view). Neither RIT nor the filter moves it.
 | Hold MODE left, MODE right, BAND left, BAND right for a second | Send message 1, 2, 3, 4 |
 | FUNC, then the same key | Edit that message |
 
-Any touch of the paddle or key stops the message within 4 ms and leaves one dit of silence before the paddle takes over. Any button stops
-it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash ratio, sidetone, hang
-time and QSK are the radio's own settings. With QSK off you only hear the sidetone, as with the paddle.
+Any touch of the paddle or key stops the message within 4 ms and leaves one dit of silence before the paddle takes over. Any
+button stops it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash
+ratio, sidetone, hang time and QSK are the radio's own settings. With QSK off you only hear the sidetone, as with the paddle.
 
 Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys under
 the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75 characters
-per message. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway (`patches/keyer.h`).
+per message. While the editor is open the paddle or key writes too: it only makes sidetone, never transmits, and what is sent goes in at
+the cursor. It is stored as text, so it plays back at the speed that is set. With a straight key, set the speed roughly to your own
+first. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway (`patches/keyer.h`).
 
 **Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
-steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. Limits: 50 Hz to 1.3 kHz wide in CW, 50 to 4600 Hz audio in
-SSB and digital. AM and FM have width only, never wider than stock. Either "reset BPF" key resets the filter. Stock mode is
-unchanged. Changing Simple to Stock puts back any window that is not the stock width, and so does flashing stock firmware.
+steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. When one runs into the edge of the range, the other gives way: a
+growing width pushes the centre along, a moving centre squeezes the width, and it goes back when there is room again. Limits: in
+CW from 50 Hz audio (or 700 Hz below the tone) to 700 Hz above the tone, in SSB and digital 50 to 4600 Hz audio. AM and FM have
+width only, never wider than stock. Either "reset BPF" key resets the filter. Stock mode is unchanged. Changing Simple to Stock
+puts back any window that is not the stock width, and so does flashing stock firmware.
+
+The first version refused any step that ended outside the range. Lowering the CW tone could leave the filter outside it, and then every
+step was refused until the next power-on put the stock filter back. Now a step always ends inside, and the filter follows the tone.
+
+**CW tone.** 300 Hz is the lowest at which the normal 500 Hz filter still fits above the 50 Hz where the radio's audio begins.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (213 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (244 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
 units run together: every element and gap is 1, 3 or 7 dits to the millisecond at 20 to 60 WPM, the text decodes correctly even
-with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock. The editor's screen and keys are
-tested with the stock graphics library and main loop.
+with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock. Keying is read back correctly from
+paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys are tested with the stock graphics library
+and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
 reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
