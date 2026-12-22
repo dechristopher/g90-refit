@@ -1,0 +1,478 @@
+"""CW messages: the two patched units are run together, and the Morse that the main unit keys is decoded with a separate table."""
+import random
+import struct
+
+import numpy as np
+import pytest
+from emu import SETTINGS, UC_ARM_REG_SP, Head, Machine, build
+
+HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head"), ("zoom-main", "keyer-main")
+ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
+    --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
+    --..-- .-.-. -...- -.--. ...-.-""".split()))
+GRID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> "
+PRE, CMP, KEY, AGC, VM, DIAL, FILTER = 0x14, 0x12, 0x11, 0x24, 0x22, 0x101, 0x102
+SLOT = {1: 0x18, 2: 0x28, 3: 0x48, 4: 0x88}                    # MODE -, MODE +, BAND -, BAND +
+FLASH, PLAY, REPLY, KEYER, FRAME = 0x0803C800, 0x20008858, 0x2000D7F8, 0x2000BCF8, 0x2000D968
+
+
+def store(messages):
+    """What the editor saves: {slot: (text, pause in half seconds)}."""
+    body = b"CWM1"
+    for n in range(1, 5):
+        text, pause = messages.get(n, ("", 0))
+        body += struct.pack("<BB78s", len(text), pause, text.encode())
+    total = 0
+    for w in struct.unpack("<81I", body):
+        total = ((total << 5 | total >> 27) & 0xFFFFFFFF) ^ w
+    return body + struct.pack("<I", total)
+
+
+def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1):
+    m = Machine(*(patches or MAIN))
+    m.write(KEYER, struct.pack("<2I12i2f", 0x0800AD6D, 0x0800AD1D, wpm, mode, iambic, 0, 0, 1, qsk, 1, 0, 0, hang, 0, 1200 / wpm, 3))
+    f = bytearray(0x60)
+    f[9] = 4
+    struct.pack_into("<I", f, 0x24, 0x30000)
+    m.write(FRAME, bytes(f))
+    m.paddle = 0
+    m.stub(0x08012504, 0x08012504, lambda port, pin, *_: 0 if m.paddle & pin >> 8 else 1)
+    m.returns(1, 0x0801356C)                                     # the timer has fired
+    m.returns(0, 0x080135C0, 0x0800E65C, 0x0800E31C, 0x0800F14C, 0x0800F0DC)     # its flag, the link, other timers, beeps, sidetone
+    return m
+
+
+def tick(m):
+    """One millisecond of the main unit's timer interrupt; returns (key down, transmitting)."""
+    m.call(0x0800ADD8)
+    return int(m.word(0x20004B58) != 0), m.word(0x2000BCA4) >> 4 & 1
+
+
+class Radio:
+    """Both units, with the link between them. Times are in ms."""
+
+    def __init__(self, messages, mode=4, loss=0, **kw):
+        self.head, self.main = Head(*HEAD, mode=mode), main_unit(**kw)
+        self.head.write(FLASH, store(messages))
+        self.now, self.log, self.wire, self.loss, self.random = 0, [], [], loss, random.Random(5)
+        h = self.head
+        h.write(0x20007601, b"\1"), h.write(0x20007602, b"\0")
+        h.returns(0, 0x0800E674, 0x080137FC, 0x08005324)
+        h.stub(0x080137D8, 0x080137D8, lambda p, n, *_: self.wire.append((self.now + 9, h.read(p, n))))        # start sending
+        h.stub(0x08005308, 0x08005308, lambda flag, *_: flag == 0x2000)                                        # "sent"
+        h.call(0x0800D2B8)                                       # one idle pass, or the first key counts as held
+
+    def run(self, ms):
+        for _ in range(ms):
+            self.now += 1
+            self.head.call(0x0800F914), self.head.call(0x0800BFC4)       # its millisecond interrupt
+            while self.wire and self.wire[0][0] <= self.now:
+                frame = self.wire.pop(0)[1]
+                if self.random.random() >= self.loss:
+                    self.main.write(FRAME, frame)
+            if self.now % 10 == 0:
+                self.head.call(0x0800D2B8)                       # one pass of its main loop
+            if self.now % 90 == 0 and self.random.random() >= self.loss:
+                transmitting = self.main.word(0x2000BCA4) >> 4 & 1
+                self.head.write(0x20005680, self.main.word(REPLY) | transmitting << 30)
+            self.log.append(tick(self.main))
+
+    def hold(self, slot, ms=1100):
+        self.head.write(Head.KEYS, SLOT[slot])
+        self.run(ms)
+        self.head.write(Head.KEYS, 0)
+
+    def press(self, key):
+        self.head.write(Head.KEYS, key)
+        self.run(60)
+        self.head.write(Head.KEYS, 0)
+        self.run(60)
+
+    @property
+    def playing(self):
+        return self.head.read(PLAY, 1)[0]
+
+
+def runs(log):
+    """[(key down, how many ms)], without the silence at both ends."""
+    out = []
+    for down, _ in log:
+        if out and out[-1][0] == down:
+            out[-1][1] += 1
+        else:
+            out.append([down, 1])
+    while out and not out[0][0]:
+        out.pop(0)
+    while out and not out[-1][0]:
+        out.pop()
+    return [tuple(r) for r in out]
+
+
+def decode(log, wpm):
+    """Every element and gap has to be 1, 3 or 7 dits to the millisecond; a longer gap ends the message."""
+    dit, letters, code, words = int(1200 / wpm), {v: k for k, v in ITU.items()}, "", [""]
+    for down, ms in runs(log):
+        if down:
+            assert ms in (dit, int(1200 / wpm * 3)), (ms, dit)
+            code += "." if ms == dit else "-"
+        elif ms > dit:
+            words[-1] += letters[code]
+            code = ""
+            assert ms in (3 * dit, 7 * dit) or ms > 9 * dit, (ms, dit)
+            words[-1] += " " if ms == 7 * dit else ""
+            if ms > 9 * dit:
+                words.append("")
+    words[-1] += letters[code] if code else ""
+    return words
+
+
+# ---- the main unit alone ----
+
+def test_paddle_and_straight_key_are_exactly_stock():
+    for mode, iambic, hang, qsk in ((1, 1, 500, 1), (2, 0, 100, 1), (0, 1, 0, 1), (1, 0, 0, 0)):
+        a, b = (main_unit(*p, mode=mode, iambic=iambic, hang=hang, qsk=qsk) for p in (("main",), MAIN))
+        rng = random.Random(7)
+        for _ in range(60):
+            paddle = rng.choice((0, 0, 1, 2, 3))
+            for m in (a, b):
+                m.paddle = paddle
+            for _ in range(rng.randrange(1, 60)):
+                assert tick(a) == tick(b)
+        assert a.read(KEYER, 0x4C) == b.read(KEYER, 0x4C)
+
+
+def test_start_up_clears_the_ram_and_keeps_the_heap_away():
+    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 4, 0x08011864, 0x08009518),
+                                           (Machine(*MAIN), 0x2000DB30, 0x70, 0x0800F244, 0x0800D32C)):
+        assert addr + size <= m.word(clear_end) == m.word(heap) < addr + size + 0x20
+        assert m.word(clear_end) % 8 == 0
+
+
+# ---- both units ----
+
+@pytest.mark.parametrize("wpm,slot,text", [(20, 1, "CQ TEST DE N0CALL/P"), (45, 2, "5NN TU"), (38, 3, "73 = GL? + (>"), (50, 4, "E"),
+                                           (60, 1, "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789 0123456789 ,./?=+(>")])
+def test_hold_a_key_and_the_message_is_sent(wpm, slot, text):
+    r = Radio({slot: (text, 0), slot % 4 + 1: ("WRONG", 0)}, wpm=wpm)
+    r.run(300)                                                   # the stock loop settles a few status bits first
+    before = r.head.read(SETTINGS, 0x54)
+    r.hold(slot)
+    while r.playing and r.now < 60000:
+        r.run(100)
+    assert decode(r.log, wpm) == [text]
+    first = next(i for i, (down, _) in enumerate(r.log) if down)
+    assert first < 1500 and all(tx for _, tx in r.log[first - int(1200 / wpm):first])        # transmitting before the first element
+    r.run(700)
+    assert r.log[-1] == (0, 0) and not r.playing
+    assert r.head.read(SETTINGS, 0x54) == before                 # the key did not also change mode or band
+
+
+def test_lost_frames_only_make_it_wait():
+    r = Radio({1: ("CQ CQ DE N0CALL N0CALL K", 0)}, wpm=30, loss=0.4)
+    r.hold(1)
+    r.run(12000)
+    code = "".join(words.replace(" ", "") for words in decode_loosely(r.log, 30))
+    assert code == "CQCQDEN0CALLN0CALLK" and not r.playing
+
+
+def decode_loosely(log, wpm):                                   # the same, but any gap from 3 dits up may be longer
+    dit, letters, code, out = int(1200 / wpm), {v: k for k, v in ITU.items()}, "", ""
+    for down, ms in runs(log):
+        if down:
+            code += "." if ms == dit else "-"
+        elif ms > dit:
+            assert ms >= 3 * dit
+            out, code = out + letters[code], ""
+    return [out + letters[code]]
+
+
+def test_repeat_with_a_pause():
+    r = Radio({1: ("CQ K", 5)}, wpm=40)
+    r.hold(1)
+    r.run(8000)
+    while any(d for d, _ in r.log[-1000:]):
+        r.run(100)
+    assert r.playing == 1 and r.now < 13000
+    sent = decode(r.log, 40)
+    assert len(sent) >= 3 and set(sent[:-1]) == {"CQ K"}
+    gaps = [ms for down, ms in runs(r.log) if not down and ms > 1000]
+    assert all(abs(g - 2500) <= 4 * 30 for g in gaps)            # 2.5 s
+    pause = r.log[next(i for i, _ in enumerate(r.log) if i > 3000 and not any(d for d, _ in r.log[i:i + 1200])) + 900]
+    assert pause == (0, 0)                                       # receiving in between
+
+
+@pytest.mark.parametrize("bits", [1, 2])
+def test_the_paddle_stops_it_at_once(bits):
+    r = Radio({2: ("CQ CQ CQ", 4)}, wpm=20)
+    r.hold(2)
+    while not (r.log[-1][0] and r.log[-20][0]):                  # in the middle of an element
+        r.run(1)
+    start = len(r.log)
+    r.main.paddle = bits
+    r.run(400)
+    r.main.paddle = 0
+    r.run(400)
+    after = r.log[start:]
+    assert not after[4][0]                                       # key up within 4 ms, then a dit of silence, then the paddle
+    lengths = [(d, ms) for d, ms in runs(after[4:])]
+    assert all(ms in (60, 180) for _, ms in lengths[1:-1]) and lengths[0] == (1, 60 if bits == 1 else 180)
+    r.run(5000)                                                  # past the repeat pause
+    assert not r.playing and not any(d for d, _ in r.log[-4500:])
+
+
+def test_a_tap_in_the_pause_stops_the_repeats():
+    r = Radio({1: ("E", 6)}, wpm=30)
+    r.hold(1)
+    r.run(1200)
+    assert r.playing == 1
+    r.main.paddle = 1
+    r.run(10)
+    r.main.paddle = 0
+    r.run(5000)
+    assert not r.playing and sum(d for d, _ in runs(r.log)) == 2        # the E, and the dit from the tap
+
+
+@pytest.mark.parametrize("key", [SLOT[1], SLOT[3], VM, KEY])
+def test_any_button_stops_it_and_does_nothing_else(key):
+    r = Radio({1: ("CQ CQ CQ CQ", 4)}, wpm=20)
+    r.hold(1)
+    r.run(700)
+    before = r.head.read(SETTINGS, 0x54)
+    r.press(key)
+    assert not r.playing and r.head.read(SETTINGS, 0x54) == before
+    r.run(3500)
+    assert not any(d for d, _ in r.log[-3300:])
+    r.press(SLOT[2])                                             # and the next press works as usual: one mode up
+    assert r.head.read(SETTINGS + 9, 1)[0] == 5
+
+
+def test_stopping_and_starting_another():
+    r = Radio({1: ("CQ CQ CQ CQ", 4), 4: ("TU 73", 0)}, wpm=40)
+    r.hold(1)
+    r.run(400)
+    r.press(KEY)
+    mark = len(r.log)
+    r.hold(4)
+    r.run(3000)
+    assert decode(r.log[mark:], 40) == ["TU 73"]
+
+
+def test_the_play_number_wraps_round():
+    r = Radio({4: ("K", 0)}, wpm=60)
+    for _ in range(9):
+        mark = len(r.log)
+        r.hold(4)
+        r.run(500)
+        assert decode(r.log[mark:], 60) == ["K"] and not r.playing
+
+
+def test_no_transmission_when_it_is_not_allowed():
+    r = Radio({1: ("CQ", 2)}, mode=2)                            # SSB
+    r.hold(1)
+    r.run(500)
+    assert not r.playing and not any(map(any, r.log))
+    r = Radio({})                                                # nothing stored
+    r.hold(1)
+    r.run(500)
+    assert not r.playing and not any(map(any, r.log))
+    r = Radio({1: ("CQ CQ CQ CQ", 2)})
+    r.hold(1)
+    r.run(500)
+    assert r.playing and any(d for d, _ in r.log)
+    r.head.write(SETTINGS + 0x24, 0x10000)                       # out of the band
+    r.run(300)
+    assert not r.playing
+    r.run(3000)
+    assert not any(d for d, _ in r.log[-2900:])
+
+
+def test_lost_link_or_mode_change_stops_it():
+    for addr, value in ((0x2000D752, b"\1"), (FRAME + 9, b"\2")):
+        m = main_unit(wpm=20)
+        for word in (1 << 29 | 31 << 24 | 4 << 6, 1 << 29 | 0x34 << 6 | 0x34 << 12 | 0x34 << 18):       # "TTT"
+            m.write(FRAME + 0x58, word)
+            tick(m)
+        assert any(tick(m)[0] for _ in range(300)) and m.word(REPLY) == 9
+        m.write(addr, value)
+        assert not any(tick(m)[0] for _ in range(3000)[3:]) and m.word(REPLY) == 1
+
+
+def test_qsk_off_gives_sidetone_only():
+    m = main_unit(wpm=20, qsk=0)
+    m.write(FRAME + 0x58, 1 << 29 | 0x34 << 6 | 0x34 << 12 | 0x34 << 18)
+    seen = [tick(m) for _ in range(1000)]
+    assert any(d for d, _ in seen) and not any(tx for _, tx in seen)
+
+
+@pytest.mark.parametrize("junk", [0xFFFFFFFF, 0x2000001E, 31])
+def test_idle_frames_only_carry_the_zoom(junk):
+    r = Radio({1: ("CQ", 0)})
+    r.head.write(SETTINGS + 0x58, junk)
+    r.run(200)
+    assert r.main.word(FRAME + 0x58) == junk & 63 and not any(map(any, r.log))
+
+
+def test_damaged_storage_counts_as_empty():
+    for i in (0, 4, 5, 40, 327):
+        r = Radio({1: ("CQ", 0)})
+        data = bytearray(store({1: ("CQ", 0)}))
+        data[i] ^= 0x10
+        r.head.write(FLASH, bytes(data))
+        r.hold(1)
+        assert not r.playing
+
+
+def test_key_table():
+    h = Head(*HEAD)
+    ours, entry = h.syms["events"], struct.Struct("<IiI")
+    stock = [entry.unpack(h.read(0x08020204 + 12 * i, 12)) for i in range(41)]
+    mine = [entry.unpack(h.read(ours + 12 * i, 12)) for i in range(49)]
+    assert mine[:40] == stock[:40] and mine[48] == stock[40] == (0, 0, 0)
+    assert {k for k, _, _ in mine[40:48]}.isdisjoint({k for k, _, _ in stock})
+    assert all(h.word(a) == ours for a in (0x0800D714, 0x0800DA44, 0x0800DAF0))
+
+
+# ---- the editor ----
+
+def edit(h, slot, actions):
+    """actions: ("dial" | "filter", steps) or (key, how long in ms)."""
+    script, wait = iter(actions), [0]
+
+    def delay(ms):
+        if wait[0] > 0:
+            wait[0] -= 1
+            if wait[0] == 0:
+                h.write(Head.KEYS, 0)
+            return
+        what, amount = next(script)
+        if isinstance(what, str):
+            h.turn(what, amount)
+        else:
+            h.write(Head.KEYS, what)
+            wait[0] = amount
+
+    h.write(0x200071A9, b"\1")                                   # FUNC is on
+    h.on_delay = delay
+    h.call(0x0800D2B8)
+    h.write(Head.KEYS, SLOT[slot]), h.call(0x0800D2B8)            # press and release, through the stock main loop
+    h.write(Head.KEYS, 0), h.call(0x0800D2B8)
+    h.on_delay = lambda ms: None
+    assert next(script, None) is None and h.word(Head.KEYS) == 0
+
+
+def blind(h):
+    """Skip the text drawing, for long sessions; test_editor_screen looks at the picture."""
+    h.returns(0, 0x08016F54, 0x08016D94, 0x08016AC4, 0x080161EC)
+    return h
+
+
+def typed(text):
+    at = 0
+    for c in text:
+        to = GRID.index(c)
+        yield "dial", (to - at + 22) % 45 - 22
+        yield DIAL, 3
+        at = to
+
+
+def saved(h):
+    data = h.read(FLASH, 328)
+    out = {n: (data[4 + 80 * (n - 1) + 2:][:data[4 + 80 * (n - 1)]].decode(), data[5 + 80 * (n - 1)]) for n in range(1, 5)}
+    assert data == store(out)
+    return out
+
+
+SAVE, QUIT = (PRE, 3), (VM, 30)
+
+
+def test_editor():
+    h = Head(*HEAD)
+    before = h.read(SETTINGS, 0x54)
+    edit(h, 2, [*typed("CQ N0CALL"), QUIT])                       # not saved
+    assert h.read(FLASH, 4) == b"\0\0\0\0"
+    edit(h, 2, [*typed("CQ N0CALL"), *[(AGC, 3)] * 5, (CMP, 3), SAVE])
+    assert saved(h) == {1: ("", 0), 2: ("CQ N0CALL", 4), 3: ("", 0), 4: ("", 0)}
+    edit(h, 4, [*typed("TU/?"), SAVE])
+    edit(h, 2, [("filter", -7), (FILTER, 3), *typed("DE"), (FILTER, 3), ("filter", 99), (KEY, 3), SAVE])      # insert, go to the end, delete
+    assert saved(h) == {1: ("", 0), 2: ("CQ DE  N0CAL"[:12], 4), 3: ("", 0), 4: ("TU/?", 0)}
+    edit(h, 2, [(KEY, 2500), (CMP, 1500), SAVE])                  # held: clears the text and the repeat
+    assert saved(h)[2] == ("", 0) and saved(h)[4] == ("TU/?", 0)
+    assert h.read(SETTINGS, 0x54) == before
+    assert h.read(0x200071A9, 1) == b"\0"                        # FUNC is off again
+
+
+def test_editor_screen():
+    """The text, the caret and the chosen cell are where they belong, and the main screen comes back unharmed."""
+    h, amber, seen = Head(*HEAD), 0x05FF, []
+    h.spectrum([5] * 160)
+    h.call(0x0801720C), h.call(0x0800BCC0), h.call(0x0800D2B8), h.call(0x0800D2B8)
+    main_screen = h.lcd.copy()
+    look = lambda: seen.append(h.lcd.copy()) or ("dial", 0)
+    actions = lambda: (yield from [*typed("CQ DE"), look(), ("filter", -2), ("dial", 9), (AGC, 3)])
+
+    def script():
+        for a in actions():
+            yield a
+        yield "dial", 0
+        seen.append(h.lcd.copy())
+        yield QUIT
+
+    edit(h, 1, script())
+    lcd = seen[-1]
+    assert lcd[24, 5 + 3 * 6] == amber and np.count_nonzero(lcd[24] == amber) == 6           # caret under the D
+    cells = {(i % 13, i // 13) for i in range(45) if lcd[52 + i // 13 * 11, 2 + i % 13 * 12] == amber}
+    assert cells == {(0, 1)}                                      # E + 9 = N
+    assert lcd[15:23, 5:35].any() and not lcd[15:23, 35:155].any() and lcd[99:107, 35:155].any()
+    assert np.array_equal(h.lcd, main_screen)
+
+
+def test_editor_limits():
+    h = blind(Head(*HEAD))
+    full = (GRID * 2)[:75]
+    edit(h, 1, [("filter", -3), (KEY, 3), *typed(full + "XX"), (FILTER, 3), *[(AGC, 3)] * 70, SAVE])
+    assert saved(h)[1] == (full, 60)
+    edit(h, 1, [("filter", -200), (KEY, 3), ("filter", 1), (KEY, 3), ("filter", 200), ("dial", -46 * 3), (DIAL, 3), SAVE])
+    assert saved(h)[1] == (full[1:] + GRID[-3 % 45], 60)
+
+
+def test_editor_against_a_model():
+    rng, h, text, cell = random.Random(3), blind(Head(*HEAD)), "", 0
+    caret, actions = 0, []
+    for _ in range(400):
+        what = rng.choice(["dial", "dial", "filter", DIAL, DIAL, DIAL, DIAL, FILTER, KEY])
+        n = rng.randrange(-9, 10) if isinstance(what, str) else 3
+        if n == 0:
+            continue
+        actions.append((what, n))
+        if what == "dial":
+            cell = (cell + n) % 45
+        elif what == "filter":
+            caret = max(0, min(len(text), caret + n))
+        elif what == KEY and caret:
+            text, caret = text[:caret - 1] + text[caret:], caret - 1
+        elif what in (DIAL, FILTER) and len(text) < 75:
+            text, caret = text[:caret] + (GRID[cell] if what == DIAL else " ") + text[caret:], caret + 1
+    edit(h, 3, [*actions, SAVE])
+    assert saved(h)[3] == (text, 0) and len(text) > 40
+
+
+def test_every_character_in_the_grid_can_be_sent():
+    assert set(ITU) | {" "} == set(GRID) and len(GRID) == 45
+    r = Radio({}, wpm=60)
+    edit(r.head, 1, [*typed(GRID[:-1]), SAVE])
+    r.hold(1)
+    while r.playing and r.now < 20000:
+        r.run(100)
+    assert decode(r.log, 60) == [GRID[:-1]]
+
+
+def test_stack_stays_clear_of_our_ram():
+    """Fill the free RAM with a pattern, use the editor and the main screen, and see how far down the stack went."""
+    h = Head(*HEAD)
+    h.stack = 0x2000BFF8
+    h.write(0x20008900, b"\xa5" * 0x3600)
+    edit(h, 1, [*typed("CQ"), SAVE])
+    h.spectrum([5] * 160)
+    free = h.read(0x20008900, 0x3600)
+    deepest = next(i for i, b in enumerate(free) if b != 0xA5)
+    assert deepest > 0x2000, hex(0x20008900 + deepest)

@@ -1,0 +1,40 @@
+name = "keyer-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Four CW messages: hold MODE or BAND to send, FUNC then the same key to edit. Needs keyer-main."
+src = "hook.c"
+
+[[site]]                # main loop: the first call, which fetches a microphone key
+addr = 0x0800d2be
+old = "05f0d7fd"
+bl = "before_keys"
+
+[[site]]                # frame to the main unit: just before its CRC is worked out
+addr = 0x0800fa4a
+old = "f5f747fc"
+bl = "before_crc"
+
+[[site]]                # the three places where the main loop looks up the key table
+addr = 0x0800d714
+old = "04020208"
+word = "events"
+
+[[site]]
+addr = 0x0800da44
+old = "04020208"
+word = "events"
+
+[[site]]
+addr = 0x0800daf0
+old = "04020208"
+word = "events"
+
+[[site]]                # start-up: clear RAM up to 0x20008860 instead of 0x20008854 ...
+addr = 0x08011864
+old = "54880020"
+new = "60880020"
+
+[[site]]                # ... and start the heap there instead of at 0x20008858
+addr = 0x08009518
+old = "58880020"
+new = "60880020"

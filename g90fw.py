@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 STOCK = ROOT / "firmware" / "stock"
 BASE = 0x08004000                       # both units: the application follows a 16 KB bootloader
 UNITS = {0x2000C000: "head", 0x20030000: "main"}          # initial stack pointer, V1.77b and later
-LIMIT = {"head": 0x0803D000, "main": 0x08100000}          # head: settings pages start at 0x0803d000
+LIMIT = {"head": 0x0803C800, "main": 0x08100000}          # head: CW messages, then settings pages from 0x0803d000
 
 
 def die(msg):
@@ -57,7 +57,7 @@ def unit_of(image):
 
 CC = {"head": ["--target=thumbv7m-none-eabi", "-mcpu=cortex-m3", "-mfloat-abi=soft"],
       "main": ["--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]}
-CFLAGS = ["-std=c11", "-O2", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables", "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
+CFLAGS = ["-std=c11", "-O2", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables", "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
 
 
 def link(path, unit, start):

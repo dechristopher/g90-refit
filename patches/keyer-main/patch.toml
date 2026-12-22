@@ -1,0 +1,20 @@
+name = "keyer-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them."
+src = "hook.c"
+
+[[site]]                # 1 ms timer: the only call to the stock keyer
+addr = 0x0800ae04
+old = "03f00ef9"
+bl = "keyer"
+
+[[site]]                # start-up: clear RAM up to 0x2000dbb0 instead of 0x2000db2c ...
+addr = 0x0800f244
+old = "2cdb0020"
+new = "b0db0020"
+
+[[site]]                # ... and start the heap there instead of at 0x2000db30
+addr = 0x0800d32c
+old = "30db0020"
+new = "b0db0020"

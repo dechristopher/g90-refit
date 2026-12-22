@@ -1,0 +1,296 @@
+/* CW message memories, head unit V1.81.
+ *
+ * Hold MODE or BAND in CW: send a message. FUNC, then the same key: edit it. The texts live in a flash page of their own.
+ * keyer.h explains how they reach the main unit, which does the sending. */
+#include "../zoom.h"
+#include "../keyer.h"
+
+#define SETTINGS ((unsigned char *)0x200057ec)
+#define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
+#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 4 CW, 5 CWR */
+#define FRAME_OUT ((unsigned char *)0x20007604)               /* copy of the settings that is about to be sent */
+#define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
+#define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
+#define KEY_USED (*(volatile unsigned char *)0x200071c1)      /* stock: this press has done something, ignore the release */
+
+#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+#define POPUP_CTX ((void *)0x20000224)
+#define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
+#define POPUP_SHOWN (*(unsigned char *)0x200071c6)            /* stock then puts the filter icon back after ... */
+#define POPUP_MS (*(volatile int *)0x200071bc)
+
+#define crc_reset ((void (*)(void))0x080052dd)
+#define mic_key ((unsigned (*)(void))0x08012e71)
+#define turned ((int (*)(int))0x08012ea5)                     /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
+#define delay_ms ((void (*)(int))0x0800a465)
+#define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
+#define main_screen ((void (*)(void))0x0800bcc1)
+#define flash_unlock ((void (*)(void))0x08005405)
+#define flash_erase ((int (*)(const void *))0x0800542d)
+#define flash_word ((int (*)(const void *, unsigned))0x080054f9)
+#define flash_lock ((void (*)(void))0x0800541d)
+#define format ((int (*)(char *, const char *, ...))0x0801baed)
+
+#define clear_screen ((void (*)(void))0x0801720d)
+#define set_font ((void (*)(const void *))0x080153c5)
+#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
+#define set_background ((void (*)(unsigned))0x08015015)
+#define hline ((void (*)(int, int, int))0x08016ac5)           /* y, x0, x1 */
+#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
+#define print_char ((void (*)(int, int, int))0x08016f55)
+#define print ((void (*)(const char *, int, int))0x08016d95)
+#define FONT ((const void *)0x08022e34)                       /* 6 x 8, fixed width */
+#define WHITE 0xffffff
+#define AMBER 0x00bfff
+#define GREY 0x808080
+#define BLACK 0
+
+/* ---- storage ---- */
+
+struct message { unsigned char length, pause; char text[MAX_TEXT + 3]; };       /* pause: half seconds, 0 = no repeat */
+struct store { unsigned magic; struct message message[4]; unsigned sum; };
+#define STORE ((const struct store *)0x0803c800)              /* the last page before the stock settings */
+#define MAGIC 0x314d5743
+#define WORDS (sizeof(struct store) / 4)
+
+static unsigned sum_of(const struct store *s)
+{
+    unsigned sum = 0;
+    for (const unsigned *p = &s->magic; p < &s->sum; p++)
+        sum = (sum << 5 | sum >> 27) ^ *p;
+    return sum;
+}
+static int valid(const struct store *s) { return s->magic == MAGIC && s->sum == sum_of(s); }
+
+static int save(struct store *s)
+{
+    s->sum = sum_of(s);
+    flash_unlock();
+    flash_erase(STORE);
+    for (unsigned i = 0; i < WORDS; i++)
+        flash_word((const unsigned *)STORE + i, ((const unsigned *)s)[i]);
+    flash_lock();
+    return valid(STORE) && STORE->sum == s->sum;
+}
+
+/* ---- playing ---- */
+
+struct play { volatile unsigned char message, number, part, released; };       /* message: 1 to 4, 0 = idle */
+#define PLAY ((struct play *)0x20008858)                      /* patch.toml moves the heap up, so start-up clears this too */
+
+static void show(int n, const char *text, int ms)
+{
+    char title[] = "MEM 1";
+    title[4] = (char)('0' + n);
+    popup(POPUP_CTX, title, text);
+    DIAL_FUNCTION = 0;
+    POPUP_SHOWN = 1;
+    POPUP_MS = ms;
+}
+
+int send_message(int n)                                       /* MODE or BAND held for the stock second */
+{
+    const struct message *m = &STORE->message[n - 1];
+    if ((MODE & ~1) != 4)
+        return 0;
+    if (!valid(STORE) || !m->length) {
+        show(n, "EMPTY", 2000);
+        return 0;
+    }
+    PLAY->number = PLAY->number % 7 + 1;
+    PLAY->part = 0;
+    PLAY->released = 0;
+    PLAY->message = (unsigned char)n;
+    show(n, m->pause ? "REPEAT" : "SEND", 1000);
+    return 0;
+}
+
+unsigned before_keys(void)                                    /* start of every pass of the main loop: replaces mic_key() */
+{
+    unsigned mic = mic_key(), keys = KEYS;
+    if (!PLAY->message)
+        return mic;
+    if (!keys)
+        PLAY->released = 1;                                   /* the key that started it */
+    if (mic || (keys && PLAY->released)) {                    /* any other key only stops the message */
+        PLAY->message = 0;
+        KEY_USED = keys != 0;
+        mic = 0;
+    } else if ((REPLY & 15) == PLAY->number) {                /* the number, without RUNNING: finished, or stopped by the paddle */
+        PLAY->message = 0;
+    }
+    POPUP_MS = PLAY->message ? 1000 : 0;
+    return mic;
+}
+
+void before_crc(void)                                         /* timer interrupt, about 20 times a second */
+{
+    unsigned word = ZOOM & ZOOM_BITS, part = PLAY->part;
+    if (PLAY->message) {
+        const struct message *m = &STORE->message[PLAY->message - 1];
+        unsigned payload = m->pause, following = 0;
+        if (part != PAUSE_PART) {
+            payload = 0;
+            for (unsigned i = 0, at = 3 * part; i < 3; i++, at++)
+                payload |= (at < m->length ? (unsigned)(m->text[at] - ' ') & 63 : END) << 6 * i;
+            following = 3 * part + 2 < m->length ? part + 1 : PAUSE_PART;       /* the last part is the one with END in it */
+        }
+        word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
+        PLAY->part = (unsigned char)following;
+    }
+    *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
+    crc_reset();
+}
+
+/* ---- editor ---- */
+
+static const char grid[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> ";       /* 13 to a row; the space is one left of A */
+#define CELLS ((int)sizeof grid - 1)
+#define PER_LINE 25
+
+static void draw_cell(int i, int selected)
+{
+    int x = 2 + i % 13 * 12, y = 52 + i / 13 * 11, wide = grid[i] == ' ' ? 5 * 6 : 6;
+    set_colour(selected ? AMBER : BLACK);
+    fill(x, y, x + wide + 2, y + 9);
+    set_background(selected ? AMBER : BLACK);
+    set_colour(selected ? BLACK : WHITE);
+    if (grid[i] == ' ')
+        print("SPACE", x + 2, y + 1);
+    else
+        print_char(grid[i], x + 2, y + 1);
+    set_background(BLACK);
+}
+
+static void draw_text(const struct message *m, int caret)
+{
+    set_colour(WHITE);
+    for (int i = 0; i < MAX_TEXT; i++)
+        print_char(i < m->length ? m->text[i] : ' ', 5 + i % PER_LINE * 6, 15 + i / PER_LINE * 11);
+    for (int i = 0; i <= MAX_TEXT; i++) {
+        set_colour(i == caret ? AMBER : BLACK);
+        int line = i == MAX_TEXT ? 2 : i / PER_LINE, column = i - line * PER_LINE;
+        hline(24 + line * 11, 5 + column * 6, 10 + column * 6);
+    }
+}
+
+static void draw_status(const struct message *m, char selected)
+{
+    char text[24];
+    set_colour(GREY);
+    print(selected == '+' ? "AR" : selected == '=' ? "BT" : selected == '(' ? "KN" : selected == '>' ? "SK" : "  ", 5, 99);
+    format(text, "%2d/%d", m->length, MAX_TEXT);
+    print(text, 125, 2);
+    set_colour(m->pause ? AMBER : GREY);
+    if (m->pause)
+        format(text, " REPEAT AFTER %2d.%ds", m->pause / 2, m->pause % 2 * 5);
+    else
+        format(text, "          NO REPEAT ");
+    print(text, 35, 99);
+}
+
+int edit_message(int n)                                       /* FUNC, then MODE or BAND */
+{
+    struct store s;
+    struct message *m = &s.message[n - 1];
+    int loaded = valid(STORE), cell = 0, caret, held = 0, saving = 0;
+    unsigned last = KEYS;
+    for (unsigned i = 0; i < WORDS; i++)
+        ((volatile unsigned *)&s)[i] = loaded ? ((const unsigned *)STORE)[i] : 0;
+    s.magic = MAGIC;
+    caret = m->length;
+
+    clear_screen();
+    set_font(FONT);
+    set_colour(WHITE);
+    set_background(BLACK);
+    print("CW MESSAGE", 5, 2);
+    print_char('0' + n, 71, 2);
+    print("SAVE", 1, 118);
+    print("-REP", 34, 118);
+    print("DEL", 69, 118);
+    print("REP+", 99, 118);
+    print("QUIT", 133, 118);
+    hline(11, 0, 159);
+    hline(48, 0, 159);
+    hline(110, 0, 159);
+    for (int i = 0; i < CELLS; i++)
+        draw_cell(i, i == 0);
+    draw_text(m, caret);
+    draw_status(m, grid[0]);
+    turned(0), turned(1), turned(2);
+
+    for (;;) {
+        unsigned key = KEYS, act = 0;
+        int dial = turned(2), knob = turned(1), length = m->length;
+        delay_ms(1);
+        if (key != last)
+            act = key, held = 0;
+        else if ((key == 0x11 || key == 0x12 || key == 0x24) && ++held >= 500 && held % 100 == 0)
+            act = key;                                        /* DEL and REP repeat */
+        last = key;
+        if (!act && !dial && !knob)
+            continue;
+        if (dial) {
+            draw_cell(cell, 0);
+            cell = ((cell + dial) % CELLS + CELLS) % CELLS;
+            draw_cell(cell, 1);
+        }
+        caret += knob;
+        caret = caret < 0 ? 0 : caret > length ? length : caret;
+        if ((act == 0x101 || act == 0x102) && length < MAX_TEXT) {              /* dial: the chosen character; filter knob: a space */
+            for (int i = length; i > caret; i--)
+                m->text[i] = m->text[i - 1];
+            m->text[caret++] = act == 0x101 ? grid[cell] : ' ';
+            m->length++;
+        }
+        if (act == 0x11 && caret > 0) {
+            caret--;
+            for (int i = caret; i < length - 1; i++)
+                m->text[i] = m->text[i + 1];
+            m->text[--m->length] = 0;
+        }
+        if (act == 0x12 && m->pause > 0)
+            m->pause--;
+        if (act == 0x24 && m->pause < 60)
+            m->pause++;
+        saving = act == 0x14;
+        if (saving || act == 0x22)
+            break;
+        if (act || knob)
+            draw_text(m, caret);
+        draw_status(m, grid[cell]);
+    }
+    if (saving) {
+        int saved = save(&s);
+        set_colour(AMBER);
+        print(saved ? "       SAVED       " : "    SAVE FAILED    ", 35, 99);
+        delay_ms(saved ? 400 : 3000);
+    }
+    while (KEYS)                                              /* or the release would switch between VFO and memory */
+        delay_ms(1);
+    clear_screen();
+    func_key(1);
+    main_screen();
+    return 0;
+}
+
+/* ---- keys ---- */
+
+/* The stock table of the main loop, plus eight entries. 0x40000000: held for a second. 0x80000000: pressed after FUNC. */
+struct event { unsigned keys; int argument; unsigned handler; };
+struct own_event { unsigned keys; int argument; int (*handler)(int); };
+const struct { struct event stock[40]; struct own_event own[8]; struct event end; } events = {{
+    {0x14, 1, 0x0800a805}, {0x12, 1, 0x0800a89d}, {0x80000012, 0, 0x0800b0d1}, {0x40000012, 0, 0x0800ae71},
+    {0x11, 0, 0x0800b73d}, {0x80000011, 0, 0x0800b091}, {0x40000011, 0, 0x0800a9b5}, {0x24, 1, 0x0800a8e5},
+    {0x80000024, 1, 0x0800a855}, {0x40000024, 0, 0x0800b209}, {0x22, 1, 0x0800aca9}, {0x40000022, 0, 0x0800bfb5},
+    {0x21, 1, 0x0800b111}, {0x40000021, 1, 0x0800bfa5}, {0x44, 0, 0x0800cef5}, {0x80000044, 0, 0x0800cc99},
+    {0x42, 1, 0x0800a9f9}, {0x80000042, 0, 0x0800aa35}, {0x41, 1, 0x0800a929}, {0x40000041, 0, 0x0800cb51},
+    {0x84, 0, 0x0800b519}, {0x80000084, 0, 0x0800b419}, {0x40000084, 0, 0x0800bf95}, {0x82, 0, 0x0800ba6d},
+    {0x80000082, 0, 0x0800b615}, {0x40000082, 1, 0x0800ae45}, {0x81, 0, 0x0800a94d}, {0x40000081, 1, 0x0800a879},
+    {0x80000081, 0, 0x0800b34d}, {0x101, -1, 0x0800b17d}, {0x40000101, 0, 0x0800ab45}, {0x80000101, 1, 0x0800b17d},
+    {0x104, 1, 0x0800a8c1}, {0x80000104, 0, 0x0800b8a9}, {0x102, 0, 0x0800aba9}, {0x40000102, 0, 0x0800bf51},
+    {0x28, 1, 0x0800b029}, {0x18, -1, 0x0800b029}, {0x88, 1, 0x0800afb1}, {0x48, -1, 0x0800afb1}}, {
+    {0x40000018, 1, send_message}, {0x40000028, 2, send_message}, {0x40000048, 3, send_message}, {0x40000088, 4, send_message},
+    {0x80000018, 1, edit_message}, {0x80000028, 2, edit_message}, {0x80000048, 3, edit_message}, {0x80000088, 4, edit_message}},
+    {0, 0, 0}};
