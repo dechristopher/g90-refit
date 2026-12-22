@@ -7,7 +7,9 @@ great and are reliable". RIT, the transmit view, the transmit line and the CW me
 found (below). The reworked Simple filter, keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like
 a charm". The filled hole in the zoomed picture: **radio**, 2026-12-22, gone. XIT, sent keying in the decoder's line and the
 centre that stops at the edge were on the radio the same day; no fault reported except the false carrier after transmitting
-(below). Built since, only **emulated**: the fix for that, the RIT and XIT label, and the decoder's ticker.
+(below). The fix for that, the RIT and XIT label, and the decoder's ticker: **radio**, 2026-12-22, "working great", the jump
+after transmitting is gone. Built since, only **emulated**: the volume steps and bar, user define 2, and "Hz" in the RIT and XIT
+popup.
 
 ## Corrections to research.md
 
@@ -29,7 +31,7 @@ centre that stops at the edge were on the radio the same day; no fault reported 
   were first kept in `0x0803c800`, outside that area. Flashing the head erased them there (**radio**, 2026-12-22), although the image
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
   reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), so that
-  page should too; not yet tried.
+  page should too; not yet seen, because no message was stored before the last flash.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
 
 ## Main unit V1.81
@@ -48,6 +50,8 @@ centre that stops at the edge were on the radio the same day; no fault reported 
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
+| `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
+| `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
@@ -57,6 +61,8 @@ centre that stops at the edge were on the radio the same day; no fault reported 
 | `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy (`0x20007604`) |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
+| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused; `+0x14` is "User define" |
+| `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}` |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
@@ -80,11 +86,30 @@ centre that stops at the edge were on the radio the same day; no fault reported 
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
+| `volume-main` | main | Volume down to -29 dB |
+| `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
 
-**XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz, and the two are independent. The main unit adds it at the only
+**Volume.** Stock has 28 steps: 1 dB apart at the quiet end, 2 dB at the loud end. The quietest is the least the amplifier can do,
+and the next one is off, so it goes from clearly audible to nothing. Now there are 39 steps of 1.5 dB. The loudest is stock's, and
+the quietest is 23 dB below stock's quietest. What the amplifier cannot do, `volume-main` does by scaling the received audio,
+with a factor stock has but always leaves at 1. Off is still off. The sidetone is not affected; it has its own setting, as before.
+
+In the data modes AUX OUT gets the same samples as the speaker, so there the audio is not scaled, or its level would follow the
+volume knob. The lowest 16 steps then all sound the same, as loud as stock's quietest.
+
+The stock volume byte still holds the nearest stock volume, and four unused bits hold the rest (`patches/volume.h`). So the volume
+stays as it was after flashing, and stock firmware in either unit still works, with stock's steps.
+
+**User define 2.** Hold the volume knob: it sets a function of your choice, from the same list as "User define", in the usual
+popup, and the volume bar goes grey. Back to volume: press the knob (that does not switch to the phones), hold it again, turn
+nothing for 30 s, or start RIT, XIT or another function of the dial. The dial goes on tuning meanwhile; with stock's user-defined
+functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. The
+choice is kept with the other menu settings. Until then it is "Freq 100k".
+
+**XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds it at the only
 place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it applies to the other
 VFO. The amber line and the transmitted picture move with it, and the band limits are checked against the frequency plus XIT. It
 is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT is negative, so odd
@@ -166,7 +191,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (346 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (394 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

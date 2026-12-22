@@ -49,12 +49,13 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head.xgf` | The checks below |
+| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head.xgf` | The checks below |
 
-Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
+Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
+and 3. Before step 3, store a CW message, to see whether it survives.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-xit/`, the last ones known to
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-decoder/`, the last ones known to
 work on the radio.
 
 ## Checks after step 3
@@ -84,6 +85,15 @@ CW messages, into a dummy load:
     under the signal strength says X+300. Set RIT to -200 as well: R-200 X+300. Turn both back to 0: no label.
 17. With the CW decoder on, send with the paddle: the text enters at the right and moves left, whole letters
     only, with some waterfall above it. Received text comes back after a word space.
+
+Volume and user define 2:
+
+18. The volume should be about as loud as before flashing. Turn it down slowly: even steps, almost inaudible at the last one, then
+    silence. Turn it up quickly from there: no clicks or bursts louder than where you stop. Try the phones too, carefully.
+19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards.
+20. FUNC, then hold the volume knob: choose "RF Gain", SAVE. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
+    changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
+21. If you use AUX OUT: in a data mode its level does not change with the volume.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them among the settings,
 which survive, so the messages should too. Write them down until that has been seen once.
