@@ -34,6 +34,11 @@ addr = 0x0801016e
 old = "f8f71ffe"
 bl = "load_filters"
 
+[[site]]                # CW tone handler, after a change: str r3,[r5,#0x50]; b (return 0)
+addr = 0x0800b6c6
+old = "2b65cde7"
+b = "tone_changed"
+
 [[site]]                # system menu: 11 entries instead of 10
 addr = 0x08010f30
 old = "0a21"

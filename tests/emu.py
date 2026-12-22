@@ -30,7 +30,8 @@ def build(*names):
     image = g90fw.stock_for(dirs)[1]
     for i, d in enumerate(dirs):
         spec = tomllib.loads((d / "patch.toml").read_text())
-        syms |= g90fw.link(d / spec["src"], spec["unit"], g90fw.BASE + len(g90fw.apply(image, dirs[:i])))[1]
+        if "src" in spec:
+            syms |= g90fw.link(d / spec["src"], spec["unit"], g90fw.BASE + len(g90fw.apply(image, dirs[:i])))[1]
     return g90fw.apply(image, dirs), syms
 
 
@@ -105,6 +106,7 @@ class Machine:
 
 class Head(Machine):
     """The head unit with its LCD, buttons and knobs. The firmware's own graphics library draws; self.lcd is what it sent."""
+    booted = {}                                                  # RAM and picture after start-up, which takes a second
     KEYS, KNOBS = 0x200081F0, {"volume": 0x200003B4, "filter": 0x20000390, "dial": 0x2000036C}
 
     def __init__(self, *names, mode=4, pitch=700, freq=14_025_000):
@@ -120,6 +122,11 @@ class Head(Machine):
         self.stub(0x0800541C, 0x0800541C, lambda *_: 0)
         self.stub(0x0800542C, 0x0800542C, lambda a, *_: self.write(a, b"\xff" * 2048))
         self.stub(0x080054F8, 0x080054F8, lambda a, v, *_: self.write(a, v))
+        booted = Head.booted.get((names, mode, pitch, freq))
+        if booted:
+            self.write(0x20000000, booted[0])
+            self.lcd[:] = booted[1]
+            return
         self.call(0x08017280), self.call(0x0801720C)             # start the graphics library, clear the screen
         self.call(0x080101A8)                                    # settings: flash is empty, so the stock defaults
         for vfo in (0x04, 0x14):
@@ -127,6 +134,7 @@ class Head(Machine):
         self.write(SETTINGS + 0x24, 0x30000)                     # QSK on, inside a band
         self.write(SETTINGS + 0x50, self.word(SETTINGS + 0x50) & ~0xFFF0 | pitch << 4)
         self.call(0x0800BCC0)                                    # draw the main screen
+        Head.booted[names, mode, pitch, freq] = self.read(0x20000000, 0x30000), self.lcd.copy()
 
     def _pin(self, uc, kind, addr, size, value, _):
         if value & 8:

@@ -2,7 +2,7 @@
  *
  * Stock has two fixed-width windows per mode group, BPF1 and BPF2; the passband is where they overlap, so changing the width
  * means sliding one against the other. In simple mode both windows are kept equal, and the filter knob sets WIDTH or CENTRE
- * directly. A press swaps between the two. The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
+ * directly. A press swaps between the two; when one runs into the edge of the range, the other gives way. The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
 #define SETTINGS ((unsigned char *)0x200057ec)                /* saved to flash */
 #define SIMPLE (*(unsigned *)(SETTINGS + 0x5c))               /* unused by stock, which leaves it 0; never sent to the main unit */
 #define PITCH ((int)(*(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff))
@@ -24,26 +24,28 @@ enum { SSB, DIGITAL, CW, NFM, AM, NCLASS };
 
 static int min(int a, int b) { return a < b ? a : b; }
 static int max(int a, int b) { return a > b ? a : b; }
+static int clamp(int v, int low, int high) { return max(low, min(v, high)); }
 static int fixed_centre(struct filter *f) { return f == CLASSES[NFM] || f == CLASSES[AM]; }
 
-static int set(struct filter *f, int low, int high)          /* refuses anything outside the range the icon can show */
+static int lowest(struct filter *f)                          /* the limits are what the icon can show, and 50 Hz audio */
 {
-    int half = f->range / 2 - 50, floor = max(f->middle - half, 50 - (f == CLASSES[CW] ? PITCH / 50 * 50 : 0));
-    if (fixed_centre(f)) {
-        half = f == CLASSES[AM] ? 4500 : 3000;                /* never wider than stock */
-        floor = -half;
-    }
-    if (low < floor || high > f->middle + half || high - low < 50)
-        return 0;
+    return max(f->middle - f->range / 2 + 50, 50 - (f == CLASSES[CW] ? PITCH / 50 * 50 : 0));
+}
+static int highest(struct filter *f) { return f->middle + f->range / 2 - 50; }
+static int widest_half(struct filter *f) { return f == CLASSES[AM] ? 4500 : 3000; }     /* AM and FM: never wider than stock */
+
+static int place(struct filter *f, int low, int high)
+{
     f->low1 = f->low2 = low;
     f->high1 = f->high2 = high;
     return 1;
 }
 
-static void merge(struct filter *f)                          /* keep the passband that the two windows gave */
+static int set(struct filter *f, int low, int high)          /* refuses anything out of range */
 {
-    if (!set(f, max(f->low1, f->low2), min(f->high1, f->high2)))
-        f->low2 = f->low1, f->high2 = f->high1;
+    if (fixed_centre(f))
+        return low == -high && high >= 50 && high <= widest_half(f) && place(f, low, high);
+    return low >= lowest(f) && high <= highest(f) && high - low >= 50 && place(f, low, high);
 }
 
 /* Edges sit on a 50 Hz grid, so an odd number of steps cannot be symmetrical. Then the passband sits 25 Hz high, and the next
@@ -54,20 +56,62 @@ static int centre_of(struct filter *f)
     return (twice - (odd ? 50 : 0)) / 2;
 }
 
+/* At the edge of the range the knob keeps going, and the other setting gives way: a growing width pushes the centre along, and
+ * a moving centre squeezes the width. What was wanted is kept here, so the other setting comes back when there is room again.
+ * It is only believed while the filter is the one it was made for, so it does not matter what this RAM holds at power-on. */
+struct wish { struct filter *f; int low, high, width, centre; };
+#define WISH ((struct wish *)0x20009800)                      /* unused: the heap starts at 0x20008858, the stack ends at 0x2000c000 */
+
+static struct wish *wish_for(struct filter *f)
+{
+    struct wish *w = WISH;
+    if (w->f != f || w->low != f->low1 || w->high != f->high1) {
+        w->f = f;
+        w->width = f->high1 - f->low1;
+        w->centre = centre_of(f);
+    }
+    return w;
+}
+
+static void grant(struct wish *w, int centre_first)
+{
+    int bottom = lowest(w->f), top = highest(w->f), width = clamp(w->width, 50, top - bottom);
+    int centre = clamp(w->centre, bottom, top - 50), below = centre - bottom, above = top - centre;
+    if (centre_first)
+        width = min(width, below < above ? 2 * below + 50 : 2 * above);
+    w->low = clamp(centre - width / 100 * 50, bottom, top - width);
+    w->high = w->low + width;
+    place(w->f, w->low, w->high);
+}
+
+static void merge(struct filter *f)                          /* keep the passband that the two windows gave, as far as possible */
+{
+    int low = max(f->low1, f->low2), high = min(f->high1, f->high2);
+    if (high - low < 50)
+        low = f->low1, high = f->high1;
+    if (fixed_centre(f)) {
+        high = clamp(high, 50, widest_half(f));
+        place(f, -high, high);
+    } else {
+        place(f, low, high);
+        grant(wish_for(f), 0);
+    }
+}
+
 static void step(struct filter *f, int up)
 {
-    int low = f->low1, high = f->high1, width = high - low, odd = (width / 50) & 1;
+    int change = up ? 50 : -50, width = f->high1 - f->low1;
     if (fixed_centre(f)) {
-        set(f, low - (up ? 50 : -50), high + (up ? 50 : -50));
-    } else if (f->centre_selected) {
-        set(f, low + (up ? 50 : -50), high + (up ? 50 : -50));
-    } else if (width + up > 1000 && !odd) {                   /* 100 Hz steps above 1 kHz */
-        set(f, low - (up ? 50 : -50), high + (up ? 50 : -50));
-    } else if (up) {
-        odd ? set(f, low - 50, high) : set(f, low, high + 50);
-    } else {
-        odd ? set(f, low, high - 50) : set(f, low + 50, high);
+        int half = clamp(f->high1 + change, 50, widest_half(f));
+        place(f, -half, half);
+        return;
     }
+    struct wish *w = wish_for(f);
+    if (f->centre_selected)
+        w->centre = clamp(centre_of(f) + change, lowest(f), highest(f) - 50);
+    else                                                      /* 100 Hz steps above 1 kHz */
+        w->width = clamp(width + (width + up > 1000 && !(width / 50 & 1) ? 2 : 1) * change, 50, highest(f) - lowest(f));
+    grant(w, f->centre_selected);
 }
 
 int simple_knob(int delta)
@@ -118,6 +162,18 @@ void load_filters(void)                                       /* at power-on, af
             !set(CLASSES[i], low, high))
             merge(CLASSES[i]);
     }
+}
+
+void refit(void)                                              /* the CW tone has changed, and the lower limit with it */
+{
+    if (SIMPLE)
+        merge(CLASSES[CW]);
+}
+
+/* End of the stock CW tone handler, 0x0800b6c6: "str r3,[r5,#0x50]", then return 0. */
+__attribute__((naked)) void tone_changed(void)
+{
+    __asm__("str r3, [r5, #0x50]\n bl refit\n movs r0, #0\n add sp, #0xc\n pop {r4, r5, pc}");
 }
 
 void mode_chosen(int simple)                                  /* menu: also called when the value did not change */

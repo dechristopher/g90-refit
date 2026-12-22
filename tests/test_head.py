@@ -1,3 +1,4 @@
+import random
 import struct
 
 import numpy as np
@@ -168,8 +169,8 @@ def test_simple_width_keeps_the_centre():
         assert abs(lo + hi) <= 50                                # within 25 Hz of the centre
         widths.append(hi - lo)
     assert widths[:12] == [450, 400, 350, 300, 250, 200, 150, 100, 50, 50, 50, 50]
-    assert widths[12:36] == [*range(100, 1001, 50), 1100, 1200, 1300, 1300, 1300]
-    for delta in [-1] * 13:                                     # 1300, 1200, 1100, 1000, 950 .. 500
+    assert widths[12:36] == [*range(100, 1001, 50), 1100, 1200, 1300, 1350, 1350]
+    for delta in [-1] * 14:                                     # 1300, 1200, 1100, 1000, 950 .. 500
         m.call(FILTER_KNOB, delta)
     assert edges(m, CW) == (-250, 250)
 
@@ -186,8 +187,12 @@ def test_simple_centre_keeps_the_width():
     assert (label(m, 1), label(m, 0)) == ("> C850", "W1234")
     for _ in range(60):
         m.call(FILTER_KNOB, -1)
-    lo, hi = edges(m, CW)
-    assert hi - lo == 200 and lo == 50 - 700                     # stops at 50 Hz audio
+    assert edges(m, CW) == (50 - 700, 100 - 700)                 # stops at 50 Hz audio, squeezed to 50 Hz
+    for _ in range(60):
+        m.call(FILTER_KNOB, 1)
+        lo, hi = edges(m, CW)
+        assert hi - lo == 200 or lo < -550 or hi == 700          # wide again as soon as it fits
+    assert edges(m, CW) == (600, 700)
     m.call(FILTER_KNOB, 0)
     assert label(m, 1) == "> W1234"
 
@@ -218,6 +223,86 @@ def test_simple_am_and_fm_only_change_width(cls):
         lo, hi = edges(m, cls)
         assert lo == -hi and hi - lo <= STOCK_WIDTH[cls]
     assert label(m, 1) == "> W1234"
+
+
+TONE, SHOW = 0x0800B614, 0x08009A54
+
+
+def set_tone(m, hz):
+    """Turn the stock CW tone setting to hz."""
+    m.stub(SHOW, SHOW, lambda *_: 0)
+    m.write(0x20006D1E, b"\1")                                   # the popup is on its second page: tone
+    while (now := m.word(SETTINGS + 0x50) >> 4 & 0xFFF) != hz:
+        m.call(TONE, 1 if hz > now else -1)
+        if m.word(SETTINGS + 0x50) >> 4 & 0xFFF == now:
+            return now
+    return now
+
+
+def test_a_lower_tone_does_not_freeze_the_filter():
+    """Seen on the radio: with the passband low and the tone then lowered, neither width nor centre could be changed."""
+    m = simple(4)
+    m.call(FILTER_KNOB, 0)
+    for _ in range(8):
+        m.call(FILTER_KNOB, -1)
+    assert edges(m, CW) == (-650, -150)                          # 50 to 550 Hz with a tone of 700
+    m.write(SETTINGS + 0x50, 500 << 4)                           # as if something else had set it
+    for selected in (1, 0):
+        m.write(m.word(0x20000014 + 4 * CW), selected)
+        for delta in (1, -1):
+            before = edges(m, CW)
+            m.call(FILTER_KNOB, delta)
+            assert edges(m, CW) != before and edges(m, CW)[0] >= 50 - 500
+
+
+def test_the_filter_follows_the_tone():
+    m = simple(4)
+    m.call(FILTER_KNOB, 0)
+    for _ in range(8):
+        m.call(FILTER_KNOB, -1)
+    assert set_tone(m, 500) == 500
+    assert edges(m, CW) == (-450, 50)                            # still 50 to 550 Hz
+    before = head("filter-head", mode=4)
+    set_tone(before, 500)
+    assert edges(before, CW) == (-250, 250)                      # stock mode, and filters that fit, stay as they are
+
+
+@pytest.mark.parametrize("cls", [SSB, DIGITAL, CW])
+@pytest.mark.parametrize("pitch", [300, 550, 700, 1100])
+def test_no_turn_of_the_knob_is_ever_lost(cls, pitch):
+    """At random: the chosen value always moves unless it is at its own limit, and the passband always stays in range."""
+    m, rng = simple(MODES[cls], pitch=pitch), random.Random(pitch + cls)
+    bottom, top = (max(-700, 50 - pitch // 50 * 50), 700) if cls == CW else (50, 4600)
+    centre = lambda lo, hi: lo + (hi - lo) // 100 * 50
+    selected = 0
+    for _ in range(120):
+        if rng.random() < 0.3:
+            m.call(FILTER_KNOB, 0)
+            selected ^= 1
+        up = rng.random() < 0.5
+        for _ in range(rng.choice((1, 3, 30))):
+            lo, hi = edges(m, cls)
+            m.call(FILTER_KNOB, 1 if up else -1)
+            lo2, hi2 = edges(m, cls)
+            assert bottom <= lo2 < hi2 <= top and (hi2 - lo2) % 50 == 0
+            old, new = (centre(lo, hi), centre(lo2, hi2)) if selected else (hi - lo, hi2 - lo2)
+            least, most = (bottom, top - 50) if selected else (50, top - bottom)
+            assert (new > old or new == most) if up else (new < old or new == least)
+
+
+def test_width_gives_the_centre_back():
+    m = simple(4)
+    m.call(FILTER_KNOB, 0)
+    for _ in range(6):
+        m.call(FILTER_KNOB, 1)
+    assert edges(m, CW) == (50, 550)                             # centre 1000 Hz
+    m.call(FILTER_KNOB, 0)
+    for _ in range(30):
+        m.call(FILTER_KNOB, 1)
+    assert edges(m, CW) == (-650, 700)
+    while edges(m, CW)[1] - edges(m, CW)[0] > 500:
+        m.call(FILTER_KNOB, -1)
+    assert edges(m, CW) == (50, 550)
 
 
 def test_simple_reset_keys():
