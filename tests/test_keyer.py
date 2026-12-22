@@ -13,7 +13,7 @@ ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -
 GRID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> "
 PRE, CMP, KEY, AGC, VM, DIAL, FILTER = 0x14, 0x12, 0x11, 0x24, 0x22, 0x101, 0x102
 SLOT = {1: 0x18, 2: 0x28, 3: 0x48, 4: 0x88}                    # MODE -, MODE +, BAND -, BAND +
-FLASH, PLAY, REPLY, KEYER, FRAME = 0x0803C800, 0x20008858, 0x2000D7F8, 0x2000BCF8, 0x2000D968
+FLASH, PLAY, REPLY, KEYER, FRAME = 0x0803F000, 0x20008858, 0x2000D7F8, 0x2000BCF8, 0x2000D968
 
 
 def store(messages):
@@ -641,3 +641,21 @@ def test_stack_stays_clear_of_our_ram():
     free = h.read(0x20008900, 0x3600)
     deepest = next(i for i, b in enumerate(free) if b != 0xA5)
     assert deepest > 0x2000, hex(0x20008900 + deepest)
+
+
+
+# ---- storage ----
+
+def test_messages_live_in_a_page_that_stock_never_touches():
+    """Every stock routine that saves something, and the factory reset, with a message stored."""
+    h = Head(*HEAD)
+    touched, write = set(), h.write
+    h.write = lambda a, data: (touched.add(a & ~0x7FF) if 0x08000000 <= a < 0x08040000 else None, write(a, data))[1]
+    edit(h, 1, [*typed("CQ"), SAVE])
+    assert touched == {FLASH}
+    before = h.read(FLASH, 2048)
+    touched.clear()
+    for routine in (0x0800FD6C, 0x0800FDA4, 0x0800FED4, 0x0800FF44, 0x08010208):
+        h.call(routine)
+    assert touched == {0x0803D800, 0x0803E000, 0x0803E800, 0x0803F800} and h.read(FLASH, 2048) == before
+    assert saved(h)[1] == ("CQ", 0)

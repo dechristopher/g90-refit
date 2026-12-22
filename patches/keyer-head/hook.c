@@ -49,7 +49,7 @@
 
 struct message { unsigned char length, pause; char text[MAX_TEXT + 3]; };       /* pause: half seconds, 0 = no repeat */
 struct store { unsigned magic; struct message message[4]; unsigned sum; };
-#define STORE ((const struct store *)0x0803c800)              /* the last page before the stock settings */
+#define STORE ((const struct store *)0x0803f000)              /* the page that stock leaves free in between its settings */
 #define MAGIC 0x314d5743
 #define WORDS (sizeof(struct store) / 4)
 
