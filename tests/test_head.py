@@ -1,0 +1,303 @@
+import struct
+
+import pytest
+from emu import ROOT, UC_ARM_REG_SP as SP, Machine, build, g90fw
+from test_zoom_main import SPANS
+
+SETTINGS, ZOOM, SIMPLE = 0x200057EC, 0x200057EC + 0x58, 0x200057EC + 0x5C
+SSB, DIGITAL, CW, NFM, AM = range(5)
+MODES = {SSB: 2, DIGITAL: 3, CW: 4, NFM: 7, AM: 6}               # one mode byte per filter class
+STOCK_WIDTH = {SSB: 2700, DIGITAL: 3000, CW: 500, NFM: 6000, AM: 9000}
+POPUP, SPRINTF, FILTER_KNOB, SPAN_KNOB = 0x08009A54, 0x0801BAEC, 0x0800ABA8, 0x0800AD94
+
+
+def head(*patches, simple=0, mode=4, pitch=700, vfo=0):
+    m = Machine(*(patches or ("head",)))
+    f = bytearray(0x60)
+    f[0x36], f[9 + 16 * vfo] = vfo, mode
+    struct.pack_into("<I", f, 0x50, pitch << 4)
+    struct.pack_into("<I", f, 0x5C, simple)
+    m.write(SETTINGS, bytes(f))
+    m.call(0x08008D14)                                           # stock filter defaults
+    return m
+
+
+def windows(m, cls):
+    return struct.unpack("<7i", m.read(m.word(0x20000014 + 4 * cls), 28))
+
+
+def edges(m, cls):
+    f = windows(m, cls)
+    assert f[3:5] == f[5:7]
+    return f[3:5]
+
+
+def label(m, selected):
+    m.call("icon_label", 0x2000B000, 0x080201FC if selected else 0x080201F8, 1234)
+    return m.text(0x2000B000)
+
+
+# ---- zoom ----
+
+@pytest.mark.parametrize("vfo", [0, 1])
+@pytest.mark.parametrize("patches", [("zoom-head",), ("zoom-head", "filter-head")])
+def test_span_knob(patches, vfo):
+    m, seen = head(*patches, vfo=vfo), []
+
+    def popup(ctx, title, fmt, value):
+        third = struct.unpack("<I", m.read(m.u.reg_read(SP), 4))[0]
+        seen.append((m.text(title), m.text(fmt).replace("%d", "{}").format(value, third)))
+
+    m.stub(POPUP, POPUP, popup)
+    before = m.read(SETTINGS, 0x60)
+    m.call(0x0800B34C, 0)                                        # the stock SCALE/AVE handler: first press only shows it
+    assert (m.word(ZOOM), seen.pop()) == (0, ("SPAN", "48k"))
+    shown = []
+    for code in range(1, 43):
+        assert m.call(0x0800B34C, 1) == 0
+        assert m.word(ZOOM) == min(code, 39)
+        shown.append(seen.pop())
+    assert ("SPAN", "17.5k") in shown and shown[-1] == ("SPAN", "1.5k")
+    m.call(SPAN_KNOB, -100)
+    assert m.word(ZOOM) == 0
+    assert m.read(SETTINGS, 0x60) == before                      # nothing else was touched
+    m.write(ZOOM, 0xFFFFFFFF)
+    m.call(SPAN_KNOB, 1)
+    assert m.word(ZOOM) == 1
+
+
+def painted_band(m, mode, pitch, low, high):
+    """Run the real painter with the graphics library stubbed; returns the x range of the passband rectangle."""
+    rects = []
+    m.write(0x200058C0, struct.pack("<IBBBBIIiiiiiiii", 1, 1, 0, 0, mode, 0, 0, pitch, 0, 0, 0, 0, high, low, 0) + bytes(20))
+    m.stub(0x08014000, 0x080161EA, lambda *_: 0)
+    m.stub(0x080161EC, 0x080161EC, lambda x0, y0, x1, y1: rects.append((x0, x1)))
+    m.stub(0x080161EE, 0x0801E000, lambda *_: 0)
+    m.call(m.syms.get("paint", 0x0800955C), 0x200058C0)
+    assert (m.word(0x200058E4), m.word(0x200058E8)) == (high, low)
+    signed = [tuple(v - (1 << 32) if v >> 31 else v for v in r) for r in rects]
+    return signed[0] if signed else None
+
+
+@pytest.mark.parametrize("mode,pitch,low,high", [(2, 700, 300, 3000), (0, 700, 300, 3000), (4, 700, 450, 950), (5, 700, 450, 950),
+                                                 (4, 1000, 900, 1100), (6, 700, -4500, 9000)])
+def test_passband_is_drawn_to_scale(mode, pitch, low, high):
+    stock = painted_band(head(), mode, pitch, low, high)
+    assert stock is not None
+    for code, span in enumerate(SPANS):
+        m = head("zoom-head")
+        m.write(ZOOM, code)
+        got = painted_band(m, mode, pitch, low, high)
+        if code == 0:
+            assert got == stock
+            continue
+        fixed, sign = (pitch if mode in (4, 5) else 0), (-1 if mode in (0, 1, 5) else 1)
+        lo, hi = (-high, high) if mode == 6 else (low, high)
+        want = sorted(80 + sign * max(-80, min(80, ((e - fixed) * 48000 / span + fixed) / 300)) for e in (lo, hi))
+        assert all(abs(g - w) <= 1 for g, w in zip(got, want)), (span, got, want)
+
+
+# ---- simple filter ----
+
+def test_stock_mode_is_unchanged():
+    """Every knob move gives the same filters and the same label arguments as the stock image."""
+    for cls, mode in MODES.items():
+        a, b = head(mode=mode), head("filter-head", mode=mode)
+        for m in (a, b):
+            m.stub(0x08009B30, 0x08009B30, lambda *_: 0)
+        for delta in (0, 1, 1, 1, 0, -1, -1, 0, *[1] * 40, 0, *[-1] * 70, 5, -5):
+            a.call(FILTER_KNOB, delta), b.call(FILTER_KNOB, delta)
+            assert windows(a, cls) == windows(b, cls)
+            assert a.read(0x200071A8, 0x18) == b.read(0x200071A8, 0x18)
+        for handler in (0x0800B090, 0x0800B0D0):
+            a.call(handler, 0), b.call(handler, 0)
+            assert windows(a, cls) == windows(b, cls)
+    assert (label(b, 0), label(b, 1)) == ("B1234", "> B1234")
+
+
+def simple(mode, **kw):
+    m = head("filter-head", simple=1, mode=mode, **kw)
+    m.stub(0x08009B30, 0x08009B30, lambda *_: 0)
+    m.call(FILTER_KNOB, 0)                                       # first press only activates the knob
+    assert m.read(0x200071A8, 1) == b"\1"
+    return m
+
+
+def test_simple_width_keeps_the_centre():
+    m = simple(4)
+    widths = []
+    for delta in [-1] * 12 + [1] * 40:
+        m.call(FILTER_KNOB, delta)
+        lo, hi = edges(m, CW)
+        assert abs(lo + hi) <= 50                                # within 25 Hz of the centre
+        widths.append(hi - lo)
+    assert widths[:12] == [450, 400, 350, 300, 250, 200, 150, 100, 50, 50, 50, 50]
+    assert widths[12:36] == [*range(100, 1001, 50), 1100, 1200, 1300, 1300, 1300]
+    for delta in [-1] * 13:                                     # 1300, 1200, 1100, 1000, 950 .. 500
+        m.call(FILTER_KNOB, delta)
+    assert edges(m, CW) == (-250, 250)
+
+
+def test_simple_centre_keeps_the_width():
+    m = simple(4)
+    for _ in range(6):
+        m.call(FILTER_KNOB, -1)                                  # 200 Hz wide
+    m.call(FILTER_KNOB, 0)                                       # press: now the knob sets the centre
+    assert label(m, 1) == "> C700"
+    for n in range(1, 4):
+        m.call(FILTER_KNOB, 1)
+        assert edges(m, CW) == (-100 + 50 * n, 100 + 50 * n)
+    assert (label(m, 1), label(m, 0)) == ("> C850", "W1234")
+    for _ in range(60):
+        m.call(FILTER_KNOB, -1)
+    lo, hi = edges(m, CW)
+    assert hi - lo == 200 and lo == 50 - 700                     # stops at 50 Hz audio
+    m.call(FILTER_KNOB, 0)
+    assert label(m, 1) == "> W1234"
+
+
+@pytest.mark.parametrize("cls", [SSB, DIGITAL])
+def test_simple_ssb(cls):
+    m = simple(MODES[cls])
+    lo, hi = edges(m, cls)
+    for _ in range(9):
+        m.call(FILTER_KNOB, -1)
+    assert edges(m, cls) == (lo + 450, hi - 450)
+    m.call(FILTER_KNOB, 0)
+    m.call(FILTER_KNOB, 3)                                       # a fast turn moves several steps
+    assert edges(m, cls) == (lo + 600, hi - 300)
+    for _ in range(99):
+        m.call(FILTER_KNOB, 5)
+    assert edges(m, cls)[1] == 4600
+    for _ in range(99):
+        m.call(FILTER_KNOB, -5)
+    assert edges(m, cls)[0] == 50
+
+
+@pytest.mark.parametrize("cls", [NFM, AM])
+def test_simple_am_and_fm_only_change_width(cls):
+    m = simple(MODES[cls])
+    for delta in (1, 0, 1, -1, -1, 0, -1, 9):
+        m.call(FILTER_KNOB, delta)
+        lo, hi = edges(m, cls)
+        assert lo == -hi and hi - lo <= STOCK_WIDTH[cls]
+    assert label(m, 1) == "> W1234"
+
+
+def test_simple_reset_keys():
+    for handler in (0x0800B090, 0x0800B0D0):
+        m = simple(4)
+        m.call(FILTER_KNOB, -4)
+        m.call(handler, 0)
+        assert edges(m, CW) == (-250, 250)
+
+
+def sent_edges(m):
+    """What the real frame builder sends the main unit: (low index, high index), and whether the frame CRC word was ours."""
+    frames = []
+    m.stub(0x080137D8, 0x080137D8, lambda buf, size, *_: frames.append(m.read(buf, size)))
+    enable, state, busy = (struct.unpack("<I", m.read(a, 4))[0] for a in (0x0800FBB8, 0x0800FBBC, 0x0800FBC0))
+    m.write(enable, b"\1"), m.write(state, 0), m.write(busy, b"\0")
+    m.stub(0x0800E674, 0x0800E674, lambda *_: 0)
+    m.call(0x0800F914)
+    f = frames[0]
+    vfo = f[0x36] & 1
+    return f[0x0D + 16 * vfo], f[0x0C + 16 * vfo], f
+
+
+def test_main_unit_gets_the_edges_and_zoom_but_not_the_mode_flag():
+    m = simple(4)
+    m.call(FILTER_KNOB, -4)                                      # 300 Hz around 700
+    m.write(ZOOM, 26)
+    low, high, frame = sent_edges(m)
+    assert (50 + 50 * low, 50 + 50 * high) == (550, 850)
+    assert struct.unpack_from("<I", frame, 0x58)[0] == 26
+    assert struct.unpack_from("<I", frame, 0x5C)[0] != 1         # the CRC goes here
+
+
+def power_cycle(m, *patches):
+    """Save with the stock routine's layout, then run the stock settings loader in a fresh machine."""
+    where = []
+    m.stub(0x08005404, 0x08005404, lambda *_: 0)                 # flash unlock, erase, write, lock
+    m.stub(0x0800542C, 0x0800542C, lambda *_: 0)
+    m.stub(0x0800541C, 0x0800541C, lambda *_: 0)
+    m.stub(0x080054F8, 0x080054F8, lambda addr, value, *_: where.append((addr, value)))
+    m.call(0x0800FF44)
+    fresh = Machine(*patches)
+    for addr, value in where:
+        fresh.write(addr, value)
+    fresh.call(0x0800FFE0)
+    return fresh
+
+
+def test_settings_survive_a_power_cycle_and_going_back_to_stock():
+    both = ("zoom-head", "filter-head")
+    m = head(*both, simple=1)
+    m.stub(0x08009B30, 0x08009B30, lambda *_: 0)
+    m.write(SETTINGS, struct.pack("<h", -0x55AB))
+    m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, -5)
+    m.write(ZOOM, 30)
+    again = power_cycle(m, *both)
+    assert edges(again, CW) == edges(m, CW) == (-100, 150)
+    assert edges(again, SSB) == (300, 3000)
+    assert (again.word(ZOOM), again.word(SIMPLE)) == (30, 1)
+    stock = power_cycle(m, "head")                               # stock firmware puts its own window back
+    assert windows(stock, CW)[3:] == (-250, 250, -250, 250)
+
+
+@pytest.mark.parametrize("junk", [2, 0xFFFFFFFF])
+def test_bad_saved_values(junk):
+    m = head("filter-head", simple=junk)
+    m.write(SETTINGS, struct.pack("<h", -0x55AB))
+    again = power_cycle(m, "filter-head")
+    assert again.word(SIMPLE) == 0
+    m.write(SIMPLE, 1)
+    for cls, bad in ((CW, (17, 99)), (SSB, (3000, 300)), (AM, (-100, 4500)), (NFM, (-2**31, 2**31 - 1))):
+        p = m.word(0x20000014 + 4 * cls)
+        m.write(p + 12, struct.pack("<4i", *bad, *bad))
+    again = power_cycle(m, "filter-head")
+    for cls in MODES:
+        lo, hi = edges(again, cls)
+        assert hi - lo == STOCK_WIDTH[cls]
+
+
+def test_switching_modes_from_the_menu():
+    m = head("filter-head")
+    p = m.word(0x20000014 + 4 * CW)
+    m.write(p + 12, struct.pack("<4i", -400, 100, -100, 400))    # stock windows slid apart: 200 Hz left
+    m.call("mode_chosen", 0)
+    assert windows(m, CW)[3:] == (-400, 100, -100, 400)          # Stock chosen again: nothing changes
+    m.call("mode_chosen", 1)
+    assert edges(m, CW) == (-100, 100)
+    m.call("mode_chosen", 1)
+    assert edges(m, CW) == (-100, 100)
+    m.call("mode_chosen", 0)
+    assert windows(m, CW)[3:] == (-250, 250, -250, 250)
+
+
+def test_menu_table():
+    m = head("filter-head")
+    ours, stock = m.syms["menu"], 0x08020A68
+    item = lambda at, i: m.read(at + 0x34 * i, 0x34)
+    assert [item(ours, i) for i in range(9)] + [item(ours, 10)] == [item(stock, i) for i in range(10)]
+    w = struct.unpack("<13I", item(ours, 9))
+    assert m.text(w[0]) == "Filter Mode:" and w[4] == SIMPLE and w[11] & 1
+    assert [m.text(m.word(w[2] + 4 * i)) for i in range(2)] == ["Stock", "Simple"]
+    assert max(len(m.text(struct.unpack("<I", item(ours, i)[:4])[0])) for i in range(11)) == 16
+
+
+def test_menu_opens_with_eleven_items():
+    m, seen = head("filter-head"), []
+    m.stub(0x080108DC, 0x080108DC, lambda table, count, *_: seen.append((table, count)))
+    m.stub(0x0800FD58, 0x0800FD58, lambda *_: 0)
+    m.stub(0x08013130, 0x08013130, lambda *_: 0)
+    m.call(0x08010F18)
+    assert seen == [(m.syms["menu"], 11)]
+
+
+def test_patches_refuse_the_wrong_image():
+    with pytest.raises(SystemExit):
+        g90fw.apply(build("head")[0], [ROOT / "patches/zoom-main"])
+    with pytest.raises(SystemExit):
+        g90fw.apply(build("zoom-head")[0], [ROOT / "patches/zoom-head"])
+

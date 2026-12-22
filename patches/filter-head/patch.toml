@@ -1,0 +1,45 @@
+name = "filter-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Adds 'Filter Mode: Stock / Simple' to the system menu. Simple sets filter width and centre directly."
+src = "hook.c"
+
+[[site]]                # filter knob handler: push {r4,r5,r6,lr}; ldr r4,[pc]
+addr = 0x0800aba8
+old = "70b53a4c"
+b = "filter_knob"
+
+[[site]]                # "reset BPF1" and "reset BPF2" keys: in simple mode, either one resets the filter
+addr = 0x0800b0a0
+old = "fdf712fe"
+bl = "reset_filter"
+
+[[site]]
+addr = 0x0800b0e0
+old = "fdf7f2fd"
+bl = "reset_filter"
+
+[[site]]                # filter icon label, knob not active
+addr = 0x08009d4c
+old = "11f0cefe"
+bl = "icon_label"
+
+[[site]]                # filter icon label, knob active
+addr = 0x08009dca
+old = "11f08ffe"
+bl = "icon_label"
+
+[[site]]                # power-on check of the saved filters
+addr = 0x0801016e
+old = "f8f71ffe"
+bl = "load_filters"
+
+[[site]]                # system menu: 11 entries instead of 10
+addr = 0x08010f30
+old = "0a21"
+new = "0b21"
+
+[[site]]                # system menu: address of the table
+addr = 0x08010fb0
+old = "680a0208"
+word = "menu"
