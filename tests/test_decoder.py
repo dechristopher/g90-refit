@@ -1,0 +1,88 @@
+"""The CW decoder's line on the head unit: a ticker that enters at the right, below a strip of waterfall."""
+import numpy as np
+import pytest
+from emu import SETTINGS, Head
+from test_keyer import HEAD
+
+TOP, BAR, GREEN = 113, 119, 0x07E0                               # first row of the waterfall, and of the bar below it
+rng = np.random.default_rng(5)
+FRAMES = [np.clip(rng.normal(12, 6, 160), 0, 60).astype(int) for _ in range(40)]
+
+
+def switch(h):
+    h.call(0x0800AE44, 1)                                        # the stock key handler that turns the decoder on and off
+
+
+def show(h, text, frames=1):
+    for levels in FRAMES[:frames]:
+        h.write(0x2000568C, text.encode().ljust(28, b"\0"))
+        h.spectrum(levels)
+
+
+def glyphs(text):
+    """The same characters, printed by the firmware's own font at a known place."""
+    h = Head(*HEAD)
+    h.lcd[:] = 0
+    h.call(0x080153C4, 0x08022E34), h.call(0x080153E0, 0xFF00)
+    for i, c in enumerate(text):
+        h.call(0x08016F54, ord(c), 6 * i, 0)
+    return h.lcd[:8, :6 * len(text)] == GREEN
+
+
+@pytest.mark.parametrize("text", ["", "E", "CQ CQ DE", "CQ CQ DE N0CALL/P PSE K ,", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0CQ CQ DE N0CALL/P PSE K ,;"])
+def test_the_text_ends_at_the_right_in_whole_characters(text):
+    h = Head(*HEAD)
+    switch(h), show(h, text)
+    bar, shown = h.lcd[BAR:], text[-25:]
+    assert not bar[0].any() and not bar[:, :5].any() and not bar[:, 155:].any()
+    assert set(np.unique(bar)) <= {0, GREEN}
+    left = 155 - 6 * len(shown)
+    assert not bar[:, 5:left].any() and (not shown or ((bar[1:, left:155] == GREEN) == glyphs(shown)).all())
+
+
+def test_each_new_character_moves_the_text_one_place_to_the_left():
+    h, text = Head(*HEAD), "CQ TEST DE N0CALL/P N0CALL/P TEST"
+    switch(h)
+    show(h, "A")
+    old = h.lcd[BAR:].copy()
+    for n in range(1, len(text) + 1):
+        show(h, ("A" + text[:n])[-27:])
+        new = h.lcd[BAR:].copy()
+        assert (new[:, 5:149] == old[:, 11:155]).all() and (new[1:, 149:155] == GREEN).any() == (text[n - 1] != " ")
+        old = new
+
+
+def test_nothing_is_left_behind_when_the_text_gets_shorter():
+    h = Head(*HEAD)
+    switch(h), show(h, "W" * 27), show(h, "")
+    assert not h.lcd[BAR:].any()
+
+
+def test_the_waterfall_goes_on_above_it():
+    ours, stock = Head(*HEAD), Head("head")
+    for h in (ours, stock):
+        show(h, "", 5)
+    assert (ours.lcd[TOP:] == stock.lcd[TOP:]).all()
+    switch(ours)
+    for levels in FRAMES[5:30]:
+        ours.write(0x2000568C, b"CQ".ljust(28, b"\0"))
+        ours.spectrum(levels), stock.spectrum(levels)
+        assert (ours.lcd[TOP:BAR] == stock.lcd[TOP:BAR]).all() and len(np.unique(ours.lcd[TOP:BAR])) > 20
+    switch(ours)                                                  # off again: all of it is back, with what happened meanwhile
+    ours.spectrum(FRAMES[30]), stock.spectrum(FRAMES[30])
+    assert (ours.lcd[TOP:] == stock.lcd[TOP:]).all()
+
+
+def test_the_rest_of_the_screen_is_as_in_stock():
+    ours, stock = Head("decoder-head"), Head("head")
+    for h in (ours, stock):
+        switch(h), show(h, "CQ CQ DE N0CALL", 8)
+    assert (ours.lcd[:TOP] == stock.lcd[:TOP]).all()
+    assert ours.read(SETTINGS, 0x60) == stock.read(SETTINGS, 0x60)
+
+
+def test_it_also_works_while_transmitting():
+    h = Head(*HEAD)
+    switch(h)
+    h.write(0x2000568C, b"TU 5NN".ljust(28, b"\0")), h.spectrum(FRAMES[0], transmit=True)
+    assert ((h.lcd[BAR + 1:, 119:155] == GREEN) == glyphs("TU 5NN")).all()

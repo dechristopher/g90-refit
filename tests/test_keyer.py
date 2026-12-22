@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 
-HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head"), ("zoom-main", "keyer-main", "xit-main")
+HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head", "decoder-head"), ("zoom-main", "keyer-main", "xit-main")
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -674,7 +674,9 @@ class Line(Ear):
 
     @property
     def line(self):
-        return self.m.read(LINE, 28).split(b"\0")[0].decode()
+        text = self.m.read(LINE, 28)
+        assert text[27] == 0 and 0 not in text[:27]                 # always full, so that stock's code for a short line never runs
+        return text[:27].decode().lstrip()
 
 
 @pytest.mark.parametrize("wpm,mode", [(15, 1), (30, 1), (60, 1), (22, 0)])
@@ -683,10 +685,9 @@ def test_sent_keying_is_in_the_decoder_line(wpm, mode):
     (e.paddles if mode else e.straight)("CQ DE N0CALL/P = 73 - K", wpm)
     e.run(300)
     assert e.line.strip() == "CQ DE N0CALL/P = 73 - K" and any(tx for _, tx in e.log)
-    e.receive(" " * 30), e.run(700)                              # stock swaps two characters, once, when the line is first full
     (e.paddles if mode else e.straight)("TU 5NN", wpm)
     e.run(300)
-    assert len(e.line) == 27 and e.line.endswith("   TU 5NN")                # the oldest text scrolls out
+    assert e.line == "CQ DE N0CALL/P = 73 - K TU 5NN"[-27:]      # the oldest text scrolls out
 
 
 def test_received_text_is_kept_apart_from_our_own_keying():
@@ -703,7 +704,9 @@ def test_a_stock_decoder_is_unchanged_while_nothing_is_sent():
     e = Line()
     for text in ("CQ CQ DE ", "N0CALL N0CALL", " PSE K", " " * 30, "ABC"):
         e.receive(text), e.run(800)
-    assert e.line == ("CQ CQ DE N0CALL N0CALL PSE K" + " " * 30 + "ABC")[-27:]
+    assert e.line == "ABC"
+    e.receive("DE N0CALL PSE QRS QRS 5NN 73"), e.run(1500)
+    assert e.line == "ABCDE N0CALL PSE QRS QRS 5NN 73"[-27:]
 
 
 def test_messages_are_in_the_decoder_line_and_the_editor_is_not():

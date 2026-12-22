@@ -25,6 +25,7 @@ _Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_o
 #define stock_decoded ((int (*)(void *, char *))0x0800cbdd)   /* takes one received character, 0 = there is none */
 #define DECODER_TABLE ((const char *)0x08017edc)              /* by code, as in morse[]; 0 = unknown */
 #define DECODER_CODES 0x76
+#define LINE ((volatile char *)0x2000d804)                    /* what has been decoded, 27 characters, on its way to the head */
 #define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
 
 struct ear {                                                  /* turns keying into characters */
@@ -141,6 +142,9 @@ static void listen(struct ear *e, const struct keyer *k, int straight)
 int decoded(void *decoder, char *c)
 {
     struct ear *e = &PLAY->ear;
+    if (!LINE[0])                                             /* start with it full: stock swaps two characters when it gets there */
+        for (int i = 0; i < 27; i++)
+            LINE[i] = ' ';
     if (e->out != e->in) {
         *c = e->text[e->out % sizeof e->text];
         e->out++;

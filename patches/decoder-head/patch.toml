@@ -1,0 +1,10 @@
+name = "decoder-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "CW decoder: the text enters at the right and moves left, in a lower bar below a strip of waterfall."
+src = "hook.c"
+
+[[site]]                # screen update: the only place that prints the text, centred in the waterfall's rectangle
+addr = 0x0800c456
+old = "0af098fc"
+bl = "decoder_line"
