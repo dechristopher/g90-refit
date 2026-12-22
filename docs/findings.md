@@ -21,6 +21,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Debounce of a straight key | **radio**: "works great", the bug is much smoother and without artifacts | `on-radio-2026-12-22-debounce` |
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
 | Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define", spectrum smaller while the decoder is on, two functions for held buttons, line in the middle of the passband (V1.86) | **radio**: "works great in all aspects" | `on-radio-2026-12-22-v1.86` |
+| Receiver settles at once after transmitting, sound fades in at power-on (V1.87) | **radio**: the owner has ticked both off | `on-radio-2026-12-22-v1.87` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -63,6 +64,10 @@ Two builds had faults that only the radio showed:
 | `0x0800880c` | receive interrupt, one 32-sample I/Q block at 48 kHz every 667 us; finished block at `0x200058fc`. While transmitting the block is at `0x200056f8` |
 | `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c`. S-meter and squelch use the same FFT |
 | `0x080082a4` | pixel loop: `bin = ceilf(6.4 * pixel)`, then sums 6 bins (46.9 Hz each) |
+| `0x2000014c` | I/Q correction, in the receive interrupt before everything else: Q += I * `+0x24`, then I *= `+0x28`. Stock works both out after every block from the mean levels of the raw samples, DC included, over about 220 ms |
+| `0x0800a05e` | AGC: a delay of 40 ms, a peak detector and a gain in dB (`0x20002f64`: peak, gain, attack, decay, target -20 dB; `+0x18` hang left, `+0x1c` hang time in samples at 12 kHz). It gets louder with a time constant of 40 ms (fast, and auto in CW), 0.2 s (auto in SSB) or 2 s (slow, after 1.6 s of hang), quieter always with 1.4 ms. So nothing gets past it, however strong. Gain stops at -10 dB, where it also starts |
+| `0x20003028` | blocks until received audio is let through: 80 after every change between receive and transmit, 750 when the main loop starts. The volume (`0x20000180`) then rises in 10 blocks |
+| `0x2000d751` | 1 when a frame from the head has come in. Start-up waits up to 1.2 s for the first one, then goes on without |
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
 | `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
@@ -124,6 +129,7 @@ Two builds had faults that only the radio showed:
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `button-head` | head | User define 3 and 4: hold MW or A/B to switch something |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
+| `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
@@ -293,9 +299,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.86` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.87` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.86.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.87.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -304,6 +310,37 @@ pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoom
 `zoom-main` now empties the filter, ignores received samples until 27 ms after stock's own 53 ms mute (`0x20003028`), and shows
 the last picture from before the transmission until it has a whole buffer of new ones: about 0.11 s at 48 kHz, 0.26 s at the
 narrowest spans.
+
+**Too loud or deaf after transmitting, and loud at power-on.** Both have the same cause. Switching over jolts the converter's input: a DC
+step on I and Q that fades. Stock mutes the audio meanwhile, but the jolt upsets two things that remember it for longer:
+
+- The I/Q correction takes I and Q for hopelessly unequal and mixes up to ten times I into Q. That comes before the AGC, the S-meter
+  and the picture, so all of them show too much. The AGC cannot help on a quiet band, where its gain is at its limit anyway.
+- The AGC turns the gain down for the jolt. In the slow setting it then stays down.
+
+| Stock, **emulated** | 0.1 s after the sound is back | 0.5 s |
+|---|---|---|
+| Jolt of 5 % of full scale, mostly on Q, quiet band | 20 dB too loud | 20 dB too loud |
+| 0.2 % on Q that takes 100 ms to fade, weak station | 13 dB too loud | 13 dB too loud |
+| 5 % on I, slow AGC | 40 dB too quiet | 20 dB too quiet |
+| Power-on, no station, 50 % on Q, settings 0.6 s late | 35 dB too loud | 36 dB too loud, 12 dB after 1 s |
+
+At power-on the settings can also come too late: the half second of silence begins with the main loop, whether the head has sent anything
+or not. The first tuning then happens with the sound on.
+
+`settle-main` makes the I/Q estimate itself, without DC, not while muted, and with a limit to what a single loud block can do. It takes DC
+out of the audio (not in AM and FM, which need the carrier), leaves out the 13 ms after transmitting that nobody hears, and makes the AGC
+recover in 10 ms instead of up to 2 s until 0.13 s after the mute, so a weak station is heard at once after a strong one too. The S-meter
+keeps its last reading for 93 ms. At power-on the silence starts when the settings are there, and then the sound fades in over 3 s.
+With all the jolts tried the level is back within a few dB at once. What is not known is how the real jolt looks: how strong it is, and
+how much of it is noise in the audio itself. That part no firmware can take out; it can only wait. The mute is still stock's 53 ms.
+
+In AM the I/Q estimate is a little less exact than stock's, because its DC filter weakens the carrier too: with modulation like a voice the
+mirror image is at about -40 dB, stock's at -47 dB (calculated with a model of both, not measured). A tone that is a multiple of 200 Hz
+misleads both. A lower corner of the filter, 38 Hz instead of 300, was no better.
+
+The same jolt comes from the relays when the band changes, where nothing is muted. Stock is then 13 dB too loud or more for over 0.3 s;
+now it is not (**emulated**).
 
 **The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter
 leaves a hole about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture
@@ -360,7 +397,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (752 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (842 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -369,8 +406,8 @@ with 40 % of the frames lost, and with no message playing the keyer behaves exac
 is read back correctly from paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys, the voltage and the
 volume bar are tested with the stock graphics library and main loop.
 
-The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
-reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
+The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off), and `settle-main` 3,100
+instructions. The owner reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
 Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
 takes the main loop about twice as long as a stock one.
 
@@ -382,7 +419,5 @@ Run the tests with
 
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
-- Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
-  receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
 - Comparison with `g90-open`. Not looked at yet.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.

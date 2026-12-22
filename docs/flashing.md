@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.86.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.86.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.87.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.87.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-debounce/`, the build
-before this one.
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-v1.86/`, the last
+pair that was found good on the radio.
 
 ## Checks after step 3
 
@@ -136,10 +136,20 @@ The buttons:
 38. Zoom to about 3 kHz and set XIT to +300: a light blue line in the middle of the passband, amber line to its right. XIT back to 0:
     only the amber line.
 
+After transmitting and at power-on:
+
+39. In CW with the antenna on and a quiet frequency, send a few letters into a dummy load, or on the air. As soon as the sidetone and the
+    hang time are over, the noise is as loud as before, with no burst and no gap. The S-meter does not jump. The same with AGC SLOW, and in
+    SSB. Then with NB and NR on.
+40. The same with a station on the frequency: it is as loud as before from the first moment.
+41. Volume at your usual setting, radio off and on: silence, then the sound fades in over about 3 seconds. Try it once on a frequency with
+    a loud station.
+42. Change bands a few times: no loud noise afterwards. AM, FM and the data modes sound as before.
+
 Which firmware is it?
 
-39. At power-on the name under the logo, XIEGU or your callsign, is golden.
-40. System menu, "Version", the last line: BASE and APP both say V1.86. V1.81 on one of them means that this unit still has stock, or a build
+43. At power-on the name under the logo, XIEGU or your callsign, is golden.
+44. System menu, "Version", the last line: BASE and APP both say V1.87. V1.81 on one of them means that this unit still has stock, or a build
     from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

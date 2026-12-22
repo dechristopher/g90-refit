@@ -1,0 +1,25 @@
+name = "settle-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "The receiver is itself again at once after transmitting, and the sound fades in at power-on."
+src = "hook.c"
+
+[[site]]                # receive interrupt, after the loop that corrects I and Q: vcvt.f32.s32 s16,s16,#31
+addr = 0x08008a9c
+old = "baeee08a"
+bl = "corrected"
+
+[[site]]                # after the noise blanker and the copy for the spectrum: ldrb r3,[r3]; cmp r3,#0
+addr = 0x08009428
+old = "1b78002b"
+bl = "clean_hook"
+
+[[site]]                # AGC: addw r3,fp,#0xf0c; ldr.w r8,[fp,#0xf1c]; vldr s29,[r3]; ldr.w r6,[fp,#0xf18]
+addr = 0x0800a06c
+old = "0bf60c73dbf81c8fd3ed00eadbf8186f"
+bl = "agc_hook"
+
+[[site]]                # volume rising again after the mute: vldr s14,=0.1; vadd.f32 s15,s15,s14
+addr = 0x08008c4a
+old = "9fedbb7a77ee877a"
+bl = "rise_hook"
