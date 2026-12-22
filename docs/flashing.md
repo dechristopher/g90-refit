@@ -49,14 +49,13 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main+decoder-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head+voltage-head.xgf` | The checks below |
+| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main+decoder-main+version-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head+voltage-head+boot-head+version-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3. Step 2 brings the CW decoder and 5 ms of debounce for a straight key, step 3 the battery setting and
-the setting for the debounce.
+and 3, except that prosigns do not show in the decoder's line until the head is done.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-paddle/`, the build
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-debounce/`, the build
 before this one.
 
 ## Checks after step 3
@@ -115,6 +114,13 @@ CW decoder on the air:
 28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
 29. Zoom to 1.5 kHz with the decoder on, NR and NB on: no clicks or dropouts, and the paddle feels the same.
+30. Send U and R run together, then BK the same way, into a dummy load: they show as underlined UR and BK.
+
+Which firmware is it?
+
+31. At power-on the name under the logo, XIEGU or your callsign, is golden.
+32. System menu, "Version", the last line: BASE and APP both say V1.82. V1.81 on one of them means that this unit still has stock, or a build
+    from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

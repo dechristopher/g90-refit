@@ -20,6 +20,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
 | Debounce of a straight key | **radio**: "works great", the bug is much smoother and without artifacts | `on-radio-2026-12-22-debounce` |
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
+| Prosigns in the decoder, golden name at power-on, version 1.82 | **emulated** only | top level of `build/` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -44,8 +45,9 @@ Two builds had faults that only the radio showed:
 ## Images
 
 - `.xgf` = AES-256-ECB over the raw application image, loaded at `0x08004000`. Same key for both units. No header.
-- Patched V1.81 head images reportedly run on real radios (`DE8MSH/Xiegu_G90_Hacks`, **reported**), so the
-  bootloader does not appear to reject modified images.
+- There is no signature and no version in the file. The bootloader takes any image with the right key: ours differ from stock and run
+  (**radio**), and so do others' (`DE8MSH/Xiegu_G90_Hacks`, **reported**). The key is what makes a file valid, so it must not change.
+- The version is only in the code that shows it, once in the head and twice in the main unit, and nothing compares it (**static**).
 - Head: ends `0x08024630`; stock saves its settings in the pages `0x0803d800`, `0x0803e000`, `0x0803e800` and `0x0803f800`. The messages
   were first kept in `0x0803c800`, outside that area. Flashing the head erased them there (**radio**, 2026-12-22), although the image
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
@@ -93,7 +95,9 @@ Two builds had faults that only the radio showed:
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused; `+0x14` is "User define" |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
-| `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}` |
+| `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. The menu offers the first six; the rest are for the keys F1 and F2 of the handle |
+| `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
+| `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
@@ -119,6 +123,8 @@ Two builds had faults that only the radio showed:
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
+| `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
+| `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
@@ -234,8 +240,17 @@ letters first, and only then does our own text follow. With QSK off, received ch
 after. Stock swaps two characters, once, when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
 
 Stock centres the line, so it grows both ways, and 27 characters of 6 pixels do not fit on 160. `decoder-head` shows the last 25,
-entering at the right, with 5 pixels free at either end. The bar is 9 rows high instead of 15, and the newest 6 rows of the
+entering at the right, with 5 pixels free at either end. The bar is 10 rows high instead of 15, and the newest 5 rows of the
 waterfall stay above it.
+
+**Prosigns.** The same as in the owner's UV-K1 firmware: SK, BK, KA, SN, UR and SOS, each keyed as one character, show as their letters,
+underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`. On the way to the head each is one byte
+(`patches/prosign.h`), so none is ever cut in two; at the left edge it goes as a whole. An older head unit cannot show them. In the
+message editor nothing has changed: SK is `>`, and the others cannot be stored.
+
+**Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
+Version line of the system menu shows `V1.82` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
 input. Back on receive, what is left in it drains into the first samples, as a strong false signal at the receiver's centre: one
@@ -299,7 +314,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (510 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (528 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -323,4 +338,6 @@ Run the tests with
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
   receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
-- Comparison with `g90-open`, and the version number that the radio shows. Not looked at yet.
+- Comparison with `g90-open`. Not looked at yet.
+- More functions for the two knobs, see "User define" above. The handlers for the CW volume and tone, the key speed page, power and SWR,
+  microphone gain, RF gain, squelch, AVE and the noise blanker all take a number of steps already.
