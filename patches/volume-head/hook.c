@@ -4,13 +4,14 @@
  * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: stock's menu, to choose the
  * function. */
 #include "../define.h"
+#include "../menu.h"
 #include "../volume.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define VOLUME (*(unsigned *)(SETTINGS + VOLUME_WORD))
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define PHONES 4u
-#define CHOICE (*(unsigned *)0x20007fd8)                      /* first word of what the stock menus save, not used by stock */
+#define CHOICE (CHOICES[0])
 #define USER (*(unsigned char *)0x2000885d)                   /* the knob sets the chosen function; keyer-head makes room here */
 
 #define REDRAW (*(unsigned *)0x200071a4)
@@ -24,9 +25,6 @@
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define POPUP_CTX ((void *)0x20000224)
 #define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
-#define menu ((void (*)(const struct item *, int, int *, int, int))0x080108dd)
-#define main_screen ((void (*)(void))0x0800bcc1)
 #define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
 #define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
 
@@ -78,19 +76,18 @@ __attribute__((naked)) void volume_bar(void) { __asm__("bl draw_volume\n ldr r0,
 
 /* ---- user define 2 ---- */
 
-struct item {                                                 /* a line of a stock menu */
-    const char *name, *unit;
-    const void *names;
-    int type;
-    unsigned *value;
-    int zero, low, high, initial;
-    unsigned change, draw, draw_value, custom;
-};
-static const struct item choose = {"User define 2:", 0, 0, 3, &CHOICE, 0, 0, LAST_FUNCTION, 0, 0x080117dd, 0x08010581, 0x0801052d, 0};
+static const struct function *chosen(void) { return &functions[CHOICE > LAST_FUNCTION ? 0 : CHOICE]; }
+
+static void draw_choice(const char *name, const char *number, const char *unit, int cursor)
+{
+    (void)number, (void)unit, (void)cursor;
+    draw_line(name, chosen()->name, 0, -1);
+}
+static const struct item choose = {"User define 2:", 0, 0, 0, CHOICES, 0, 0, LAST_FUNCTION, 0, change_function, draw_choice, 0, 0};
 
 static void set_function(int delta)                           /* 0 only shows the value */
 {
-    const struct function *f = &functions[CHOICE > LAST_FUNCTION ? 0 : CHOICE];
+    const struct function *f = chosen();
     DIAL_FUNCTION = 0;                                        /* or some would take 0 as a second press */
     SECOND_VALUE = 0;
     f->set(delta);
@@ -123,10 +120,7 @@ int volume_key(int pressed)                                   /* 0: held for a s
     int active = user();
     USER = 0;
     if (!pressed && FUNC) {
-        func_key(1);
-        int page = 0;
-        menu(&choose, 1, &page, -1, 1);
-        main_screen();
+        open_menu(&choose);
     } else if (active) {
         POPUP_MS = 0;
     } else if (pressed) {

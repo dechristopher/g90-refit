@@ -11,7 +11,7 @@ from test_xit import DIAL, FUNC_KEY, Desk
 
 VOL, SAVE, EXIT, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
-WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "volume-head"))
+WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "volume-head", "button-head"))
 
 
 class Knob(Desk):
@@ -495,7 +495,7 @@ def test_the_dial_frequency_does_not_move_in_a_memory():
 # ---- choosing it ----
 
 def choose(d, turns, key, knob_key=VOL):
-    """FUNC, hold the volume knob, or just hold the filter knob, turn it in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
+    """FUNC, hold the volume knob or a button, or just hold the filter knob, turn the dial in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
     polls, script, pictures = [], [None, "turn", None, "picture", key, 0, 0], []
     opened = []
     d.h.u.hook_add(UC_HOOK_CODE, lambda *a: opened.append(1), begin=0x080108DC, end=0x080108DC)
@@ -524,7 +524,7 @@ def choose(d, turns, key, knob_key=VOL):
         return steps - last & 0xFFFFFFFF
 
     seen = {}
-    if knob_key == VOL:
+    if knob_key != 0x102:
         d.press(FUNC_KEY)
     d.h.stub(0x08012EA4, 0x08012EA4, knob), d.h.u.ctl_flush_tb()
     d.hold(knob_key)
@@ -534,8 +534,9 @@ def choose(d, turns, key, knob_key=VOL):
 
 def test_func_and_hold_opens_the_menu():
     d = Knob()
+    d.user_define_2(2)
     main_screen = d.filter_icon
-    picture = choose(d, 3, SAVE)
+    picture = choose(d, 1, SAVE)
     assert d.h.word(0x20007FD8) == 3 and d.h.word(0x0803E800) == 3          # and in flash, with the rest of that page
     assert d.h.word(0x20007FEC) in (0, -1)                       # the stock one is not touched
     assert d.h.read(0x200071A9, 1) == b"\0" and (d.filter_icon == main_screen).all() and not d.phones

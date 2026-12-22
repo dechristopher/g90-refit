@@ -1,7 +1,7 @@
 """What the filter knob ("User define") and the volume knob ("User define 2") can set."""
 import numpy as np
 import pytest
-from emu import SETTINGS, Head
+from emu import SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, Head
 from test_keyer import HEAD
 from test_volume import EXIT, HALF, SAVE, VOL, WHITE, WITHOUT, Knob, changes, choose
 from test_xit import DIAL, FUNC_KEY, Desk
@@ -9,6 +9,17 @@ from test_xit import DIAL, FUNC_KEY, Desk
 FILTER, OURS, STOCK_CHOICE, OUR_CHOICE = 0x102, 0x20005848, 0x20007FEC, 0x20007FD8
 SPAN, F10K, F1K, RIT, XIT, WIDTH, CENTRE, TONE, VOLUME = 4, *range(6, 14)
 NEW = range(6, 14)
+ORDER = 0, 6, 7, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13                         # in the menus
+
+
+def power_on(h):
+    """Stock's own start-up routine, up to where it has read the settings from flash, checked them and used them."""
+    h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x08013130)               # hardware
+    h.write(0x20007FD8, bytes(39 * 4))
+    done = h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=0x0800A518, end=0x0800A518)
+    h.u.reg_write(UC_ARM_REG_SP, h.stack)
+    h.u.emu_start(0x0800A494 | 1, 0)
+    h.u.hook_del(done)
 
 
 class Two(Knob):
@@ -27,6 +38,14 @@ class Two(Knob):
         for _ in range(ms):
             self.h.call(0x0800BFC4)
         self.passes(2)
+
+    @property
+    def settings(self):
+        return self.h.read(SETTINGS, 0x60)
+
+    @property
+    def filters(self):
+        return [self.h.read(self.h.word(0x20000014 + 4 * i), 28) for i in range(5)]
 
     @property
     def cw(self):                                                # tone, volume
@@ -268,6 +287,31 @@ def test_the_popup_of_the_filter_knob_is_gone_after_three_seconds(n):
     assert (icon == d.filter_icon).all() and not (icon == shown).all()
 
 
+@pytest.mark.parametrize("n", [SPAN, RIT, XIT, WIDTH, CENTRE, TONE, VOLUME])
+def test_tuning_does_not_keep_the_popup_of_the_filter_knob(n):
+    d = Two(n)
+    icon = d.filter_icon
+    d.filter(1), d.wait(1000)
+    shown = d.filter_icon
+    start = d.freq
+    d.turn(3), d.wait(1000), d.turn(3)
+    assert (d.filter_icon == shown).all() and not (shown == icon).all() and d.freq != start
+    d.wait(1100)
+    now = d.filter_icon
+    d.h.call(0x0800BCC0)
+    assert (now == d.filter_icon).all() and not (now == shown).all()
+
+
+def test_tuning_still_keeps_the_volume_knob_on_its_function():
+    d = Two(0, RIT)
+    d.hold(VOL)
+    for _ in range(4):
+        d.wait(20_000), d.turn(1)
+    assert d.bar[1] == HALF
+    d.wait(30_100)
+    assert d.bar[1] == WHITE
+
+
 def test_frequency_steps_have_no_popup_on_the_filter_knob():
     for n in (0, F10K, F1K):
         d = Two(n)
@@ -295,10 +339,10 @@ def test_both_menus_offer_all_and_keep_the_choice(key, where, other):
     for n in range(14):
         d = Two(3, 3)
         d.h.call(0x0800FD6C)
-        pictures.append(choose(d, n - 3, SAVE, key))
+        pictures.append(choose(d, ORDER.index(n) - ORDER.index(3), SAVE, key))
         assert d.h.word(where) == n and d.h.word(other) == 3
-        d.h.write(where, 0), d.h.call(0x0800FD58)                # as at power-on
-        assert d.h.word(where) == n
+        power_on(d.h)
+        assert d.h.word(where) == n and d.h.word(other) == 3
         d = Two(3, 3)
         d.h.write(where, n), d.h.call(0x0800FD6C)
         again = choose(d, 0, EXIT, key)                          # stock's menu goes back to the first one if it does not know it
@@ -307,7 +351,7 @@ def test_both_menus_offer_all_and_keep_the_choice(key, where, other):
     assert all(not (a == b).all() for i, a in enumerate(names) for b in names[:i])
     assert all(not p[48:80, 150:].any() and p[48:80, 16:].any() for p in pictures)
     d = Two(3, 3)
-    choose(d, 40, SAVE, key)
+    choose(d, 37, SAVE, key)
     assert d.h.word(where) in (0, 13)
 
 
@@ -329,3 +373,30 @@ def test_stock_firmware_ignores_a_choice_it_does_not_know(n):
     before = d.h.read(SETTINGS, 0x60)
     d.h.turn("filter", 3), d.passes(2)
     assert d.h.read(SETTINGS, 0x60) == before
+
+
+@pytest.mark.parametrize("key,where", [(FILTER, STOCK_CHOICE), (VOL, OUR_CHOICE)])
+def test_the_menus_have_the_frequency_steps_together(key, where):
+    """One click at a time, all the way round, both ways. The saved numbers are the old ones."""
+    for i, n in enumerate(ORDER):
+        for click in (1, -1):
+            d = Two(5, 5)
+            d.h.write(where, n)
+            choose(d, click, SAVE, key)
+            assert d.h.word(where) == ORDER[(i + click) % 14]
+
+
+def test_frequency_steps_are_named_in_khz():
+    h = Head(*HEAD)
+    table = h.syms["functions"]
+    names = {n: h.text(h.word(table + 12 * n)) for n in ORDER}
+    steps = {n: h.text(h.word(table + 12 * n + 8)) for n in ORDER if h.word(table + 12 * n + 8)}
+    assert steps == {0: "100 kHz", F10K: "10 kHz", F1K: "1 kHz"}
+    assert all(names[n] == "Freq " + step for n, step in steps.items())
+
+
+@pytest.mark.parametrize("saved,want", [(0, 0), (5, 5), (13, 13), (14, 0), (99, 0), (-1, 0)])
+def test_start_up_keeps_what_the_filter_knob_can_do(saved, want):
+    d = Two(saved, 7)
+    d.h.call(0x0800FD6C), power_on(d.h)
+    assert d.h.word(STOCK_CHOICE) == want and d.h.word(OUR_CHOICE) == 7

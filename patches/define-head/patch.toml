@@ -1,7 +1,7 @@
 name = "define-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Eight more functions for User define: Freq 10k and 1k, RIT, XIT, Filter Width and Center, CW Tone and Volume. Needs filter-head and xit-head before it."
+about = "Eight more functions for User define: Freq 10 kHz and 1 kHz, RIT, XIT, Filter Width and Center, CW Tone and Volume. Needs filter-head and xit-head before it."
 src = "hook.c"
 
 [[site]]                # main loop, filter knob: the table of functions ...
@@ -28,3 +28,18 @@ new = "0d29"
 addr = 0x08020a50
 old = "05000000"
 new = "0d000000"
+
+[[site]]                # ... and goes through them in our order: wrap() -> change_function()
+addr = 0x08020a58
+old = "dd170108"
+word = "change_function"
+
+[[site]]                # main loop, the dial has turned: str r1,[r2] (30 s for the popup); blx r3 (what the dial sets)
+addr = 0x0800d534
+old = "11609847"
+bl = "dial_turned"
+
+[[site]]                # start-up: a saved choice above the last one goes back to 0: cmp r2,#5 -> #13
+addr = 0x08010db2
+old = "052a"
+new = "0d2a"

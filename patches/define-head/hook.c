@@ -1,6 +1,7 @@
 /* More functions for "User define", head unit V1.81. With stock's, the dial also sets the value for the next 30 s. With ours it goes on
  * tuning, unless it was setting the same thing already, and the popup is gone after 3 s. */
 #include "../define.h"
+#include "../menu.h"
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -38,6 +39,21 @@ static int shown(struct before b, int function)
     POPUP_MS = same ? 30000 : b.ms > 3000 ? b.ms : 3000;      /* more than 3 s left: the volume knob has 30 */
     POPUP_SHOWN = 1;
     return 0;
+}
+
+/* Stock gives any popup another 30 s when the dial turns, because it is for what the dial sets. Not one that only shows something. */
+int dial_turned(int delta, int ms, int *left, int (*function)(int))
+{
+    if (DIAL_FUNCTION || !POPUP_SHOWN || *left > 3000)
+        *left = ms;
+    return function(delta);
+}
+
+int brief_popup(const char *title, const char *text)
+{
+    struct before b = before();
+    popup(POPUP_CTX, title, text);
+    return shown(b, TUNING);
 }
 
 static int frequency(int hz)
@@ -96,14 +112,14 @@ static int span(int delta)                                    /* stock's popup w
 }
 
 const struct function functions[LAST_FUNCTION + 1] = {
-    {"Freq 100k", by_100k, "100k"},
+    {"Freq 100 kHz", by_100k, "100 kHz"},
     {"SQL Level", (int (*)(int))0x0800b2a5, 0},
     {"PO Level", (int (*)(int))0x0800b519, 0},
     {"Key Speed", (int (*)(int))0x0800aaf1, 0},
     {(const char *)0x0801eef8, span, 0},                      /* FFT Span; zoom-head has changed the name */
     {"RF Gain", (int (*)(int))0x0800b209, 0},
-    {"Freq 10k", by_10k, "10k"},
-    {"Freq 1k", by_1k, "1k"},
+    {"Freq 10 kHz", by_10k, "10 kHz"},
+    {"Freq 1 kHz", by_1k, "1 kHz"},
     {"RIT", rit, 0},
     {"XIT", xit, 0},
     {"Filter Width", width, 0},
@@ -111,3 +127,16 @@ const struct function functions[LAST_FUNCTION + 1] = {
     {"CW Tone", cw_tone, 0},
     {"CW Volume", cw_volume, 0},
 };
+
+/* The saved numbers stay what they were, so the menus have their own order: the frequency steps together. */
+static const unsigned char order[LAST_FUNCTION + 1] = {0, 6, 7, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13};
+
+int change_function(unsigned char *choice, int delta, int low, int high)
+{
+    int at = LAST_FUNCTION;
+    while (at && order[at] != *choice)
+        at--;
+    int result = wrap(&at, clicks(delta), low, high);
+    *choice = order[at];
+    return result;
+}
