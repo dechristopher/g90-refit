@@ -20,7 +20,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
 | Debounce of a straight key | **radio**: "works great", the bug is much smoother and without artifacts | `on-radio-2026-12-22-debounce` |
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
-| Prosigns in the decoder, golden name at power-on, version 1.82 | **emulated** only | top level of `build/` |
+| Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define" (V1.83) | **emulated** only | top level of `build/` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -120,6 +120,7 @@ Two builds had faults that only the radio showed:
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
 | `volume-main` | main | Volume down to -29 dB |
+| `define-head` | head | Eight more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
@@ -145,6 +146,18 @@ popup, and the volume bar goes grey. Back to volume: press the knob (that does n
 nothing for 30 s, or start RIT, XIT or another function of the dial. The dial goes on tuning meanwhile; with stock's user-defined
 functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. The
 choice is kept with the other menu settings. Until then it is "Freq 100k".
+
+**User define.** Both knobs share one list (`define-head`). After stock's six (Freq 100k, SQL Level, PO Level, Key Speed, FFT Span, RF
+Gain) come Freq 10k, Freq 1k, RIT, XIT, Filter Width, Filter Center, CW Tone and CW Volume. A press makes the filter knob set
+the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its menu (stock).
+
+- With stock's functions the dial sets the same value for 30 s. With ours it goes on tuning, unless it was already setting that value.
+- RIT and XIT go in steps of 10 Hz, to the next multiple of 10, so 0 is easy to find. The dial still does single Hz.
+- Filter Width and Center are those of the simple filter mode, so width on one knob and center on the other needs no pressing. In stock
+  filter mode the popup says "Stock" and nothing changes, because its two windows have neither. AM and FM have no center.
+- On the filter knob, popups go after 3 s, and FFT Span's now does too: stock's stayed until something else drew over it (**emulated**).
+  Stepping the frequency shows no popup there, as in stock.
+- The choice is a number in the menu settings. Stock's six kept theirs. Stock firmware does nothing with a higher one (**emulated**).
 
 **Quick paddle presses.** The owner's quick presses did not always register. The stock keyer looks at the paddles when an element's
 gap ends, and in MODE-B at the opposite paddle during an element. Whatever is pressed and released in between is lost: any press
@@ -249,7 +262,7 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.82` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.83` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -314,7 +327,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (528 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (613 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -339,5 +352,4 @@ Run the tests with
 - Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
   receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.
 - Comparison with `g90-open`. Not looked at yet.
-- More functions for the two knobs, see "User define" above. The handlers for the CW volume and tone, the key speed page, power and SWR,
-  microphone gain, RF gain, squelch, AVE and the noise blanker all take a number of steps already.
+- Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.

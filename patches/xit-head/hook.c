@@ -26,7 +26,7 @@
 
 enum { RIT = 3, XIT = 13 };
 
-static int offset_knob(int delta, int which)
+int offset_knob(int delta, int which)                         /* define-head uses it too */
 {
     int rit = (short)OFFSETS, xit = xit_of(OFFSETS), *value = which == XIT ? &xit : &rit;
     DIAL_FUNCTION = which;

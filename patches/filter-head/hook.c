@@ -11,6 +11,7 @@
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
 #define SELECTED (*(unsigned char *)0x200071a8)               /* filter knob is active */
 #define POPUP (*(int *)0x200071b0)
+#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define TIMEOUT_MS (*(int *)0x200071bc)
 #define ICON_CTX ((void *)0x20000224)
 
@@ -131,6 +132,22 @@ int simple_knob(int delta)
         step(f, delta > 0);
     TIMEOUT_MS = 30000;
     draw_icon(ICON_CTX, f, SELECTED);
+    return 0;
+}
+
+int filter_step(int delta, int centre)                        /* for define-head: width or centre, whichever the filter knob has selected */
+{
+    struct filter *f = filter_for(MODE);
+    int selected = f->centre_selected;
+    if (!SIMPLE) {                                            /* stock's two windows have neither */
+        popup(ICON_CTX, "FILTER", "Stock");
+        return 0;
+    }
+    f->centre_selected = centre && !fixed_centre(f);
+    for (int n = min(delta < 0 ? -delta : delta, 5); n > 0 && f->centre_selected == centre; n--)
+        step(f, delta > 0);
+    draw_icon(ICON_CTX, f, 1);
+    f->centre_selected = selected;
     return 0;
 }
 

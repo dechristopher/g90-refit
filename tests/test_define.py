@@ -1,0 +1,331 @@
+"""What the filter knob ("User define") and the volume knob ("User define 2") can set."""
+import numpy as np
+import pytest
+from emu import SETTINGS, Head
+from test_keyer import HEAD
+from test_volume import EXIT, HALF, SAVE, VOL, WHITE, WITHOUT, Knob, changes, choose
+from test_xit import DIAL, FUNC_KEY, Desk
+
+FILTER, OURS, STOCK_CHOICE, OUR_CHOICE = 0x102, 0x20005848, 0x20007FEC, 0x20007FD8
+SPAN, F10K, F1K, RIT, XIT, WIDTH, CENTRE, TONE, VOLUME = 4, *range(6, 14)
+NEW = range(6, 14)
+
+
+class Two(Knob):
+    """A radio with one function on each knob, in simple filter mode. The filter knob has not been pressed, so it sets its own."""
+
+    def __init__(self, on_filter=0, on_volume=0, simple=1, **kw):
+        super().__init__(**kw)
+        self.h.write(OURS, bytes([simple])), self.h.call("mode_chosen", 0), self.h.call(0x0800BCC0)         # as its menu does
+        self.h.write(STOCK_CHOICE, on_filter), self.h.write(OUR_CHOICE, on_volume), self.h.write(0x200071A8, b"\0")
+        self.passes()
+
+    def filter(self, steps):
+        self.h.turn("filter", steps), self.passes(2)
+
+    def wait(self, ms):
+        for _ in range(ms):
+            self.h.call(0x0800BFC4)
+        self.passes(2)
+
+    @property
+    def cw(self):                                                # tone, volume
+        word = self.h.word(SETTINGS + 0x50)
+        return word >> 4 & 0xFFF, word & 15
+
+    @property
+    def passband(self):                                          # width, centre of the filter that is in use, in CW
+        low, high, *_ = np.frombuffer(self.h.read(self.h.word(0x20000014 + 4 * 2) + 12, 16), "<i4")
+        return high - low, (high + low - (high - low) % 100) // 2                # an odd number of 50 Hz steps sits 25 Hz high
+
+
+def knob(d, which, steps):
+    if which == "filter":
+        d.filter(steps)
+    else:
+        d.volume(steps)
+
+
+def ready(which, n, **kw):
+    d = Two(**{"on_" + which: n}, **kw)
+    if which == "volume":
+        d.hold(VOL)
+    return d
+
+
+BOTH = pytest.mark.parametrize("which", ["filter", "volume"])
+
+
+@pytest.mark.parametrize("n", range(6))
+def test_the_first_six_are_still_stocks(n):
+    stock, ours = Desk(*WITHOUT), Two(n, simple=0)
+    stock.h.write(STOCK_CHOICE, n), stock.h.write(0x200071A8, b"\0")
+    before, seen = stock.h.read(SETTINGS, 0x60), []
+    for steps in (3, -1, 1, 200, -300):
+        stock.h.turn("filter", steps), stock.passes(2), ours.filter(steps)
+        assert changes(ours, before) == changes(stock, before)
+        assert ours.h.word(0x200071B0) == stock.h.word(0x200071B0)               # and so does what the dial sets now
+        seen.append(changes(ours, before))
+    assert seen[0] and seen[3] not in (seen[0], {})
+
+
+@BOTH
+@pytest.mark.parametrize("n,hz", [(0, 100_000), (F10K, 10_000), (F1K, 1000)])
+def test_frequency_steps(which, n, hz):
+    d = ready(which, n, freq=14_025_370)
+    knob(d, which, 3), knob(d, which, -5)
+    assert d.freq == 14_025_370 - 2 * hz
+    knob(d, which, -400), knob(d, which, 1)
+    assert d.freq == max(14_025_370 - 402 * hz, 500_000) + hz
+    d.h.write(SETTINGS + 0x24, d.h.word(SETTINGS + 0x24) | 0x40)                 # a memory is selected
+    before = d.h.read(SETTINGS, 0x60)
+    knob(d, which, 2)
+    assert d.h.read(SETTINGS, 0x60) == before
+
+
+def test_the_transmitter_follows_a_frequency_step_out_of_the_band():
+    d = ready("filter", F10K, freq=14_345_000)
+    assert d.may_transmit
+    d.filter(1)
+    assert not d.may_transmit
+    d.filter(-1)
+    assert d.may_transmit
+
+
+@BOTH
+@pytest.mark.parametrize("n", [RIT, XIT])
+def test_offsets_go_by_tens(which, n):
+    d = ready(which, n)
+    seen = lambda: (d.rit, d.xit) if n == RIT else (d.xit, d.rit)
+    dial = lambda hz: (d.press(DIAL) if d.h.word(0x200071B0) else None, n == XIT and d.press(FUNC_KEY), d.hold(DIAL), d.turn(hz), d.press(DIAL))
+    start = d.freq
+    knob(d, which, 3)
+    assert seen() == (30, 0)
+    knob(d, which, -7)
+    assert seen() == (-40, 0)
+    for steps, want in ((200, 500), (1, 500), (-200, -500), (50, 0)):
+        knob(d, which, steps)
+        assert seen() == (want, 0)
+    for hz, steps, want in ((43, 1, 50), (43, -1, 40), (43, -5, 0), (-43, 1, -40), (-43, -1, -50), (-43, 5, 0), (7, -1, 0), (-7, 1, 0)):
+        dial(hz - seen()[0])
+        assert seen() == (hz, 0)
+        if which == "volume":
+            d.hold(VOL)
+            assert seen() == (hz, 0)
+        knob(d, which, steps)
+        assert seen() == (want, 0)
+    assert d.freq == start
+
+
+def test_xit_from_a_knob_counts_for_the_edge_of_the_band():
+    d = ready("volume", XIT, freq=14_349_900)
+    assert d.may_transmit
+    d.volume(20)
+    assert not d.may_transmit
+    d.volume(-20)
+    assert d.may_transmit
+
+
+@BOTH
+def test_cw_tone_and_volume(which):
+    d = ready(which, TONE)
+    others = d.h.word(SETTINGS + 0x50) >> 16
+    tone, volume = d.cw
+    knob(d, which, 2), knob(d, which, -5)
+    assert d.cw == (tone - 30, volume)
+    knob(d, which, -200)
+    assert d.cw == (300, volume)
+    knob(d, which, 200)
+    assert d.cw == (1100, volume)
+    d = ready(which, VOLUME)
+    knob(d, which, -30)
+    assert d.cw == (tone, 0)
+    knob(d, which, 4)
+    assert d.cw == (tone, 4)
+    knob(d, which, 30)
+    assert d.cw == (tone, 15) and d.h.word(SETTINGS + 0x50) >> 16 == others
+
+
+@BOTH
+def test_filter_width_and_centre_are_those_of_simple_mode(which):
+    """The same steps as with the filter knob pressed, once or twice, for the same function."""
+    for n in (WIDTH, CENTRE):
+        d, pressed = ready(which, n), Two()
+        pressed.press(FILTER)
+        if n == CENTRE:
+            pressed.press(FILTER)
+        assert d.passband == pressed.passband
+        for steps in (1, 3, -2, *[5] * 12, *[-5] * 30, 4):
+            knob(d, which, steps), pressed.filter(steps)
+            assert d.passband == pressed.passband
+        assert d.passband != Two().passband
+
+
+def test_width_on_one_knob_and_centre_on_the_other():
+    d = Two(CENTRE, WIDTH)
+    width, centre = d.passband
+    d.hold(VOL)
+    lit = d.bar
+    for _ in range(3):
+        d.filter(1), d.volume(1)
+    w, c = d.passband
+    assert w > width and c == centre + 150
+    d.wait(20000), d.filter(-3), d.wait(5000)                    # the filter knob does not cut the volume knob's 30 s short
+    assert d.bar == lit and lit[1] == HALF
+    d.volume(-1)
+    assert d.passband[0] < w and d.passband[1] == centre
+    d.press(VOL)
+    assert d.bar == (lit[0], WHITE)
+
+
+def test_the_filter_knob_itself_still_does_both():
+    d = Two(RIT)
+    _, centre = d.passband
+    d.press(FILTER), d.press(FILTER), d.filter(2)
+    assert d.passband[1] == centre + 100 and d.rit == 0
+
+
+def test_the_volume_knob_does_not_change_what_the_filter_knob_is_setting():
+    d = Two(0, WIDTH)
+    d.press(FILTER), d.press(FILTER)                             # the filter knob sets the centre
+    d.hold(VOL)
+    width, centre = d.passband
+    for n in range(1, 4):
+        d.volume(1), d.filter(1)
+        assert d.passband[0] > width and d.passband[1] == centre + 50 * n
+        width = d.passband[0]
+
+
+@BOTH
+@pytest.mark.parametrize("mode", [6, 7])
+def test_am_and_fm_have_a_width_but_no_centre(which, mode):
+    d = ready(which, CENTRE, mode=mode)
+    before = d.h.read(0x20000000, 0x40), [d.h.read(d.h.word(0x20000014 + 4 * i), 28) for i in range(5)]
+    knob(d, which, 3), knob(d, which, -1)
+    assert (d.h.read(0x20000000, 0x40), [d.h.read(d.h.word(0x20000014 + 4 * i), 28) for i in range(5)]) == before
+    d = ready(which, WIDTH, mode=mode)
+    filters = lambda: [d.h.read(d.h.word(0x20000014 + 4 * i), 28) for i in range(5)]
+    start = filters()
+    knob(d, which, -3)
+    assert filters() != start
+
+
+@BOTH
+@pytest.mark.parametrize("n", [WIDTH, CENTRE])
+def test_stock_filters_are_left_alone(which, n):
+    d = ready(which, n, simple=0)
+    before = d.h.read(SETTINGS, 0x60), [d.h.read(d.h.word(0x20000014 + 4 * i), 28) for i in range(5)]
+    knob(d, which, 3)
+    assert (d.h.read(SETTINGS, 0x60), [d.h.read(d.h.word(0x20000014 + 4 * i), 28) for i in range(5)]) == before
+
+
+@BOTH
+@pytest.mark.parametrize("n", [SPAN, *NEW])
+def test_the_dial_goes_on_tuning(which, n):
+    d = ready(which, n)
+    knob(d, which, 2)
+    others = d.h.read(SETTINGS + 0x10, 0x50)
+    start = d.freq
+    d.turn(1)
+    assert d.freq != start and d.h.read(SETTINGS + 0x10, 0x50) == others and d.h.word(0x200071B0) == 0
+
+
+@pytest.mark.parametrize("n,open_it,step", [(RIT, lambda d: d.hold(DIAL), 1), (XIT, lambda d: (d.press(FUNC_KEY), d.hold(DIAL)), 1),
+                                            (TONE, lambda d: (d.h.call(0x0800B614, 0), d.h.call(0x0800B614, 0)), 10)])
+def test_what_the_dial_sets_already_it_goes_on_setting(n, open_it, step):
+    d = Two(n)
+    value = lambda: {RIT: d.rit, XIT: d.xit, TONE: d.cw[0]}[n]
+    open_it(d)
+    start, freq = value(), d.freq
+    d.filter(2), d.turn(3)
+    assert value() == start + 20 + 3 * step and d.freq == freq
+    d.wait(29000)
+    d.turn(1)
+    assert value() == start + 20 + 4 * step and d.freq == freq
+    d.wait(30100), d.turn(1)
+    assert value() == start + 20 + 4 * step and d.freq != freq
+
+
+def test_something_else_on_the_dial_is_over():
+    d = Two(RIT)
+    d.h.call(0x0800B518, 0)                                      # power
+    d.filter(1)
+    before, freq = d.h.read(SETTINGS + 0x10, 0x50), d.freq
+    d.turn(2)
+    assert d.h.read(SETTINGS + 0x10, 0x50) == before and d.freq != freq
+
+
+@pytest.mark.parametrize("n", [SPAN, RIT, XIT, WIDTH, CENTRE, TONE, VOLUME])
+def test_the_popup_of_the_filter_knob_is_gone_after_three_seconds(n):
+    d = Two(n)
+    d.filter(1), d.wait(1000), d.filter(1), d.filter(-1)
+    shown = d.filter_icon
+    d.wait(2900)
+    assert (d.filter_icon == shown).all()
+    d.wait(200)
+    icon = d.filter_icon
+    d.h.call(0x0800BCC0)                                         # draw the main screen again
+    assert (icon == d.filter_icon).all() and not (icon == shown).all()
+
+
+def test_frequency_steps_have_no_popup_on_the_filter_knob():
+    for n in (0, F10K, F1K):
+        d = Two(n)
+        icon = d.filter_icon
+        d.filter(1)
+        assert (d.filter_icon == icon).all()
+
+
+@pytest.mark.parametrize("n", [SPAN, *NEW])
+def test_the_volume_knob_shows_it_for_thirty(n):
+    d = Two(0, n)
+    lit, icon = d.bar[0], d.filter_icon
+    before = d.h.read(SETTINGS, 0x60)
+    d.hold(VOL)
+    assert d.h.read(SETTINGS, 0x60) == before and d.bar == (lit, HALF) and not (d.filter_icon == icon).all()
+    d.wait(29000)
+    assert d.bar == (lit, HALF)
+    d.wait(1100)
+    assert d.bar == (lit, WHITE) and (d.filter_icon == icon).all()
+
+
+@pytest.mark.parametrize("key,where,other", [(FILTER, STOCK_CHOICE, OUR_CHOICE), (VOL, OUR_CHOICE, STOCK_CHOICE)])
+def test_both_menus_offer_all_and_keep_the_choice(key, where, other):
+    pictures = []
+    for n in range(14):
+        d = Two(3, 3)
+        d.h.call(0x0800FD6C)
+        pictures.append(choose(d, n - 3, SAVE, key))
+        assert d.h.word(where) == n and d.h.word(other) == 3
+        d.h.write(where, 0), d.h.call(0x0800FD58)                # as at power-on
+        assert d.h.word(where) == n
+        d = Two(3, 3)
+        d.h.write(where, n), d.h.call(0x0800FD6C)
+        again = choose(d, 0, EXIT, key)                          # stock's menu goes back to the first one if it does not know it
+        assert (again == pictures[-1]).all() and d.h.word(where) == n
+    names = [p[48:80] for p in pictures]
+    assert all(not (a == b).all() for i, a in enumerate(names) for b in names[:i])
+    assert all(not p[48:80, 150:].any() and p[48:80, 16:].any() for p in pictures)
+    d = Two(3, 3)
+    choose(d, 40, SAVE, key)
+    assert d.h.word(where) in (0, 13)
+
+
+@pytest.mark.parametrize("choice", [14, 99, -1])
+def test_nonsense_is_not_run(choice):
+    d = Two(choice, choice)
+    before = d.h.read(SETTINGS, 0x60)
+    d.filter(2)
+    assert d.h.read(SETTINGS, 0x60) == before
+    start = d.freq
+    d.hold(VOL), d.volume(1)
+    assert d.freq == start + 100_000                             # the volume knob falls back to the first one
+
+
+@pytest.mark.parametrize("n", NEW)
+def test_stock_firmware_ignores_a_choice_it_does_not_know(n):
+    d = Desk("head")
+    d.h.write(STOCK_CHOICE, n), d.h.write(0x200071A8, b"\0")
+    before = d.h.read(SETTINGS, 0x60)
+    d.h.turn("filter", 3), d.passes(2)
+    assert d.h.read(SETTINGS, 0x60) == before

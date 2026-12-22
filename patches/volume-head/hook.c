@@ -3,18 +3,17 @@
  * Hold the knob and it sets that function, shown in the usual popup, while the bar is grey. A press, holding it again, 30 s
  * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: stock's menu, to choose the
  * function. */
+#include "../define.h"
 #include "../volume.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define VOLUME (*(unsigned *)(SETTINGS + VOLUME_WORD))
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define PHONES 4u
-#define MEMORY 0x40u                                          /* a memory is selected: stock does not let the dial move it */
 #define CHOICE (*(unsigned *)0x20007fd8)                      /* first word of what the stock menus save, not used by stock */
 #define USER (*(unsigned char *)0x2000885d)                   /* the knob sets the chosen function; keyer-head makes room here */
 
 #define REDRAW (*(unsigned *)0x200071a4)
-#define DRAW_FREQUENCY 1u
 #define DRAW_VOLUME 0x40u
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
@@ -25,7 +24,6 @@
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define POPUP_CTX ((void *)0x20000224)
 #define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define tune ((int (*)(int))0x08008b31)                       /* change in Hz */
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
 #define menu ((void (*)(const struct item *, int, int *, int, int))0x080108dd)
 #define main_screen ((void (*)(void))0x0800bcc1)
@@ -88,25 +86,16 @@ struct item {                                                 /* a line of a sto
     int zero, low, high, initial;
     unsigned change, draw, draw_value, custom;
 };
-static const struct item choose = {"User define 2:", 0, 0, 3, &CHOICE, 0, 0, 5, 0, 0x080117dd, 0x08010581, 0x0801052d, 0};
-
-struct function { const char *name; int (*set)(int); int own_line; };
-#define FUNCTIONS ((const struct function *)0x0802040c)       /* stock's, for the filter knob: 100 kHz steps, squelch, ... */
+static const struct item choose = {"User define 2:", 0, 0, 3, &CHOICE, 0, 0, LAST_FUNCTION, 0, 0x080117dd, 0x08010581, 0x0801052d, 0};
 
 static void set_function(int delta)                           /* 0 only shows the value */
 {
-    unsigned i = CHOICE > 5 ? 0 : CHOICE;
+    const struct function *f = &functions[CHOICE > LAST_FUNCTION ? 0 : CHOICE];
     DIAL_FUNCTION = 0;                                        /* or some would take 0 as a second press */
     SECOND_VALUE = 0;
-    if (i) {
-        FUNCTIONS[i].set(delta);
-    } else {                                                  /* the stock function reads the filter knob itself */
-        if (delta && !(FLAGS & MEMORY)) {
-            tune(delta * 100000);
-            REDRAW |= DRAW_FREQUENCY;
-        }
-        popup(POPUP_CTX, "FREQ", "100k");
-    }
+    f->set(delta);
+    if (f->step)
+        popup(POPUP_CTX, "FREQ", f->step);
     DIAL_FUNCTION = 0;                                        /* the dial goes on tuning */
     POPUP_SHOWN = 1;
     POPUP_MS = 30000;

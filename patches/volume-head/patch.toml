@@ -1,7 +1,7 @@
 name = "volume-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "39 even volume steps and a solid bar. Hold VOL: user define 2; FUNC, then hold: choose it. Needs keyer-head and volume-main."
+about = "39 even volume steps and a solid bar. Hold VOL: user define 2; FUNC, then hold: choose it. Needs keyer-head, define-head and volume-main."
 src = "hook.c"
 
 [[site]]                # the stock volume change: push {r4,lr}; ldr r4,[pc]

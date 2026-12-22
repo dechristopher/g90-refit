@@ -11,7 +11,7 @@ from test_xit import DIAL, FUNC_KEY, Desk
 
 VOL, SAVE, EXIT, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
-FUNCTIONS = "Freq 100k", "SQL Level", "PO Level", "Key Speed", "FFT Span", "RF Gain"
+WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "volume-head"))
 
 
 class Knob(Desk):
@@ -362,7 +362,7 @@ def test_every_step_shows_in_the_bar():
 
 
 def test_nothing_else_on_the_screen_has_moved():
-    ours, stock = Knob(), Desk(*HEAD[:-1])
+    ours, stock = Knob(), Desk(*WITHOUT)
     for d in (ours, stock):
         d.press(VOL)
         d.h.spectrum(np.full(160, 3))
@@ -390,7 +390,7 @@ def changes(d, before):
 @pytest.mark.parametrize("n", range(6))
 def test_it_does_what_the_stock_one_does_on_the_filter_knob(n):
     want, got = [], []
-    stock, ours = Desk(*HEAD[:-1]), Knob()
+    stock, ours = Desk(*WITHOUT), Knob()
     stock.h.write(0x20007FEC, n), ours.user_define_2(n)
     stock.h.write(0x200071A8, b"\0")
     ours.hold(VOL)
@@ -494,8 +494,8 @@ def test_the_dial_frequency_does_not_move_in_a_memory():
 
 # ---- choosing it ----
 
-def choose(d, turns, key):
-    """FUNC, hold the knob, turn it in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
+def choose(d, turns, key, knob_key=VOL):
+    """FUNC, hold the volume knob, or just hold the filter knob, turn it in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
     polls, script, pictures = [], [None, "turn", None, "picture", key, 0, 0], []
     opened = []
     d.h.u.hook_add(UC_HOOK_CODE, lambda *a: opened.append(1), begin=0x080108DC, end=0x080108DC)
@@ -524,9 +524,10 @@ def choose(d, turns, key):
         return steps - last & 0xFFFFFFFF
 
     seen = {}
-    d.press(FUNC_KEY)
+    if knob_key == VOL:
+        d.press(FUNC_KEY)
     d.h.stub(0x08012EA4, 0x08012EA4, knob), d.h.u.ctl_flush_tb()
-    d.hold(VOL)
+    d.hold(knob_key)
     assert opened and pictures
     return pictures[0]
 
@@ -574,7 +575,7 @@ def test_a_radio_that_never_saved_one_starts_with_100_khz():
 
 
 def test_without_the_volume_patch_holding_the_knob_does_nothing():
-    d = Desk(*HEAD[:-1])
+    d = Desk(*WITHOUT)
     before = d.h.read(SETTINGS, 0x60)
     d.hold(VOL)
     assert d.h.read(SETTINGS, 0x60) == before

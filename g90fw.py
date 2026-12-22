@@ -62,8 +62,9 @@ CC = {"head": ["--target=thumbv7m-none-eabi", "-mcpu=cortex-m3", "-mfloat-abi=so
 CFLAGS = ["-std=c11", "-O2", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables", "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
 
 
-def link(path, unit, start):
-    """Compile one C or assembly file and place it at flash address start. Returns (code, {symbol: address}).
+def link(path, unit, start, known):
+    """Compile one C or assembly file and place it at flash address start. Returns (code, {symbol: address}), odd for a function (Thumb).
+    known has the symbols of the patches before this one, which it can use.
 
     Hooks get flash only: writable data is refused, so any RAM a hook uses is an explicit address in its source."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -87,9 +88,9 @@ def link(path, unit, start):
     for off in range(table[4], table[4] + table[5], 16):
         name, value, _, info, _, shndx = struct.unpack_from("<IIIBBH", elf, off)
         name = cstr(table[6], name)
-        syms.append((name, where[shndx] + value if shndx in where else None))
+        syms.append((name, where[shndx] + value if shndx in where else known.get(name)))
         if info >> 4 == 1 and shndx in where:
-            names[name] = where[shndx] + (value & ~1 if info & 15 == 2 else value)      # Thumb functions have an odd address
+            names[name] = where[shndx] + value
     for h in heads:
         if h[1] == 4:
             die(f"{path}: unexpected RELA relocations")
@@ -99,14 +100,14 @@ def link(path, unit, start):
             place, info = struct.unpack_from("<II", elf, off)
             (name, target), kind, place = syms[info >> 8], info & 255, where[h[7]] + place
             if target is None:
-                die(f"{path}: undefined symbol {name}")
+                die(f"{path}: undefined symbol {name}; is it in a patch that has to come before this one?")
             at = place - start
             if kind == 2:                                               # R_ARM_ABS32
                 struct.pack_into("<I", code, at, target + struct.unpack_from("<I", code, at)[0] & 0xFFFFFFFF)
             elif kind in (10, 30):                                      # R_ARM_THM_CALL, R_ARM_THM_JUMP24
                 if code[at:at + 4] != branch(0, 0, kind == 10):         # clang encodes the usual -4 addend
                     die(f"{path}: unexpected branch addend at {place:#x}")
-                code[at:at + 4] = branch(place, target & ~1, kind == 10)
+                code[at:at + 4] = branch(place, target, kind == 10)
             elif kind in (47, 48):                                      # R_ARM_THM_MOVW_ABS_NC, R_ARM_THM_MOVT_ABS
                 hi, lo = struct.unpack_from("<HH", code, at)
                 if hi & 0x40F or lo & 0x70FF:
@@ -119,7 +120,7 @@ def link(path, unit, start):
 
 
 def branch(src, dst, link):
-    off = dst - (src + 4)
+    off = (dst & ~1) - (src + 4)
     if not -(1 << 24) <= off < 1 << 24:
         die(f"branch from {src:#x} to {dst:#x} is out of range")
     s, i1, i2 = off >> 24 & 1, off >> 23 & 1, off >> 22 & 1
@@ -135,7 +136,7 @@ def combine(image, patch_dirs):
         spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
         if "src" in spec:
             out += b"\xff" * (-len(out) % 16)
-            code, syms = link(d / spec["src"], spec["unit"], BASE + len(out))
+            code, syms = link(d / spec["src"], spec["unit"], BASE + len(out), known)
             out += code
             known |= syms
             lines += [syms[name] - BASE for name in spec.get("menu", ())]

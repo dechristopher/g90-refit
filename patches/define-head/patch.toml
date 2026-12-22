@@ -1,0 +1,30 @@
+name = "define-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Eight more functions for User define: Freq 10k and 1k, RIT, XIT, Filter Width and Center, CW Tone and Volume. Needs filter-head and xit-head before it."
+src = "hook.c"
+
+[[site]]                # main loop, filter knob: the table of functions ...
+addr = 0x0800d73c
+old = "0c040208"
+word = "functions"
+
+[[site]]                # ... and its last entry: cmp r3,#5 -> #13
+addr = 0x0800d556
+old = "052b"
+new = "0d2b"
+
+[[site]]                # the menu: it takes the name from the same table ...
+addr = 0x08010578
+old = "0c040208"
+word = "functions"
+
+[[site]]                # ... goes back to the first one if the choice is not in it: cmp r1,#5 -> #13
+addr = 0x08010fbc
+old = "0529"
+new = "0d29"
+
+[[site]]                # ... and its line has the highest choice
+addr = 0x08020a50
+old = "05000000"
+new = "0d000000"
