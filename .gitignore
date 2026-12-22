@@ -4,3 +4,6 @@ firmware/
 build/
 .venv/
 __pycache__/
+
+# the owner's radio settings, with a callsign
+settings.txt
