@@ -37,13 +37,18 @@ def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0):
     return m
 
 
-def show(m, signals, receive=True):
-    """Receive long enough to fill the ring, then run the firmware's spectrum routine; returns the 160 levels."""
-    if receive and "feed" in m.syms:
+Z, TAP = 0x20018000, 12 + 3 * (58 + 32) * 8 + 8192 + 4096       # struct zoom and struct tap in the hook
+RX, TX = Z + 20, Z + 20 + TAP
+
+
+def show(m, signals, transmit=False):
+    """Run long enough to fill the ring, then run the firmware's spectrum routine; returns the 160 levels."""
+    name, at, scale, tap = ("feed_transmitted", 0x200056F8, 1000, TX) if transmit else ("feed_received", 0x200058FC, 1, RX)
+    if name in m.syms:
         n = 0
-        while n < 36 or n < 36 * m.word(0x20018008):              # struct zoom: rate
-            m.write(0x200058FC, block(signals, 32 * n, 32))
-            m.call("feed")
+        while n < 36 or n < 36 * m.word(tap + 4):                 # struct tap: rate
+            m.write(at, block([lambda k: scale * sum(s(k) for s in signals)], 32 * n, 32))
+            m.call(name)
             n += 1
     m.write(0x20007C5C, block(signals, 0, 1024))
     m.write(FLAG, b"\1")
@@ -94,7 +99,7 @@ def test_two_cw_signals_50_hz_apart():
 def test_strong_signals_outside_the_view_do_not_fold_in(code, rate):
     m = setup(code, SSB)
     show(m, [tone(300, 1e-3)])
-    assert m.word(0x20018008) == rate
+    assert m.word(RX + 4) == rate
     inside = max_bin(m, code)
     worst = 0
     for hz in (48000 / rate - 300, -48000 / rate + 300, 48000 / rate + 200, 17000, -23000):
@@ -105,9 +110,9 @@ def test_strong_signals_outside_the_view_do_not_fold_in(code, rate):
 
 
 def max_bin(m, code):
-    m_avg = np.frombuffer(m.read(0x20018000 + 28 + 3 * (58 + 32) * 8 + 8192, 4096), "<f4")
+    m_avg = np.frombuffer(m.read(RX + TAP - 4096, 4096), "<f4")
     hz = (np.arange(1024) + 512) % 1024 - 512
-    return m_avg[abs(hz) * 48000 / m.word(0x20018008) / 1024 <= SPANS[code] / 2].max()
+    return m_avg[abs(hz) * 48000 / m.word(RX + 4) / 1024 <= SPANS[code] / 2].max()
 
 
 def test_level_of_a_signal_hardly_changes_with_zoom():
@@ -122,13 +127,6 @@ def test_level_of_a_signal_hardly_changes_with_zoom():
             best = max(best, struct.unpack("<f", struct.pack("<I", m.u.reg_read(UC_ARM_REG_S0)))[0])
         peak[code] = 20 * np.log10(best)
     assert max(peak.values()) - min(peak.values()) < 9, peak
-
-
-def test_transmit_falls_back_to_the_stock_fft():
-    m = setup(39, SSB)
-    show(m, [tone(300)])
-    p = show(m, [tone(-400)], receive=False)                       # the transmit path fills only the stock buffer
-    assert abs(p.argmax() - (80 - 400 / (1500 / 160))) <= 46.9 / (1500 / 160) + 1
 
 
 def test_changing_zoom_while_running():
@@ -157,13 +155,6 @@ def test_stations_stand_still_when_rit_moves(code, mode):
             assert abs(got + 0.5 - (home + px)) <= 1.6, (px, rit, got)
 
 
-def test_rit_is_ignored_while_transmitting():
-    signals = [tone(300), noise(1e-4)]
-    for code in (0, 39):
-        a, b = (show(setup(code, CW, rit=rit), signals, receive=False) for rit in (0, 400))
-        assert a.max() > 0 and (a == b).all()
-
-
 def test_rit_at_full_span_only_slides_the_picture():
     """Noise over the whole band: no holes or spikes at the edges, where the view runs past the FFT."""
     signals = [noise(1e-3)]
@@ -171,3 +162,45 @@ def test_rit_at_full_span_only_slides_the_picture():
     for rit in (-500, 500):
         got = show(setup(0, SSB, rit=rit), signals)
         assert abs(got.mean() - stock.mean()) < 1.5 and got[:3].max() <= stock.max() + 4 and got[-3:].max() <= stock.max() + 4
+
+
+# ---- transmitting ---- The radio retunes to exactly the dial frequency, so the carrier is at 0 whatever the mode or the pitch.
+
+@pytest.mark.parametrize("code", [0, 1, 12, 26, 39])
+@pytest.mark.parametrize("mode,pitch", [(SSB, 700), (CW, 700), (CW, 1200), (CWR, 700), (AM, 700), (FM, 700)])
+def test_the_carrier_is_sent_where_a_station_on_the_dial_was_heard(code, mode, pitch):
+    here = show(setup(code, mode, pitch), [tone(dial(mode, pitch))]).argmax()
+    for rit in (0, 400):
+        there = show(setup(code, mode, pitch, rit=rit), [tone(0)], transmit=True).argmax()
+        assert abs(here - there) <= 1 and abs(there + 0.5 - (80 + dial(mode, pitch) / 300)) <= 1.1, (here, there)
+
+
+def test_transmitted_carrier_is_as_sharp_as_a_received_one():
+    wide = lambda p: np.count_nonzero(p > p.max() - 20)
+    assert wide(show(setup(39, CW), [tone(0)], transmit=True)) <= wide(show(setup(39, CW), [tone(700)])) + 1
+
+
+def test_the_two_rings_do_not_mix():
+    m = setup(30, CW)
+    alone = show(m, [tone(1200)])
+    show(m, [tone(0)], transmit=True)
+    m.call("feed_received")
+    assert m.word(Z + 4) == 0
+    again = show(m, [tone(1200)])
+    assert abs(int(alone.argmax()) - int(again.argmax())) <= 1 and again[82] < again.max() - 20
+
+
+def test_real_cw_transmitter():
+    """The stock interrupt itself, transmitting with the key down: the carrier is at 0, and the hook sees it."""
+    m = setup(30, CW)
+    m.write(0x20001EAC, struct.pack("<III", 0x20028000, 0x20028000, 0x20028400))      # audio buffers
+    m.write(0x200001C8, bytes([CW])), m.write(0x20005AE8, b"\1")
+    for _ in range(36 * 8):
+        m.write(0x20004B58, struct.pack("<f", 0.5))                                   # the keyer's envelope: down
+        m.call(0x0800880C)
+    assert m.word(Z + 4) == 1 and m.word(TX + 4) == 8
+    ring = np.frombuffer(m.read(TX + 12 + 3 * 90 * 8, 8192), "<f4")
+    assert abs(np.fft.fft(ring[::2] + 1j * ring[1::2])).argmax() == 0
+    m.write(FLAG, b"\1")
+    m.call(0x08008034)
+    assert abs(int(np.frombuffer(m.read(PIXELS, 320), "<u2").argmax()) - 82) <= 1

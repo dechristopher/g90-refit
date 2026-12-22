@@ -1,13 +1,18 @@
 name = "zoom-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "Fine frequency zoom, 48 kHz down to 1.5 kHz, and a spectrum that stands still when RIT moves. Stock picture at zoom 0, RIT 0."
+about = "Fine frequency zoom, 48 kHz to 1.5 kHz. The dial frequency keeps its place when RIT moves and when transmitting."
 src = "hook.c"
 
 [[site]]                # receive interrupt: ldrb r6,[r5]; cmp r6,#0
 addr = 0x0800941e
 old = "2e78002e"
 bl = "feed_hook"
+
+[[site]]                # the same place in the transmit half: ldrb r7,[r6]; cmp r7,#0
+addr = 0x080091da
+old = "3778002f"
+bl = "transmit_hook"
 
 [[site]]                # pixel loop entry: send pixel 0 through the same index code as the others
 addr = 0x080081fa

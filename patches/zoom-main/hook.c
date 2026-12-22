@@ -1,14 +1,17 @@
 /* Fine frequency zoom, main unit V1.81.
  *
  * Stock: 1024 I/Q samples at 48 kHz -> FFT -> 160 pixels of 300 Hz. The S-meter and squelch use that FFT, so it stays as it is.
- * Zoom: the receive interrupt also feeds each I/Q block through 0-3 halve-the-rate filters into a ring of 1024 samples, and
- * the display routine takes a second FFT of that ring. A bin is then 46.9, 23.4, 11.7 or 5.9 Hz wide.
- * With zoom code 0 and RIT 0 the stock code makes the picture. While transmitting, the pixels come from the stock FFT. */
+ * Zoom: the I/Q interrupt also feeds each block through 0-3 halve-the-rate filters into a ring of 1024 samples, and the
+ * display routine takes a second FFT of that ring. A bin is then 46.9, 23.4, 11.7 or 5.9 Hz wide. Transmitted samples have a
+ * ring of their own, so neither picture has to fill up again when the radio switches over.
+ * While receiving with zoom code 0 and RIT 0, the stock code makes the picture. */
 #include "../zoom.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
-#define IQ_BLOCK ((const float *)0x200058fc)                  /* 32 I/Q pairs, new in every receive interrupt */
+#define RX_BLOCK ((const float *)0x200058fc)                  /* 32 I/Q pairs, new in every interrupt */
+#define TX_BLOCK ((const float *)0x200056f8)                  /* the same while transmitting */
+#define TX_SCALE 0.001f                                       /* stock: applied to them before the FFT */
 #define FFT_BUF ((float *)0x20007c5c)                         /* free between the stock FFT and the end of the routine */
 #define WINDOW ((const float *)0x20009c5c)                    /* each of the 1024 values is stored twice */
 #define STOCK_BINS ((const float *)0x20005c5c)                /* averaged magnitudes, already in display order */
@@ -28,27 +31,35 @@ static const float sharp[SHARP] = {
 static const float soft[SOFT] = {
     0.30296215f, -0.067273618f, 0.016725266f, -0.0024655712f, 5.1770887e-05f};
 
-struct zoom {
-    unsigned magic, pos;
+struct tap {
+    unsigned pos;
     int rate, avg_rate;                    /* decimation of the ring, and of avg[]: 1, 2, 4 or 8 */
-    int fresh, shown;                      /* ring fed since the last picture; decimation used for this picture, 0 = stock */
-    float first, step;                     /* display-order bin at the left edge, and bins per pixel */
     float line[3][HISTORY + 32][2];
     float ring[1024][2];
-    float avg[1024], mag[1024];
+    float avg[1024];
+};
+struct zoom {
+    unsigned magic;
+    int transmit;                          /* which tap was fed last */
+    int shown;                             /* decimation used for this picture, 0 = stock */
+    float first, step;                     /* display-order bin at the left edge, and bins per pixel */
+    struct tap tap[2];                     /* receive, transmit */
+    float mag[1024];
 };
 #define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
-#define MAGIC 0x5a4f4f4d
-_Static_assert(sizeof(struct zoom) < 0x6000, "keep clear of the stack");
+#define MAGIC 0x5a4f4f4e
+_Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
 struct view { int span; float centre; };
 
-static struct view view(int receiving)     /* RIT is off while transmitting */
+static struct view view(int transmit)      /* zoom.h explains the centre */
 {
-    unsigned code = WORD(ZOOM_WORD);
-    int dial = dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
+    unsigned code = WORD(ZOOM_WORD) & ZOOM_BITS;
+    float dial = (float)dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
     struct view v = {code < (unsigned)ZOOMS ? span_hz[code] : span_hz[0], 0};
-    v.centre = (float)dial * (1 - (float)v.span / 48000) - (float)(receiving ? (short)WORD(RIT_WORD) : 0);
+    v.centre = -dial * (float)v.span / 48000;
+    if (!transmit)
+        v.centre += dial - (float)(short)WORD(RIT_WORD);
     return v;
 }
 
@@ -81,53 +92,61 @@ static void halve(float (*line)[2], const float (*in)[2], float (*out)[2], int n
     }
 }
 
-void feed(void)                            /* receive interrupt, every 667 us */
+static void feed(int transmit)             /* I/Q interrupt, every 667 us */
 {
     struct zoom *z = Z;
-    int rate = rate_for(view(1)), n = 32;
-    if (z->magic != MAGIC || z->rate != rate) {
-        for (float *p = &z->line[0][0][0]; p < &z->avg[0]; p++)
+    if (z->magic != MAGIC) {
+        for (unsigned *p = (unsigned *)z; p < (unsigned *)(z + 1); p++)
             *p = 0;
-        z->pos = 0;
-        z->rate = rate;
         z->magic = MAGIC;
     }
-    z->fresh = 1;
+    struct tap *t = &z->tap[transmit];
+    int rate = rate_for(view(transmit)), n = 32;
+    z->transmit = transmit;
+    if (t->rate != rate) {
+        for (float *p = &t->line[0][0][0]; p < &t->avg[0]; p++)
+            *p = 0;
+        t->pos = 0;
+        t->rate = rate;
+    }
     if (rate == 1)
         return;
     float block[16][2];
-    const float (*in)[2] = (const float (*)[2])IQ_BLOCK;
+    const float (*in)[2] = (const float (*)[2])(transmit ? TX_BLOCK : RX_BLOCK);
     for (int s = 0; rate > 1; s++, rate /= 2, n /= 2, in = (const float (*)[2])block)
-        halve(z->line[s], in, block, n, rate == 2 ? sharp : soft, rate == 2 ? SHARP : SOFT);
-    for (int i = 0; i < n; i++, z->pos = (z->pos + 1) & 1023) {
-        z->ring[z->pos][0] = block[i][0];
-        z->ring[z->pos][1] = block[i][1];
+        halve(t->line[s], in, block, n, rate == 2 ? sharp : soft, rate == 2 ? SHARP : SOFT);
+    for (int i = 0; i < n; i++, t->pos = (t->pos + 1) & 1023) {
+        t->ring[t->pos][0] = block[i][0];
+        t->ring[t->pos][1] = block[i][1];
     }
 }
+void feed_received(void) { feed(0); }
+void feed_transmitted(void) { feed(1); }
 
 static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
 {
-    int receiving = z->fresh, rate = receiving ? z->rate : 1;       /* transmitting: the ring holds old receive samples */
-    struct view v = view(receiving);
-    z->shown = z->fresh = 0;
+    struct view v = view(z->transmit);
+    struct tap *t = &z->tap[z->transmit];
+    int rate = t->rate;
+    z->shown = 0;
     if (z->magic != MAGIC || (v.span == span_hz[0] && v.centre == 0))
         return;
     if (rate > 1) {
-        float *buf = FFT_BUF;
-        unsigned at = z->pos;
+        float *buf = FFT_BUF, scale = z->transmit ? TX_SCALE : 1;
+        unsigned at = t->pos;
         for (int i = 0; i < 1024; i++, at = (at + 1) & 1023) {
-            buf[2 * i] = z->ring[at][0] * WINDOW[2 * i];
-            buf[2 * i + 1] = z->ring[at][1] * WINDOW[2 * i];
+            buf[2 * i] = t->ring[at][0] * WINDOW[2 * i] * scale;
+            buf[2 * i + 1] = t->ring[at][1] * WINDOW[2 * i] * scale;
         }
         cfft(cfft_1024, buf, 0, 1);
         cmplx_mag(buf, z->mag, 1024);
         unsigned ave = (WORD(0x30) >> 20 & 15) - 1;           /* the AVE setting, applied the way stock does */
         float a = (float)(10 - (int)(ave > 9 ? 9 : ave)) * 0.1f;
-        if (z->avg_rate != rate)
+        if (t->avg_rate != rate)
             a = 1;
         for (int i = 0; i < 1024; i++)
-            z->avg[i] = a == 1 ? z->mag[i] : z->avg[i] + a * (z->mag[i] - z->avg[i]);
-        z->avg_rate = rate;
+            t->avg[i] = a == 1 ? z->mag[i] : t->avg[i] + a * (z->mag[i] - t->avg[i]);
+        t->avg_rate = rate;
     }
     float bin = 46.875f / (float)rate, pixel = (float)v.span / 160;
     z->step = pixel / bin;
@@ -146,7 +165,7 @@ float pixel(int i)                         /* level of pixel i on the stock scal
     for (int k = (int)from; (float)k < to; k++) {
         int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
         float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
-        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[bin] : z->avg[(512 - bin) & 1023]);
+        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[bin] : z->tap[z->transmit].avg[(512 - bin) & 1023]);
     }
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
 }
@@ -154,7 +173,13 @@ float pixel(int i)                         /* level of pixel i on the stock scal
 /* Replaces "ldrb r6,[r5]; cmp r6,#0" at 0x0800941e. The code there rejoins after a call, so nothing caller-saved is live. */
 __attribute__((naked)) void feed_hook(void)
 {
-    __asm__("push {r4, lr}\n bl feed\n ldrb r6, [r5]\n cmp r6, #0\n pop {r4, pc}");
+    __asm__("push {r4, lr}\n bl feed_received\n ldrb r6, [r5]\n cmp r6, #0\n pop {r4, pc}");
+}
+
+/* Replaces "ldrb r7,[r6]; cmp r7,#0" at 0x080091da, the same place in the transmit half. */
+__attribute__((naked)) void transmit_hook(void)
+{
+    __asm__("push {r4, lr}\n bl feed_transmitted\n ldrb r7, [r6]\n cmp r7, #0\n pop {r4, pc}");
 }
 
 /* Replaces "vmov s15,r8; vcvt.f32.s32 s0,s15" at 0x080082a4, where r8 is the pixel. A zoomed pixel skips the bin sum. */

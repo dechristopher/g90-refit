@@ -1,6 +1,7 @@
 /* Shared by both units. The zoom code is one word of the frame the head sends the main unit about 25 times a second. The
  * stock firmware leaves that word at 0, ignores it, and saves it with the VFO settings, so 0 has to mean "stock view". */
 #define ZOOM_WORD 0x58
+#define ZOOM_BITS 63                           /* the main unit must ignore the rest: keyer.h uses it */
 #define RIT_WORD 0x54                          /* stock: signed low half, Hz, -500 to 500 */
 
 static const unsigned short span_hz[] = {      /* width of the whole 160 pixel display */
@@ -13,7 +14,10 @@ static const unsigned short span_hz[] = {      /* width of the whole 160 pixel d
  * up in AM and FM, and RIT moves it further. This is where the dial lies from the receiver's centre when RIT is 0.
  *
  * The dial keeps its stock pixel at every zoom and every RIT setting, so the view's centre is dial * (1 - span / 48000) - RIT
- * from the receiver's. Signals then stand still when RIT moves, and the passband slides over them. Head and main must agree. */
+ * from the receiver's. Signals then stand still when RIT moves, and the passband slides over them. Head and main must agree.
+ *
+ * To transmit, the radio retunes to exactly the dial frequency, with no pitch, offset or RIT. The carrier is then at 0, so
+ * the centre has to be -dial * span / 48000 for it to appear on the same pixel. */
 static inline int dial_offset(int mode, int pitch)
 {
     return mode == 4 ? pitch : mode == 5 ? -pitch : mode == 6 || mode == 7 ? -100 : 0;
