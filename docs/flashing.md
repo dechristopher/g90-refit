@@ -54,7 +54,7 @@ written, so a failed attempt leaves that unit without working firmware until one
 
 Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-21-keyer/`, the last ones known to
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22/`, the last ones known to
 work on the radio.
 
 ## Checks after step 3
@@ -68,14 +68,15 @@ work on the radio.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
    The spectrum may smear for a moment while RIT turns. The amber line stays on the dial.
-9. In CW, at 1.5 kHz span, transmit into a dummy load: the carrier is on the amber line.
+9. In CW with the antenna on, zoom in from 27 to 1.5 kHz: no dark stripe one pitch from the dial, and no bright one either.
+10. In CW, at 1.5 kHz span, transmit into a dummy load: the carrier is on the amber line.
 
 CW messages, into a dummy load:
 
-10. FUNC, then MODE left: the editor opens. Enter a short text, press REP+ a few times, SAVE. Open it again: the text is still there.
-11. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
+11. FUNC, then MODE left: the editor opens. Enter a short text, press REP+ a few times, SAVE. Open it again: the text is still there.
+12. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
     during the pause, and once with a button. It must not start again.
-12. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
-13. Simple filter in CW: turn Width all the way up, then Centre all the way down and up. Neither gets stuck. Set the tone to 300 Hz and
+13. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
+14. Simple filter in CW: turn Width all the way up, then Centre all the way down and up. Neither gets stuck. Set the tone to 300 Hz and
     turn both again.
-14. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.
+15. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.

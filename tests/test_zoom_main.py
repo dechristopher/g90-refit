@@ -204,3 +204,65 @@ def test_real_cw_transmitter():
     m.write(FLAG, b"\1")
     m.call(0x08008034)
     assert abs(int(np.frombuffer(m.read(PIXELS, 320), "<u2").argmax()) - 82) <= 1
+
+
+ISR, INPUT = 0x0800880C, 0x20028400
+
+
+def received(code, pictures, dc=0.0, patch="zoom-main", pitch=700):
+    """White noise, through the firmware's own receive interrupt. Returns the mean level of each pixel."""
+    m = setup(code, CW, pitch, patch=patch)
+    window = m.read(0x20009C5C, 8192)
+    buffers = struct.pack("<III", INPUT - 0x400, INPUT - 0x400, INPUT)
+    m.write(0x20001EAC, buffers), m.call(0x08007BFC), m.write(0x20001EAC, buffers)
+    m.write(0x20009C5C, window)
+    m.write(0x200001C8, b"\4"), m.write(0x20005AE8, b"\0")
+    rng, rows, rate = np.random.default_rng(3), [], {12: 2, 20: 4, 39: 8}[code]
+    for n in range(32 * rate * (pictures + 1)):
+        x = np.clip(rng.normal(size=64) * 0.01 + dc, -1, 1) * 2**31
+        v = x.astype(np.int64) & 0xFFFFFFFF
+        m.write(INPUT, (v >> 16 | (v & 0xFFFF) << 16).astype("<u4").tobytes()), m.call(ISR)
+        if n % (32 * rate) == 32 * rate - 1 and n > 32 * rate:
+            rows.append(10 ** (levels(m) / 20))
+    return np.mean(rows, 0)
+
+
+@pytest.mark.parametrize("dc", [0, 0.003])                      # a third of the noise in a sample, but over 20 dB above it in a bin
+@pytest.mark.parametrize("code,pictures", [(12, 40), (20, 30), (39, 20)])
+def test_no_hole_where_the_receiver_is_tuned(code, pictures, dc):
+    """Stock removes DC from the samples, and 38 Hz around it. The noise must be level there, and a DC offset must not show."""
+    level = 20 * np.log10(received(code, pictures, dc))
+    hole = 80 + 700 / 300 - 700 / (SPANS[code] / 160)             # the dial's stock pixel, less one pitch
+    near = level[int(hole) - 2:int(hole) + 3]
+    assert len(near) == 5 and abs(near - np.median(level)).max() < 3
+
+
+def levels(m):
+    out = []
+    for i in range(160):
+        m.call(m.syms["pixel"], i)
+        out.append(struct.unpack("<f", struct.pack("<I", m.u.reg_read(UC_ARM_REG_S0)))[0])
+    return 20 * np.log10(np.maximum(out, 1e-12))
+
+
+def test_a_transmitted_picture_is_not_corrected():
+    """Transmitted samples have not been through the DC filter, and the carrier is right where the correction would be."""
+    m, pictures = setup(39, CW), []
+    x = noise(10)
+    for n in range(256 * 12):
+        m.write(0x200056F8, block([x], 32 * n % 16384, 32)), m.call("feed_transmitted")
+        if n % 256 == 255 and n > 256:
+            pictures.append(levels(m))
+    level = np.mean(pictures, 0)
+    assert abs(level[79:86] - np.median(level)).max() < 6         # it would be 20 dB
+
+
+@pytest.mark.parametrize("code,hz", [(c, sign * hz) for c in (12, 20, 39) for hz in (12, 25, 60) for sign in (-1, 1)
+                                     if (c, hz) != (12, 12)])          # that is less than a bin from DC
+def test_a_station_where_the_hole_was_has_its_true_strength(code, hz):
+    def strongest(hz):
+        z = np.exp(-2j * np.pi * hz / 48000)
+        m = setup(code, CW)
+        show(m, [tone(hz, 1e-3 * abs((1 - z) / (1 - 0.995 * z)))])    # what the DC filter leaves of it
+        return levels(m).max()
+    assert abs(strongest(hz) - strongest(700)) < 3

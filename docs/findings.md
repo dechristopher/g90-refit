@@ -4,8 +4,9 @@ Checked on 2026-12-21 against the official images. Supersedes `research.md` wher
 Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
 disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
 `zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". RIT, the transmit
-view, the transmit line and the CW messages: **radio**, same day, one filter fault found (below). Added since and only **emulated** so
-far: the reworked Simple filter, keying a text into the editor, and the lower CW tone.
+view, the transmit line and the CW messages: **radio**, same day, one filter fault found (below). The reworked Simple filter,
+keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like a charm". Added since and only **emulated**
+so far: the filled hole in the zoomed picture.
 
 ## Corrections to research.md
 
@@ -42,6 +43,7 @@ far: the reworked Simple filter, keying a text into the editor, and the lower CW
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key), `+0x20` QSK, `+0x30` hang ms, `+0x38` dit ms, `+0x3c` dah ratio |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
+| `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
@@ -74,6 +76,11 @@ far: the reworked Simple filter, keying a text into the editor, and the lower CW
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
+
+**The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter leaves a hole
+about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture divides the filter's known
+response out again, so noise is level across it and a station there shows at its true strength. A signal within a few Hz of the exact
+spot stays invisible. The filter itself stays, so a DC offset still does not show.
 
 **RIT.** Stock retunes the receiver by the RIT offset (settings word `0x54`, signed low half, Hz) and draws the spectrum around the
 receiver, so stations slide and the passband stands still. Now the dial frequency keeps its pixel, stations stand still, and the
@@ -115,11 +122,15 @@ puts back any window that is not the stock width, and so does flashing stock fir
 The first version refused any step that ended outside the range. Lowering the CW tone could leave the filter outside it, and then every
 step was refused until the next power-on put the stock filter back. Now a step always ends inside, and the filter follows the tone.
 
+The lower limit is physical: a station further below the dial than the CW tone would be at a negative audio frequency. The icon shows
+700 Hz to either side, so the filter reaches the right end at every tone, but the left end only with a tone of 700 Hz or more. A wide
+filter meets the limit sooner and then gets narrower.
+
 **CW tone.** 300 Hz is the lowest at which the normal 500 Hz filter still fits above the 50 Hz where the radio's audio begins.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (244 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (267 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

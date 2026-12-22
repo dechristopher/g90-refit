@@ -4,7 +4,10 @@
  * Zoom: the I/Q interrupt also feeds each block through 0-3 halve-the-rate filters into a ring of 1024 samples, and the
  * display routine takes a second FFT of that ring. A bin is then 46.9, 23.4, 11.7 or 5.9 Hz wide. Transmitted samples have a
  * ring of their own, so neither picture has to fill up again when the radio switches over.
- * While receiving with zoom code 0 and RIT 0, the stock code makes the picture. */
+ * While receiving with zoom code 0 and RIT 0, the stock code makes the picture.
+ *
+ * Received samples have been through a filter that removes DC, y = x - x' + 0.995 y', and with it 38 Hz to either side: a hole
+ * in the picture where the receiver is tuned, one pitch from the dial in CW. pixel() divides that out again. */
 #include "../zoom.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
@@ -154,6 +157,22 @@ static void picture(struct zoom *z)        /* once per spectrum, after the stock
     z->shown = rate;
 }
 
+/* How much the DC filter took from the noise in a bin, k bins from DC, as a factor. The window (Hann) gives a bin a quarter of the
+ * power of each neighbour, which is also why there is something left to restore at DC itself. */
+static float restore(int rate, int k)
+{
+    float power = 0;
+    if (k < -64 || k > 64)                                    /* less than 0.05 dB from here on */
+        return 1;
+    for (int j = -1; j <= 1; j++) {
+        float w = (float)(k + j) * (6.2831853f / 1024) / (float)rate;
+        power += (j ? 0.25f : 1) * w * w / (w * w + 0.005f * 0.005f);
+    }
+    float gain = 1.5f / power;
+    __asm__("vsqrt.f32 %0, %0" : "+t"(gain));
+    return gain;
+}
+
 float pixel(int i)                         /* level of pixel i on the stock scale, or -1 for "use the stock code" */
 {
     struct zoom *z = Z;
@@ -165,7 +184,8 @@ float pixel(int i)                         /* level of pixel i on the stock scal
     for (int k = (int)from; (float)k < to; k++) {
         int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
         float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
-        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[bin] : z->tap[z->transmit].avg[(512 - bin) & 1023]);
+        float level = z->shown == 1 ? STOCK_BINS[bin] : z->tap[z->transmit].avg[(512 - bin) & 1023];
+        sum += (hi - lo) * level * (z->transmit ? 1 : restore(z->shown, bin - 512));
     }
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
 }
