@@ -1,0 +1,174 @@
+/* Fine frequency zoom, main unit V1.81.
+ *
+ * Stock: 1024 I/Q samples at 48 kHz -> FFT -> 160 pixels of 300 Hz. The S-meter and squelch use that FFT, so it stays as it is.
+ * Zoom: the receive interrupt also feeds each I/Q block through 0-3 halve-the-rate filters into a ring of 1024 samples, and
+ * the display routine takes a second FFT of that ring. A bin is then 46.9, 23.4, 11.7 or 5.9 Hz wide.
+ * With zoom code 0, or while transmitting at a code that needs the ring, the pixels come from the stock FFT. */
+#include "../zoom.h"
+
+#define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
+#define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
+#define IQ_BLOCK ((const float *)0x200058fc)                  /* 32 I/Q pairs, new in every receive interrupt */
+#define FFT_BUF ((float *)0x20007c5c)                         /* free between the stock FFT and the end of the routine */
+#define WINDOW ((const float *)0x20009c5c)                    /* each of the 1024 values is stored twice */
+#define STOCK_BINS ((const float *)0x20005c5c)                /* averaged magnitudes, already in display order */
+#define cfft ((void (*)(const void *, float *, int, int))0x0800fd91)
+#define cfft_1024 ((const void *)0x08029504)
+#define cmplx_mag ((void (*)(const float *, float *, unsigned))0x08010d11)
+
+/* Half-band low-pass filters: Kaiser window, every other tap 0, 4 * pairs - 1 taps. The view uses at most 0.4 of the final
+ * rate, so only the last stage needs a sharp filter (flat to 0.2 of its input rate, -88 dB from 0.3). The stages before it
+ * have to be flat to 0.1 and clean from 0.4. */
+#define SHARP 15
+#define SOFT 5
+#define HISTORY (4 * SHARP - 2)
+static const float sharp[SHARP] = {
+    0.31674747f, -0.10149227f, 0.056238457f, -0.03560247f, 0.023510844f, -0.015606071f, 0.010199978f, -0.0064686832f,
+    0.0039289417f, -0.0022533125f, 0.001198219f, -0.00057488611f, 0.00023718002f, -7.5507995e-05f, 1.2117795e-05f};
+static const float soft[SOFT] = {
+    0.30296215f, -0.067273618f, 0.016725266f, -0.0024655712f, 5.1770887e-05f};
+
+struct zoom {
+    unsigned magic, pos;
+    int rate, avg_rate;                    /* decimation of the ring, and of avg[]: 1, 2, 4 or 8 */
+    int fresh, shown;                      /* ring fed since the last picture; decimation used for this picture, 0 = stock */
+    float first, step;                     /* display-order bin at the left edge, and bins per pixel */
+    float line[3][HISTORY + 32][2];
+    float ring[1024][2];
+    float avg[1024], mag[1024];
+};
+#define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
+#define MAGIC 0x5a4f4f4d
+_Static_assert(sizeof(struct zoom) < 0x6000, "keep clear of the stack");
+
+struct view { int span; float centre; };
+
+static struct view view(void)
+{
+    unsigned code = WORD(ZOOM_WORD), mode = FRAME[(FRAME[0x36] & 1) * 16 + 9];
+    struct view v = {code < (unsigned)ZOOMS ? span_hz[code] : span_hz[0], 0};
+    if (mode == 4 || mode == 5) {
+        v.centre = (float)(int)(WORD(0x50) >> 4 & 0xfff) * (1 - (float)v.span / 48000);
+        if (mode == 5)
+            v.centre = -v.centre;
+    }
+    return v;
+}
+
+static int rate_for(struct view v)         /* the filters are flat, and alias free, to 0.4 of the output rate */
+{
+    float edge = (v.centre < 0 ? -v.centre : v.centre) + (float)v.span / 2;
+    return edge > 9600 ? 1 : edge > 4800 ? 2 : edge > 2400 ? 4 : 8;
+}
+
+static void halve(float (*line)[2], const float (*in)[2], float (*out)[2], int n, const float *h, int pairs)
+{
+    int history = 4 * pairs - 2;
+    for (int i = 0; i < n; i++) {
+        line[history + i][0] = in[i][0];
+        line[history + i][1] = in[i][1];
+    }
+    for (int i = 0; i < n; i += 2) {
+        const float *before = line[i + 2 * pairs - 2], *after = line[i + 2 * pairs];
+        float re = 0.5f * before[2], im = 0.5f * before[3];
+        for (int k = 0; k < pairs; k++, before -= 4, after += 4) {
+            re += h[k] * (before[0] + after[0]);
+            im += h[k] * (before[1] + after[1]);
+        }
+        out[i / 2][0] = re;
+        out[i / 2][1] = im;
+    }
+    for (int i = 0; i < history; i++) {
+        line[i][0] = line[n + i][0];
+        line[i][1] = line[n + i][1];
+    }
+}
+
+void feed(void)                            /* receive interrupt, every 667 us */
+{
+    struct zoom *z = Z;
+    int rate = rate_for(view()), n = 32;
+    if (z->magic != MAGIC || z->rate != rate) {
+        for (float *p = &z->line[0][0][0]; p < &z->avg[0]; p++)
+            *p = 0;
+        z->pos = 0;
+        z->rate = rate;
+        z->magic = MAGIC;
+    }
+    z->fresh = 1;
+    if (rate == 1)
+        return;
+    float block[16][2];
+    const float (*in)[2] = (const float (*)[2])IQ_BLOCK;
+    for (int s = 0; rate > 1; s++, rate /= 2, n /= 2, in = (const float (*)[2])block)
+        halve(z->line[s], in, block, n, rate == 2 ? sharp : soft, rate == 2 ? SHARP : SOFT);
+    for (int i = 0; i < n; i++, z->pos = (z->pos + 1) & 1023) {
+        z->ring[z->pos][0] = block[i][0];
+        z->ring[z->pos][1] = block[i][1];
+    }
+}
+
+static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
+{
+    struct view v = view();
+    int rate = z->rate;
+    z->shown = 0;
+    if (z->magic != MAGIC || v.span == span_hz[0])
+        return;
+    if (!z->fresh)                         /* transmitting: the ring holds old receive samples */
+        rate = 1;
+    z->fresh = 0;
+    if (rate > 1) {
+        float *buf = FFT_BUF;
+        unsigned at = z->pos;
+        for (int i = 0; i < 1024; i++, at = (at + 1) & 1023) {
+            buf[2 * i] = z->ring[at][0] * WINDOW[2 * i];
+            buf[2 * i + 1] = z->ring[at][1] * WINDOW[2 * i];
+        }
+        cfft(cfft_1024, buf, 0, 1);
+        cmplx_mag(buf, z->mag, 1024);
+        unsigned ave = (WORD(0x30) >> 20 & 15) - 1;           /* the AVE setting, applied the way stock does */
+        float a = (float)(10 - (int)(ave > 9 ? 9 : ave)) * 0.1f;
+        if (z->avg_rate != rate)
+            a = 1;
+        for (int i = 0; i < 1024; i++)
+            z->avg[i] = a == 1 ? z->mag[i] : z->avg[i] + a * (z->mag[i] - z->avg[i]);
+        z->avg_rate = rate;
+    }
+    float bin = 46.875f / (float)rate, pixel = (float)v.span / 160;
+    z->step = pixel / bin;
+    z->first = 512.5f + (v.centre - 80 * pixel) / bin;        /* bin k covers k .. k+1 on this scale */
+    z->shown = rate;
+}
+
+float pixel(int i)                         /* level of pixel i on the stock scale, or -1 for "use the stock code" */
+{
+    struct zoom *z = Z;
+    if (i == 0)
+        picture(z);
+    if (z->magic != MAGIC || !z->shown)
+        return -1;
+    float from = z->first + (float)i * z->step, to = from + z->step, sum = 0;
+    for (int k = (int)from; (float)k < to; k++) {
+        if ((unsigned)k > 1023)
+            continue;
+        float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
+        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[k] : z->avg[(512 - k) & 1023]);
+    }
+    return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
+}
+
+/* Replaces "ldrb r6,[r5]; cmp r6,#0" at 0x0800941e. The code there rejoins after a call, so nothing caller-saved is live. */
+__attribute__((naked)) void feed_hook(void)
+{
+    __asm__("push {r4, lr}\n bl feed\n ldrb r6, [r5]\n cmp r6, #0\n pop {r4, pc}");
+}
+
+/* Replaces "vmov s15,r8; vcvt.f32.s32 s0,s15" at 0x080082a4, where r8 is the pixel. A zoomed pixel skips the bin sum. */
+__attribute__((naked)) void pixel_hook(void)
+{
+    __asm__("push {r4, lr}\n mov r0, r8\n bl pixel\n pop {r4, lr}\n"
+            "vcmp.f32 s0, #0\n vmrs apsr_nzcv, fpscr\n bmi 1f\n"
+            "vmov.f32 s15, s0\n ldr pc, =0x0800826d\n"
+            "1: vmov s15, r8\n vcvt.f32.s32 s0, s15\n bx lr\n .ltorg");
+}

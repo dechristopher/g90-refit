@@ -1,0 +1,20 @@
+name = "zoom-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "FFT Scale becomes SPAN: 40 steps from 48 kHz to 1.5 kHz, with the passband drawn to scale. Needs zoom-main."
+src = "hook.c"
+
+[[site]]                # FFT Scale knob handler
+addr = 0x0800ad94
+old = "012310b5"
+b = "span_knob"
+
+[[site]]                # the only call to the spectrum painter
+addr = 0x0800c2ee
+old = "fdf735f9"
+bl = "paint"
+
+[[site]]                # its name in the "User define" menu: "FFT Scale" -> "FFT Span"
+addr = 0x0801eef8
+old = "464654205363616c65000000"
+new = "464654205370616e00000000"
