@@ -1,0 +1,60 @@
+name = "volume-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Volume down to -29 dB instead of -6 dB, in even steps that volume-head sets."
+src = "hook.c"
+
+[[site]]                # main loop: ldrb r3,[r8,#0x30], compared with the volume that was set last
+addr = 0x0800bc30
+old = "98f83030"
+bl = "read_volume"
+
+[[site]]                # the same after transmitting, stored as the volume that was set last
+addr = 0x0800c1ac
+old = "98f83030"
+bl = "read_volume"
+
+[[site]]                # start-up: str r3,[r2] sets the audio gain to 1 just before the amplifier is set ...
+addr = 0x0800b72e
+old = "1360"
+new = "00bf"
+
+[[site]]
+addr = 0x0800b730
+old = "f9f774ff"
+bl = "set_volume"
+
+[[site]]                # ... a new volume ...
+addr = 0x0800bc50
+old = "1360"
+new = "00bf"
+
+[[site]]
+addr = 0x0800bc52
+old = "f9f7e3fc"
+bl = "set_volume"
+
+[[site]]                # ... back to receiving ...
+addr = 0x0800c1c6
+old = "1360"
+new = "00bf"
+
+[[site]]
+addr = 0x0800c1c8
+old = "f9f728fa"
+bl = "set_volume"
+
+[[site]]                # ... a new frequency ...
+addr = 0x0800c366
+old = "1360"
+new = "00bf"
+
+[[site]]
+addr = 0x0800c368
+old = "f9f758f9"
+bl = "set_volume"
+
+[[site]]                # ... and switching off, where stock's own call mutes the amplifier
+addr = 0x0800c484
+old = "1360"
+new = "00bf"

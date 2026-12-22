@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 
-HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head", "decoder-head"), ("zoom-main", "keyer-main", "xit-main")
+HEAD = "zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head", "decoder-head", "volume-head"
+MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -327,9 +328,10 @@ def test_key_table():
     h = Head(*HEAD)
     ours, entry = h.syms["events"], struct.Struct("<IiI")
     stock = [entry.unpack(h.read(0x08020204 + 12 * i, 12)) for i in range(41)]
-    mine = [entry.unpack(h.read(ours + 12 * i, 12)) for i in range(49)]
-    assert mine[:40] == stock[:40] and mine[48] == stock[40] == (0, 0, 0)
-    assert {k for k, _, _ in mine[40:48]}.isdisjoint({k for k, _, _ in stock})
+    mine = [entry.unpack(h.read(ours + 12 * i, 12)) for i in range(50)]
+    assert mine[:40] == stock[:40] and mine[49] == stock[40] == (0, 0, 0)
+    assert mine[40] == (0x40000104, 0, 0x0800A8C1)               # the volume knob held: its stock key handler, but with 0
+    assert {k for k, _, _ in mine[40:49]}.isdisjoint({k for k, _, _ in stock}) and len({k for k, _, _ in mine[:49]}) == 49
     assert all(h.word(a) == ours for a in (0x0800D714, 0x0800DA44, 0x0800DAF0))
 
 

@@ -1,0 +1,30 @@
+name = "volume-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "39 even volume steps and a solid bar. Hold VOL: user define 2; FUNC, then hold: choose it. Needs keyer-head and volume-main."
+src = "hook.c"
+
+[[site]]                # the stock volume change: push {r4,lr}; ldr r4,[pc]
+addr = 0x08008b74
+old = "10b50d4c"
+b = "change_volume"
+
+[[site]]                # main loop: the volume knob has moved
+addr = 0x0800d93a
+old = "fbf71bf9"
+bl = "volume_knob"
+
+[[site]]                # speaker/phones key: cbz r0; ldr r2,[pc]. The key table in keyer-head calls it with 0 when the knob is held
+addr = 0x0800a8c0
+old = "20b1064a"
+b = "volume_key"
+
+[[site]]                # screen update: ldr r3,[r8], what has to be drawn
+addr = 0x0800c310
+old = "d8f80030"
+bl = "before_volume"
+
+[[site]]                # screen update, after the speaker or phones sign: ldrb r4,[r5,#0x30]
+addr = 0x0800c33a
+old = "95f83040"
+b = "volume_bar"

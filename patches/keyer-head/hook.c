@@ -304,10 +304,11 @@ int edit_message(int n)                                       /* FUNC, then MODE
 
 /* ---- keys ---- */
 
-/* The stock table of the main loop, plus eight entries. 0x40000000: held for a second. 0x80000000: pressed after FUNC. */
+/* The stock table of the main loop, plus nine entries. 0x40000000: held for a second. 0x80000000: pressed after FUNC. The last
+ * one in stock[] is new: holding the volume knob, for volume-head. Without that patch it only redraws the volume. */
 struct event { unsigned keys; int argument; unsigned handler; };
 struct own_event { unsigned keys; int argument; int (*handler)(int); };
-const struct { struct event stock[40]; struct own_event own[8]; struct event end; } events = {{
+const struct { struct event stock[41]; struct own_event own[8]; struct event end; } events = {{
     {0x14, 1, 0x0800a805}, {0x12, 1, 0x0800a89d}, {0x80000012, 0, 0x0800b0d1}, {0x40000012, 0, 0x0800ae71},
     {0x11, 0, 0x0800b73d}, {0x80000011, 0, 0x0800b091}, {0x40000011, 0, 0x0800a9b5}, {0x24, 1, 0x0800a8e5},
     {0x80000024, 1, 0x0800a855}, {0x40000024, 0, 0x0800b209}, {0x22, 1, 0x0800aca9}, {0x40000022, 0, 0x0800bfb5},
@@ -317,7 +318,8 @@ const struct { struct event stock[40]; struct own_event own[8]; struct event end
     {0x80000082, 0, 0x0800b615}, {0x40000082, 1, 0x0800ae45}, {0x81, 0, 0x0800a94d}, {0x40000081, 1, 0x0800a879},
     {0x80000081, 0, 0x0800b34d}, {0x101, -1, 0x0800b17d}, {0x40000101, 0, 0x0800ab45}, {0x80000101, 1, 0x0800b17d},
     {0x104, 1, 0x0800a8c1}, {0x80000104, 0, 0x0800b8a9}, {0x102, 0, 0x0800aba9}, {0x40000102, 0, 0x0800bf51},
-    {0x28, 1, 0x0800b029}, {0x18, -1, 0x0800b029}, {0x88, 1, 0x0800afb1}, {0x48, -1, 0x0800afb1}}, {
+    {0x28, 1, 0x0800b029}, {0x18, -1, 0x0800b029}, {0x88, 1, 0x0800afb1}, {0x48, -1, 0x0800afb1},
+    {0x40000104, 0, 0x0800a8c1}}, {
     {0x40000018, 1, send_message}, {0x40000028, 2, send_message}, {0x40000048, 3, send_message}, {0x40000088, 4, send_message},
     {0x80000018, 1, edit_message}, {0x80000028, 2, edit_message}, {0x80000048, 3, edit_message}, {0x80000088, 4, edit_message}},
     {0, 0, 0}};
