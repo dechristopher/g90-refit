@@ -53,7 +53,9 @@ written, so a failed attempt leaves that unit without working firmware until one
 | 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3. Before step 3, store a CW message, to see whether it survives.
+and 3. 
+Coming from the first build with 39 volume steps (2026-12-22, main unit file 842c37db..., volume does not change): only step 2 is
+needed; the head's file is the same. Turn the volume down before switching off, because that setting takes effect again.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-decoder/`, the last ones known to
 work on the radio.
@@ -90,10 +92,11 @@ Volume and user define 2:
 
 18. The volume should be about as loud as before flashing. Turn it down slowly: even steps, almost inaudible at the last one, then
     silence. Turn it up quickly from there: no clicks or bursts louder than where you stop. Try the phones too, carefully.
-19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards.
+19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards. If the
+    sidetone is too quiet, note "CW Volume" in the menu (0 to 15) before changing it.
 20. FUNC, then hold the volume knob: choose "RF Gain", SAVE. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
     changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
 21. If you use AUX OUT: in a data mode its level does not change with the volume.
 
-Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them among the settings,
-which survive, so the messages should too. Write them down until that has been seen once.
+Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
+settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

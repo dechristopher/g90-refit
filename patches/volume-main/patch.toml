@@ -9,7 +9,7 @@ addr = 0x0800bc30
 old = "98f83030"
 bl = "read_volume"
 
-[[site]]                # the same after transmitting, stored as the volume that was set last
+[[site]]                # the same after the antenna tuner has run, stored as the volume that was set last
 addr = 0x0800c1ac
 old = "98f83030"
 bl = "read_volume"
@@ -34,7 +34,7 @@ addr = 0x0800bc52
 old = "f9f7e3fc"
 bl = "set_volume"
 
-[[site]]                # ... back to receiving ...
+[[site]]                # ... after the antenna tuner ...
 addr = 0x0800c1c6
 old = "1360"
 new = "00bf"
@@ -44,7 +44,7 @@ addr = 0x0800c1c8
 old = "f9f728fa"
 bl = "set_volume"
 
-[[site]]                # ... a new frequency ...
+[[site]]                # ... back to receiving after transmitting ...
 addr = 0x0800c366
 old = "1360"
 new = "00bf"

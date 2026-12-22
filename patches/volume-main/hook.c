@@ -5,7 +5,7 @@
  * level would depend on the volume. */
 #include "../volume.h"
 
-#define SETTINGS ((const unsigned char *)0x2000d754)
+#define SETTINGS ((const unsigned char *)0x2000d968)          /* last good frame from the head; r8 in the main loop */
 #define VOLUME (*(const unsigned *)(SETTINGS + VOLUME_WORD))
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 1 and 3: LSB and USB data */
 #define AUDIO (*(volatile float *)0x200001cc)

@@ -1,10 +1,11 @@
 """Volume: even steps down to a whisper, the bar, and the second user-defined function on the volume knob."""
 import math
 import struct
+import time
 
 import numpy as np
 import pytest
-from emu import (SETTINGS, UC_ARM_REG_LR, UC_ARM_REG_R4, UC_ARM_REG_R5, UC_ARM_REG_R8, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine, build)
+from emu import RUNNING, SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, Head, Machine
 from test_keyer import HEAD, MAIN
 from test_xit import DIAL, FUNC_KEY, Desk
 
@@ -54,53 +55,130 @@ GREY, HALF, WHITE = 0x4208, 0x8410, 0xFFFF
 
 
 class Main(Machine):
-    """The parts of the main unit's loop that set the volume, and what they send to the audio chip."""
-    STATE, SAFE, AUDIO = 0x2000D968, 0x20001000, 0x200001CC
-    PLACES = {"changed": (0x0800BC30, 0x0800BC56), "started": (0x0800B70E, 0x0800B734), "received": (0x0800C1AC, 0x0800C1CC),
-              "retuned": (0x0800C34E, 0x0800C36C)}
+    """The main unit from start-up on, in its own main loop, with the settings where the link puts them. Nothing here says where the
+    firmware looks for them: a patch once read the volume from another address, and a test that made the same mistake let it pass."""
+    FRAME, TOP, AUDIO = 0x2000D968, 0x0800B87E, 0x200001CC       # settings from the head; top of the loop; gain of received audio
+    PLACES = {"changed": 0x0800BC52, "started": 0x0800B730, "received": 0x0800C368, "tuned": 0x0800C1C8}       # calls of the amplifier
+    BUFFERS = 0x20028000, 0x20028200, 0x20028400, 0x20028600     # audio out, in, out, in
 
     def __init__(self, *names, word=6, mode=4):
         super().__init__(*(names or MAIN))
-        self.db, self.loudest, self.writes, self.audio = -math.inf, -math.inf, 0, 1.0
+        self.settings = bytearray(Head(*HEAD).read(SETTINGS, 0x60))
+        self.settings[0x33] = 1                                  # shortest QSK time
+        self.settings[0x2B] &= ~8                                # no beep at start-up: it waits for the timer
+        self.chip, self.page, self.audio, self.loudest, self.writes, self.paddle, self.been = {}, 0, 1.0, -math.inf, 0, 0, set()
+        self.returns(0, 0x0800DFAC, 0x0800DF84, 0x0801418C)      # delays, printf
+        self.returns(0, 0x0800AEC8, 0x08006F24, 0x080065DC, 0x0800ACCC, 0x0800E5B8, 0x08005CA0, 0x08005BE8, 0x0800EAE4, 0x08006FC4,
+                     0x08006F7C, 0x08013524, 0x080134E4, 0x080052FC, 0x0800F078, 0x080073D4, 0x0800E9A4,
+                     0x080075F8, 0x0800DEB0)                     # other hardware, antenna tuner
+        self.returns(1, 0x0801356C), self.returns(0, 0x080135C0, 0x0800E65C, 0x0800E31C)                            # timers, link
+        self.write(0x2000BC68, struct.pack("<2I", 0x080057A9, 0x080057A9))
+        self.write(0x2000D754, np.random.default_rng(3).bytes(0x9C))              # calibration: anything, as on a real radio
+        self.stub(0x08012504, 0x08012504, lambda port, pin, *_: 0 if self.paddle & pin >> 8 else 1)
         self.stub(0x0800667C, 0x0800667C, self._codec)
-        self.write(0x200001CC, struct.pack("<f", 1))
+        self.u.hook_add(UC_HOOK_MEM_WRITE, self._gain, begin=self.AUDIO, end=self.AUDIO + 3)
+        for site in self.PLACES.values():
+            self.u.hook_add(UC_HOOK_CODE, lambda uc, at, *_: self.been.add(at), begin=site, end=site)
         self.set(word, mode)
+        self.run("started")
 
     def set(self, word, mode=4):
-        self.write(0x2000D754 + 0x30, word)
-        self.write(0x2000D754 + 9, bytes([mode]))
+        """What the head sends from now on; run() decides when the first of it arrives."""
+        struct.pack_into("<I", self.settings, 0x30, word & 0xFFFFFF | 1 << 24)
+        self.settings[9] = mode
 
     def _codec(self, chip, data, n, _):
         register, value = self.read(data, 2)
-        assert chip == 0x30 and n == 2
-        self._heard()
-        if register == 0x13:                                     # right line driver: speaker and phones
-            self.db = -math.inf if value & 0x40 else (value & 63) - 64 * (value >> 5 & 1)
-            self.writes += 1
-        else:
-            assert (register, value) == (0, 1)                   # register page 1
-        self._heard()
+        if chip == 0x30 and register == 0:
+            self.page = value
+        elif chip == 0x30 and self.page == 1:
+            self.chip[register] = value
+            self.writes += register == 0x13
+            self.loudest = max(self.loudest, self.level)
 
-    def _heard(self):
-        self.audio = struct.unpack("<f", self.read(self.AUDIO, 4))[0]
+    def _gain(self, uc, access, at, size, value, _):
+        self.audio = struct.unpack("<f", struct.pack("<I", value & 0xFFFFFFFF))[0]
         self.loudest = max(self.loudest, self.level)
+
+    def amplifier(self, register):                               # dB; 0x13 speaker and phones, 0x12 sidetone, 0x11 AUX OUT
+        value = self.chip.get(register, 0x40)
+        return -math.inf if value & 0x40 else (value & 63) - 64 * (value >> 5 & 1)
 
     @property
     def level(self):
         """dB that the received audio gets on its way to the speaker."""
-        return self.db + 20 * math.log10(self.audio)
+        return self.amplifier(0x13) + 20 * math.log10(self.audio)
+
+    @property
+    def transmitting(self):
+        return self.read(0x20005AE8, 1) == b"\1"
+
+    def _go(self, start):
+        RUNNING[self.u] = time.monotonic() - 50                  # the watchdog waits 60 s
+        self.u.emu_start(start | 1, self.TOP)
+        del RUNNING[self.u]
+        at = self.u.reg_read(UC_ARM_REG_PC)
+        assert at == self.TOP, f"the main loop hangs at {at:#x}"
+
+    def interrupt(self, where):
+        loop = self.u.context_save()
+        self.call(where)
+        self.u.context_restore(loop)
+
+    def passes(self, n=1, ms=10):
+        """The main loop, with a frame from the head for every pass, and its 1 ms timer."""
+        for _ in range(n):
+            for _ in range(ms):
+                self.interrupt(0x0800ADD8)
+            self.write(self.FRAME, bytes(self.settings)), self.write(0x2000D751, b"\1")
+            self.u.emu_start(self.TOP | 1, 0, count=1)
+            self._go(self.u.reg_read(UC_ARM_REG_PC))
+
+    def key(self, paddle, transmitting):
+        self.paddle = paddle
+        for _ in range(100):
+            if self.transmitting == transmitting:
+                return
+            self.passes()
+        assert False, "it does not " + ("transmit" if transmitting else "receive")
 
     def run(self, place):
-        first, last = self.PLACES[place]
-        sp = self.stack - 0x100
-        self.write(sp + 0x24, self.AUDIO)
-        for r, v in ((UC_ARM_REG_R4, self.STATE), (UC_ARM_REG_R5, 0x2000D754), (UC_ARM_REG_R8, 0x2000D754), (UC_ARM_REG_SP, sp)):
-            self.u.reg_write(r, v)
+        """Let the settings arrive at this point, and return the level that this leads to."""
+        new = self.settings
+        if place == "received":                                  # turned while transmitting
+            self.settings = bytearray(self.read(self.FRAME, 0x60))
+            self.key(0xFF, True)
+            self.settings = new
         self.loudest, self.writes = -math.inf, 0
-        self.u.emu_start(first | 1, last, count=20000)
-        assert self.u.reg_read(UC_ARM_REG_SP) == sp and self.u.reg_read(UC_ARM_REG_R4) == self.STATE
-        self._heard()
+        self.been.clear()
+        if place == "started":
+            self.chip.clear()
+            self.u.reg_write(UC_ARM_REG_SP, self.stack - 0x200)
+            self.write(self.FRAME, bytes(new))
+            self._go(0x0800B57C)
+        elif place == "received":
+            self.key(0, False)
+        else:
+            new[0x25] |= 0x20 if place == "tuned" else 0         # start the antenna tuner
+            self.passes()
+            new[0x25] &= ~0x20
+        assert place == "changed" or self.PLACES[place] in self.been
         return self.level
+
+    def samples(self, blocks=60):
+        """What the converter gets, (sidetone, speaker), from the audio interrupt. A tone replaces what the AGC lets through."""
+        out, tone = [], 0.01 * np.sin(2 * np.pi * np.arange(32) / 32)
+        agc = self.u.hook_add(UC_HOOK_CODE, lambda *_: self.write(0x20004BE8, tone.astype("<f4").tobytes()), begin=0x0800957A, end=0x0800957A)
+        self.write(0x20003028, 1)                                # the rest of the half second of silence after start-up
+        for n in range(blocks):
+            if n % 3 != 2:
+                self.interrupt(0x0800ADD8)
+            self.write(0x20001EA8, struct.pack("<4I", *self.BUFFERS))
+            self.interrupt(0x0800880C)
+            raw = np.frombuffer(self.read(self.BUFFERS[0], 256), "<u4")
+            out.append((raw >> 16 | raw << 16).astype("<u4").view("<i4").reshape(-1, 2) / 2**31)
+        self.u.hook_del(agc)
+        return np.concatenate(out[blocks // 2:]).T
 
 
 def words():
@@ -147,7 +225,7 @@ def test_a_change_is_never_louder_than_before_and_after(steps):
     for n in [2, 1, 0, 1, 16, 17, 16, 39, 1, 39, 38, 0, 39, 0, 1, 20, 1]:
         before = m.level
         m.set(steps[n])
-        for place in ("changed", "received", "retuned"):
+        for place in ("changed", "received", "tuned"):
             m.run(place)
             assert m.loudest <= max(before, m.level) + 0.01
 
@@ -161,10 +239,11 @@ def test_the_volume_is_only_set_when_it_changes(steps):
         assert m.writes == 0
         m.set(w | 0x0A200A00), m.run("changed")                  # microphone gain, averaging and QSK time are in the same word
         assert m.writes == 0
-        m.run("received")
-        assert m.writes == 1
-        m.run("changed")
-        assert m.writes == 0
+        for place in ("received", "tuned"):
+            m.run(place)
+            assert m.writes == 1
+            m.run("changed")
+            assert m.writes == 0
     m.set(steps[31] | 0x0A200A00, mode=1), m.run("changed")
     assert m.writes == 1 and m.level == 16                       # data mode
     m.run("changed")
@@ -175,32 +254,60 @@ def test_the_volume_is_only_set_when_it_changes(steps):
 def test_aux_out_does_not_depend_on_the_volume(steps, mode):
     """In the data modes it is fed by the same converter channel, so the audio itself has to stay as it is."""
     m = Main()
+    m.settings[0x53] |= 0xA0                                     # AUX OUT volume
+    assert m.amplifier(0x11) == -math.inf
     for n in (1, 5, 16, 20, 30, 39, 0):
         m.set(steps[n], mode)
         for place in Main.PLACES:
             m.run(place)
-            assert m.audio == 1
+            assert m.audio == 1 and m.amplifier(0x11) == (17 if place != "started" else -math.inf)
         assert m.level == (-math.inf if n == 0 else -6 if n < 17 else pytest.approx(28 - 1.5 * (STEPS - n), abs=1.51))
 
 
-def test_the_cut_reaches_the_speaker_but_not_the_sidetone():
-    """The output half of the audio interrupt, from the samples of both channels to the converter's buffer."""
-    out = {}
-    for audio in (1.0, 0.07):
-        m = Main()
-        sp, block, buffers = m.stack - 0x100, m.SAFE, m.SAFE + 0x100
-        m.stub(0x08010B70, 0x08010B70, lambda s, src, dst, n: m.write(dst, m.read(src, 4 * n)))          # a tone filter
-        m.write(0x20004BE8, np.full(32, 0.01, "<f4").tobytes()), m.write(0x20002F9C, np.full(32, 0.02, "<f4").tobytes())
-        for a in (0x200001C4, 0x20000180, 0x2000017C):
-            m.write(a, struct.pack("<f", 1))
-        m.write(m.AUDIO, struct.pack("<f", audio))
-        m.write(block, struct.pack("<3I", buffers, 0, buffers + 0x200))
-        m.write(sp + 8, struct.pack("<2I", block, 0x20004BE8 + 128)), m.write(sp + 0x18, 0x20000180)
-        m.u.reg_write(UC_ARM_REG_SP, sp)
-        m.u.emu_start(0x0800957A | 1, 0x0800963E, count=20000)
-        raw = np.frombuffer(m.read(buffers, 256), "<u4")
-        out[audio] = ((raw >> 16 | raw << 16).astype("<i4") / 2**31).reshape(-1, 2)
-    assert np.allclose(out[1.0], [0.02, 0.01], rtol=1e-3) and np.allclose(out[0.07], [0.02, 0.0007], rtol=1e-3)
+def test_the_knob_on_the_head_moves_the_speaker_level_on_the_main_unit():
+    """Both units: everything the head has in its settings, after every click, into the main unit's own main loop."""
+    d, m = Knob(), Main()
+    d.volume(-60)
+    levels = []
+    for click in [0] + [1] * STEPS + [-1] * STEPS:
+        d.volume(click)
+        m.settings = bytearray(d.h.read(SETTINGS, 0x60))
+        levels.append(m.run("changed"))
+        assert click == 0 or len(m.been) == 1
+    up = [28 - 1.5 * (STEPS - n) for n in range(1, STEPS + 1)]
+    assert levels[0] == levels[-1] == -math.inf
+    assert levels[1:-1] == pytest.approx(up + up[-2::-1], abs=0.01)
+
+
+def test_the_cut_reaches_the_speaker_but_not_the_sidetone(steps):
+    stock, ours = Main("main"), Main()
+    loud = stock.samples()
+    assert np.ptp(loud[1]) > 1e-4 and not loud[0].any()
+    for n in (1, 10, 16, 17, 18, 39):
+        ours.set(steps[n]), ours.run("changed")
+        cut = 10 ** ((ours.level - ours.amplifier(0x13)) / 20)
+        assert np.allclose(ours.samples()[1], loud[1] * cut, atol=2e-8)
+        assert (cut < 0.1) == (n == 1)
+
+
+def test_the_sidetone_is_as_loud_as_in_stock_at_any_volume(steps):
+    """Its amplifier for every CW volume, and what the converter gets while the paddle is held."""
+    stock, ours = Main("main"), Main()
+    for cw in [*range(16), 10]:
+        for n in (0, 1, 17, 39):
+            for m in (stock, ours):
+                m.settings[0x50] = m.settings[0x50] & 0xF0 | cw
+                m.set(steps[n])
+                for place in ("changed", "received"):
+                    m.run(place)
+            assert ours.amplifier(0x12) == stock.amplifier(0x12) == (2 * cw - 7 if cw else -math.inf)
+    for n in (0, 1, 39):
+        heard = []
+        for m in (stock, ours):
+            m.set(steps[n]), m.key(0xFF, True)
+            heard.append(m.samples())
+            m.key(0, False)
+        assert (heard[0] == heard[1]).all() and np.ptp(heard[0][0]) > 0.009 and not heard[0][1].any()
 
 
 def test_a_stock_main_unit_makes_the_nearest_louder_step(steps):

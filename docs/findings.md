@@ -8,8 +8,12 @@ found (below). The reworked Simple filter, keying a text into the editor and the
 a charm". The filled hole in the zoomed picture: **radio**, 2026-12-22, gone. XIT, sent keying in the decoder's line and the
 centre that stops at the edge were on the radio the same day; no fault reported except the false carrier after transmitting
 (below). The fix for that, the RIT and XIT label, and the decoder's ticker: **radio**, 2026-12-22, "working great", the jump
-after transmitting is gone. Built since, only **emulated**: the volume steps and bar, user define 2, and "Hz" in the RIT and XIT
-popup.
+after transmitting is gone. Later the same day the
+volume bar, user define 2 and "Hz" in the RIT and XIT popup were confirmed too (**radio**, "working perfectly"), but the volume did
+not change at all: `volume-main` read it from the calibration table, `0x2000d754`, instead of the settings, `0x2000d968`. The tests
+had made the same mistake, because they set the main loop's registers by hand. They now start the main unit's own loop. Fixed, but
+the fix is only **emulated**. The owner also found the sidetone very quiet with that build. Its amplifier setting and samples are the
+same as in stock (**emulated**), so it may only have seemed so next to a received volume stuck at another level; not settled.
 
 ## Corrections to research.md
 
@@ -30,8 +34,8 @@ popup.
 - Head: ends `0x08024630`; stock saves its settings in the pages `0x0803d800`, `0x0803e000`, `0x0803e800` and `0x0803f800`. The messages
   were first kept in `0x0803c800`, outside that area. Flashing the head erased them there (**radio**, 2026-12-22), although the image
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
-  reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), so that
-  page should too; not yet seen, because no message was stored before the last flash.
+  reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), and
+  so did a message (**radio**, later that day).
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
 
 ## Main unit V1.81
@@ -51,6 +55,7 @@ popup.
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
+| `0x2000d754` | calibration, read from the EEPROM at start-up; *not* the settings, which are at `0x2000d968` (`r8` in the main loop) |
 | `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
@@ -191,7 +196,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (394 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (396 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
