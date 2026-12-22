@@ -35,7 +35,7 @@ static int offset_knob(int delta, int which)
     OFFSETS = (unsigned)(2 * xit) << 16 | ((unsigned)rit & 0xffff);
     if (which == XIT)
         BAND_CHECKED = 0;                                     /* look again, transmitting may now be out of the band */
-    popup(POPUP_CTX, which == XIT ? "XIT" : "RIT", "%d", *value);
+    popup(POPUP_CTX, which == XIT ? "XIT" : "RIT", "%d Hz", *value);
     return 0;
 }
 

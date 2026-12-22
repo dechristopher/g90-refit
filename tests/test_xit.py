@@ -77,12 +77,16 @@ def test_func_and_hold_the_dial():
         assert (d.rit, d.xit) == (-50, want)
 
 
-def test_rit_looks_and_works_as_in_stock():
+@pytest.mark.parametrize("hz", [-60, 0, 500, -500])
+def test_rit_works_as_in_stock_and_the_popup_adds_the_unit(hz):
     pictures = []
     for patches in (("head",), ("xit-head",)):
         d = Desk(*patches)
-        d.hold(DIAL), d.turn(-60)
-        assert d.rit == -60
+        d.hold(DIAL), d.turn(hz)
+        assert d.rit == hz
+        if patches == ("head",):                                 # stock's popup, with the text it should have now
+            d.h.write(0x20009000, f"RIT\0{hz} Hz\0".encode())
+            d.h.call(0x08009A54, 0x20000224, 0x20009000, 0x20009004)
         pictures.append(d.h.lcd.copy())
     assert (pictures[0] == pictures[1]).all()
 
