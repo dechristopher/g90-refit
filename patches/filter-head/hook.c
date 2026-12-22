@@ -2,7 +2,7 @@
  *
  * Stock has two fixed-width windows per mode group, BPF1 and BPF2; the passband is where they overlap, so changing the width
  * means sliding one against the other. In simple mode both windows are kept equal, and the filter knob sets WIDTH or CENTRE
- * directly. A press swaps between the two; when one runs into the edge of the range, the other gives way. The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
+ * directly. A press swaps between the two. The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
 #define SETTINGS ((unsigned char *)0x200057ec)                /* saved to flash */
 #define SIMPLE (*(unsigned *)(SETTINGS + 0x5c))               /* unused by stock, which leaves it 0; never sent to the main unit */
 #define PITCH ((int)(*(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff))
@@ -56,9 +56,9 @@ static int centre_of(struct filter *f)
     return (twice - (odd ? 50 : 0)) / 2;
 }
 
-/* At the edge of the range the knob keeps going, and the other setting gives way: a growing width pushes the centre along, and
- * a moving centre squeezes the width. What was wanted is kept here, so the other setting comes back when there is room again.
- * It is only believed while the filter is the one it was made for, so it does not matter what this RAM holds at power-on. */
+/* The centre stops when the passband reaches the edge of the range. A growing width pushes the centre along instead, up to the
+ * whole range. What was wanted is kept here, so the centre goes back when there is room again. It is only believed while the
+ * filter is the one it was made for, so it does not matter what this RAM holds at power-on. */
 struct wish { struct filter *f; int low, high, width, centre; };
 #define WISH ((struct wish *)0x20009800)                      /* unused: the heap starts at 0x20008858, the stack ends at 0x2000c000 */
 
@@ -73,13 +73,10 @@ static struct wish *wish_for(struct filter *f)
     return w;
 }
 
-static void grant(struct wish *w, int centre_first)
+static void grant(struct wish *w)
 {
     int bottom = lowest(w->f), top = highest(w->f), width = clamp(w->width, 50, top - bottom);
-    int centre = clamp(w->centre, bottom, top - 50), below = centre - bottom, above = top - centre;
-    if (centre_first)
-        width = min(width, below < above ? 2 * below + 50 : 2 * above);
-    w->low = clamp(centre - width / 100 * 50, bottom, top - width);
+    w->low = clamp(w->centre - width / 100 * 50, bottom, top - width);
     w->high = w->low + width;
     place(w->f, w->low, w->high);
 }
@@ -94,7 +91,7 @@ static void merge(struct filter *f)                          /* keep the passban
         place(f, -high, high);
     } else {
         place(f, low, high);
-        grant(wish_for(f), 0);
+        grant(wish_for(f));
     }
 }
 
@@ -106,12 +103,14 @@ static void step(struct filter *f, int up)
         place(f, -half, half);
         return;
     }
-    struct wish *w = wish_for(f);
-    if (f->centre_selected)
-        w->centre = clamp(centre_of(f) + change, lowest(f), highest(f) - 50);
-    else                                                      /* 100 Hz steps above 1 kHz */
-        w->width = clamp(width + (width + up > 1000 && !(width / 50 & 1) ? 2 : 1) * change, 50, highest(f) - lowest(f));
-    grant(w, f->centre_selected);
+    if (f->centre_selected) {
+        int low = clamp(f->low1 + change, lowest(f), highest(f) - width);
+        place(f, low, low + width);
+        return;
+    }
+    struct wish *w = wish_for(f);                             /* 100 Hz steps above 1 kHz */
+    w->width = clamp(width + (width + up > 1000 && !(width / 50 & 1) ? 2 : 1) * change, 50, highest(f) - lowest(f));
+    grant(w);
 }
 
 int simple_knob(int delta)

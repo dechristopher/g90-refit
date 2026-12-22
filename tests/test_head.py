@@ -187,12 +187,13 @@ def test_simple_centre_keeps_the_width():
     assert (label(m, 1), label(m, 0)) == ("> C850", "W1234")
     for _ in range(60):
         m.call(FILTER_KNOB, -1)
-    assert edges(m, CW) == (50 - 700, 100 - 700)                 # stops at 50 Hz audio, squeezed to 50 Hz
+    assert edges(m, CW) == (50 - 700, 250 - 700)                 # stops with its lower edge at 50 Hz audio
+    m.call(FILTER_KNOB, 1)
+    assert edges(m, CW) == (100 - 700, 300 - 700)                # and comes back at once
     for _ in range(60):
         m.call(FILTER_KNOB, 1)
-        lo, hi = edges(m, CW)
-        assert hi - lo == 200 or lo < -550 or hi == 700          # wide again as soon as it fits
-    assert edges(m, CW) == (600, 700)
+        assert edges(m, CW)[1] - edges(m, CW)[0] == 200
+    assert edges(m, CW) == (500, 700)
     m.call(FILTER_KNOB, 0)
     assert label(m, 1) == "> W1234"
 
@@ -249,7 +250,7 @@ def test_a_lower_tone_does_not_freeze_the_filter():
     m.write(SETTINGS + 0x50, 500 << 4)                           # as if something else had set it
     for selected in (1, 0):
         m.write(m.word(0x20000014 + 4 * CW), selected)
-        for delta in (1, -1):
+        for delta in (1, 1, -1):
             before = edges(m, CW)
             m.call(FILTER_KNOB, delta)
             assert edges(m, CW) != before and edges(m, CW)[0] >= 50 - 500
@@ -282,8 +283,8 @@ def test_cw_tone_range():
 
 @pytest.mark.parametrize("cls", [SSB, DIGITAL, CW])
 @pytest.mark.parametrize("pitch", [300, 550, 700, 1100])
-def test_no_turn_of_the_knob_is_ever_lost(cls, pitch):
-    """At random: the chosen value always moves unless it is at its own limit, and the passband always stays in range."""
+def test_the_knob_only_stops_at_a_limit(cls, pitch):
+    """At random: width always moves unless it is at its limit. Centre does unless an edge of the passband is, and keeps the width."""
     m, rng = simple(MODES[cls], pitch=pitch), random.Random(pitch + cls)
     bottom, top = (max(-700, 50 - pitch // 50 * 50), 700) if cls == CW else (50, 4600)
     centre = lambda lo, hi: lo + (hi - lo) // 100 * 50
@@ -298,9 +299,11 @@ def test_no_turn_of_the_knob_is_ever_lost(cls, pitch):
             m.call(FILTER_KNOB, 1 if up else -1)
             lo2, hi2 = edges(m, cls)
             assert bottom <= lo2 < hi2 <= top and (hi2 - lo2) % 50 == 0
-            old, new = (centre(lo, hi), centre(lo2, hi2)) if selected else (hi - lo, hi2 - lo2)
-            least, most = (bottom, top - 50) if selected else (50, top - bottom)
-            assert (new > old or new == most) if up else (new < old or new == least)
+            if selected:
+                assert hi2 - lo2 == hi - lo
+                assert centre(lo2, hi2) - centre(lo, hi) == (50 if up else -50) or (hi2 == hi == top if up else lo2 == lo == bottom)
+            else:
+                assert (hi2 - lo2 > hi - lo or hi2 - lo2 == top - bottom) if up else (hi2 - lo2 < hi - lo or hi2 - lo2 == 50)
 
 
 def test_width_gives_the_centre_back():
