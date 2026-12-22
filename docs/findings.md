@@ -5,8 +5,9 @@ the real routine was run in a Cortex-M4 emulator; **static** = read from disasse
 **radio** = seen working on the owner's radio. `zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work
 great and are reliable". RIT, the transmit view, the transmit line and the CW messages: **radio**, same day, one filter fault
 found (below). The reworked Simple filter, keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like
-a charm". Built since, **emulated**, and not yet reported from the radio: the filled hole in the zoomed picture, XIT, sent keying
-in the decoder's line, messages in a page of their own among the settings, and a filter centre that stops at the edge.
+a charm". The filled hole in the zoomed picture: **radio**, 2026-12-22, gone. XIT, sent keying in the decoder's line and the
+centre that stops at the edge were on the radio the same day; no fault reported except the false carrier after transmitting
+(below). Built since, only **emulated**: the fix for that, the RIT and XIT label, and the decoder's ticker.
 
 ## Corrections to research.md
 
@@ -27,7 +28,8 @@ in the decoder's line, messages in a page of their own among the settings, and a
 - Head: ends `0x08024630`; stock saves its settings in the pages `0x0803d800`, `0x0803e000`, `0x0803e800` and `0x0803f800`. The messages
   were first kept in `0x0803c800`, outside that area. Flashing the head erased them there (**radio**, 2026-12-22), although the image
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
-  reset leave alone (**emulated**). If the bootloader spares the settings, it should spare that page too; not yet tried.
+  reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), so that
+  page should too; not yet tried.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
 
 ## Main unit V1.81
@@ -76,7 +78,8 @@ in the decoder's line, messages in a page of their own among the settings, and a
 | `keyer-head` | head | Four CW messages: keys, editor and storage |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
-| `xit-head` | head | Sets XIT; checks the band limits with it |
+| `xit-head` | head | Sets and shows XIT; checks the band limits with it |
+| `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
@@ -87,11 +90,26 @@ VFO. The amber line and the transmitted picture move with it, and the band limit
 is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT is negative, so odd
 means none. The built-in tuner still tunes up on the dial frequency.
 
+**RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
+XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
+line for ALC while transmitting, so there is no label then.
+
 **CW decoder.** The stock decoder runs in the main unit, in the receive interrupt (object `0x2000bd48`), and stops while
 transmitting. The main loop takes one character at a time (`0x0800cbdc`) and adds it to a line of 27 that goes to the head.
 `keyer-main` puts what the keyer sends into the same line: paddle, straight key and messages, not the editor. Received characters
 are dropped while keying and for seven dits after, because the receiver only hears the gaps. Stock swaps two characters, once,
-when the line is first full.
+when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
+
+Stock centres the line, so it grows both ways, and 27 characters of 6 pixels do not fit on 160. `decoder-head` shows the last 25,
+entering at the right, with 5 pixels free at either end. The bar is 9 rows high instead of 15, and the newest 6 rows of the
+waterfall stay above it.
+
+**The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
+input. Back on receive, what is left in it drains into the first samples, as a strong false signal at the receiver's centre: one
+pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoomed in, it stayed for up to 0.2 s, longer with AVE.
+`zoom-main` now empties the filter, ignores received samples until 27 ms after stock's own 53 ms mute (`0x20003028`), and shows
+the last picture from before the transmission until it has a whole buffer of new ones: about 0.11 s at 48 kHz, 0.26 s at the
+narrowest spans.
 
 **The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter
 leaves a hole about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture
@@ -148,7 +166,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (310 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (346 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

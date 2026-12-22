@@ -50,11 +50,11 @@ written, so a failed attempt leaves that unit without working firmware until one
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
 | 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head.xgf` | The checks below |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22/`, the last ones known to
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-xit/`, the last ones known to
 work on the radio.
 
 ## Checks after step 3
@@ -63,7 +63,8 @@ work on the radio.
 2. Tune a steady carrier in CW and zoom in slowly. It should stay on the same pixel. Repeat in CWR.
 3. Listen for clicks or dropouts at 16, 6 and 1.5 kHz, with NR and NB off and then on.
 4. Compare the S-meter at 48 kHz and 1.5 kHz: same reading.
-5. Transmit into a dummy load while zoomed, then go back to receive. The display should recover within half a second.
+5. Transmit into a dummy load at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
+   extra peak left of the dial, and moves again within a third of a second. Repeat with XIT at -300, and at 48 kHz.
 6. System menu, "Filter Mode": Simple. Press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
@@ -79,9 +80,10 @@ CW messages, into a dummy load:
 13. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
 14. Simple filter in CW: 500 Hz wide: turn Centre all the way down and up. It stops at the ends and stays 500 wide.
 15. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.
-16. FUNC, hold the dial, set XIT to +300 at a narrow span: the amber line moves, and into a dummy load the carrier is on it. Turn it back
-    to 0. Hold the dial without FUNC: RIT, as before.
-17. With the CW decoder on, send with the paddle: the text appears in its line. Received text comes back after a word space.
+16. FUNC, hold the dial, set XIT to +300 at a narrow span: the amber line moves, and into a dummy load the carrier is on it. The label
+    under the signal strength says X+300. Set RIT to -200 as well: R-200 X+300. Turn both back to 0: no label.
+17. With the CW decoder on, send with the paddle: the text enters at the right and moves left, whole letters
+    only, with some waterfall above it. Received text comes back after a word space.
 
-Flashing the head erased the messages kept by builds up to 2026-12-22, so write them down before replacing such a build. Whether the
-new place survives shows at the next head flash after that.
+Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them among the settings,
+which survive, so the messages should too. Write them down until that has been seen once.
