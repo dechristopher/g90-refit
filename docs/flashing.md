@@ -3,19 +3,44 @@
 For radios whose serial number starts with V. Nothing in this repository has been run on a radio yet, so go one step at a
 time and stop at the first surprise. The stock bootloader is never touched, which should always leave a way back.
 
-You need stock V1.81 for both units (`firmware/stock/`), the two files in `build/`, the USB cable, and a terminal program that can
-send XMODEM-1K at 115200 baud. Write down your menu settings first: the vendor asks for a factory
-reset before and after every update (radio off, hold FUNC, press POWER, confirm with PRE/ATT).
+You need stock V1.81 for both units (`firmware/stock/`), the two files in `build/`, the USB cable, a 13.8 V supply, and
+[g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) v1.9 (or any terminal program that can send XMODEM-1K at 115200 baud).
+Write down your menu settings first: the vendor asks for a factory reset before and after every update (cable unplugged,
+radio off, hold FUNC, press POWER, confirm with PRE/ATT).
 
-## Getting into the bootloader
+## Setting up the Mac
 
-- **Main unit:** cable in the COMM jack on the back. Unplug DC power for a minute first. Then hold the space bar in the terminal while
-  you press POWER.
-- **Head unit:** cable in the lower COMM jack on the left of the head. Hold the volume knob in while you power on.
+    go install github.com/DaleFarnsworth/g90updatefw@752d5e2     # v1.9; @latest gives an older version
+    g90updatefw --version
+    ls /dev/cu.*                                                  # before and after plugging in the cable
 
-Then press `1` (Update FW) and send the file with XMODEM-1K. The bootloader gives up after about 10 seconds. The old
-firmware is erased before the new one is written, so do not cut the power during a transfer. While the main unit updates, the
-display blinks "COMM LOST"; that is normal.
+Use the `/dev/cu.` name that appears, called `PORT` below. macOS has its own drivers for the usual USB serial chips.
+
+## Flashing one unit
+
+Only have the cable in the radio while flashing. The manual warns that powering on with it plugged in can start an update.
+
+**Main unit:** cable in the COMM jack on the back.
+
+1. Radio off, unplug DC power for a minute.
+2. `g90updatefw firmware/stock/G90_MainUnit_Fw_V1.81.xgf PORT`
+3. Reconnect DC and press POWER. Do not hold the volume knob: the program always says to, but on the G90 that is for the head.
+   The display blinks "COMM LOST" during the update; that is normal.
+4. After `Complete!`, power off, wait 15 seconds, unplug the cable, power on.
+
+**Head unit:** cable in the lower jack on the left of the head.
+
+1. Radio off, unplug DC power.
+2. `g90updatefw firmware/stock/G90_DispUnit_Fw_V1.81.xgf PORT`
+3. Reconnect DC, hold the volume knob in and press POWER. Let go when `Erasing` appears. The display stays black.
+4. The radio restarts by itself after `Complete!`. Unplug the cable.
+
+**Did it work?** Look for `Complete!`, which comes from the radio. `Upload complete.` comes from the program, which prints it even
+after giving up. An `R` among the dots is a block sent again. After ten of those it gives up.
+
+**If not:** press Ctrl-C, switch the radio off and start that unit again. The old firmware is erased before the new one is
+written, so a failed attempt leaves that unit without working firmware until one succeeds. Do not cut the power during a transfer.
+`Invalid RAM address!0x20030000` means the main unit's file was sent to the head; neither the program nor the bootloader checks first.
 
 ## Order
 
