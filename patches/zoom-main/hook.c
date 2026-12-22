@@ -6,6 +6,10 @@
  * ring of their own, so neither picture has to fill up again when the radio switches over.
  * While receiving with zoom code 0 and RIT 0, the stock code makes the picture.
  *
+ * Just after transmitting, the first received samples are useless: the radio is still switching over, for which stock mutes the audio
+ * for 53 ms, and stock's DC filter, which has been running on the microphone, empties itself into them, right where the receiver is
+ * tuned. They are left out, and the last picture from before stays until there are enough good ones for a new one.
+ *
  * Received samples have been through a filter that removes DC, y = x - x' + 0.995 y', and with it 38 Hz to either side: a hole
  * in the picture where the receiver is tuned, one pitch from the dial in CW. pixel() divides that out again. */
 #include "../zoom.h"
@@ -17,7 +21,11 @@
 #define TX_SCALE 0.001f                                       /* stock: applied to them before the FFT */
 #define FFT_BUF ((float *)0x20007c5c)                         /* free between the stock FFT and the end of the routine */
 #define WINDOW ((const float *)0x20009c5c)                    /* each of the 1024 values is stored twice */
-#define STOCK_BINS ((const float *)0x20005c5c)                /* averaged magnitudes, already in display order */
+#define STOCK_AVG ((float *)0x20003030)                       /* averaged magnitudes, kept from one picture to the next */
+#define STOCK_BINS ((float *)0x20005c5c)                      /* the same in display order: bin b is STOCK_AVG[512 - b] */
+#define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
+#define SETTLING (40 * 32)                                    /* samples after that until the last of a jolt has left the DC filter */
+#define DC_FILTER ((volatile float *)0x20005c4c)              /* x', y' of I, then of Q */
 #define cfft ((void (*)(const void *, float *, int, int))0x0800fd91)
 #define cfft_1024 ((const void *)0x08029504)
 #define cmplx_mag ((void (*)(const float *, float *, unsigned))0x08010d11)
@@ -36,7 +44,8 @@ static const float soft[SOFT] = {
 
 struct tap {
     unsigned pos;
-    int rate, avg_rate;                    /* decimation of the ring, and of avg[]: 1, 2, 4 or 8 */
+    int rate, avg_rate;                    /* decimation of the ring, and of avg[]: 1, 2, 4 or 8; avg_rate 0: not worth keeping */
+    int fresh;                             /* good samples since the last gap, at the ring's rate; below 0: not good yet */
     float line[3][HISTORY + 32][2];
     float ring[1024][2];
     float avg[1024];
@@ -44,13 +53,14 @@ struct tap {
 struct zoom {
     unsigned magic;
     int transmit;                          /* which tap was fed last */
-    int shown;                             /* decimation used for this picture, 0 = stock */
+    int drawn;                             /* which one this picture is made from */
+    int shown;                             /* its decimation, 0 = stock */
     float first, step;                     /* display-order bin at the left edge, and bins per pixel */
     struct tap tap[2];                     /* receive, transmit */
     float mag[1024];
 };
 #define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
-#define MAGIC 0x5a4f4f4e
+#define MAGIC 0x5a4f4f4f                   /* change it with the layout: RAM can survive flashing */
 _Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
 struct view { int span; float centre; };
@@ -112,47 +122,72 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
         for (float *p = &t->line[0][0][0]; p < &t->avg[0]; p++)
             *p = 0;
         t->pos = 0;
+        t->fresh = 0;
         t->rate = rate;
     }
-    if (rate == 1)
+    if (!transmit && MUTED) {
+        if (MUTED > 40)                    /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
+            DC_FILTER[1] = DC_FILTER[3] = 0;
+        t->fresh = -SETTLING / rate;
+        return;
+    }
+    if (t->fresh < 4096)
+        t->fresh += 32 / rate;
+    if (rate == 1 && !transmit)            /* the stock FFT will do */
         return;
     float block[16][2];
-    const float (*in)[2] = (const float (*)[2])(transmit ? TX_BLOCK : RX_BLOCK);
+    const float (*in)[2] = (const float (*)[2])(transmit ? TX_BLOCK : RX_BLOCK), (*from)[2] = rate == 1 ? in : (const float (*)[2])block;
     for (int s = 0; rate > 1; s++, rate /= 2, n /= 2, in = (const float (*)[2])block)
         halve(t->line[s], in, block, n, rate == 2 ? sharp : soft, rate == 2 ? SHARP : SOFT);
     for (int i = 0; i < n; i++, t->pos = (t->pos + 1) & 1023) {
-        t->ring[t->pos][0] = block[i][0];
-        t->ring[t->pos][1] = block[i][1];
+        t->ring[t->pos][0] = from[i][0];
+        t->ring[t->pos][1] = from[i][1];
     }
 }
 void feed_received(void) { feed(0); }
 void feed_transmitted(void) { feed(1); }
 
+static void spectrum(struct tap *t, float scale)
+{
+    float *buf = FFT_BUF, *mag = Z->mag;
+    unsigned at = t->pos, ave = (WORD(0x30) >> 20 & 15) - 1;  /* the AVE setting, applied the way stock does */
+    float a = t->avg_rate == t->rate ? (float)(10 - (int)(ave > 9 ? 9 : ave)) * 0.1f : 1;
+    for (int i = 0; i < 1024; i++, at = (at + 1) & 1023) {
+        buf[2 * i] = t->ring[at][0] * WINDOW[2 * i] * scale;
+        buf[2 * i + 1] = t->ring[at][1] * WINDOW[2 * i] * scale;
+    }
+    cfft(cfft_1024, buf, 0, 1);
+    cmplx_mag(buf, mag, 1024);
+    for (int i = 0; i < 1024; i++)
+        t->avg[i] = a == 1 ? mag[i] : t->avg[i] + a * (mag[i] - t->avg[i]);
+}
+
 static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
 {
-    struct view v = view(z->transmit);
-    struct tap *t = &z->tap[z->transmit];
-    int rate = t->rate;
     z->shown = 0;
-    if (z->magic != MAGIC || (v.span == span_hz[0] && v.centre == 0))
+    if (z->magic != MAGIC)
         return;
-    if (rate > 1) {
-        float *buf = FFT_BUF, scale = z->transmit ? TX_SCALE : 1;
-        unsigned at = t->pos;
-        for (int i = 0; i < 1024; i++, at = (at + 1) & 1023) {
-            buf[2 * i] = t->ring[at][0] * WINDOW[2 * i] * scale;
-            buf[2 * i + 1] = t->ring[at][1] * WINDOW[2 * i] * scale;
+    int transmit = z->drawn = z->transmit;
+    struct view v = view(transmit);
+    struct tap *t = &z->tap[transmit];
+    int rate = t->rate, stock = v.span == span_hz[0] && v.centre == 0;
+    int full = transmit || t->fresh >= 1024 + 64;             /* a whole buffer, and what is left in the half-band filters */
+    if (full || t->avg_rate != rate) {
+        if (rate > 1 || (transmit && !stock))
+            spectrum(t, transmit ? TX_SCALE : 1);
+        else
+            for (int i = 0; i < 1024; i++)
+                t->avg[i] = STOCK_AVG[i];
+        t->avg_rate = full ? rate : 0;
+    } else if (rate == 1) {                                   /* undo what stock has just done */
+        for (int i = 0; i < 1024; i++) {
+            STOCK_AVG[i] = t->avg[i];
+            if (i != 512)                                     /* stock never fills display bin 0 */
+                STOCK_BINS[(512 - i) & 1023] = t->avg[i];
         }
-        cfft(cfft_1024, buf, 0, 1);
-        cmplx_mag(buf, z->mag, 1024);
-        unsigned ave = (WORD(0x30) >> 20 & 15) - 1;           /* the AVE setting, applied the way stock does */
-        float a = (float)(10 - (int)(ave > 9 ? 9 : ave)) * 0.1f;
-        if (t->avg_rate != rate)
-            a = 1;
-        for (int i = 0; i < 1024; i++)
-            t->avg[i] = a == 1 ? z->mag[i] : t->avg[i] + a * (z->mag[i] - t->avg[i]);
-        t->avg_rate = rate;
     }
+    if (stock)
+        return;
     float bin = 46.875f / (float)rate, pixel = (float)v.span / 160;
     z->step = pixel / bin;
     z->first = 512.5f + (v.centre - 80 * pixel) / bin;        /* bin k covers k .. k+1 on this scale */
@@ -186,8 +221,7 @@ float pixel(int i)                         /* level of pixel i on the stock scal
     for (int k = (int)from; (float)k < to; k++) {
         int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
         float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
-        float level = z->shown == 1 ? STOCK_BINS[bin] : z->tap[z->transmit].avg[(512 - bin) & 1023];
-        sum += (hi - lo) * level * (z->transmit ? 1 : restore(z->shown, bin - 512));
+        sum += (hi - lo) * z->tap[z->drawn].avg[(512 - bin) & 1023] * (z->drawn ? 1 : restore(z->shown, bin - 512));
     }
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
 }

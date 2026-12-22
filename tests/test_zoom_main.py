@@ -37,8 +37,8 @@ def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0, xit=0):
     return m
 
 
-Z, TAP = 0x20018000, 12 + 3 * (58 + 32) * 8 + 8192 + 4096       # struct zoom and struct tap in the hook
-RX, TX = Z + 20, Z + 20 + TAP
+Z, TAP = 0x20018000, 16 + 3 * (58 + 32) * 8 + 8192 + 4096       # struct zoom and struct tap in the hook
+RX, TX = Z + 24, Z + 24 + TAP
 
 
 def show(m, signals, transmit=False):
@@ -199,7 +199,7 @@ def test_real_cw_transmitter():
         m.write(0x20004B58, struct.pack("<f", 0.5))                                   # the keyer's envelope: down
         m.call(0x0800880C)
     assert m.word(Z + 4) == 1 and m.word(TX + 4) == 8
-    ring = np.frombuffer(m.read(TX + 12 + 3 * 90 * 8, 8192), "<f4")
+    ring = np.frombuffer(m.read(TX + 16 + 3 * 90 * 8, 8192), "<f4")
     assert abs(np.fft.fft(ring[::2] + 1j * ring[1::2])).argmax() == 0
     m.write(FLAG, b"\1")
     m.call(0x08008034)
@@ -235,6 +235,91 @@ def test_no_hole_where_the_receiver_is_tuned(code, pictures, dc):
     hole = 80 + 700 / 300 - 700 / (SPANS[code] / 160)             # the dial's stock pixel, less one pitch
     near = level[int(hole) - 2:int(hole) + 3]
     assert len(near) == 5 and abs(near - np.median(level)).max() < 3
+
+
+# ---- the moment after transmitting ----
+
+def after_transmitting(code, ave=1, xit=0, patch="zoom-main", junk=0.0, new=None, mode=CW):
+    """Receive a station 900 Hz below the dial, transmit, receive it (or new) again, through the real interrupt and spectrum
+    routine. junk: what the radio's switching adds to the samples while stock mutes the audio. Returns [(ms since the end of the
+    transmission, picture)] and [(the volume, 0 = muted, the samples that the receiver works on)]."""
+    m = setup(code, mode, patch=patch, ave=ave, xit=xit)
+    window, buffers = m.read(0x20009C5C, 8192), struct.pack("<III", INPUT - 0x800, INPUT - 0x400, INPUT)
+    m.write(0x20001EAC, buffers), m.call(0x08007BFC), m.write(0x20001EAC, buffers)
+    m.write(0x20009C5C, window), m.write(0x200001C8, bytes([mode]))
+    rng, pictures, samples, at = np.random.default_rng(3), [], [], 0
+    for ms, transmit, station in ((500, 0, -900), (300, 1, 0), (450, 0, new or -900)):
+        for block_no in range(ms * 3 // 2):
+            n = np.arange(at, at + 32)
+            at += 32
+            z = tone(station + dial(mode), 1e-3)(n) + 3e-6 * (rng.normal(size=32) + 1j * rng.normal(size=32))
+            if transmit:
+                z = np.full(32, 0.02 + 0j)                        # the codec: here, a microphone input that is not quite at 0
+            elif at > 800 * 48 and block_no < 78:
+                z = z + junk * (rng.normal(size=32) + 1j * rng.normal(size=32) + tone(400, 1)(n))
+            x = np.stack([z.real, z.imag], 1).ravel() * 2**31
+            v = np.clip(x, -2**31, 2**31 - 1).astype(np.int64) & 0xFFFFFFFF
+            swapped = (v >> 16 | (v & 0xFFFF) << 16).astype("<u4").tobytes()
+            m.write(INPUT - 0x800, swapped), m.write(INPUT, swapped)
+            m.write(0x20005AE8, bytes([transmit])), m.write(0x20004B58, struct.pack("<f", 0.5 * transmit))
+            m.call(ISR)
+            samples.append((struct.unpack("<f", m.read(0x20000180, 4))[0], np.frombuffer(m.read(0x200058FC, 256), "<f4")))
+            if m.read(FLAG, 1) != b"\0":
+                m.call(0x08008034)
+                pictures.append(((at / 48 - 800), np.frombuffer(m.read(PIXELS, 320), "<u2").astype(int)))
+    return pictures, samples
+
+
+def pixel_of(hz, code):                                          # hz from the dial
+    return 80 + 700 / 300 + hz / (SPANS[code] / 160)
+
+
+@pytest.mark.parametrize("junk", [0, 0.1])
+@pytest.mark.parametrize("code,ave,xit", [(0, 1, 0), (0, 10, 0), (2, 5, 0), (8, 5, -300), (12, 1, 300), (20, 1, 0), (26, 10, -300), (30, 5, -500)])
+def test_the_station_is_back_at_once_after_transmitting(code, ave, xit, junk):
+    pictures, _ = after_transmitting(code, ave, xit, junk=junk)
+    during = [p for ms, p in pictures if -200 < ms < 0]
+    after = [p for ms, p in pictures if ms > 0]
+    before = [p for ms, p in pictures if ms < -300][-1]
+    assert len(during) >= 9 and len(after) >= 20
+    for p in during:
+        assert abs(p.argmax() + 0.5 - pixel_of(xit, code)) <= 1.6
+    x = np.arange(160) + 0.5
+    elsewhere, mirror = abs(x - pixel_of(-900, code)) > 5, abs(x - pixel_of(-500, code)) < 2       # mirror: around the receiver's centre
+    for p in after:
+        assert abs(p.argmax() + 0.5 - pixel_of(-900, code)) <= 1.6
+        assert p[elsewhere & ~mirror].max() <= before[elsewhere].max() + 8
+        limit = p.max() - 25 if junk else before[elsewhere].max() + 8                # noise makes stock's I/Q balancer a little less exact
+        assert p[elsewhere & mirror].max(initial=0) <= limit
+    level = [before.max() - 6] + [p.max() for p in after]           # stock lowers it after transmitting, and lets it rise again
+    assert all(abs(b - a) <= (8 if i == 0 else 3) for i, (a, b) in enumerate(zip(level, level[1:])))
+
+
+def test_stock_shows_a_false_station_there():
+    for patch, seen in (("main", True), ("zoom-main", False)):
+        after = [p for ms, p in after_transmitting(0, patch=patch)[0] if ms > 0]
+        assert (after[0][80] > max(p[80] for p in after[1:]) + 20) == seen
+
+
+@pytest.mark.parametrize("code,limit", [(0, 130), (12, 150), (20, 195), (39, 285)])
+def test_the_picture_is_live_again_soon(code, limit):
+    """A station that was not there before the transmission. The first 80 ms are for switching over."""
+    shift = SPANS[code] / 160 * 30
+    pictures, _ = after_transmitting(code, new=-900 + shift if code < 39 else -100)
+    want = pixel_of(-900 + shift if code < 39 else -100, code)
+    seen = [ms for ms, p in pictures if ms > 0 and abs(p.argmax() + 0.5 - want) <= 1.6]
+    assert seen and seen[0] < limit
+    assert all(abs(p.argmax() + 0.5 - want) <= 1.6 for ms, p in pictures if ms >= limit)
+
+
+def test_received_samples_are_as_in_stock_once_the_sound_is_on():
+    """The DC filter is only touched while stock mutes the audio, and that is enough to get the leftovers out of it."""
+    stock, ours = (after_transmitting(20, patch=p)[1] for p in ("main", "zoom-main"))
+    signal = max(abs(x).max() for _, x in ours[:750])
+    assert [volume for volume, _ in stock] == [volume for volume, _ in ours]
+    worst = {muted: max(abs(a - b).max() for (v, a), (_, b) in zip(stock, ours) if (v == 0) == muted) for muted in (True, False)}
+    assert signal > 5e-4 and worst[True] > 10 * signal and worst[False] < 5e-3 * signal
+    assert sum(volume == 0 for volume, _ in ours[1200:]) == 80
 
 
 def levels(m):
