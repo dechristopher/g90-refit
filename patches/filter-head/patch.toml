@@ -3,6 +3,7 @@ unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
 about = "Adds 'Filter Mode: Stock / Simple' to the system menu. Simple sets filter width and centre directly."
 src = "hook.c"
+menu = ["filter_mode"]
 
 [[site]]                # filter knob handler: push {r4,r5,r6,lr}; ldr r4,[pc]
 addr = 0x0800aba8
@@ -38,13 +39,3 @@ bl = "load_filters"
 addr = 0x0800b6c6
 old = "2b65cde7"
 b = "tone_changed"
-
-[[site]]                # system menu: 11 entries instead of 10
-addr = 0x08010f30
-old = "0a21"
-new = "0b21"
-
-[[site]]                # system menu: address of the table
-addr = 0x08010fb0
-old = "680a0208"
-word = "menu"

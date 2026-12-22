@@ -18,7 +18,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | No false carrier after transmitting, RIT and XIT label, decoder ticker | **radio**: "working great" | `on-radio-2026-12-22-decoder` |
 | 39 volume steps, solid bar, user define 2, "Hz" in the popup, messages survive a head flash | **radio** | `on-radio-2026-12-22-volume` |
 | Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
-| New CW decoder | **emulated** only | top level of `build/` |
+| New CW decoder, battery type in the system menu | **emulated** only | top level of `build/` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -86,7 +86,7 @@ Two builds had faults that only the radio showed:
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy (`0x20007604`) |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode and the battery (`patches/menu.h`) |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused; `+0x14` is "User define" |
@@ -98,7 +98,7 @@ Two builds had faults that only the radio showed:
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
-| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)` |
+| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)`. A patch adds a line with `menu = [...]` in its `patch.toml`; `g90fw.py` then puts a longer copy of the table into the image |
 | `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
 
 ## Patches
@@ -117,7 +117,7 @@ Two builds had faults that only the radio showed:
 | `volume-main` | main | Volume down to -29 dB |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
-| `voltage-head` | head | The supply voltage turns amber, then red |
+| `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
@@ -152,10 +152,22 @@ The timing of the keying is otherwise as in stock (**emulated**, both interrupts
 WPM, QSK time 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
 lost. Transmission starts at most 3 ms later than with stock when a zoomed picture is being calculated.
 
-**Supply voltage.** Amber below 12.0 V, red below 11.5 V, as shown. Each frame has one raw sample, so a colour changes only after 2 s
-of readings, and goes back at 0.2 V above the limit. Nothing counts while transmitting and for half a second after, but the colour
-stays. The four numbers are at the top of `patches/voltage-head/hook.c`. They suit a 4-cell LiFePO4 or a lead-acid battery; for 3-cell
-lithium-ion they are early. The radio needs at least 10.5 V.
+**Supply voltage.** Amber when the battery is getting low, red when it is nearly empty. "Battery" in the system menu, next to last,
+sets the limits:
+
+| Battery | Amber below | Red below | At amber, at rest, roughly |
+|---|---|---|---|
+| LiFePO4 (4 cells; the default, and the owner's) | 12.0 V | 11.5 V | 10 % left |
+| Li-ion 3S | 11.1 V | 10.8 V | 10 to 20 % |
+| Lead-acid | 12.2 V | 11.8 V | half, where it should not go much lower |
+| Off | - | - | |
+
+The percentages are from battery sellers' charts (**reported**), which do not agree closely. The radio takes 10.5 to 16.5 V. So red comes
+early for Li-ion, because the voltage sags while transmitting, and 4 Li-ion cells are not in the list: full, they have 16.8 V. The
+maker gives the reading an error of up to 0.3 V (**reported**).
+
+Each frame has one raw sample, so a colour changes only after 2 s of readings, and goes back at 0.2 V above the limit. Nothing counts
+while transmitting and for half a second after, but the colour stays.
 
 **XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds
 it at the only place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it
@@ -272,7 +284,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (482 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (495 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -292,7 +304,7 @@ Run the tests with
 
 ## Open
 
-- The new CW decoder and the voltage colours on the radio. Real bands are messier than the simulated ones: examples of what it gets
+- The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones: examples of what it gets
   wrong, with speed and band conditions, would show what to work on.
 - Can the receiver recover faster after transmitting? The owner finds stations hard to hear at first. Stock mutes the
   receiver for 53 ms (`0x20003028`). The rest is not looked at yet; it may be the hardware.

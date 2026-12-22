@@ -3,8 +3,10 @@
  * Stock has two fixed-width windows per mode group, BPF1 and BPF2; the passband is where they overlap, so changing the width
  * means sliding one against the other. In simple mode both windows are kept equal, and the filter knob sets WIDTH or CENTRE
  * directly. A press swaps between the two. The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
+#include "../menu.h"
+
 #define SETTINGS ((unsigned char *)0x200057ec)                /* saved to flash */
-#define SIMPLE (*(unsigned *)(SETTINGS + 0x5c))               /* unused by stock, which leaves it 0; never sent to the main unit */
+#define SIMPLE (OUR_BYTES[0])
 #define PITCH ((int)(*(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff))
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
 #define SELECTED (*(unsigned char *)0x200071a8)               /* filter knob is active */
@@ -175,46 +177,26 @@ __attribute__((naked)) void tone_changed(void)
     __asm__("str r3, [r5, #0x50]\n bl refit\n movs r0, #0\n add sp, #0xc\n pop {r4, r5, pc}");
 }
 
-void mode_chosen(int simple)                                  /* menu: also called when the value did not change */
+void mode_chosen(int word)
 {
-    if (!simple)
+    (void)word;
+    if (!SIMPLE)
         check_windows();
-    for (int i = 0; simple && i < NCLASS; i++)
+    for (int i = 0; SIMPLE && i < NCLASS; i++)
         merge(CLASSES[i]);
 }
 
-/* The system menu has no spare entry, so this is a copy with one more. Entries 1-9 and Version are the stock bytes. */
-struct item {
-    const char *name, *unit;
-    const void *names;
-    int type;
-    void *value;
-    int zero, low, high, initial;
-    unsigned change, draw;
-    void (*apply)(int);
-    unsigned custom;
-};
-static const char *const mode_names[] = {"Stock", "Simple"};
-#define STR(a) ((const char *)(a))
-#define FN(a) ((void (*)(int))(a))
-const struct item menu[11] = {
-    {STR(0x08020974), 0, 0, 3, (void *)0x20007fe0, 0, 0, 2, 0, 0x080117dd, 0x08010581, FN(0x08010431), 0},
-    {STR(0x08020984), 0, 0, 3, (void *)0x20007fe4, 0, 0, 4, 0, 0x080117dd, 0x08010581, FN(0x08010485), 0},
-    {STR(0x08020990), 0, 0, 3, (void *)0x20007fe8, 0, 0, 4, 1, 0x080117dd, 0x08010581, FN(0x080104d9), 0},
-    {STR(0x0802099c), STR(0x0802093c), 0, 0, (void *)0x2000800c, 0, 10, 100, 80, 0x080117a1, 0x08010581, FN(0x08013131), 0},
-    {STR(0x080209a4), 0, 0, 0, (void *)0x20008014, 0, 0, 15, 8, 0x080117a1, 0x08010581, 0, 0},
-    {STR(0x080209b4), 0, 0, 0, (void *)0x20008010, 0, 0, 15, 15, 0x080117a1, 0x08010581, 0, 0},
-    {STR(0x080209c4), STR(0x080209d0), 0, 0, (void *)0x20008068, 0, -1000, 1000, 0, 0x080117a1, 0x08010581, 0, 0},
-    {STR(0x080209d4), 0, (void *)0x20000338, 2, (void *)0x2000806c, 0, 0, 1, 0, 0x080117a1, 0x08010581, 0, 0},
-    {STR(0x080209e8), 0, (void *)0x20000340, 2, (void *)0x20008070, 0, 0, 1, 1, 0x080117a1, 0x08010581, 0, 0},
-    {"Filter Mode:", 0, mode_names, 2, &SIMPLE, 0, 0, 1, 0, 0x080117a1, 0x08010581, mode_chosen, 0},
-    {STR(0x080209f8), 0, 0, 3, 0, 0, 0, 0, 0, 0, 0x080106b1, 0, 0},
-};
+static void draw_mode(const char *name, const char *number, const char *unit, int cursor)
+{
+    (void)number, (void)unit, (void)cursor;
+    draw_line(name, SIMPLE ? "Simple" : "Stock", 0, -1);
+}
+const struct item filter_mode = {"Filter Mode:", 0, 0, 0, OUR_BYTES, 0, 0, 1, 0, change_byte, draw_mode, mode_chosen, 0};
 
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */
 __attribute__((naked)) int filter_knob(int delta)
 {
-    __asm__("ldr r1, =0x20005848\n ldr r1, [r1]\n cbnz r1, 1f\n"
+    __asm__("ldr r1, =0x20005848\n ldrb r1, [r1]\n cbnz r1, 1f\n"
             "push {r4, r5, r6, lr}\n ldr r4, =0x200057ec\n ldr pc, =0x0800abad\n"
             "1: b simple_knob\n .ltorg");
 }

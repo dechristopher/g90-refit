@@ -387,7 +387,7 @@ def test_bad_saved_values(junk):
     m = head("filter-head", simple=junk)
     m.write(SETTINGS, struct.pack("<h", -0x55AB))
     again = power_cycle(m, "filter-head")
-    assert again.word(SIMPLE) == 0
+    assert again.read(SIMPLE, 1) == b"\0"
     m.write(SIMPLE, 1)
     for cls, bad in ((CW, (17, 99)), (SSB, (3000, 300)), (AM, (-100, 4500)), (NFM, (-2**31, 2**31 - 1))):
         p = m.word(0x20000014 + 4 * cls)
@@ -402,34 +402,41 @@ def test_switching_modes_from_the_menu():
     m = head("filter-head")
     p = m.word(0x20000014 + 4 * CW)
     m.write(p + 12, struct.pack("<4i", -400, 100, -100, 400))    # stock windows slid apart: 200 Hz left
-    m.call("mode_chosen", 0)
+    choose = lambda n: (m.write(SIMPLE, bytes([n, 3])), m.call("mode_chosen", m.word(SIMPLE)))       # the battery is in the next byte
+    choose(0)
     assert windows(m, CW)[3:] == (-400, 100, -100, 400)          # Stock chosen again: nothing changes
-    m.call("mode_chosen", 1)
+    choose(1)
     assert edges(m, CW) == (-100, 100)
-    m.call("mode_chosen", 1)
+    choose(1)
     assert edges(m, CW) == (-100, 100)
-    m.call("mode_chosen", 0)
+    choose(0)
     assert windows(m, CW)[3:] == (-250, 250, -250, 250)
 
 
-def test_menu_table():
-    m = head("filter-head")
-    ours, stock = m.syms["menu"], 0x08020A68
-    item = lambda at, i: m.read(at + 0x34 * i, 0x34)
-    assert [item(ours, i) for i in range(9)] + [item(ours, 10)] == [item(stock, i) for i in range(10)]
-    w = struct.unpack("<13I", item(ours, 9))
-    assert m.text(w[0]) == "Filter Mode:" and w[4] == SIMPLE and w[11] & 1
-    assert [m.text(m.word(w[2] + 4 * i)) for i in range(2)] == ["Stock", "Simple"]
-    assert max(len(m.text(struct.unpack("<I", item(ours, i)[:4])[0])) for i in range(11)) == 16
-
-
-def test_menu_opens_with_eleven_items():
-    m, seen = head("filter-head"), []
+def opened(m):
+    """(address of the table, number of lines) that the firmware's own code gives its menu."""
+    seen = []
     m.stub(0x080108DC, 0x080108DC, lambda table, count, *_: seen.append((table, count)))
     m.stub(0x0800FD58, 0x0800FD58, lambda *_: 0)
     m.stub(0x08013130, 0x08013130, lambda *_: 0)
     m.call(0x08010F18)
-    assert seen == [(m.syms["menu"], 11)]
+    return seen[0]
+
+
+@pytest.mark.parametrize("patches,ours", [(["filter-head"], ["Filter Mode:"]), (["keyer-head", "voltage-head"], ["Battery:"]),
+                                          (["filter-head", "keyer-head", "voltage-head"], ["Filter Mode:", "Battery:"])])
+def test_our_lines_come_before_the_last_one_of_the_system_menu(patches, ours):
+    m = head(*patches)
+    table, count = opened(m)
+    item = lambda at, i: m.read(at + 0x34 * i, 0x34)
+    stock = [item(0x08020A68, i) for i in range(10)]
+    lines = [item(table, i) for i in range(count)]
+    assert table % 4 == 0 and lines[:9] + lines[-1:] == stock
+    assert [m.text(struct.unpack("<I", line[:4])[0]) for line in lines[9:-1]] == ours
+
+
+def test_the_menu_stays_as_it_is_without_a_line_of_ours():
+    assert opened(head("zoom-head")) == (0x08020A68, 10)
 
 
 def test_patches_refuse_the_wrong_image():

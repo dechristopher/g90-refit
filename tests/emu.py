@@ -26,13 +26,8 @@ def build(*names):
     if names[0] in DATA:
         return next(g90fw.stock_for([p.parent])[1] for p in (ROOT / "patches").glob("*/patch.toml")
                     if tomllib.loads(p.read_text())["unit"] == names[0]), {}
-    dirs, syms = [ROOT / "patches" / n for n in names], {}
-    image = g90fw.stock_for(dirs)[1]
-    for i, d in enumerate(dirs):
-        spec = tomllib.loads((d / "patch.toml").read_text())
-        if "src" in spec:
-            syms |= g90fw.link(d / spec["src"], spec["unit"], g90fw.BASE + len(g90fw.apply(image, dirs[:i])))[1]
-    return g90fw.apply(image, dirs), syms
+    dirs = [ROOT / "patches" / n for n in names]
+    return g90fw.combine(g90fw.stock_for(dirs)[1], dirs)
 
 
 RUNNING = {}
