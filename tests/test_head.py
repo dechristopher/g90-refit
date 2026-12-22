@@ -3,7 +3,8 @@ import struct
 
 import numpy as np
 import pytest
-from emu import ROOT, UC_ARM_REG_SP as SP, Head, Machine, build, g90fw
+from emu import (ROOT, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP as SP, UC_HOOK_CODE, Head, Machine,
+                 build, g90fw)
 import test_zoom_main as main
 from test_zoom_main import SPANS
 
@@ -486,3 +487,66 @@ def test_everything_but_the_line_is_stock():
         pictures.append(h.lcd.copy())
     differs = np.argwhere(pictures[0] != pictures[1])
     assert len(differs) and set(differs[:, 1]) == {80}
+
+
+# ---- the middle of the passband ----
+
+def lines_at(mode=4, code=0, rit=0, xit=0, split=None, transmit=False):
+    """What stock's painter fills for the passband (first and last column, 0 or 160 if it goes on), the middle of the real one, and
+    the columns of the light blue and of the amber line in the picture."""
+    h, bands = Head("zoom-head", mode=mode), []
+    h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, (2 * xit & 0xFFFF) << 16 | rit & 0xFFFF)
+    if split is not None:
+        h.write(SETTINGS + 0x14, 14_025_000 + split), h.write(SETTINGS + 0x24, h.word(SETTINGS + 0x24) | 2)
+
+    def fill(uc, *_):
+        x0, y0, x1, y1 = (uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3))
+        if (y0, y1) == (1, 35):
+            bands.append((x0, x1))
+
+    h.u.hook_add(UC_HOOK_CODE, fill, begin=0x080161EC, end=0x080161EC)
+    h.lcd[:] = 0
+    h.spectrum([5] * 160, transmit)
+    assert len(bands) <= 1
+    blue, amber = (np.flatnonzero(np.count_nonzero(h.lcd == colour, axis=0) > 8).tolist() for colour in (0xFE4C, 0x05FF))   # labels cover part
+    edges = h.call(0x08008C6C, mode, 700) & 0xFFFFFFFF
+    dial, middle = main.dial(mode), 0 if mode > 5 else (h.word(edges) + h.word(edges + 4)) / 2
+    x = 80 + ((-middle if mode in (0, 1, 5) else middle) + rit - dial) * 160 / SPANS[code] + dial / 300
+    return bands[0] if bands else None, x, blue, amber
+
+
+@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("mode", range(8))
+def test_a_line_in_the_middle_of_the_passband_while_xit_is_on(mode, code):
+    for rit, xit in ((0, 300), (0, -500), (400, -20), (-500, 10)):
+        band, x, blue, amber = lines_at(mode, code, rit, xit)
+        if band and 0 < band[0] and band[1] < 159 and mode != 7:           # all of it is on the screen; stock has FM a pixel to the left
+            assert blue == [(band[0] + band[1]) // 2] or blue == [] and amber == [(band[0] + band[1]) // 2]
+        if blue:
+            assert len(blue) == 1 and abs(blue[0] - x) <= 1.5
+        else:                                                              # the amber line is on it, or it is off the screen
+            assert amber and abs(amber[0] - x) <= 1.5 or not 0.5 <= x <= 158.5
+
+
+def test_the_middle_line_is_only_there_while_the_radio_transmits_somewhere_else():
+    for rit, xit in ((0, 0), (120, 120), (-500, -500)):
+        assert lines_at(code=26, rit=rit, xit=xit)[2] == []
+        assert lines_at(code=26, rit=rit, xit=xit, split=0)[2] == []
+    for kw in (dict(xit=250), dict(rit=250), dict(rit=250, xit=-250), dict(split=1500), dict(split=-1500), dict(split=30_000), dict(split=250, rit=-250)):
+        band, _, blue, _ = lines_at(code=26, **kw)
+        assert blue == [(band[0] + band[1]) // 2]
+        assert lines_at(code=26, transmit=True, **kw)[2] == []             # the receiver is off
+    assert lines_at(code=26, split=250, rit=250)[2] == []                  # the other VFO is where the receiver is
+
+
+def test_the_lines_change_nothing_else():
+    """The same picture as without XIT, but for the two lines and the X with its number."""
+    pictures = []
+    for xit in (0, 500):
+        h = Head("zoom-head")
+        h.write(SETTINGS + 0x58, 26), h.write(SETTINGS + 0x54, 2 * xit << 16)
+        h.lcd[:] = 0
+        h.spectrum([5] * 160)
+        pictures.append(h.lcd.copy())
+    band, _, blue, amber = lines_at(code=26, xit=500)
+    assert set(np.argwhere(pictures[0] != pictures[1])[:, 1]) <= {*blue, *amber, *lines_at(code=26)[3]}
