@@ -2,7 +2,8 @@
  *
  * The stock keyer runs every millisecond. While a message plays, it is told that a straight key is connected and gets the
  * message instead of the paddle, so keying, sidetone, transmit/receive switching, hang time and QSK all stay stock.
- * While the head's message editor is open, it is told that QSK is off, so it cannot transmit, and its output is decoded. */
+ * While the head's message editor is open, it is told that QSK is off, so it cannot transmit.
+ * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
 
@@ -21,13 +22,18 @@ struct keyer {                                                /* stock, at 0x200
 _Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_offsetof(struct keyer, ratio) == 0x3c, "layout");
 #define stock_keyer ((void (*)(struct keyer *))0x0800e025)
 
+#define stock_decoded ((int (*)(void *, char *))0x0800cbdd)   /* takes one received character, 0 = there is none */
+#define DECODER_TABLE ((const char *)0x08017edc)              /* by code, as in morse[]; 0 = unknown */
+#define DECODER_CODES 0x76
 #define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
 
 struct ear {                                                  /* turns keying into characters */
     unsigned heard;                                           /* as in keyer.h, from bit 0 */
     int dit;                                                  /* ms */
     unsigned short ms, last, length[7];                       /* since the last change; the element before; this character's */
-    unsigned char on, down, bounce, count, space;
+    unsigned char on, down, bounce, count, space;             /* on: for the editor */
+    volatile unsigned char in, out;                           /* of text[], for the decoder's line */
+    char text[16];
 };
 struct play {
     unsigned got;                                             /* one bit for each part received */
@@ -72,15 +78,28 @@ static unsigned any_paddle(void)                              /* the stock one i
     return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2);
 }
 
-static void hear(struct ear *e, unsigned c)
+static void hear(struct ear *e, char c)
 {
-    e->heard = ((e->heard >> HEARD_COUNT) + 1 & 31) << HEARD_COUNT | (e->heard & 0xfff) << 6 | c;
+    if (e->on) {
+        e->heard = ((e->heard >> HEARD_COUNT) + 1 & 31) << HEARD_COUNT | (e->heard & 0xfff) << 6 | (unsigned)(c - ' ');
+    } else {
+        e->text[e->in % sizeof e->text] = c;
+        e->in++;
+    }
 }
 
-static void listen(struct ear *e, const struct keyer *k)
+static char meaning(const struct ear *e, unsigned code)       /* 0 = none */
 {
-    int straight = k->mode == 0, dit, dah;
-    if (!straight)
+    for (unsigned c = 1; c < 64; c++)
+        if (morse[c] == code)
+            return (char)(' ' + c);
+    return !e->on && code < DECODER_CODES ? DECODER_TABLE[code] : 0;
+}
+
+static void listen(struct ear *e, const struct keyer *k, int straight)
+{
+    int dit, dah;
+    if (!straight || !e->dit)
         e->dit = (int)k->dit;
     if (e->ms < 60000)
         e->ms++;
@@ -94,10 +113,9 @@ static void listen(struct ear *e, const struct keyer *k)
         } else {
             if (e->count < 7)
                 e->length[e->count++] = e->ms;
-            if (straight && e->ms >= 2 * e->last && e->last)  /* a dah after a dit, or a dit after a dah, shows the speed */
-                e->dit = (e->last + e->ms / 3) / 2;
-            else if (straight && e->last >= 2 * e->ms)
-                e->dit = (e->ms + e->last / 3) / 2;
+            int less = e->ms < e->last ? e->ms : e->last, more = e->ms + e->last - less;
+            if (straight && more >= 2 * less && more <= 6 * less)     /* a dit and a dah show the speed; tuning up does not */
+                e->dit = (less + more / 3) / 2;
             e->last = e->ms;
         }
         e->ms = 0;
@@ -108,34 +126,42 @@ static void listen(struct ear *e, const struct keyer *k)
         unsigned code = 1;
         while (e->count)
             code = code << 1 | (e->length[--e->count] >= dah);
-        for (unsigned c = 1; c < 64; c++)
-            if (morse[c] == code) {
-                if (e->space)
-                    hear(e, 0);
-                e->space = 0;
-                hear(e, c);
-            }
+        char c = meaning(e, code);
+        if (c) {
+            if (e->space)
+                hear(e, ' ');
+            e->space = 0;
+            hear(e, c);
+        }
     }
 }
 
-static void record(struct ear *e, struct keyer *k)
+/* Main loop, instead of the stock function that takes a received character. What the receiver makes of our own keying, or of the
+ * gaps in it, is dropped, until a word space has passed. */
+int decoded(void *decoder, char *c)
+{
+    struct ear *e = &PLAY->ear;
+    if (e->out != e->in) {
+        *c = e->text[e->out % sizeof e->text];
+        e->out++;
+        return 1;
+    }
+    while (stock_decoded(decoder, c))
+        if (!e->down && !e->count && e->ms >= 7 * e->dit)
+            return 1;
+    return 0;
+}
+
+static void record(struct keyer *k)
 {
     int break_in = k->break_in;
     unsigned (*paddle)(void) = k->paddle;
-    if (!e->on) {
-        e->on = 1;
-        e->down = e->bounce = e->count = e->space = 0;
-        e->last = 0;
-        e->ms = 60000;
-        e->dit = (int)k->dit;
-    }
     k->break_in = 0;
     k->transmit = 0;
     k->paddle = any_paddle;
     stock_keyer(k);
     k->break_in = break_in;
     k->paddle = paddle;
-    listen(e, k);
 }
 
 void keyer(struct keyer *k)                                   /* every ms, just after a new frame may have been taken */
@@ -143,6 +169,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     struct play *p = PLAY;
     unsigned word = WORD(ZOOM_WORD), number = word >> 29, part = word >> 24 & 31;
     unsigned mode = FRAME[(FRAME[0x36] & 1) * 16 + 9], state;
+    int straight = k->mode == 0, recording = 0;
 
     p->touched = p->running && k->paddle() ? p->touched + 1 : 0;
     if (number != p->number || (p->running && (p->touched > 2 || (mode & ~1u) != 4 || !TRANSMIT_ALLOWED || LINK_LOST))) {
@@ -180,12 +207,20 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         stock_keyer(k);
         k->mode = stock_mode;
         k->paddle = paddle;
+        straight = 0;
     } else if (!number && part == RECORD_PART && !LINK_LOST) {
-        record(&p->ear, k);
+        recording = 1;
+        record(k);
     } else {
-        p->ear.on = 0;
         stock_keyer(k);
     }
+    if (p->ear.on != recording || !p->ear.dit) {              /* start afresh, but remember the speed of a straight key */
+        p->ear.on = (unsigned char)recording;
+        p->ear.down = p->ear.bounce = p->ear.count = p->ear.space = 0;
+        p->ear.last = 0;
+        p->ear.ms = 60000;
+    }
+    listen(&p->ear, k, straight);
     state = p->number | (p->running ? RUNNING : 0) | p->ear.heard << HEARD;
     if ((REPLY & 0x7ffffff) != state)
         REPLY = (REPLY & ~0x7ffffffu) | state;

@@ -4,12 +4,13 @@ import struct
 
 import numpy as np
 import pytest
-from emu import SETTINGS, UC_ARM_REG_SP, Head, Machine, build
+from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 
 HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head"), ("zoom-main", "keyer-main", "xit-main")
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
+ITU["-"] = "-....-"                                              # only the stock decoder knows this one
 GRID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> "
 PRE, CMP, KEY, AGC, VM, DIAL, FILTER = 0x14, 0x12, 0x11, 0x24, 0x22, 0x101, 0x102
 SLOT = {1: 0x18, 2: 0x28, 3: 0x48, 4: 0x88}                    # MODE -, MODE +, BAND -, BAND +
@@ -622,7 +623,7 @@ def test_editor_against_a_model():
 
 
 def test_every_character_in_the_grid_can_be_sent():
-    assert set(ITU) | {" "} == set(GRID) and len(GRID) == 45
+    assert set(ITU) - {"-"} | {" "} == set(GRID) and len(GRID) == 45
     r = Radio({}, wpm=60)
     edit(r.head, 1, [*typed(GRID[:-1]), SAVE])
     r.hold(1)
@@ -642,6 +643,88 @@ def test_stack_stays_clear_of_our_ram():
     deepest = next(i for i, b in enumerate(free) if b != 0xA5)
     assert deepest > 0x2000, hex(0x20008900 + deepest)
 
+
+# ---- sent keying in the line of the CW decoder ----
+
+DECODER, LINE = 0x2000BD48, 0x2000D804
+
+
+class Line(Ear):
+    """The main unit in normal use. The text is read from the 27 characters that it sends to the head."""
+
+    def __init__(self, **kw):
+        super().__init__(record=0, **kw)
+        self.receive("")
+
+    def receive(self, text):                                     # as if the stock decoder had written it
+        at = self.m.read(DECODER + 0x17C6, 1)[0]
+        for c in text:
+            self.m.write(DECODER + 0x1740 + at, c.encode())
+            at = (at + 1) & 0x7F
+        self.m.write(DECODER + 0x17C6, bytes([at]))
+
+    def run(self, ms, paddle=0):
+        self.m.paddle = paddle
+        for _ in range(ms):
+            self.log.append(tick(self.m))
+            if len(self.log) % 20 == 0:                          # a turn of the main loop that asks for a character
+                u = self.m.u
+                u.reg_write(UC_ARM_REG_R10, 0x2000D7F0), u.reg_write(UC_ARM_REG_SP, self.m.stack - 0x100)
+                u.emu_start(0x0800C422 | 1, 0x0800C450)
+
+    @property
+    def line(self):
+        return self.m.read(LINE, 28).split(b"\0")[0].decode()
+
+
+@pytest.mark.parametrize("wpm,mode", [(15, 1), (30, 1), (60, 1), (22, 0)])
+def test_sent_keying_is_in_the_decoder_line(wpm, mode):
+    e = Line(wpm=wpm, mode=mode)
+    (e.paddles if mode else e.straight)("CQ DE N0CALL/P = 73 - K", wpm)
+    e.run(300)
+    assert e.line.strip() == "CQ DE N0CALL/P = 73 - K" and any(tx for _, tx in e.log)
+    e.receive(" " * 30), e.run(700)                              # stock swaps two characters, once, when the line is first full
+    (e.paddles if mode else e.straight)("TU 5NN", wpm)
+    e.run(300)
+    assert len(e.line) == 27 and e.line.endswith("   TU 5NN")                # the oldest text scrolls out
+
+
+def test_received_text_is_kept_apart_from_our_own_keying():
+    e = Line(wpm=30)
+    e.receive("N0CALL "), e.run(300)
+    assert e.line == "N0CALL "
+    e.paddles("R R", 30, lambda: e.receive("ET") or 0)           # what the receiver makes of the gaps in our keying
+    assert e.line == "N0CALL  R R"
+    e.receive(" K"), e.run(100)
+    assert e.line == "N0CALL  R R K"
+
+
+def test_a_stock_decoder_is_unchanged_while_nothing_is_sent():
+    e = Line()
+    for text in ("CQ CQ DE ", "N0CALL N0CALL", " PSE K", " " * 30, "ABC"):
+        e.receive(text), e.run(800)
+    assert e.line == ("CQ CQ DE N0CALL N0CALL PSE K" + " " * 30 + "ABC")[-27:]
+
+
+def test_messages_are_in_the_decoder_line_and_the_editor_is_not():
+    e = Line(wpm=40)
+    word = lambda number, part, a, b, c: number << 29 | part << 24 | sum((ord(x) - 32 & 63) << 6 + 6 * i for i, x in enumerate((a, b, c)))
+    frames = [word(1, 0, "C", "Q", " "), word(1, 1, "K", "\x5f", "\x5f"), 1 << 29 | 31 << 24]
+    for i in range(60):
+        e.m.write(FRAME + 0x58, frames[i % 3]), e.run(40)
+    assert e.line.strip() == "CQ K"
+    e.m.write(FRAME + 0x58, RECORD), e.run(40)
+    e.paddles("TEST", 40)
+    e.m.write(FRAME + 0x58, 0), e.run(400)
+    assert e.line.strip() == "CQ K"
+    e.paddles("73", 40), e.run(300)
+    assert e.line.strip() == "CQ K 73"
+
+
+def test_tuning_up_with_a_straight_key_does_not_upset_the_speed():
+    e = Line(wpm=20, mode=0)
+    e.straight("TEST", 20), e.run(5000, 1), e.run(1000), e.straight("DE N0CALL", 20), e.run(500)
+    assert e.line.split() == ["TEST", "T", "DE", "N0CALL"]
 
 
 # ---- storage ----
