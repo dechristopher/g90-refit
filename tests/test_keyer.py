@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_SP, Head, Machine, build
 
-HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head"), ("zoom-main", "keyer-main")
+HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head"), ("zoom-main", "keyer-main")
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -142,8 +142,8 @@ def test_paddle_and_straight_key_are_exactly_stock():
 
 
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():
-    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 4, 0x08011864, 0x08009518),
-                                           (Machine(*MAIN), 0x2000DB30, 0x70, 0x0800F244, 0x0800D32C)):
+    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 5, 0x08011864, 0x08009518),
+                                           (Machine(*MAIN), 0x2000DB30, 0x100, 0x0800F244, 0x0800D32C)):
         assert addr + size <= m.word(clear_end) == m.word(heap) < addr + size + 0x20
         assert m.word(clear_end) % 8 == 0
 
@@ -330,6 +330,171 @@ def test_key_table():
     assert mine[:40] == stock[:40] and mine[48] == stock[40] == (0, 0, 0)
     assert {k for k, _, _ in mine[40:48]}.isdisjoint({k for k, _, _ in stock})
     assert all(h.word(a) == ours for a in (0x0800D714, 0x0800DA44, 0x0800DAF0))
+
+
+# ---- keying a text into the editor ----
+
+RECORD = 30 << 24                                                # what the head sends while the editor is open
+
+
+class Ear:
+    """The main unit with the editor open. Collects what it reports the way the head does, and whether it ever transmits."""
+
+    def __init__(self, record=RECORD, **kw):
+        self.m, self.text, self.log, self.replies = main_unit(**kw), "", [], []
+        self.m.write(FRAME + 0x58, record)
+        self.count = 0
+
+    def run(self, ms, paddle=0):
+        self.m.paddle = paddle
+        for _ in range(ms):
+            self.log.append(tick(self.m))
+            word = self.m.word(REPLY)
+            new = (word >> 22) - self.count & 31
+            assert new <= 2 and not word & 15
+            self.text += "".join(chr(32 + (word >> 4 + 6 * i & 63)) for i in reversed(range(new)))
+            self.count = word >> 22 & 31
+            self.replies.append(word)
+
+    def paddles(self, text, wpm, slack=lambda: 0):
+        """An operator who holds each paddle until its element starts, and spaces letters and words by ear."""
+        dit = int(1200 / wpm)
+        for word in text.split():
+            for c in word:
+                for e in ITU[c]:
+                    while not self.log or not self.log[-1][0]:
+                        self.run(1, 1 if e == "." else 2)
+                    while self.log[-1][0]:
+                        self.run(1)
+                self.run(3 * dit + slack())
+            self.run(4 * dit + slack())
+
+    def straight(self, text, wpm, slack=lambda: 0):
+        dit = 1200 / wpm
+        for word in text.split():
+            for c in word:
+                for e in ITU[c]:
+                    self.run(int(dit * (1 if e == "." else 3) * (1 + slack())), 1)
+                    self.run(int(dit * (1 + slack())))
+                self.run(int(2 * dit))
+            self.run(int(4 * dit))
+
+
+ALL = "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789 ,./?=+(>"
+
+
+@pytest.mark.parametrize("wpm,mode,iambic", [(12, 1, 1), (25, 2, 1), (35, 1, 0), (60, 1, 1)])
+def test_paddle_keying_is_heard(wpm, mode, iambic):
+    e, rng = Ear(wpm=wpm, mode=mode, iambic=iambic), random.Random(wpm)
+    text = ALL if wpm >= 35 else "CQ TEST DE N0CALL/P 73 = ?"
+    if mode == 2:                                                # paddles swapped
+        run = e.run
+        e.run = lambda ms, paddle=0: run(ms, (0, 2, 1)[paddle])
+    e.paddles(text, wpm, lambda: rng.randrange(-300, 600) // wpm)
+    assert e.text.strip() == text and not any(tx for _, tx in e.log)
+
+
+@pytest.mark.parametrize("wpm,setting", [(20, 20), (15, 20), (28, 20), (13, 25), (35, 20)])
+def test_straight_key_is_heard(wpm, setting):
+    e, rng = Ear(wpm=setting, mode=0), random.Random(1)
+    e.straight("CQ CQ DE N0CALL PSE K", wpm, lambda: rng.uniform(-0.15, 0.15))
+    assert e.text.strip().endswith("CQ DE N0CALL PSE K") and not any(tx for _, tx in e.log)
+
+
+def test_nonsense_is_ignored():
+    e = Ear(wpm=30)
+    e.paddles("K", 30)
+    for bits, ms in ((1, 2000), (0, 400), (2, 3000), (0, 400), (3, 1500), (0, 400)):      # both paddles held, long rows
+        e.run(ms, bits)
+    e.paddles("K", 30)
+    assert e.text.strip() == "K K"
+    e = Ear(wpm=30, mode=0)
+    for _ in range(20):                                          # contact bounce
+        e.run(2, 1), e.run(5)
+    assert e.text == ""
+
+
+def test_recording_works_off_the_bands_and_in_ssb_and_never_transmits():
+    for patch in ((0x24, 0), (0x24, 0x30000)):
+        for mode in (2, 4, 6):
+            e = Ear(wpm=30)
+            e.m.write(FRAME + patch[0], patch[1]), e.m.write(FRAME + 9, bytes([mode]))
+            e.paddles("TU", 30)
+            assert e.text.strip() == "TU" and not any(tx for _, tx in e.log) and any(d for d, _ in e.log)
+
+
+def test_the_paddle_transmits_again_after_the_editor():
+    e = Ear(wpm=30)
+    e.paddles("K", 30)
+    e.m.write(FRAME + 0x58, 0)
+    e.run(20, 2), e.run(400)
+    assert e.text.strip() == "K" and any(tx for _, tx in e.log[-420:])
+    e.m.write(FRAME + 0x58, RECORD)                              # the hang time of that must not leave it transmitting
+    e.run(20, 2)
+    del e.log[:]
+    e.run(300)
+    assert not any(tx for _, tx in e.log)
+    e.m.write(0x2000D752, b"\1")                                 # link lost
+    before = e.count
+    e.run(600, 2)
+    assert e.count == before
+
+
+def test_head_asks_for_recording_only_while_the_editor_is_open():
+    r = Radio({1: ("CQ", 0)}, wpm=40)
+    r.head.write(SETTINGS + 0x58, 17)
+    r.run(100)
+    assert r.main.word(FRAME + 0x58) == 17
+    r.head.write(PLAY + 4, b"\1")
+    r.run(100)
+    assert r.main.word(FRAME + 0x58) == RECORD | 17
+    r.head.write(PLAY + 4, b"\0")
+    r.hold(1)
+    r.run(1500)
+    assert decode(r.log, 40) == ["CQ"]                           # and messages play as before
+
+
+def test_keyed_text_goes_into_the_editor():
+    """The reply words of a real session are replayed to the head at 90 ms intervals, with some lost."""
+    def session(wpm, text, before=(), after=(), loss=0.0, n=1):
+        e, rng = Ear(wpm=wpm), random.Random(9)
+        e.paddles(text, wpm)
+        e.run(200)
+        frames = [w for w in e.replies[::90] if rng.random() >= loss] + [e.replies[-1]] * 2
+
+        def script():
+            yield from before
+            assert h.read(PLAY + 4, 1) == b"\1"
+            for w in frames:
+                h.write(0x20005680, w | 1 << 30)
+                yield "dial", 0
+            yield from after
+        edit(h, n, script())
+        assert h.read(PLAY + 4, 1) == b"\0"
+
+    h = blind(Head(*HEAD))
+    h.write(0x20005680, 0)
+    session(25, "CQ TEST DE N0CALL", after=[SAVE])
+    assert saved(h)[1] == ("CQ TEST DE N0CALL", 0)
+    h.write(0x20005680, 0)
+    session(25, "K", before=[("filter", 0)], after=[(KEY, 3), *typed("X"), (AGC, 3), SAVE])
+    assert saved(h)[1] == ("CQ TEST DE N0CALL X", 1)             # at the end, with a space; then the other controls
+    h.write(0x20005680, 0)
+    session(25, "DX", before=[("filter", -99), ("filter", 3)], after=[SAVE])
+    assert saved(h)[1] == ("CQ DXTEST DE N0CALL X", 1)           # in the middle: no second space
+    h.write(0x20005680, 0)
+    session(60, "EE EE TT IE " * 10, after=[SAVE], n=2)          # as fast as it gets, and more than fits
+    assert saved(h)[2] == (("EE EE TT IE " * 10)[:75], 0)
+    h.write(0x20005680, 0)
+    session(25, "PARIS PARIS", after=[SAVE], n=3, loss=0.4)
+    assert saved(h)[3] == ("PARIS PARIS", 0)
+
+
+def test_old_characters_do_not_appear_when_the_editor_opens():
+    h = blind(Head(*HEAD))
+    h.write(0x20005680, 1 << 30 | 9 << 22 | 0x2A5A5 << 4)
+    edit(h, 1, [("dial", 0), *typed("K"), SAVE])
+    assert saved(h)[1] == ("K", 0)
 
 
 # ---- the editor ----

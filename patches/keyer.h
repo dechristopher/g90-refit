@@ -7,9 +7,16 @@
  *   bits 0-5    zoom
  *
  * The main unit answers in the low bits of the third word of its own frame: play number, and RUNNING until it has finished or
- * the paddle has stopped it. Lost frames do no harm: the part comes round again, and the main unit waits for it. */
+ * the paddle has stopped it. Lost frames do no harm: the part comes round again, and the main unit waits for it.
+ *
+ * While the editor is open, the head sends play number 0 with part RECORD_PART. The paddle then only makes sidetone, and what
+ * is keyed comes back in the same word: the last three characters from bit HEARD on, latest one lowest, and above them a 5 bit
+ * count, so the head knows how many of the three are new. */
 #define MAX_TEXT 75
 #define PAUSE_PART 31
+#define RECORD_PART 30
+#define HEARD 4
+#define HEARD_COUNT 18                         /* bit above HEARD */
 #define END 63
 #define RUNNING 8
 

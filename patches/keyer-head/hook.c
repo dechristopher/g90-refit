@@ -75,7 +75,7 @@ static int save(struct store *s)
 
 /* ---- playing ---- */
 
-struct play { volatile unsigned char message, number, part, released; };       /* message: 1 to 4, 0 = idle */
+struct play { volatile unsigned char message, number, part, released, recording; };         /* message: 1 to 4, 0 = idle */
 #define PLAY ((struct play *)0x20008858)                      /* patch.toml moves the heap up, so start-up clears this too */
 
 static void show(int n, const char *text, int ms)
@@ -137,6 +137,8 @@ void before_crc(void)                                         /* timer interrupt
         }
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
+    } else if (PLAY->recording) {
+        word |= RECORD_PART << 24;
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     crc_reset();
@@ -172,6 +174,30 @@ static void draw_text(const struct message *m, int caret)
         int line = i == MAX_TEXT ? 2 : i / PER_LINE, column = i - line * PER_LINE;
         hline(24 + line * 11, 5 + column * 6, 10 + column * 6);
     }
+    if (!m->length) {
+        set_colour(GREY);
+        print("SEND CW OR TURN THE DIAL", 5, 26);
+    }
+}
+
+static int insert(struct message *m, int caret, char c)       /* returns the new caret */
+{
+    if (m->length == MAX_TEXT)
+        return caret;
+    for (int i = m->length++; i > caret; i--)
+        m->text[i] = m->text[i - 1];
+    m->text[caret] = c;
+    return caret + 1;
+}
+
+static int insert_keyed(struct message *m, int caret, unsigned heard, unsigned new)
+{
+    for (unsigned i = new < 3 ? new : 3; i-- > 0;) {
+        char c = (char)(' ' + (heard >> 6 * i & 63));
+        if (c != ' ' || (caret && m->text[caret - 1] != ' ')) /* the first word needs no space before it */
+            caret = insert(m, caret, c);
+    }
+    return caret;
 }
 
 static void draw_status(const struct message *m, char selected)
@@ -194,7 +220,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
     struct store s;
     struct message *m = &s.message[n - 1];
     int loaded = valid(STORE), cell = 0, caret, held = 0, saving = 0;
-    unsigned last = KEYS;
+    unsigned last = KEYS, heard = REPLY >> HEARD;
     for (unsigned i = 0; i < WORDS; i++)
         ((volatile unsigned *)&s)[i] = loaded ? ((const unsigned *)STORE)[i] : 0;
     s.magic = MAGIC;
@@ -219,9 +245,10 @@ int edit_message(int n)                                       /* FUNC, then MODE
     draw_text(m, caret);
     draw_status(m, grid[0]);
     turned(0), turned(1), turned(2);
+    PLAY->recording = 1;
 
     for (;;) {
-        unsigned key = KEYS, act = 0;
+        unsigned key = KEYS, act = 0, now = REPLY >> HEARD, keyed = ((now >> HEARD_COUNT) - (heard >> HEARD_COUNT)) & 31;
         int dial = turned(2), knob = turned(1), length = m->length;
         delay_ms(1);
         if (key != last)
@@ -229,7 +256,8 @@ int edit_message(int n)                                       /* FUNC, then MODE
         else if ((key == 0x11 || key == 0x12 || key == 0x24) && ++held >= 500 && held % 100 == 0)
             act = key;                                        /* DEL and REP repeat */
         last = key;
-        if (!act && !dial && !knob)
+        heard = now;
+        if (!act && !dial && !knob && !keyed)
             continue;
         if (dial) {
             draw_cell(cell, 0);
@@ -238,18 +266,16 @@ int edit_message(int n)                                       /* FUNC, then MODE
         }
         caret += knob;
         caret = caret < 0 ? 0 : caret > length ? length : caret;
-        if ((act == 0x101 || act == 0x102) && length < MAX_TEXT) {              /* dial: the chosen character; filter knob: a space */
-            for (int i = length; i > caret; i--)
-                m->text[i] = m->text[i - 1];
-            m->text[caret++] = act == 0x101 ? grid[cell] : ' ';
-            m->length++;
-        }
+        if (act == 0x101 || act == 0x102)                     /* dial: the chosen character; filter knob: a space */
+            caret = insert(m, caret, act == 0x101 ? grid[cell] : ' ');
         if (act == 0x11 && caret > 0) {
             caret--;
             for (int i = caret; i < length - 1; i++)
                 m->text[i] = m->text[i + 1];
             m->text[--m->length] = 0;
         }
+        if (keyed)
+            caret = insert_keyed(m, caret, now, keyed);
         if (act == 0x12 && m->pause > 0)
             m->pause--;
         if (act == 0x24 && m->pause < 60)
@@ -257,10 +283,11 @@ int edit_message(int n)                                       /* FUNC, then MODE
         saving = act == 0x14;
         if (saving || act == 0x22)
             break;
-        if (act || knob)
+        if (act || knob || keyed)
             draw_text(m, caret);
         draw_status(m, grid[cell]);
     }
+    PLAY->recording = 0;
     if (saving) {
         int saved = save(&s);
         set_colour(AMBER);
