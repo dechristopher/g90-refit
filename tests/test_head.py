@@ -107,7 +107,7 @@ def test_passband_follows_rit(mode):
     def band(code, rit, transmit=0):                             # the stubs only work once per machine
         m = head("zoom-head")
         m.write(ZOOM, code)
-        m.write(SETTINGS + 0x54, 0x7A0000 | rit & 0xFFFF)        # the high half is something else
+        m.write(SETTINGS + 0x54, 0xFFFF0000 | rit & 0xFFFF)      # the high half is what stock leaves there
         return painted_band(m, mode, 700, low, high, transmit)
 
     for code in (0, 12, 39):                                    # stock draws the FM band a pixel further left
@@ -445,7 +445,7 @@ def line_at(h, transmit=False):
     """Column of the amber line in the drawn spectrum, None without one."""
     h.lcd[:] = 0
     h.spectrum([5] * 160, transmit)
-    columns = np.flatnonzero(np.count_nonzero(h.lcd == 0x05FF, axis=0) > 20)
+    columns = np.flatnonzero(np.count_nonzero(h.lcd == 0x05FF, axis=0) > 15)          # labels may cover part of it
     assert len(columns) <= 1
     return int(columns[0]) if len(columns) else None
 

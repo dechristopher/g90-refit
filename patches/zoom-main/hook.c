@@ -63,6 +63,8 @@ static struct view view(int transmit)      /* zoom.h explains the centre */
     v.centre = -dial * (float)v.span / 48000;
     if (!transmit)
         v.centre += dial - (float)(short)WORD(RIT_WORD);
+    else
+        v.centre -= (float)xit_of(WORD(RIT_WORD));
     return v;
 }
 

@@ -43,7 +43,7 @@ static int scaled(int hz, int dial, int rit, int side)
 void paint(struct spectrum *s)
 {
     int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low;
-    int rit = s->transmit ? 0 : *(short *)(SETTINGS + RIT_WORD);
+    int rit = s->transmit ? xit_of(*(unsigned *)(SETTINGS + RIT_WORD)) : *(short *)(SETTINGS + RIT_WORD);
     if (zoom() || rit) {
         int dial = dial_offset(mode, pitch), side = mode < 2 || mode == 5 ? -1 : 1, bottom = low;
         if (mode > 5) {                                       /* AM and FM: drawn as +-high, which cannot move, so ask for CW */
@@ -70,6 +70,7 @@ static int transmit_pixel(int transmitting)                   /* off the screen 
         if (up < -48000 || up > 48000)
             return -1;
     }
+    up += xit_of(*(unsigned *)(SETTINGS + RIT_WORD));
     int hz = (24000 + dial) * span + up * 480;                /* from the left edge, in units of span / 480 */
     return hz < 0 ? -1 : hz / (300 * span);
 }

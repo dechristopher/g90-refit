@@ -1,0 +1,10 @@
+name = "xit-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Transmits at the dial frequency plus the XIT that xit-head sets."
+src = "hook.c"
+
+[[site]]                # main loop, switching to transmit: int to double, before the synthesizer is set
+addr = 0x0800bfae
+old = "f8f719fb"
+bl = "transmit_frequency"

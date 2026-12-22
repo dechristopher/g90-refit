@@ -1,0 +1,145 @@
+"""XIT: the head sets it, the main unit transmits there, and both pictures agree."""
+import struct
+
+import numpy as np
+import pytest
+from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_ARM_REG_SP, Head, Machine
+from test_head import line_at
+from test_keyer import HEAD, MAIN
+import test_zoom_main as zoom
+from test_zoom_main import AM, CW, CWR, SPANS, SSB
+
+DIAL, FUNC_KEY, TX_OK = 0x101, 0x21, 0x20000
+
+
+class Desk:
+    """The head with someone at the controls; its real main loop looks up keys and knobs."""
+
+    def __init__(self, *patches, **kw):
+        h = self.h = Head(*(patches or HEAD), **kw)
+        self.shown = []
+        h.call(0x0800D2B8)
+
+    def passes(self, n=1):
+        for _ in range(n):
+            for _ in range(10):
+                self.h.call(0x0800BFC4)                          # the 1 ms timer that measures how long a key is held
+            self.h.call(0x0800D2B8)
+
+    def press(self, key, passes=3):
+        self.h.write(Head.KEYS, key), self.passes(passes)
+        self.h.write(Head.KEYS, 0), self.passes(3)
+
+    def hold(self, key):
+        self.press(key, 110)
+
+    def turn(self, steps):
+        self.h.turn("dial", steps), self.passes(2)
+
+    @property
+    def rit(self):
+        return struct.unpack("<h", self.h.read(SETTINGS + 0x54, 2))[0]
+
+    @property
+    def xit(self):
+        twice = struct.unpack("<h", self.h.read(SETTINGS + 0x56, 2))[0]
+        return 0 if twice & 1 else twice // 2
+
+    @property
+    def freq(self):
+        return self.h.word(SETTINGS + 4)
+
+    @property
+    def may_transmit(self):
+        return bool(self.h.word(SETTINGS + 0x24) & TX_OK)
+
+
+def test_func_and_hold_the_dial():
+    d = Desk()
+    start = d.freq
+    d.hold(DIAL), d.turn(40)
+    assert (d.rit, d.xit, d.freq) == (40, 0, start)
+    d.press(DIAL), d.turn(3)                                     # back to tuning
+    assert (d.rit, d.xit) == (40, 0) and d.freq != start
+    start = d.freq
+    d.press(FUNC_KEY)
+    assert d.h.read(0x200071A9, 1) == b"\1"
+    d.hold(DIAL)
+    assert d.h.read(0x200071A9, 1) == b"\0"                      # FUNC is used up, and letting go of the dial did nothing else
+    d.turn(-120), d.turn(-7)
+    assert (d.rit, d.xit, d.freq) == (40, -127, start)
+    d.press(DIAL), d.turn(1)
+    assert (d.rit, d.xit) == (40, -127) and d.freq != start
+    d.hold(DIAL), d.turn(-90)                                    # RIT again, below zero: stock would spoil the high half here
+    assert (d.rit, d.xit) == (-50, -127)
+    for steps, want in ((900, 500), (-1200, -500), (500, 0)):
+        d.press(DIAL), d.press(FUNC_KEY), d.hold(DIAL), d.turn(steps)
+        assert (d.rit, d.xit) == (-50, want)
+
+
+def test_rit_looks_and_works_as_in_stock():
+    pictures = []
+    for patches in (("head",), ("xit-head",)):
+        d = Desk(*patches)
+        d.hold(DIAL), d.turn(-60)
+        assert d.rit == -60
+        pictures.append(d.h.lcd.copy())
+    assert (pictures[0] == pictures[1]).all()
+
+
+@pytest.mark.parametrize("left", [0xFFFF, 0, 0x7FFE, 0x8000, 0x0055])
+def test_what_stock_left_there_is_not_an_offset(left):
+    d = Desk()
+    d.h.write(SETTINGS + 0x54, left << 16 | 25)
+    assert line_at(d.h) == 82
+    d.press(FUNC_KEY), d.hold(DIAL)
+    assert (d.rit, d.xit) == (25, 0)
+
+
+@pytest.mark.parametrize("dial,xit,allowed", [(14_349_900, 0, True), (14_349_900, 200, False), (14_350_100, -200, True), (14_350_100, 0, False),
+                                              (14_000_100, -200, False), (14_000_100, 200, True)])
+def test_the_band_limit_applies_to_the_transmitted_frequency(dial, xit, allowed):
+    d = Desk(freq=dial)
+    d.press(FUNC_KEY), d.hold(DIAL), d.turn(xit)
+    assert d.xit == xit and d.may_transmit == allowed
+    d.turn(-xit)
+    assert d.may_transmit == (14_000_000 <= dial <= 14_350_000)
+
+
+def tuned_to(m, dial):
+    """Run the stock instructions that turn the frequency into what the synthesizer gets."""
+    m.u.reg_write(UC_ARM_REG_R5, dial), m.u.reg_write(UC_ARM_REG_SP, m.stack - 0x100)
+    m.u.emu_start(0x0800BFAC | 1, 0x0800BFB2)
+    return struct.unpack("<d", struct.pack("<II", m.u.reg_read(UC_ARM_REG_R0), m.u.reg_read(UC_ARM_REG_R1)))[0]
+
+
+@pytest.mark.parametrize("patches", [("main",), MAIN])
+def test_the_main_unit_transmits_there(patches):
+    m = Machine(*patches)
+    for word, xit in ((0, 0), (0xFFFF0000 | -300 & 0xFFFF, 0), (2 * 250 << 16, 250), ((-2 * 499 & 0xFFFF) << 16 | 77, -499)):
+        m.write(0x2000D968 + 0x54, word)
+        assert tuned_to(m, 28_123_456) == 28_123_456 + (xit if patches == MAIN else 0)
+
+
+@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("mode", [SSB, CW, CWR, AM])
+def test_line_and_carrier_agree(code, mode):
+    """The line does not move when the key goes down, and the transmitted carrier appears on it."""
+    for xit in (-500, -90, 60, 400):
+        h = Head(*HEAD, mode=mode)
+        h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, (2 * xit & 0xFFFF) << 16 | 123)
+        x = line_at(h)
+        dial = {CW: 700, CWR: -700, AM: -100}.get(mode, 0)
+        want = ((24000 + dial) * SPANS[code] + xit * 48000) // (300 * SPANS[code])
+        assert x == line_at(h, transmit=True) == (want if 0 <= want < 160 else None)
+        if x is not None and 2 < x < 157:
+            m = zoom.setup(code, mode, rit=123, xit=xit)
+            assert abs(int(zoom.show(m, [zoom.tone(0)], transmit=True).argmax()) - x) <= 1
+
+
+@pytest.mark.parametrize("mode", [SSB, CW, CWR])
+def test_xit_does_not_touch_reception(mode):
+    signals = [zoom.tone(700), zoom.tone(-2000, 1e-3)]
+    for code in (0, 26):
+        a, b = (zoom.show(zoom.setup(code, mode, rit=50, xit=xit), signals) for xit in (0, 300))
+        assert (a == b).all()

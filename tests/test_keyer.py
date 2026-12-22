@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_SP, Head, Machine, build
 
-HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head"), ("zoom-main", "keyer-main")
+HEAD, MAIN = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head"), ("zoom-main", "keyer-main", "xit-main")
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))

@@ -20,20 +20,20 @@ def noise(level):                                               # a fixed functi
     return lambda n: x[n % 16384]
 
 
-def frame(m, code, mode, pitch, ave=1, rit=0):
+def frame(m, code, mode, pitch, ave=1, rit=0, xit=0):
     f = bytearray(0x60)
     f[9] = mode
-    for off, word in ((0x50, pitch << 4), (0x30, ave << 20), (0x58, code), (0x54, 0x7A0000 | rit & 0xFFFF)):
+    for off, word in ((0x50, pitch << 4), (0x30, ave << 20), (0x58, code), (0x54, (2 * xit & 0xFFFF if xit else 0xFFFF) << 16 | rit & 0xFFFF)):
         struct.pack_into("<I", f, off, word)
     m.write(FRAME, bytes(f))
     m.write(0x200001CA, bytes([mode]))
     m.write(0x200003B2, struct.pack("<H", pitch))
 
 
-def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0):
+def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0, xit=0):
     m = Machine(patch)
     m.write(0x20009C5C, np.repeat(0.5 - 0.5 * np.cos(2 * np.pi * np.arange(1024) / 1024), 2).astype("<f4").tobytes())
-    frame(m, code, mode, pitch, ave, rit)
+    frame(m, code, mode, pitch, ave, rit, xit)
     return m
 
 
