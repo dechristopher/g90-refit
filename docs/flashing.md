@@ -50,14 +50,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
 | 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head.xgf` | The checks below |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+volume-head+voltage-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3. 
-Coming from the first build with 39 volume steps (2026-12-22, main unit file 842c37db..., volume does not change): only step 2 is
-needed; the head's file is the same. Turn the volume down before switching off, because that setting takes effect again.
+and 3. The two are independent this time: step 2 brings the paddle memory, step 3 the colour of the voltage.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-decoder/`, the last ones known to
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-volume/`, the last ones known to
 work on the radio.
 
 ## Checks after step 3
@@ -97,6 +95,14 @@ Volume and user define 2:
 20. FUNC, then hold the volume knob: choose "RF Gain", SAVE. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
     changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
 21. If you use AUX OUT: in a data mode its level does not change with the volume.
+
+Paddle and supply voltage:
+
+22. FUNC, then MODE left, so that nothing is transmitted. Tap single dits and dahs quickly, a little ahead of the sidetone: every tap
+    sounds. Hold a paddle: evenly spaced elements, and none too many after letting go. Then squeeze, as you usually do.
+23. The same into a dummy load at your usual speed.
+24. With an adjustable supply, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red after 11.4 V. Stay
+    above 10.5 V. Transmitting does not change the colour.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

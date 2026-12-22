@@ -11,9 +11,9 @@ centre that stops at the edge were on the radio the same day; no fault reported 
 after transmitting is gone. Later the same day the
 volume bar, user define 2 and "Hz" in the RIT and XIT popup were confirmed too (**radio**, "working perfectly"), but the volume did
 not change at all: `volume-main` read it from the calibration table, `0x2000d754`, instead of the settings, `0x2000d968`. The tests
-had made the same mistake, because they set the main loop's registers by hand. They now start the main unit's own loop. Fixed, but
-the fix is only **emulated**. The owner also found the sidetone very quiet with that build. Its amplifier setting and samples are the
-same as in stock (**emulated**), so it may only have seemed so next to a received volume stuck at another level; not settled.
+had made the same mistake, because they set the main loop's registers by hand. They now start the main unit's own loop. The fix:
+**radio**, same day, the volume steps and the sidetone "are both good now". The memory of quick paddle presses and the colour of the
+supply voltage (below) are only **emulated** so far.
 
 ## Corrections to research.md
 
@@ -50,7 +50,8 @@ same as in stock (**emulated**), so it may only have seemed so next to a receive
 | `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
 | `0x0800add8` | 1 ms timer: takes frames, then runs the CW keyer `0x0800e024` |
-| `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key), `+0x20` QSK, `+0x30` hang ms, `+0x38` dit ms, `+0x3c` dah ratio |
+| `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
+| `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 256 bytes |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
@@ -63,6 +64,8 @@ same as in stock (**emulated**), so it may only have seemed so next to a receive
 
 | Address | What |
 |---|---|
+| `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
+| `0x0800c228` | prints the voltage, white, once for each frame |
 | `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy (`0x20007604`) |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
@@ -85,7 +88,7 @@ same as in stock (**emulated**), so it may only have seemed so next to a receive
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency |
 | `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
-| `keyer-main` | main | Plays the CW messages; decodes what is sent |
+| `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle |
 | `keyer-head` | head | Four CW messages: keys, editor and storage |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
@@ -93,6 +96,7 @@ same as in stock (**emulated**), so it may only have seemed so next to a receive
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
 | `volume-main` | main | Volume down to -29 dB |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
+| `voltage-head` | head | The supply voltage turns amber, then red |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
@@ -113,6 +117,23 @@ popup, and the volume bar goes grey. Back to volume: press the knob (that does n
 nothing for 30 s, or start RIT, XIT or another function of the dial. The dial goes on tuning meanwhile; with stock's user-defined
 functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. The
 choice is kept with the other menu settings. Until then it is "Freq 100k".
+
+**Quick paddle presses.** The owner's quick presses did not always register. The stock keyer looks at the paddles when an element's
+gap ends, and in MODE-B at the opposite paddle during an element. Whatever is pressed and released in between is lost: any press
+that is over before the gap is, and a second press of the same paddle during an element. An operator who taps every element 20 to 50
+ms early at 20 WPM loses up to 15 of 60 (**emulated**). Our earlier builds were the same as stock here, tick for tick.
+
+Now each paddle remembers one new press until its element begins, in MODE-A and MODE-B. New means that the paddle was open for 10 ms
+before and closed for 5, so a contact that bounces adds nothing. Holding and squeezing work exactly as in stock, and so does a
+straight key. Presses that stop a message are not remembered.
+
+The timing of the keying is otherwise as in stock (**emulated**, both interrupts and the main loop sharing the processor's time, 25
+WPM, QSK time 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
+lost. Transmission starts at most 3 ms later than with stock when a zoomed picture is being calculated.
+
+**Supply voltage.** Amber below 12.0 V, red below 11.5 V, as shown. Each frame has one raw sample, so a colour changes only after 2 s
+of readings, and goes back at 0.2 V above the limit. Nothing counts while transmitting and for half a second after, but the colour
+stays. The four numbers are at the top of `patches/voltage-head/hook.c`.
 
 **XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds it at the only
 place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it applies to the other
@@ -196,13 +217,13 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (396 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (433 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
 units run together: every element and gap is 1, 3 or 7 dits to the millisecond at 20 to 60 WPM, the text decodes correctly even
-with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock. Keying is read back correctly from
-paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys are tested with the stock graphics library
+with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock,
+apart from the quick presses. Keying is read back correctly from paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys are tested with the stock graphics library
 and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
