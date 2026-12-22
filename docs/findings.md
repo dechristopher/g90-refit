@@ -20,7 +20,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Quick paddle presses, colour of the supply voltage | Presses: **radio**, the owner is glad of them and suspects the key itself for what is left. Colours: **emulated**, no report yet | `on-radio-2026-12-22-paddle` |
 | Debounce of a straight key | **radio**: "works great", the bug is much smoother and without artifacts | `on-radio-2026-12-22-debounce` |
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
-| Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define" (V1.83) | **emulated** only | top level of `build/` |
+| Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define", spectrum smaller while the decoder is on (V1.84) | **emulated** only | top level of `build/` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -118,7 +118,7 @@ Two builds had faults that only the radio showed:
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
-| `decoder-head` | head | CW decoder line as a ticker, with waterfall above it |
+| `decoder-head` | head | CW decoder line as a ticker, with waterfall above it and a slightly lower spectrum |
 | `volume-main` | main | Volume down to -29 dB |
 | `define-head` | head | Eight more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
@@ -253,8 +253,14 @@ letters first, and only then does our own text follow. With QSK off, received ch
 after. Stock swaps two characters, once, when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
 
 Stock centres the line, so it grows both ways, and 27 characters of 6 pixels do not fit on 160. `decoder-head` shows the last 25,
-entering at the right, with 5 pixels free at either end. The bar is 10 rows high instead of 15, and the newest 5 rows of the
+entering at the right, with 5 pixels free at either end. The bar is 10 rows high instead of 15, and the newest 11 rows of the
 waterfall stay above it.
+
+**Room for the waterfall.** Six of those rows come from the spectrum. It has six sections of 6 rows; while the decoder is on, it has
+five, and the trace is squeezed into them, so a strong signal is not cut off sooner. The labels and the grid do not move. One section is
+the limit: the main unit puts noise at level 8 of 36, with 1 % of it above 12, or above 16 when zoomed in all the way (**emulated**).
+Squeezed, that is at least one row below the RIT and XIT label; with two sections less they would touch. The stock painter still draws
+all 37 rows in memory, and `decoder-head` copies the upper 31 to the screen. The waterfall's colors are those of the full levels.
 
 **Prosigns.** The same as in the owner's UV-K1 firmware: SK, BK, KA, SN, UR and SOS, each keyed as one character, show as their letters,
 underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`. On the way to the head each is one byte
@@ -262,9 +268,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.83` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.84` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.83.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.84.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -329,7 +335,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (614 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (620 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

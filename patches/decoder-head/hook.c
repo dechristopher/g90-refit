@@ -1,12 +1,16 @@
 /* CW decoder line, head unit V1.81. Stock centres the text, so it grows both ways and is cut off at the left when it is long, and
  * it takes the place of the whole waterfall. Now it enters at the right, moves left, and leaves the top of the waterfall in view.
- * Prosigns are underlined. */
+ * Prosigns are underlined.
+ *
+ * To make room, the spectrum gives up one of its six sections of 6 rows while the decoder is on. The trace is squeezed into the other
+ * five, so nothing is cut off, and the labels at the top stay where they are. Band noise is at 8 of 36 levels, with peaks at 12 to 16,
+ * and the RIT and XIT label ends 15 rows below the top: with one section less they stay apart, with two they would not. */
 
 #include "../prosign.h"
 
 enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are free at the right, too */
 #define RECEIVED 27                                           /* characters in a frame from the main unit */
-#define TOP 113                                               /* of the waterfall, which goes down to 127 */
+#define TOP 107                                               /* of the waterfall, which goes down to 127; 113 in stock */
 #define TEXT_TOP 119                                          /* the letters are 7 high; the last row of the font is for commas */
 #define UNDERLINE 127                                         /* of prosigns. Nobody else draws on this row, or clears it */
 #define GREEN 0x07e0
@@ -19,6 +23,42 @@ enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are f
 #define lcd_window ((void (*)(int, int, int, int))0x08011979) /* x0, x1, y0, y1 */
 #define lcd_pixels ((void (*)(const unsigned short *, int))0x08011a79)
 #define print ((void (*)(const char *, int, int))0x08016d95)
+
+#define FLAGS (*(unsigned *)(0x200057ec + 0x24))
+#define DECODER 0x100000u
+#define SPECTRUM_TOP 76
+struct picture { int gap[2]; short width, height; };          /* of the graphics library, held in memory: 160 x 37 */
+#define lock ((struct picture *(*)(int))0x08017ab9)
+#define unlock ((void (*)(struct picture **))0x08017ad5)
+#define show ((void (*)(int, int, int))0x08014661)            /* copy it to the screen; x, y */
+
+static int resize(int handle, int height)                     /* returns the old height */
+{
+    struct picture *p = lock(handle);
+    int old = p->height;
+    p->height = (short)height;
+    unlock(&p);
+    return old;
+}
+
+void show_spectrum(int handle, int x, int y)
+{
+    if (!(FLAGS & DECODER)) {
+        show(handle, x, y);
+        return;
+    }
+    int height = resize(handle, TOP - SPECTRUM_TOP);          /* the rows below are drawn as ever, but stay in memory */
+    show(handle, x, y);
+    resize(handle, height);
+}
+
+int trace_row(int level)                                      /* stock: 36 - level, then limited to 1 ... 36 */
+{
+    return FLAGS & DECODER ? TOP - SPECTRUM_TOP - 1 - (level * 5 + 3) / 6 : 36 - level;
+}
+
+/* Replaces "rsb r5,r5,#36; sxth r5,r5" in the stock painter, for the first column and for the others. */
+__attribute__((naked)) void trace(void) { __asm__("push {r4, lr}\n mov r0, r5\n bl trace_row\n sxth r5, r0\n pop {r4, pc}"); }
 
 static void waterfall(void)                                   /* as stock does it, but draws fewer rows */
 {

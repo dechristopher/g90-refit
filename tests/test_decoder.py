@@ -6,7 +6,8 @@ import pytest
 from emu import SETTINGS, Head
 from test_keyer import HEAD, SIGNS
 
-TOP, BAR, LINE, GREEN = 113, 118, 127, 0x07E0                    # first row of the waterfall, and of the bar below it; underline of prosigns
+SCOPE, TOP, STOCK_TOP = 76, 107, 113                             # first row of the spectrum, and of the waterfall with and without the decoder
+BAR, LINE, GREEN = 118, 127, 0x07E0                              # first row of the bar below it; underline of prosigns
 rng = np.random.default_rng(5)
 FRAMES = [np.clip(rng.normal(12, 6, 160), 0, 60).astype(int) for _ in range(40)]
 
@@ -84,7 +85,7 @@ def test_each_new_character_moves_the_text_one_place_to_the_left():
 def test_nothing_is_left_behind_when_the_decoder_is_switched_on():
     h = Head(*HEAD)
     show(h, "", 20)                                              # the waterfall fills all of it
-    assert (h.lcd[TOP:] != 0).any(axis=1).all()
+    assert (h.lcd[STOCK_TOP:] != 0).any(axis=1).all()
     switch(h), show(h, "\1")
     shown = np.zeros((10, 160), bool)
     shown[1:9, 143:155], shown[9, 143:154] = glyphs("SK"), True
@@ -101,22 +102,22 @@ def test_the_waterfall_goes_on_above_it():
     ours, stock = Head(*HEAD), Head("head")
     for h in (ours, stock):
         show(h, "", 5)
-    assert (ours.lcd[TOP:] == stock.lcd[TOP:]).all()
+    assert (ours.lcd[STOCK_TOP:] == stock.lcd[STOCK_TOP:]).all()
     switch(ours)
     for levels in FRAMES[5:30]:
         ours.write(0x2000568C, b"CQ".ljust(28, b"\0"))
         ours.spectrum(levels), stock.spectrum(levels)
-        assert (ours.lcd[TOP:BAR] == stock.lcd[TOP:BAR]).all() and len(np.unique(ours.lcd[TOP:BAR])) > 20
+        assert (ours.lcd[TOP:BAR] == stock.lcd[STOCK_TOP:STOCK_TOP + 11]).all() and len(np.unique(ours.lcd[TOP:BAR])) > 20
     switch(ours)                                                  # off again: all of it is back, with what happened meanwhile
     ours.spectrum(FRAMES[30]), stock.spectrum(FRAMES[30])
-    assert (ours.lcd[TOP:] == stock.lcd[TOP:]).all()
+    assert (ours.lcd[STOCK_TOP:] == stock.lcd[STOCK_TOP:]).all()
 
 
 def test_the_rest_of_the_screen_is_as_in_stock():
     ours, stock = Head("decoder-head"), Head("head")
     for h in (ours, stock):
         switch(h), show(h, "CQ CQ DE N0CALL", 8)
-    assert (ours.lcd[:TOP] == stock.lcd[:TOP]).all()
+    assert (ours.lcd[:SCOPE] == stock.lcd[:SCOPE]).all()
     assert ours.read(SETTINGS, 0x60) == stock.read(SETTINGS, 0x60)
 
 
@@ -125,3 +126,86 @@ def test_it_also_works_while_transmitting():
     switch(h)
     h.write(0x2000568C, b"TU 5NN".ljust(28, b"\0")), h.spectrum(FRAMES[0], transmit=True)
     assert ((h.lcd[BAR + 1:LINE, 119:155] == GREEN) == glyphs("TU 5NN")).all()
+
+
+# ---- the spectrum above it: one section of six less ----
+
+CLEAR = slice(1, 75)                                             # no label, passband or transmit line; stock has another colour for column 0
+
+
+def trace(h, bottom):
+    """How many rows the trace, the greenest pixel of its column, is above the bottom row."""
+    green = h.lcd[SCOPE:bottom + 1, CLEAR] >> 5 & 63
+    assert ((green > 44).sum(axis=0) == 1).all()
+    return bottom - SCOPE - green.argmax(axis=0)
+
+
+def test_the_trace_is_squeezed_and_not_cut_off():
+    off, on = Head(*HEAD), Head(*HEAD)
+    switch(on)
+    for levels in (np.arange(160) % 45, np.zeros(160, int), np.full(160, 500)):
+        for h in (off, on):
+            show(h, "")                                          # something else before
+            for _ in range(12):                                  # the trace falls slowly
+                h.spectrum(levels)
+        full, less = trace(off, 112), trace(on, 106)
+        assert (full == np.minimum(levels[CLEAR], 35)).all()
+        assert (less == np.minimum((levels[CLEAR] * 5 + 3) // 6, 29)).all()
+
+
+def test_grid_and_labels_stay_where_they_are():
+    off, on = Head(*HEAD), Head(*HEAD)
+    switch(on)
+    for h in (off, on):
+        h.write(SETTINGS + 0x54, 2 * -250 << 16 | 120)           # XIT and RIT
+        for _ in range(3):
+            h.spectrum(np.zeros(160, int))
+    assert (off.lcd[:SCOPE + 29] == on.lcd[:SCOPE + 29]).all()   # five sections; the trace, at 0, tints the last row above it
+    assert np.flatnonzero(on.lcd[SCOPE:TOP, 5]).tolist() == [0, 6, 12, 18, 24, 29, 30]                # 29 is that tint
+    label = on.lcd[SCOPE:, 94:158] == GREEN
+    assert np.flatnonzero(label[:30].any(axis=1)).max() == 15    # the last row of the lower one
+
+
+def test_noise_stays_below_the_labels():
+    """The levels that the main unit really sends for noise: half of them 8, 1 % above 12, zoomed in all the way 1 % above 16."""
+    h = Head(*HEAD)
+    switch(h)
+    for level in (8, 12, 16):
+        for _ in range(8):
+            h.spectrum(np.full(160, level))
+        row = 30 - trace(h, 106)[0]
+        assert row > 15
+
+
+@pytest.mark.parametrize("patches", [HEAD, ("decoder-head",)])
+def test_nothing_is_different_once_the_decoder_is_off_again(patches):
+    used, never = Head(*patches), Head(*patches)
+    locks = used.word(0x2000870C + 0x1C)
+    for n in range(4):
+        switch(used)
+        for levels in FRAMES[8 * n:8 * n + 6]:
+            used.write(0x2000568C, b"CQ DE N0CALL \1".ljust(28, b"\0"))
+            used.spectrum(levels), never.spectrum(levels)
+            assert not (used.lcd == never.lcd).all()
+        switch(used)
+        for levels in FRAMES[8 * n + 6:8 * n + 8]:
+            used.spectrum(levels), never.spectrum(levels)
+            assert (used.lcd == never.lcd).all()
+    assert used.word(0x2000870C + 0x1C) == locks
+
+
+def test_comm_lost_uses_the_same_rows():
+    """No frames for eight seconds. The message is drawn by the same painter, and must not cover the waterfall."""
+    h = Head(*HEAD)
+    switch(h), show(h, "CQ", 12)
+    below = h.lcd[TOP:].copy()
+    h.write(0x20000286, b"\0\0"), h.call(0x0800C170)
+    seen = []
+    for _ in range(120):
+        h.call(0x0800C170)
+        assert (h.lcd[TOP:] == below).all()
+        seen.append(h.lcd[SCOPE:TOP].any(axis=1).tolist())
+    text = [15 <= row < 22 for row in range(31)]
+    assert text in seen and [False] * 31 in seen                 # it blinks
+    show(h, "CQ")
+    assert (h.lcd[SCOPE:TOP] != 0).any(axis=1).all()

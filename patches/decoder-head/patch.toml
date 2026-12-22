@@ -1,10 +1,25 @@
 name = "decoder-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "CW decoder: the text enters at the right and moves left, in a lower bar below a strip of waterfall."
+about = "CW decoder: the text enters at the right and moves left, in a lower bar below 11 rows of waterfall. The spectrum is 6 rows shorter meanwhile."
 src = "hook.c"
 
 [[site]]                # screen update: the only place that prints the text, centred in the waterfall's rectangle
 addr = 0x0800c456
 old = "0af098fc"
 bl = "decoder_line"
+
+[[site]]                # spectrum painter: the only copy of the finished picture to the screen
+addr = 0x08009594
+old = "0bf064f8"
+bl = "show_spectrum"
+
+[[site]]                # ... the top of the trace in the first column: rsb.w r5,r5,#36; sxth r5,r5
+addr = 0x0800966c
+old = "c5f124052db2"
+bl = "trace"
+
+[[site]]                # ... and in the others
+addr = 0x080096c4
+old = "c5f124052db2"
+bl = "trace"

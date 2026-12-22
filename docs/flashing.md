@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.83.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.83.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.84.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.84.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done.
@@ -86,6 +86,7 @@ CW messages, into a dummy load:
     under the signal strength says X+300. Set RIT to -200 as well: R-200 X+300. Turn both back to 0: no label.
 17. With the CW decoder on, send with the paddle: the text enters at the right and moves left, whole letters
     only, with some waterfall above it. Received text comes back after a word space.
+    The spectrum loses one of its six sections, the waterfall gets it, and both are back when the decoder is off.
 
 Volume and user define 2:
 
@@ -127,7 +128,7 @@ The knobs, in simple filter mode:
 Which firmware is it?
 
 34. At power-on the name under the logo, XIEGU or your callsign, is golden.
-35. System menu, "Version", the last line: BASE and APP both say V1.83. V1.81 on one of them means that this unit still has stock, or a build
+35. System menu, "Version", the last line: BASE and APP both say V1.84. V1.81 on one of them means that this unit still has stock, or a build
     from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
