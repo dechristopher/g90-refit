@@ -27,32 +27,59 @@ disassembly; **reported** = someone else's claim. Nothing here has been run on a
 
 | Address | What |
 |---|---|
-| `0x0800b444` | main loop; reads the head frame at `0x2000d968` |
-| `0x08007fe4` | scale setter: `exp(-0.767528 * (min(v,10) - 1))` to `0x20000194`, which nothing reads |
-| `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c` |
+| `0x0800b444` | main loop; the last good head frame (24 words) is at `0x2000d968` |
+| `0x0800880c` | receive interrupt, one 32-sample I/Q block at 48 kHz every 667 us; finished block at `0x200058fc` |
+| `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c`. S-meter and squelch use the same FFT |
 | `0x080082a4` | pixel loop: `bin = ceilf(6.4 * pixel)`, then sums 6 bins (46.9 Hz each) |
+| `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
+| `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
+| `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
 | `0x0800dfe0` | `1200 / WPM` dot length, so the CW keyer is in the main unit (**static**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x2001e000` |
 
 ## Head unit V1.81
 
 | Address | What |
 |---|---|
-| `0x0800ad94` | SCALE popup: `movs r3,#1` is the max, copied to the min at `0x0800adb0` |
-| `0x080117a0` | clamp helper `(int *value, delta, min, max)` |
-| `0x0800955c` | spectrum painter; passband edges at `x = Hz/300 + 80` (divide by 300 appears 5 times) |
-| `0x0802040c` | knob menu table: `{name, handler, 1}` |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy |
+| `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
+| `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}` |
+| `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
+| `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
+| `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
+| `0x0800955c` | spectrum painter; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
+| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)` |
 | `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen (possible base for CW messages) |
-| `0x200057ec` | outgoing 96-byte frame; scale is the low nibble of byte `0x13 + 16 * vfo` |
 
-## Span patch status
+## Patches
 
-`patches/span-main` turns the unused scale value into a frequency zoom: 1 = 48 kHz, 2 = 24, 3 = 12, 4 = 6 kHz total.
-`patches/span-head` unlocks the popup to 1..4 and relabels it SPAN.
+| Patch | Unit | Effect |
+|---|---|---|
+| `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
+| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale |
+| `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
 
-Emulated: scale 1 output is bit-identical to stock, tones land where expected at each zoom, and the popup changes
-only its own nibble. Still to do:
+**Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
+view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
 
-1. Head: the passband overlay still assumes 300 Hz per pixel, so it is drawn at the wrong width when zoomed.
-2. Main: 6 bins are still summed per pixel, so peaks smear and shift left by up to 6 bins at high zoom.
-3. Head: value 1 displays as "AUTO"; it should show the span.
-4. Everything on real hardware.
+**Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
+steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. Limits: 50 Hz to 1.3 kHz wide in CW, 50 to 4600 Hz audio in
+SSB and digital. AM and FM have width only, never wider than stock. Either "reset BPF" key resets the filter. Stock mode is
+unchanged. Changing Simple to Stock puts back any window that is not the stock width, and so does flashing stock firmware.
+
+The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
+
+**Emulated** (72 tests): zoom off is bit-identical to stock; tones land on the right pixel in SSB, CW and CWR; two carriers 50 Hz
+apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock filter mode matches
+the stock image for every knob move tested; settings survive a save and reload.
+
+**Not known until it runs on a radio:** interrupt headroom. The zoom adds about 15 % to the receive interrupt (31,900 to 36,700
+instructions a block in CW with NR and NB off). Clicks or dropouts in the audio when zoomed would point here.
+
+Run the tests with
+
+    uv run --with pytest --with unicorn --with numpy --with cryptography pytest -q tests
+
+## Next
+
+CW message memory. Leads: the CALL SIGN EDITOR in the head, the F1/F2 key handlers, and the keyer in the main unit.
