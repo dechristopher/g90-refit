@@ -7,7 +7,7 @@ from emu import ROOT, UC_ARM_REG_S0, Machine
 
 SPANS = [int(n) for n in re.search(r"span_hz\[\] = \{.*?\n(.*?)\}", (ROOT / "patches/zoom.h").read_text(), re.S)[1].split(",")]
 FRAME, PIXELS, FLAG = 0x2000D968, 0x20005B0C, 0x2000BC5C
-SSB, CW, CWR = 2, 4, 5
+SSB, CW, CWR, AM, FM = 2, 4, 5, 6, 7
 
 
 def tone(hz, level=1e-2):                                       # on the display, +hz is right of centre
@@ -20,20 +20,20 @@ def noise(level):                                               # a fixed functi
     return lambda n: x[n % 16384]
 
 
-def frame(m, code, mode, pitch, ave=1):
+def frame(m, code, mode, pitch, ave=1, rit=0):
     f = bytearray(0x60)
     f[9] = mode
-    for off, word in ((0x50, pitch << 4), (0x30, ave << 20), (0x58, code)):
+    for off, word in ((0x50, pitch << 4), (0x30, ave << 20), (0x58, code), (0x54, 0x7A0000 | rit & 0xFFFF)):
         struct.pack_into("<I", f, off, word)
     m.write(FRAME, bytes(f))
     m.write(0x200001CA, bytes([mode]))
     m.write(0x200003B2, struct.pack("<H", pitch))
 
 
-def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main"):
+def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0):
     m = Machine(patch)
     m.write(0x20009C5C, np.repeat(0.5 - 0.5 * np.cos(2 * np.pi * np.arange(1024) / 1024), 2).astype("<f4").tobytes())
-    frame(m, code, mode, pitch, ave)
+    frame(m, code, mode, pitch, ave, rit)
     return m
 
 
@@ -138,3 +138,36 @@ def test_changing_zoom_while_running():
         frame(m, code, CW, 700)
         assert abs(show(m, [tone(700)]).argmax() - 82) <= 1
 
+
+
+# ---- RIT ---- The main unit retunes the receiver by the RIT offset, so a station moves the other way on the stock display.
+
+def dial(mode, pitch=700):                                      # where a station on the dial frequency is, with RIT 0
+    return {CW: pitch, CWR: -pitch, AM: -100, FM: -100}.get(mode, 0)
+
+
+@pytest.mark.parametrize("code", [0, 1, 12, 26, 39])
+@pytest.mark.parametrize("mode", [SSB, CW, CWR, AM, FM])
+def test_stations_stand_still_when_rit_moves(code, mode):
+    per_pixel, home = SPANS[code] / 160, 80 + dial(mode) / 300
+    for px in (-40, 0, 50):
+        hz = dial(mode) + px * per_pixel
+        for rit in (-500, -130, 0, 10, 500):
+            got = show(setup(code, mode, rit=rit), [tone(hz - rit)]).argmax()
+            assert abs(got + 0.5 - (home + px)) <= 1.6, (px, rit, got)
+
+
+def test_rit_is_ignored_while_transmitting():
+    signals = [tone(300), noise(1e-4)]
+    for code in (0, 39):
+        a, b = (show(setup(code, CW, rit=rit), signals, receive=False) for rit in (0, 400))
+        assert a.max() > 0 and (a == b).all()
+
+
+def test_rit_at_full_span_only_slides_the_picture():
+    """Noise over the whole band: no holes or spikes at the edges, where the view runs past the FFT."""
+    signals = [noise(1e-3)]
+    stock = show(setup(0, SSB, ave=1), signals)
+    for rit in (-500, 500):
+        got = show(setup(0, SSB, rit=rit), signals)
+        assert abs(got.mean() - stock.mean()) < 1.5 and got[:3].max() <= stock.max() + 4 and got[-3:].max() <= stock.max() + 4

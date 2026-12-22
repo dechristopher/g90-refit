@@ -1,7 +1,7 @@
 name = "zoom-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "FFT Scale becomes SPAN: 40 steps from 48 kHz to 1.5 kHz, with the passband drawn to scale. Needs zoom-main."
+about = "FFT Scale becomes SPAN: 40 steps from 48 kHz to 1.5 kHz, with the passband drawn to scale and moved by RIT. Needs zoom-main."
 src = "hook.c"
 
 [[site]]                # FFT Scale knob handler

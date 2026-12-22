@@ -52,7 +52,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | 2 | `G90_MainUnit_Fw_V1.81_zoom-main.xgf` | Nothing looks or sounds different: spectrum, audio, S-meter, transmit into a dummy load |
 | 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head.xgf` | The checks below |
 
-To go back, flash stock V1.81 to the unit in question.
+To go back, flash stock V1.81 to the unit in question, or the files in `build/on-radio-2026-12-21/`, the last ones known to work on
+the radio.
 
 ## Checks after step 3
 
@@ -63,3 +64,5 @@ To go back, flash stock V1.81 to the unit in question.
 5. Transmit into a dummy load while zoomed, then go back to receive. The display should recover within half a second.
 6. System menu, "Filter Mode": Simple. Press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
+8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
+   The spectrum may smear for a moment while RIT turns. Transmit into a dummy load: the passband goes back to the dial.

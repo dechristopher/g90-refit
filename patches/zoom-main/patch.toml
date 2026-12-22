@@ -1,7 +1,7 @@
 name = "zoom-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "Fine frequency zoom, 48 kHz down to 1.5 kHz. Identical to stock until the head sends a zoom code."
+about = "Fine frequency zoom, 48 kHz down to 1.5 kHz, and a spectrum that stands still when RIT moves. Stock picture at zoom 0, RIT 0."
 src = "hook.c"
 
 [[site]]                # receive interrupt: ldrb r6,[r5]; cmp r6,#0

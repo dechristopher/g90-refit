@@ -3,7 +3,7 @@
  * Stock: 1024 I/Q samples at 48 kHz -> FFT -> 160 pixels of 300 Hz. The S-meter and squelch use that FFT, so it stays as it is.
  * Zoom: the receive interrupt also feeds each I/Q block through 0-3 halve-the-rate filters into a ring of 1024 samples, and
  * the display routine takes a second FFT of that ring. A bin is then 46.9, 23.4, 11.7 or 5.9 Hz wide.
- * With zoom code 0, or while transmitting at a code that needs the ring, the pixels come from the stock FFT. */
+ * With zoom code 0 and RIT 0 the stock code makes the picture. While transmitting, the pixels come from the stock FFT. */
 #include "../zoom.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
@@ -43,15 +43,12 @@ _Static_assert(sizeof(struct zoom) < 0x6000, "keep clear of the stack");
 
 struct view { int span; float centre; };
 
-static struct view view(void)
+static struct view view(int receiving)     /* RIT is off while transmitting */
 {
-    unsigned code = WORD(ZOOM_WORD), mode = FRAME[(FRAME[0x36] & 1) * 16 + 9];
+    unsigned code = WORD(ZOOM_WORD);
+    int dial = dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
     struct view v = {code < (unsigned)ZOOMS ? span_hz[code] : span_hz[0], 0};
-    if (mode == 4 || mode == 5) {
-        v.centre = (float)(int)(WORD(0x50) >> 4 & 0xfff) * (1 - (float)v.span / 48000);
-        if (mode == 5)
-            v.centre = -v.centre;
-    }
+    v.centre = (float)dial * (1 - (float)v.span / 48000) - (float)(receiving ? (short)WORD(RIT_WORD) : 0);
     return v;
 }
 
@@ -87,7 +84,7 @@ static void halve(float (*line)[2], const float (*in)[2], float (*out)[2], int n
 void feed(void)                            /* receive interrupt, every 667 us */
 {
     struct zoom *z = Z;
-    int rate = rate_for(view()), n = 32;
+    int rate = rate_for(view(1)), n = 32;
     if (z->magic != MAGIC || z->rate != rate) {
         for (float *p = &z->line[0][0][0]; p < &z->avg[0]; p++)
             *p = 0;
@@ -110,14 +107,11 @@ void feed(void)                            /* receive interrupt, every 667 us */
 
 static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
 {
-    struct view v = view();
-    int rate = z->rate;
-    z->shown = 0;
-    if (z->magic != MAGIC || v.span == span_hz[0])
+    int receiving = z->fresh, rate = receiving ? z->rate : 1;       /* transmitting: the ring holds old receive samples */
+    struct view v = view(receiving);
+    z->shown = z->fresh = 0;
+    if (z->magic != MAGIC || (v.span == span_hz[0] && v.centre == 0))
         return;
-    if (!z->fresh)                         /* transmitting: the ring holds old receive samples */
-        rate = 1;
-    z->fresh = 0;
     if (rate > 1) {
         float *buf = FFT_BUF;
         unsigned at = z->pos;
@@ -150,10 +144,9 @@ float pixel(int i)                         /* level of pixel i on the stock scal
         return -1;
     float from = z->first + (float)i * z->step, to = from + z->step, sum = 0;
     for (int k = (int)from; (float)k < to; k++) {
-        if ((unsigned)k > 1023)
-            continue;
+        int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
         float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
-        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[k] : z->avg[(512 - k) & 1023]);
+        sum += (hi - lo) * (z->shown == 1 ? STOCK_BINS[bin] : z->avg[(512 - bin) & 1023]);
     }
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
 }

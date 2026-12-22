@@ -1,5 +1,6 @@
 /* Fine frequency zoom, head unit V1.81: turns the dead "FFT Scale" control into SPAN and draws the passband to match.
- * The knob handler and the popup are the stock ones, so SPAN works wherever FFT Scale did. */
+ * The knob handler and the popup are the stock ones, so SPAN works wherever FFT Scale did.
+ * The passband also moves with RIT, over a spectrum that zoom-main holds still. */
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)               /* saved to flash and sent to the main unit */
@@ -10,8 +11,8 @@
 #define paint_spectrum ((void (*)(struct spectrum *))0x0800955d)
 
 struct spectrum {                                             /* the fields used here, all in Hz */
-    unsigned char gap0[7], mode, gap1[8];
-    int pitch, gap2[4], high, low;
+    unsigned char gap0[5], transmit, gap1, mode, gap2[8];
+    int pitch, gap3[4], high, low;
 };
 _Static_assert(__builtin_offsetof(struct spectrum, pitch) == 0x10 && __builtin_offsetof(struct spectrum, low) == 0x28, "layout");
 
@@ -27,18 +28,30 @@ int span_knob(int delta)                                      /* clockwise zooms
     return 0;
 }
 
-static int scaled(int hz, int fixed)                          /* the painter draws 300 Hz per pixel, +-80 pixels */
+/* The painter draws 300 Hz per pixel, +-80 pixels, and mirrors LSB, LSB data and CWR. */
+static int scaled(int hz, int dial, int rit, int side)
 {
-    hz = (hz - fixed) * 480 / (span_hz[zoom()] / 100) + fixed;
-    return hz < -24000 ? -24000 : hz > 24000 ? 24000 : hz;
+    hz = (side * hz + rit - dial) * 480 / (span_hz[zoom()] / 100) + dial;
+    return side * (hz < -24000 ? -24000 : hz > 24000 ? 24000 : hz);
 }
 
 void paint(struct spectrum *s)
 {
-    int high = s->high, low = s->low, fixed = s->mode == 4 || s->mode == 5 ? s->pitch : 0;
-    s->high = scaled(high, fixed);
-    s->low = scaled(low, fixed);
+    int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low;
+    int rit = s->transmit ? 0 : *(short *)(SETTINGS + RIT_WORD);
+    if (zoom() || rit) {
+        int dial = dial_offset(mode, pitch), side = mode < 2 || mode == 5 ? -1 : 1, bottom = low;
+        if (mode > 5) {                                       /* AM and FM: drawn as +-high, which cannot move, so ask for CW */
+            bottom = -high;
+            s->mode = 4;
+            s->pitch = dial;
+        }
+        s->high = scaled(high, dial, rit, side);
+        s->low = scaled(bottom, dial, rit, side);
+    }
     paint_spectrum(s);
+    s->mode = (unsigned char)mode;
+    s->pitch = pitch;
     s->high = high;
     s->low = low;
 }

@@ -2,6 +2,7 @@ import struct
 
 import pytest
 from emu import ROOT, UC_ARM_REG_SP as SP, Machine, build, g90fw
+import test_zoom_main as main
 from test_zoom_main import SPANS
 
 SETTINGS, ZOOM, SIMPLE = 0x200057EC, 0x200057EC + 0x58, 0x200057EC + 0x5C
@@ -66,15 +67,15 @@ def test_span_knob(patches, vfo):
     assert m.word(ZOOM) == 1
 
 
-def painted_band(m, mode, pitch, low, high):
+def painted_band(m, mode, pitch, low, high, transmit=0):
     """Run the real painter with the graphics library stubbed; returns the x range of the passband rectangle."""
     rects = []
-    m.write(0x200058C0, struct.pack("<IBBBBIIiiiiiiii", 1, 1, 0, 0, mode, 0, 0, pitch, 0, 0, 0, 0, high, low, 0) + bytes(20))
+    m.write(0x200058C0, struct.pack("<IBBBBIIiiiiiiii", 1, 1, transmit, 0, mode, 0, 0, pitch, 0, 0, 0, 0, high, low, 0) + bytes(20))
     m.stub(0x08014000, 0x080161EA, lambda *_: 0)
     m.stub(0x080161EC, 0x080161EC, lambda x0, y0, x1, y1: rects.append((x0, x1)))
     m.stub(0x080161EE, 0x0801E000, lambda *_: 0)
     m.call(m.syms.get("paint", 0x0800955C), 0x200058C0)
-    assert (m.word(0x200058E4), m.word(0x200058E8)) == (high, low)
+    assert (m.word(0x200058E4), m.word(0x200058E8), m.word(0x200058D0)) == (high, low, pitch) and m.read(0x200058C7, 1)[0] == mode
     signed = [tuple(v - (1 << 32) if v >> 31 else v for v in r) for r in rects]
     return signed[0] if signed else None
 
@@ -95,6 +96,40 @@ def test_passband_is_drawn_to_scale(mode, pitch, low, high):
         lo, hi = (-high, high) if mode == 6 else (low, high)
         want = sorted(80 + sign * max(-80, min(80, ((e - fixed) * 48000 / span + fixed) / 300)) for e in (lo, hi))
         assert all(abs(g - w) <= 1 for g, w in zip(got, want)), (span, got, want)
+
+
+@pytest.mark.parametrize("mode", [0, 2, 4, 5, 6, 7])
+def test_passband_follows_rit(mode):
+    low, high = (-3000, 3000) if mode > 5 else (450, 950)
+
+    def band(code, rit, transmit=0):                             # the stubs only work once per machine
+        m = head("zoom-head")
+        m.write(ZOOM, code)
+        m.write(SETTINGS + 0x54, 0x7A0000 | rit & 0xFFFF)        # the high half is something else
+        return painted_band(m, mode, 700, low, high, transmit)
+
+    for code in (0, 12, 39):                                    # stock draws the FM band a pixel further left
+        still = band(code, 0)
+        for rit in (-500, -200, 60, 500):
+            moved, shift = band(code, rit), rit * 160 / SPANS[code]
+            for a, b in zip(still, moved):
+                assert abs(b - max(0, min(160, a + shift))) <= (2.7 if mode == 7 else 1.7) or a in (0, 160), (code, rit, still, moved)
+            assert band(code, rit, transmit=1) == still
+
+
+@pytest.mark.parametrize("code", [0, 12, 26, 32])
+@pytest.mark.parametrize("mode", [2, 4, 5, 6])
+def test_what_you_hear_is_what_the_passband_shows(mode, code):
+    """Both units together: a signal in the middle of the real passband is drawn in the middle of the painted one."""
+    low, high = {2: (300, 2700), 6: (-1000, 1000)}.get(mode, (600, 800))
+    heard = (low + high) / 2 * (-1 if mode == 5 else 1)          # from the receiver's centre, wherever RIT put it
+    for rit in (-500, 0, 350):
+        m = head("zoom-head", "filter-head")
+        m.write(ZOOM, code)
+        m.write(SETTINGS + 0x54, rit & 0xFFFF)
+        a, b = painted_band(m, mode, 700, low, high)
+        got = main.show(main.setup(code, mode, rit=rit), [main.tone(heard)]).argmax()
+        assert abs(got + 0.5 - (a + b) / 2) <= 2 or a <= 0 or b >= 160, (rit, a, b, got)
 
 
 # ---- simple filter ----

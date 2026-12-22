@@ -3,7 +3,8 @@
 Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree.
 Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
 disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
-`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable".
+`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". RIT was added to the zoom
+patches after that and is only **emulated** so far.
 
 ## Corrections to research.md
 
@@ -63,6 +64,11 @@ disassembly; **reported** = someone else's claim. **radio** = seen working on th
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
 
+**RIT.** Stock retunes the receiver by the RIT offset (settings word `0x54`, signed low half, Hz) and draws the spectrum around the
+receiver, so stations slide and the passband stands still. Now the dial frequency keeps its pixel, stations stand still, and the
+passband moves by the offset. At full span 500 Hz is under 2 pixels, so it only really shows when zoomed. Off while
+transmitting, as in stock. AM and FM receive 100 Hz above the dial; the view now allows for that too. Flash both units.
+
 **Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
 steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. Limits: 50 Hz to 1.3 kHz wide in CW, 50 to 4600 Hz audio in
 SSB and digital. AM and FM have width only, never wider than stock. Either "reset BPF" key resets the filter. Stock mode is
@@ -70,12 +76,13 @@ unchanged. Changing Simple to Stock puts back any window that is not the stock w
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (72 tests): zoom off is bit-identical to stock; tones land on the right pixel in SSB, CW and CWR; two carriers 50 Hz
+**Emulated** (121 tests): with zoom and RIT off the spectrum is bit-identical to stock; a signal in the middle of the real passband is
+drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and CWR; two carriers 50 Hz
 apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock filter mode matches
 the stock image for every knob move tested; settings survive a save and reload.
 
-**Not known until it runs on a radio:** interrupt headroom. The zoom adds about 15 % to the receive interrupt (31,900 to 36,700
-instructions a block in CW with NR and NB off). Clicks or dropouts in the audio when zoomed would point here.
+The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
+reports no trouble in use. RIT adds nothing to speak of.
 
 Run the tests with
 
@@ -83,4 +90,10 @@ Run the tests with
 
 ## Next
 
-CW message memory. Leads: the CALL SIGN EDITOR in the head, the F1/F2 key handlers, and the keyer in the main unit.
+CW message memory. What is there to build on (**static**):
+
+- Main: the keyer `0x0800e024` runs every millisecond from the timer at `0x0800add8`. Its object at `0x2000bcf8` starts with two
+  callbacks: key output (`0x0800ad6c`) and paddles (`0x0800ad1c`, bit 0 and bit 1). `+0x38` is the dot length in ms, `+0x3c` the
+  dash ratio, `+0x30` the hang time.
+- Head: the CALL SIGN EDITOR `0x0800f6d4`; the mic F1/F2 assignments in the system menu; key tables at `0x08020300`,
+  `{event, argument, handler}`; about 98 KB of free flash.
