@@ -127,12 +127,15 @@ def test_single_bad_samples_and_a_missing_main_unit_are_ignored():
 
 def test_our_ram_is_free_and_cleared():
     h = Head(*HEAD)
-    assert h.word(0x08011864) == 0x20008860                      # start-up clears up to here; keyer-head and volume-head use up to 5d
+    assert h.word(0x08009518) == 0x20008868                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60 to 63
     before = h.read(0x20008858, 6)
     h.write(0x20005678, struct.pack("<III", 110 << 24, 0, 0))
     for _ in range(100):
         h.call("voltage_colour")
     assert h.read(0x20008858, 6) == before and h.read(0x2000885E, 2) != b"\0\0"
+    h.write(0x20008850, b"\xaa" * 0x20)
+    h.u.emu_start(0x08011818 | 1, 0x08011842)                    # from reset until main
+    assert h.read(0x20008850, 0x20) == bytes(0x18) + b"\xaa" * 8
 
 
 # ---- choosing the battery ----

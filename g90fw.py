@@ -141,7 +141,9 @@ def combine(image, patch_dirs):
             known |= syms
             lines += [syms[name] - BASE for name in spec.get("menu", ())]
         for site in spec["site"]:
-            addr, old = site["addr"], bytes.fromhex(site["old"])
+            addr, old, now = site["addr"], bytes.fromhex(site["old"]), image
+            if isinstance(addr, str):                                          # a function of a patch before this one
+                addr, now = known[addr] & ~1, out
             if "new" in site:
                 new = bytes.fromhex(site["new"])
             elif "word" in site:
@@ -150,8 +152,8 @@ def combine(image, patch_dirs):
                 new = branch(addr, syms[site.get("bl") or site["b"]], "bl" in site)
             new += bytes.fromhex("00bf") * ((len(old) - len(new)) // 2)       # pad with nops
             at = addr - BASE
-            if len(new) != len(old) or image[at:at + len(old)] != old:
-                die(f"{spec['name']}: {addr:#x} holds {image[at:at + len(old)].hex()}, expected {old.hex()}")
+            if len(new) != len(old) or now[at:at + len(old)] != old:
+                die(f"{spec['name']}: {addr:#x} holds {now[at:at + len(old)].hex()}, expected {old.hex()}")
             for b in range(at, at + len(old)):
                 if taken.setdefault(b, spec["name"]) != spec["name"]:
                     die(f"{spec['name']} and {taken[b]} both change {BASE + b:#x}")

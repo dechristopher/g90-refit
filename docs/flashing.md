@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.84.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.84.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.86.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.86.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done.
@@ -123,12 +123,23 @@ The knobs, in simple filter mode:
 31. Hold the filter knob: choose "Filter Center". FUNC, then hold the volume knob: "Filter Width". Hold the volume knob: now one knob sets
     the width and the other the center, and the dial still tunes. Press the volume knob: it is the volume again.
 32. "RIT" on the filter knob: steps of 10 Hz, the dial tunes on, and the filter icon is back 3 s after the last turn.
-33. "Freq 1k" and "CW Tone" the same way. Off and on: the choices are still there.
+33. "Freq 1 kHz" and "CW Tone" the same way. Off and on: the choices are still there, on the filter knob too.
+
+The buttons:
+
+34. Hold MW for a second: the filter mode changes. No memory screen opens, not even when you let go. Hold A/B: the popup says QSK and
+    OFF, the mode turns red, and the VFOs do not swap. Hold it again: ON.
+35. FUNC, then hold MW: "User define 3:", choose "Sideband", SAVE. Hold MW in CW: CWR and back. Off and on: it still does that.
+36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
+    Then "Span Wide": 48 kHz, and back to your span.
+37. A short press of MW and A/B, with and without FUNC: as before.
+38. Zoom to about 3 kHz and set XIT to +300: a light blue line in the middle of the passband, amber line to its right. XIT back to 0:
+    only the amber line.
 
 Which firmware is it?
 
-34. At power-on the name under the logo, XIEGU or your callsign, is golden.
-35. System menu, "Version", the last line: BASE and APP both say V1.84. V1.81 on one of them means that this unit still has stock, or a build
+39. At power-on the name under the logo, XIEGU or your callsign, is golden.
+40. System menu, "Version", the last line: BASE and APP both say V1.86. V1.81 on one of them means that this unit still has stock, or a build
     from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
