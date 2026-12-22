@@ -49,8 +49,10 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main.xgf` | Nothing looks or sounds different: spectrum, audio, S-meter, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head.xgf` | The checks below |
+| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head.xgf` | The checks below |
+
+Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
 
 To go back, flash stock V1.81 to the unit in question, or the files in `build/on-radio-2026-12-21/`, the last ones known to work on
 the radio.
@@ -65,4 +67,12 @@ the radio.
 6. System menu, "Filter Mode": Simple. Press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
-   The spectrum may smear for a moment while RIT turns. Transmit into a dummy load: the passband goes back to the dial.
+   The spectrum may smear for a moment while RIT turns. The amber line stays on the dial.
+9. In CW, at 1.5 kHz span, transmit into a dummy load: the carrier is on the amber line.
+
+CW messages, into a dummy load:
+
+10. FUNC, then MODE left: the editor opens. Enter a short text, press REP+ a few times, SAVE. Open it again: the text is still there.
+11. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
+    during the pause, and once with a button. It must not start again.
+12. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.

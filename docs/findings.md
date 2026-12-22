@@ -3,8 +3,8 @@
 Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree.
 Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
 disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
-`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". RIT was added to the zoom
-patches after that and is only **emulated** so far.
+`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". Added since and only
+**emulated** so far: RIT, the transmit view, the transmit line and the CW messages.
 
 ## Corrections to research.md
 
@@ -22,52 +22,82 @@ patches after that and is only **emulated** so far.
 - `.xgf` = AES-256-ECB over the raw application image, loaded at `0x08004000`. Same key for both units. No header.
 - Patched V1.81 head images reportedly run on real radios (`DE8MSH/Xiegu_G90_Hacks`, **reported**), so the
   bootloader does not appear to reject modified images.
-- Head: ends `0x08024630`, settings pages from `0x0803d000`, about 98 KB free between them.
+- Head: ends `0x08024630`, settings pages from `0x0803d000`, about 98 KB free between them. `keyer-head` keeps its messages in the
+  last free page, `0x0803c800`. Stock never touches it; whether the bootloader erases it when flashing is not known.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
 
 ## Main unit V1.81
 
 | Address | What |
 |---|---|
-| `0x0800b444` | main loop; the last good head frame (24 words) is at `0x2000d968` |
-| `0x0800880c` | receive interrupt, one 32-sample I/Q block at 48 kHz every 667 us; finished block at `0x200058fc` |
+| `0x0800b444` | main loop; the last good head frame (24 words) is at `0x2000d968`. Tunes to the dial -/+ CW pitch + RIT to receive, but to exactly the dial to transmit, with the carrier at 0 (**emulated**) |
+| `0x0800880c` | receive interrupt, one 32-sample I/Q block at 48 kHz every 667 us; finished block at `0x200058fc`. While transmitting the block is at `0x200056f8` |
 | `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c`. S-meter and squelch use the same FFT |
 | `0x080082a4` | pixel loop: `bin = ceilf(6.4 * pixel)`, then sums 6 bins (46.9 Hz each) |
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
 | `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
-| `0x0800dfe0` | `1200 / WPM` dot length, so the CW keyer is in the main unit (**static**) |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x2001e000` |
+| `0x0800add8` | 1 ms timer: takes frames, then runs the CW keyer `0x0800e024` |
+| `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key), `+0x20` QSK, `+0x30` hang ms, `+0x38` dit ms, `+0x3c` dah ratio |
+| `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 3 |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`; `keyer-main` moves the heap up by 128 bytes |
 
 ## Head unit V1.81
 
 | Address | What |
 |---|---|
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Words `0x58` and `0x5c` are unused; `0x5c` holds the CRC in the sent copy (`0x20007604`) |
+| `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused |
+| `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}` |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
-| `0x0800955c` | spectrum painter; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
+| `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
 | `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)` |
-| `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen (possible base for CW messages) |
+| `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
 
 ## Patches
 
 | Patch | Unit | Effect |
 |---|---|---|
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
-| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale |
+| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency |
 | `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
+| `keyer-main` | main | Plays the CW messages |
+| `keyer-head` | head | Four CW messages: keys, editor and storage |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
 
 **RIT.** Stock retunes the receiver by the RIT offset (settings word `0x54`, signed low half, Hz) and draws the spectrum around the
 receiver, so stations slide and the passband stands still. Now the dial frequency keeps its pixel, stations stand still, and the
-passband moves by the offset. At full span 500 Hz is under 2 pixels, so it only really shows when zoomed. Off while
+passband moves by the offset. At full span 500 Hz is under 2 pixels, so it only really shows when zoomed. No RIT while
 transmitting, as in stock. AM and FM receive 100 Hz above the dial; the view now allows for that too. Flash both units.
+
+**Transmit view.** Stock draws the transmitted CW carrier one pitch away from where the same station was received, because the radio
+retunes by the pitch and the display does not allow for it. That is 2 pixels at 48 kHz, but the first zoom version magnified it to 75
+pixels at 1.5 kHz with a 700 Hz pitch. Now the carrier is on the dial's pixel at every span, and it is drawn at the full zoom
+resolution. So the picture while transmitting is no longer identical to stock, even at 48 kHz.
+
+**Transmit line.** Amber, at the frequency you would transmit on: the dial, or the other VFO with split on (no line if that is outside
+the view). Neither RIT nor the filter moves it.
+
+**CW messages.** Only in CW and CWR.
+
+| Keys | Effect |
+|---|---|
+| Hold MODE left, MODE right, BAND left, BAND right for a second | Send message 1, 2, 3, 4 |
+| FUNC, then the same key | Edit that message |
+
+Any touch of the paddle or key stops the message within 4 ms and leaves one dit of silence before the paddle takes over. Any button stops
+it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash ratio, sidetone, hang
+time and QSK are the radio's own settings. With QSK off you only hear the sidetone, as with the paddle.
+
+Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys under
+the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75 characters
+per message. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway (`patches/keyer.h`).
 
 **Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
 steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. Limits: 50 Hz to 1.3 kHz wide in CW, 50 to 4600 Hz audio in
@@ -76,24 +106,17 @@ unchanged. Changing Simple to Stock puts back any window that is not the stock w
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (121 tests): with zoom and RIT off the spectrum is bit-identical to stock; a signal in the middle of the real passband is
-drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and CWR; two carriers 50 Hz
-apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock filter mode matches
-the stock image for every knob move tested; settings survive a save and reload.
+**Emulated** (213 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
+CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
+filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
+units run together: every element and gap is 1, 3 or 7 dits to the millisecond at 20 to 60 WPM, the text decodes correctly even
+with 40 % of the frames lost, and with no message playing the keyer behaves exactly like stock. The editor's screen and keys are
+tested with the stock graphics library and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off). The owner
-reports no trouble in use. RIT adds nothing to speak of.
+reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
 
 Run the tests with
 
-    uv run --with pytest --with unicorn --with numpy --with cryptography pytest -q tests
-
-## Next
-
-CW message memory. What is there to build on (**static**):
-
-- Main: the keyer `0x0800e024` runs every millisecond from the timer at `0x0800add8`. Its object at `0x2000bcf8` starts with two
-  callbacks: key output (`0x0800ad6c`) and paddles (`0x0800ad1c`, bit 0 and bit 1). `+0x38` is the dot length in ms, `+0x3c` the
-  dash ratio, `+0x30` the hang time.
-- Head: the CALL SIGN EDITOR `0x0800f6d4`; the mic F1/F2 assignments in the system menu; key tables at `0x08020300`,
-  `{event, argument, handler}`; about 98 KB of free flash.
+    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 8 tests
