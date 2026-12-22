@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head.xgf` | The checks below |
+| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head.xgf` | The checks below |
 
 Step 1 is only for the first time. Between steps 2 and 3 everything should work except the messages.
 
@@ -77,6 +77,11 @@ CW messages, into a dummy load:
 12. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
     during the pause, and once with a button. It must not start again.
 13. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
-14. Simple filter in CW: turn Width all the way up, then Centre all the way down and up. Neither gets stuck. Set the tone to 300 Hz and
-    turn both again.
+14. Simple filter in CW: 500 Hz wide: turn Centre all the way down and up. It stops at the ends and stays 500 wide.
 15. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.
+16. FUNC, hold the dial, set XIT to +300 at a narrow span: the amber line moves, and into a dummy load the carrier is on it. Turn it back
+    to 0. Hold the dial without FUNC: RIT, as before.
+17. With the CW decoder on, send with the paddle: the text appears in its line. Received text comes back after a word space.
+
+Flashing the head erased the messages kept by builds up to 2026-12-22, so write them down before replacing such a build. Whether the
+new place survives shows at the next head flash after that.

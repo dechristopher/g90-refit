@@ -1,12 +1,12 @@
 # G90 V1.81 findings
 
-Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree.
-Evidence labels: **emulated** = the real routine was run in a Cortex-M4 emulator; **static** = read from
-disassembly; **reported** = someone else's claim. **radio** = seen working on the owner's radio.
-`zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work great and are reliable". RIT, the transmit
-view, the transmit line and the CW messages: **radio**, same day, one filter fault found (below). The reworked Simple filter,
-keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like a charm". Added since and only **emulated**
-so far: the filled hole in the zoomed picture.
+Checked on 2026-12-21 against the official images. Supersedes `research.md` where they disagree. Evidence labels: **emulated** =
+the real routine was run in a Cortex-M4 emulator; **static** = read from disassembly; **reported** = someone else's claim.
+**radio** = seen working on the owner's radio. `zoom-main`, `zoom-head` and `filter-head` together: **radio**, 2026-12-21, "work
+great and are reliable". RIT, the transmit view, the transmit line and the CW messages: **radio**, same day, one filter fault
+found (below). The reworked Simple filter, keying a text into the editor and the lower CW tone: **radio**, 2026-12-22, "works like
+a charm". Built since, **emulated**, and not yet reported from the radio: the filled hole in the zoomed picture, XIT, sent keying
+in the decoder's line, messages in a page of their own among the settings, and a filter centre that stops at the edge.
 
 ## Corrections to research.md
 
@@ -24,8 +24,10 @@ so far: the filled hole in the zoomed picture.
 - `.xgf` = AES-256-ECB over the raw application image, loaded at `0x08004000`. Same key for both units. No header.
 - Patched V1.81 head images reportedly run on real radios (`DE8MSH/Xiegu_G90_Hacks`, **reported**), so the
   bootloader does not appear to reject modified images.
-- Head: ends `0x08024630`, settings pages from `0x0803d000`, about 98 KB free between them. `keyer-head` keeps its messages in the
-  last free page, `0x0803c800`. Stock never touches it; whether the bootloader erases it when flashing is not known.
+- Head: ends `0x08024630`; stock saves its settings in the pages `0x0803d800`, `0x0803e000`, `0x0803e800` and `0x0803f800`. The messages
+  were first kept in `0x0803c800`, outside that area. Flashing the head erased them there (**radio**, 2026-12-22), although the image
+  ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
+  reset leave alone (**emulated**). If the bootloader spares the settings, it should spare that page too; not yet tried.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
 
 ## Main unit V1.81
@@ -70,30 +72,44 @@ so far: the filled hole in the zoomed picture.
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency |
 | `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
-| `keyer-main` | main | Plays the CW messages |
+| `keyer-main` | main | Plays the CW messages; decodes what is sent |
 | `keyer-head` | head | Four CW messages: keys, editor and storage |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
+| `xit-main` | main | Transmits at the dial frequency plus XIT |
+| `xit-head` | head | Sets XIT; checks the band limits with it |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
 view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
 
-**The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter leaves a hole
-about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture divides the filter's known
-response out again, so noise is level across it and a station there shows at its true strength. A signal within a few Hz of the exact
-spot stays invisible. The filter itself stays, so a DC offset still does not show.
+**XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz, and the two are independent. The main unit adds it at the only
+place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it applies to the other
+VFO. The amber line and the transmitted picture move with it, and the band limits are checked against the frequency plus XIT. It
+is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT is negative, so odd
+means none. The built-in tuner still tunes up on the dial frequency.
 
-**RIT.** Stock retunes the receiver by the RIT offset (settings word `0x54`, signed low half, Hz) and draws the spectrum around the
-receiver, so stations slide and the passband stands still. Now the dial frequency keeps its pixel, stations stand still, and the
-passband moves by the offset. At full span 500 Hz is under 2 pixels, so it only really shows when zoomed. No RIT while
+**CW decoder.** The stock decoder runs in the main unit, in the receive interrupt (object `0x2000bd48`), and stops while
+transmitting. The main loop takes one character at a time (`0x0800cbdc`) and adds it to a line of 27 that goes to the head.
+`keyer-main` puts what the keyer sends into the same line: paddle, straight key and messages, not the editor. Received characters
+are dropped while keying and for seven dits after, because the receiver only hears the gaps. Stock swaps two characters, once,
+when the line is first full.
+
+**The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter
+leaves a hole about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture
+divides the filter's known response out again, so noise is level across it and a station there shows at its true strength. A
+signal within a few Hz of the exact spot stays invisible. The filter itself stays, so a DC offset still does not show.
+
+**RIT.** Stock retunes the receiver by the RIT offset (settings word `0x54`, signed low half, Hz) and draws the spectrum around
+the receiver, so stations slide and the passband stands still. Now the dial frequency keeps its pixel, stations stand still, and
+the passband moves by the offset. At full span 500 Hz is under 2 pixels, so it only really shows when zoomed. No RIT while
 transmitting, as in stock. AM and FM receive 100 Hz above the dial; the view now allows for that too. Flash both units.
 
-**Transmit view.** Stock draws the transmitted CW carrier one pitch away from where the same station was received, because the radio
-retunes by the pitch and the display does not allow for it. That is 2 pixels at 48 kHz, but the first zoom version magnified it to 75
-pixels at 1.5 kHz with a 700 Hz pitch. Now the carrier is on the dial's pixel at every span, and it is drawn at the full zoom
-resolution. So the picture while transmitting is no longer identical to stock, even at 48 kHz.
+**Transmit view.** Stock draws the transmitted CW carrier one pitch away from where the same station was received, because the
+radio retunes by the pitch and the display does not allow for it. That is 2 pixels at 48 kHz, but the first zoom version magnified
+it to 75 pixels at 1.5 kHz with a 700 Hz pitch. Now the carrier is on the dial's pixel at every span, and it is drawn at the full
+zoom resolution. So the picture while transmitting is no longer identical to stock, even at 48 kHz.
 
-**Transmit line.** Amber, at the frequency you would transmit on: the dial, or the other VFO with split on (no line if that is outside
-the view). Neither RIT nor the filter moves it.
+**Transmit line.** Amber, at the frequency you would transmit on: the dial, or the other VFO with split on (no line if that is
+outside the view). Neither RIT nor the filter moves it.
 
 **CW messages.** Only in CW and CWR.
 
@@ -106,31 +122,33 @@ Any touch of the paddle or key stops the message within 4 ms and leaves one dit 
 button stops it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash
 ratio, sidetone, hang time and QSK are the radio's own settings. With QSK off you only hear the sidetone, as with the paddle.
 
-Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys under
-the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75 characters
-per message. While the editor is open the paddle or key writes too: it only makes sidetone, never transmits, and what is sent goes in at
-the cursor. It is stored as text, so it plays back at the speed that is set. With a straight key, set the speed roughly to your own
-first. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway (`patches/keyer.h`).
+Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys
+under the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75
+characters per message. While the editor is open the paddle or key writes too: it only makes sidetone, never transmits, and what
+is sent goes in at the cursor. It is stored as text, so it plays back at the speed that is set. With a straight key, set the speed
+roughly to your own first. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway
+(`patches/keyer.h`).
 
 **Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
-steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. When one runs into the edge of the range, the other gives way: a
-growing width pushes the centre along, a moving centre squeezes the width, and it goes back when there is room again. Limits: in
-CW from 50 Hz audio (or 700 Hz below the tone) to 700 Hz above the tone, in SSB and digital 50 to 4600 Hz audio. AM and FM have
-width only, never wider than stock. Either "reset BPF" key resets the filter. Stock mode is unchanged. Changing Simple to Stock
-puts back any window that is not the stock width, and so does flashing stock firmware.
+steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. The centre stops when the passband reaches the edge of the range. A
+growing width pushes the centre along instead, and it goes back when there is room again. Limits: in CW from 50 Hz audio (or 700
+Hz below the tone) to 700 Hz above the tone, in SSB and digital 50 to 4600 Hz audio. AM and FM have width only, never wider than
+stock. Either "reset BPF" key resets the filter. Stock mode is unchanged. Changing Simple to Stock puts back any window that is
+not the stock width, and so does flashing stock firmware.
 
-The first version refused any step that ended outside the range. Lowering the CW tone could leave the filter outside it, and then every
-step was refused until the next power-on put the stock filter back. Now a step always ends inside, and the filter follows the tone.
+For a day a moving centre squeezed the width at the edge, which the owner did not like. The first version refused any step that
+ended outside the range. Lowering the CW tone could leave the filter outside it, and then every step was refused until the next
+power-on put the stock filter back. Now a step always ends inside, and the filter follows the tone.
 
-The lower limit is physical: a station further below the dial than the CW tone would be at a negative audio frequency. The icon shows
-700 Hz to either side, so the filter reaches the right end at every tone, but the left end only with a tone of 700 Hz or more. A wide
-filter meets the limit sooner and then gets narrower.
+The lower limit is physical: a station further below the dial than the CW tone would be at a negative audio frequency. The icon
+shows 700 Hz to either side, so the filter reaches the right end at every tone, but the left end only with a tone of 700 Hz or
+more. A wide filter meets the limit sooner.
 
 **CW tone.** 300 Hz is the lowest at which the normal 500 Hz filter still fits above the 50 Hz where the radio's audio begins.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (267 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (310 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
