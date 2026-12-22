@@ -8,11 +8,11 @@
   uv run g90fw.py info    FILE.xgf...
   uv run g90fw.py decrypt IN.xgf OUT.bin
   uv run g90fw.py encrypt IN.bin OUT.xgf
-  uv run g90fw.py build   patches/NAME... [-o OUT.xgf]
+  uv run g90fw.py build   patches/NAME... [-o OUT.xgf]        with all patches of a unit: build/G90_MainUnit_v1.83.xgf
 
 The AES key is read from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
 """
-import argparse, hashlib, os, struct, subprocess, sys, tempfile, tomllib
+import argparse, hashlib, os, re, struct, subprocess, sys, tempfile, tomllib
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
@@ -189,6 +189,16 @@ def stock_for(patch_dirs):
     die(f"no stock image with sha256 {specs[0]['base']} in {STOCK}")
 
 
+def file_name(stock, patch_dirs):
+    """All patches of a unit make a release, named after the version it shows. Anything less is named after the stock file and its patches."""
+    names = [Path(d).resolve().name for d in patch_dirs]
+    unit = {p.parent.name: tomllib.loads(p.read_text())["unit"] for p in (ROOT / "patches").glob("*/patch.toml")}
+    if set(names) != {name for name in unit if unit[name] == unit.get(names[0])}:
+        return f"{stock.stem}_{'+'.join(names)}.xgf"
+    version = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
+    return f"{stock.stem.split('_Fw_')[0]}_v{version >> 8:X}.{version & 255:X}.xgf"
+
+
 def write_new(path, data):
     try:
         with open(path, "xb") as f:
@@ -227,11 +237,11 @@ def main():
     else:
         src, image = stock_for(a.patches)
         out = apply(image, a.patches)
-        names = "+".join(p.resolve().name for p in a.patches)
-        dst = a.out or ROOT / "build" / f"{src.stem}_{names}.xgf"
+        dst = a.out or ROOT / "build" / file_name(src, a.patches)
         dst.parent.mkdir(exist_ok=True)
         changed = sum(x != y for x, y in zip(image, out))
         print(f"base {src.name}: {changed} bytes changed in place, {len(out) - len(image)} appended")
+        print("patches " + " ".join(p.resolve().name for p in a.patches))
         write_new(dst, encrypt(out))
 
 

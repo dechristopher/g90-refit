@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `G90_MainUnit_Fw_V1.81_zoom-main+keyer-main+xit-main+volume-main+decoder-main+version-main.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `G90_DispUnit_Fw_V1.81_zoom-head+filter-head+keyer-head+tone-head+xit-head+decoder-head+define-head+volume-head+voltage-head+boot-head+version-head.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.83.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.83.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done.

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
 from test_keyer import HEAD, MAIN
+import g90fw
 
 GOLD, WHITE = 0xF6BA41, 0xFFFFFF                                 # the nearest to #f6bc45 that the screen has
 VERSION = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
@@ -66,6 +67,15 @@ def printed(h, lines):
         for i, c in enumerate(text):
             fresh.call(0x08016F54, ord(c), 6 * i, row)
     return fresh.lcd[24:96]
+
+
+def test_the_file_is_named_after_the_version():
+    number = f"{VERSION >> 8:X}.{VERSION & 255:X}"
+    for names, unit in ((MAIN, "MainUnit"), (HEAD, "DispUnit")):
+        dirs = [ROOT / "patches" / name for name in names]
+        stock = g90fw.stock_for(dirs)[0]
+        assert g90fw.file_name(stock, dirs) == f"G90_{unit}_v{number}.xgf"
+        assert g90fw.file_name(stock, dirs[:-1]) == f"G90_{unit}_Fw_V1.81_{'+'.join(names[:-1])}.xgf"          # not all of it
 
 
 def test_the_version_page_shows_both_units():
