@@ -9,6 +9,11 @@ addr = 0x0800ab44
 old = "70b5134c"
 b = "rit_knob"
 
+[[site]]                # spectrum painter: ldrsh r3,[r4,#0x30], then the RIT label if it is not 0
+addr = 0x08009790
+old = "b4f93030"
+bl = "before_label"
+
 [[site]]                # main loop: the table of what the dial can do ...
 addr = 0x0800d728
 old = "f0040208"

@@ -143,3 +143,44 @@ def test_xit_does_not_touch_reception(mode):
     for code in (0, 26):
         a, b = (zoom.show(zoom.setup(code, mode, rit=50, xit=xit), signals) for xit in (0, 300))
         assert (a == b).all()
+
+
+# ---- the label under the signal strength ----
+
+BOX = ["#####", "#.#.#", "#.#.#", "##.##", "#.#.#", "#.#.#", "#####"]
+X_SIGN = np.array([[c == "#" for c in row] for row in BOX])
+
+
+def label(patches, rit, xit, transmit=False):
+    """The green pixels of its line, from x = 90 on."""
+    h = Head(*patches)
+    h.write(SETTINGS + 0x54, (2 * xit & 0xFFFF) << 16 | rit & 0xFFFF)
+    h.spectrum([0] * 160, transmit)
+    return h.lcd[76 + 9:76 + 17, 90:] == 0x07E0
+
+
+def stock(rit):
+    return label(("head",), rit, 0)
+
+
+@pytest.mark.parametrize("patches", [("xit-head",), HEAD])
+def test_label(patches):
+    column = lambda x: x - 90
+    digits, sign = slice(column(134), column(160)), slice(column(128), column(133))
+    assert not label(patches, 0, 0).any()
+    for value in (-500, -7, 60, 500):
+        assert (label(patches, value, 0) == stock(value)).all()              # RIT alone, as in stock
+        only = label(patches, 0, value)                                      # XIT alone: the same place, another sign
+        assert (only[:7, sign] == X_SIGN).all() and (only[:, digits] == stock(value)[:, digits]).all()
+        assert not only[:, :column(128)].any()
+        both = label(patches, value, value)                                  # the same offset: once, with both signs
+        assert (both[:, column(128):] == only[:, column(128):]).all()
+        assert (both[:, column(122):column(128)] == stock(value)[:, column(128):column(134)]).all() and not both[:, :column(122)].any()
+        two = label(patches, -value, value)
+        assert (two[:, column(128):] == only[:, column(128):]).all()
+        assert (two[:, column(94):column(124)] == stock(-value)[:, column(128):column(158)]).all()
+        assert not two[:, column(124):column(128)].any() and not two[:, :column(94)].any()
+
+
+def test_no_label_while_transmitting():                          # stock uses that line for ALC then
+    assert (label(HEAD, 250, -300, transmit=True) == label(("head",), 0, 0, transmit=True)).all()
