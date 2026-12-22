@@ -1,10 +1,15 @@
 /* CW decoder line, head unit V1.81. Stock centres the text, so it grows both ways and is cut off at the left when it is long, and
- * it takes the place of the whole waterfall. Now it enters at the right, moves left, and leaves the top of the waterfall in view. */
+ * it takes the place of the whole waterfall. Now it enters at the right, moves left, and leaves the top of the waterfall in view.
+ * Prosigns are underlined. */
 
-#define COLUMNS 25                                            /* of 6 pixels, 5 free at either end */
+#include "../prosign.h"
+
+enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are free at the right, too */
 #define RECEIVED 27                                           /* characters in a frame from the main unit */
 #define TOP 113                                               /* of the waterfall, which goes down to 127 */
-#define TEXT_TOP 120                                          /* the letters are 7 high; the last row of the font is for commas */
+#define TEXT_TOP 119                                          /* the letters are 7 high; the last row of the font is for commas */
+#define UNDERLINE 127                                         /* of prosigns. Nobody else draws on this row, or clears it */
+#define GREEN 0x07e0
 #define ROWS (TEXT_TOP - 1 - TOP)                             /* of the waterfall that stay */
 
 #define LEVELS ((const unsigned short *)0x20006f08)           /* what stock hands to its waterfall */
@@ -32,12 +37,32 @@ static void waterfall(void)                                   /* as stock does i
 void decoder_line(const char *text)                           /* font and colour are set */
 {
     char line[COLUMNS + 1];
-    int length = 0;
+    unsigned short row[160];
+    int length = 0, at = COLUMNS;
+    for (int x = 0; x < 160; x++)
+        row[x] = 0;
     while (length < RECEIVED && text[length])
         length++;
-    for (int i = 0, from = length - COLUMNS; i < COLUMNS; i++, from++)
-        line[i] = from < 0 ? ' ' : text[from];
-    line[COLUMNS] = 0;
+    line[at] = 0;
+    while (at) {                                              /* from the right */
+        unsigned c = length ? (unsigned char)text[--length] : ' ';
+        if (c - 1 >= PROSIGNS) {
+            line[--at] = (char)c;
+            continue;
+        }
+        const char *letters = prosign_letters[c - 1];
+        int n = letters[2] ? 3 : 2;
+        if (n > at) {                                         /* no room for all of it, so none of it */
+            length = 0;
+            continue;
+        }
+        for (int x = 0; x < PITCH * n - 1; x++)               /* so there is a gap between two prosigns */
+            row[LEFT + PITCH * (at - n) + x] = GREEN;
+        while (n)
+            line[--at] = letters[--n];
+    }
     waterfall();
-    print(line, 5, TEXT_TOP);
+    print(line, LEFT, TEXT_TOP);
+    lcd_window(0, 159, UNDERLINE, UNDERLINE + 1);
+    lcd_pixels(row, 160);
 }

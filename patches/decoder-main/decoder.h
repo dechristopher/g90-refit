@@ -442,7 +442,7 @@ static void read_letters(struct decoder *d, int speed)        /* from the path t
             before = i == n - 1 ? 250 : mark[i + 1].gap;
             code = 0;
         }
-        if (count < 8)                                        /* nothing is that long */
+        if (count <= LONGEST_CODE)                            /* nothing is longer */
             code |= (unsigned)(mark[i].length >= DAH) << count++;
         if (mark[i].gap < LETTER_GAP)
             continue;
@@ -452,7 +452,7 @@ static void read_letters(struct decoder *d, int speed)        /* from the path t
         if (fresh == 1 && count == 1 && (float)mark[i].gap * step >= between_words) {
             fresh = 0;                                        /* one mark on its own is a click */
         } else {
-            char c = count < 8 ? meaning(code | 1u << count) : 0;           /* as in keyer.h */
+            char c = count <= LONGEST_CODE ? meaning(code | 1u << count) : 0;       /* as in keyer.h */
             fresh = 2;
             if (d->text.any && (float)before * step >= between_words)
                 print(d, ' ');

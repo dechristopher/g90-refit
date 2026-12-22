@@ -1,10 +1,12 @@
 """The CW decoder's line on the head unit: a ticker that enters at the right, below a strip of waterfall."""
+import random
+
 import numpy as np
 import pytest
 from emu import SETTINGS, Head
-from test_keyer import HEAD
+from test_keyer import HEAD, SIGNS
 
-TOP, BAR, GREEN = 113, 119, 0x07E0                               # first row of the waterfall, and of the bar below it
+TOP, BAR, LINE, GREEN = 113, 118, 127, 0x07E0                    # first row of the waterfall, and of the bar below it; underline of prosigns
 rng = np.random.default_rng(5)
 FRAMES = [np.clip(rng.normal(12, 6, 160), 0, 60).astype(int) for _ in range(40)]
 
@@ -34,10 +36,37 @@ def test_the_text_ends_at_the_right_in_whole_characters(text):
     h = Head(*HEAD)
     switch(h), show(h, text)
     bar, shown = h.lcd[BAR:], text[-25:]
-    assert not bar[0].any() and not bar[:, :5].any() and not bar[:, 155:].any()
+    assert not bar[0].any() and not bar[9].any() and not bar[:, :5].any() and not bar[:, 155:].any()
     assert set(np.unique(bar)) <= {0, GREEN}
     left = 155 - 6 * len(shown)
-    assert not bar[:, 5:left].any() and (not shown or ((bar[1:, left:155] == GREEN) == glyphs(shown)).all())
+    assert not bar[:, 5:left].any() and (not shown or ((bar[1:9, left:155] == GREEN) == glyphs(shown)).all())
+
+
+def expected(text):
+    """The 25 columns, and the underlined pixels of the screen's width. A prosign that does not fit at the left is not there at all."""
+    shown, line = "", np.zeros(160, bool)
+    for c in reversed(text):
+        letters = SIGNS.get(c, c)
+        if len(shown) + len(letters) > 25:
+            break
+        shown = letters + shown
+        if c in SIGNS:
+            x = 155 - 6 * len(shown)
+            line[x:x + 6 * len(letters) - 1] = True              # one pixel between two prosigns
+    return shown.rjust(25), line
+
+
+def test_prosigns_are_underlined_and_never_cut():
+    h, r = Head(*HEAD), random.Random(1)
+    switch(h)
+    texts = ["TU \1", "\6\3 \2\5\4", "\1" + "X" * 23, "\1" + "X" * 24, "\6" + "X" * 23, "\6" + "X" * 22, "\6" * 9, "A\2" + "X" * 24, "\7\x1f"]
+    texts += ["".join(r.choice([*SIGNS, " ", "E", "5"]) for _ in range(27)) for _ in range(25)]
+    for text in texts:
+        show(h, text)
+        shown, line = expected(text)
+        if text != texts[8]:                                     # those are no prosigns, and have no letters
+            assert ((h.lcd[BAR + 1:LINE, 5:155] == GREEN) == glyphs(shown)).all()
+        assert ((h.lcd[LINE] == GREEN) == line).all() and not h.lcd[BAR].any()
 
 
 def test_each_new_character_moves_the_text_one_place_to_the_left():
@@ -50,6 +79,16 @@ def test_each_new_character_moves_the_text_one_place_to_the_left():
         new = h.lcd[BAR:].copy()
         assert (new[:, 5:149] == old[:, 11:155]).all() and (new[1:, 149:155] == GREEN).any() == (text[n - 1] != " ")
         old = new
+
+
+def test_nothing_is_left_behind_when_the_decoder_is_switched_on():
+    h = Head(*HEAD)
+    show(h, "", 20)                                              # the waterfall fills all of it
+    assert (h.lcd[TOP:] != 0).any(axis=1).all()
+    switch(h), show(h, "\1")
+    shown = np.zeros((10, 160), bool)
+    shown[1:9, 143:155], shown[9, 143:154] = glyphs("SK"), True
+    assert ((h.lcd[BAR:] == GREEN) == shown).all() and set(np.unique(h.lcd[BAR:])) == {0, GREEN}
 
 
 def test_nothing_is_left_behind_when_the_text_gets_shorter():
@@ -85,4 +124,4 @@ def test_it_also_works_while_transmitting():
     h = Head(*HEAD)
     switch(h)
     h.write(0x2000568C, b"TU 5NN".ljust(28, b"\0")), h.spectrum(FRAMES[0], transmit=True)
-    assert ((h.lcd[BAR + 1:, 119:155] == GREEN) == glyphs("TU 5NN")).all()
+    assert ((h.lcd[BAR + 1:LINE, 119:155] == GREEN) == glyphs("TU 5NN")).all()

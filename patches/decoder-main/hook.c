@@ -14,6 +14,7 @@ static inline float root(float v)
 #define sine ((float (*)(float))0x08010ee1)
 #define cosine ((float (*)(float))0x08010f69)
 static char meaning(unsigned code);
+#include "../prosign.h"
 #include "decoder.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
@@ -44,6 +45,9 @@ _Static_assert(sizeof(struct state) <= 0xd000, "leave 8 KB for the stack");
 
 static char meaning(unsigned code)
 {
+    char sign = prosign(code);
+    if (sign)
+        return sign;
     for (unsigned c = 1; c < 64; c++)
         if (morse[c] == code)
             return (char)(' ' + c);

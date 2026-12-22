@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from emu import ROOT, UC_ARM_REG_S0, UC_HOOK_CODE
-from test_keyer import DECODER, FRAME, ITU, MAIN, Line
+from test_keyer import CODES, DECODER, FRAME, MAIN, Line
 from test_volume import Main
 
 FS, TONE = 12000, 700
@@ -25,8 +25,13 @@ HOST = """
 #define sine sinf
 #define cosine cosf
 static char meaning(unsigned code);
+#include "%s/patches/prosign.h"
 #include "%s/patches/decoder-main/decoder.h"
-static char meaning(unsigned code) { for (unsigned i = 1; i < 64; i++) if (morse[i] == code) return (char)(' ' + i); return 0; }
+static char meaning(unsigned code)
+{
+    for (unsigned i = 1; i < 64 && !prosign(code); i++) if (morse[i] == code) return (char)(' ' + i);
+    return prosign(code);
+}
 struct both { struct front f; struct decoder d; };
 struct both *start(float tone, float from, float to, unsigned at)
 {
@@ -52,7 +57,7 @@ void hear(struct both *b, const float *x, int n, char *out)
 def host():
     folder = Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, folder)
-    (folder / "host.c").write_text(HOST % ROOT)
+    (folder / "host.c").write_text(HOST % (ROOT, ROOT))
     subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", "-shared", "-o", folder / "host.dylib", folder / "host.c", "-lm"], check=True)
     lib = ctypes.CDLL(str(folder / "host.dylib"))
     lib.start.restype, lib.start.argtypes = ctypes.c_void_p, [ctypes.c_float] * 3 + [ctypes.c_uint]
@@ -88,7 +93,7 @@ def keying(text, wpm, rng, uneven=0.0, weight=0.0, spread=1.0):
         for i, c in enumerate(word):
             if i:
                 out.append((0, length(3 * spread) * dit))
-            for k, e in enumerate(ITU[c]):
+            for k, e in enumerate(CODES[c]):
                 if k:
                     out.append((0, max(0.2, length(1) - weight) * dit))
                 out.append((1, (length(1 if e == "." else 3) + weight) * dit))
@@ -155,6 +160,22 @@ def rate(seeds=12, snr=15, wpm=None, **kw):
 ], ids=str)
 def test_reads_a_station(most, signal):
     assert rate(**signal) <= most
+
+
+PROSIGNS = "W4XYZ \5 5NN \2 \3 QRZ \4 & \6 DE K1ABC TU \1"
+
+
+@pytest.mark.parametrize("wpm", [12, 18, 25, 33, 40])
+def test_prosigns_are_read_as_one(wpm):
+    wrong = sum(errors(PROSIGNS, decode(with_noise(sent(PROSIGNS, wpm, seed, uneven=0.08), 12, seed))) for seed in range(6))
+    assert wrong <= 2                                            # a stray E in the noise after it, once at 40 WPM
+
+
+def test_what_is_longer_than_any_character_is_left_out():
+    CODES["*"] = ""
+    for code in ("........", "..........", "...---....", "...---..--"):
+        CODES["*"] = code
+        assert decode(with_noise(sent("DE K1ABC * K1ABC K", 20), 20)).split() == ["DE", "K1ABC", "K1ABC", "K"]
 
 
 def test_prints_nothing_when_there_is_only_noise():

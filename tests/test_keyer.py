@@ -12,6 +12,8 @@ ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
 ITU["-"] = "-....-"                                              # only the stock decoder knows this one
+SIGNS = {"\1": "SK", "\2": "BK", "\3": "KA", "\4": "SN", "\5": "UR", "\6": "SOS"}           # one byte in the decoder's line, letters on the screen
+CODES = ITU | dict(zip([*SIGNS, "&"], "...-.- -...-.- -.-.- ...-. ..-.-. ...---... .-...".split()))
 GRID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> "
 PRE, CMP, KEY, AGC, VM, DIAL, FILTER = 0x14, 0x12, 0x11, 0x24, 0x22, 0x101, 0x102
 SLOT = {1: 0x18, 2: 0x28, 3: 0x48, 4: 0x88}                    # MODE -, MODE +, BAND -, BAND +
@@ -583,7 +585,7 @@ class Ear:
         dit = int(1200 / wpm)
         for word in text.split():
             for c in word:
-                for e in ITU[c]:
+                for e in CODES[c]:
                     while not self.log or not self.log[-1][0]:
                         self.run(1, 1 if e == "." else 2)
                     while self.log[-1][0]:
@@ -595,7 +597,7 @@ class Ear:
         dit = 1200 / wpm
         for word in text.split():
             for c in word:
-                for e in ITU[c]:
+                for e in CODES[c]:
                     self.run(int(dit * (1 if e == "." else 3) * (1 + slack())), 1)
                     self.run(int(dit * (1 + slack())))
                 self.run(int(2 * dit))
@@ -911,6 +913,30 @@ def test_sent_keying_is_in_the_decoder_line(wpm, mode):
     assert e.line == "CQ DE N0CALL/P = 73 - K TU 5NN"[-27:]      # the oldest text scrolls out
 
 
+@pytest.mark.parametrize("wpm,mode", [(20, 1), (35, 1), (22, 0)])
+def test_prosigns_are_one_character_in_the_decoder_line(wpm, mode):
+    e, text = Line(wpm=wpm, mode=mode), "TU \5 \2\3 \4 & \6 SK \1"
+    (e.paddles if mode else e.straight)(text, wpm)
+    e.run(300)
+    assert e.line.strip() == text
+
+
+def test_what_is_no_character_is_left_out_of_the_decoder_line():
+    e = Line(wpm=30, mode=0)
+    CODES["*"] = ""
+    for code in ("........", "..........", "...---....", "...---..--", "...---...-------", "-...-.-."):       # errors, and more than a prosign
+        CODES["*"] = code
+        e.straight("E * E", 30)
+    e.run(300)
+    assert e.line.split() == ["E"] * 12
+
+
+def test_the_editor_only_takes_the_prosign_that_it_can_send():
+    e = Ear(wpm=30)
+    e.paddles("K \2 \5 \6 & \1 + K", 30)
+    assert e.text.split() == ["K", ">", "+", "K"]
+
+
 def test_received_text_is_kept_apart_from_our_own_keying():
     e = Line(wpm=30)
     e.receive("N0CALL "), e.run(300)
@@ -943,6 +969,9 @@ def test_messages_are_in_the_decoder_line_and_the_editor_is_not():
     assert e.line.strip() == "CQ K"
     e.paddles("73", 40), e.run(300)
     assert e.line.strip() == "CQ K 73"
+    for i in range(60):                                          # SK in a message is >
+        e.m.write(FRAME + 0x58, [word(2, 0, ">", "\x5f", "\x5f"), 2 << 29 | 31 << 24][i % 2]), e.run(20)
+    assert e.line.strip() == "CQ K 73 \1"
 
 
 def test_tuning_up_with_a_straight_key_does_not_upset_the_speed():

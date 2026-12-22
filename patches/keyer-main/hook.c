@@ -10,6 +10,7 @@
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
+#include "../prosign.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -37,7 +38,7 @@ _Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_o
 struct ear {                                                  /* turns keying into characters */
     unsigned heard;                                           /* as in keyer.h, from bit 0 */
     int dit;                                                  /* ms */
-    unsigned short ms, last, length[7];                       /* since the last change; the element before; this character's */
+    unsigned short ms, last, length[LONGEST_CODE + 1];        /* since the last change; the element before; this character's */
     unsigned char on, down, bounce, count, space;             /* on: for the editor */
     volatile unsigned char in, out;                           /* of text[], for the decoder's line */
     char text[16];
@@ -164,6 +165,9 @@ static void hear(struct ear *e, char c)
 
 static char meaning(const struct ear *e, unsigned code)       /* 0 = none */
 {
+    char sign = e->on ? 0 : prosign(code);                    /* the editor has no place for them */
+    if (sign)
+        return sign;
     for (unsigned c = 1; c < 64; c++)
         if (morse[c] == code)
             return (char)(' ' + c);
@@ -185,7 +189,7 @@ static void listen(struct ear *e, const struct keyer *k, int straight)
             if (!e->count && e->ms >= 5 * e->dit)
                 e->space = 1;
         } else {
-            if (e->count < 7)
+            if (e->count <= LONGEST_CODE)                     /* one too many: no character */
                 e->length[e->count++] = e->ms;
             int less = e->ms < e->last ? e->ms : e->last, more = e->ms + e->last - less;
             if (straight && more >= 2 * less && more <= 6 * less)     /* a dit and a dah show the speed; tuning up does not */
