@@ -130,17 +130,116 @@ def decode(log, wpm):
 
 # ---- the main unit alone ----
 
-def test_paddle_and_straight_key_are_exactly_stock():
-    for mode, iambic, hang, qsk in ((1, 1, 500, 1), (2, 0, 100, 1), (0, 1, 0, 1), (1, 0, 0, 0)):
-        a, b = (main_unit(*p, mode=mode, iambic=iambic, hang=hang, qsk=qsk) for p in (("main",), MAIN))
+def pair(**kw):
+    return main_unit("main", **kw), main_unit(**kw)
+
+
+def test_straight_key_is_exactly_stock():
+    for hang, qsk in ((500, 1), (0, 1), (0, 0)):
+        a, b = pair(mode=0, hang=hang, qsk=qsk)
         rng = random.Random(7)
-        for _ in range(60):
-            paddle = rng.choice((0, 0, 1, 2, 3))
-            for m in (a, b):
-                m.paddle = paddle
-            for _ in range(rng.randrange(1, 60)):
+        for _ in range(100):
+            a.paddle = b.paddle = rng.choice((0, 0, 1, 2, 3))
+            for _ in range(rng.choice((1, 2, 5, 15, 40))):
                 assert tick(a) == tick(b)
         assert a.read(KEYER, 0x4C) == b.read(KEYER, 0x4C)
+
+
+@pytest.mark.parametrize("mode,iambic,hang,qsk", [(1, 1, 0, 1), (2, 0, 100, 1), (1, 0, 0, 0), (2, 1, 500, 1)])
+def test_held_and_squeezed_paddles_are_exactly_stock(mode, iambic, hang, qsk):
+    """Presses that stock sees too: a paddle is held until its element begins, for any time after that, or squeezed."""
+    a, b = pair(mode=mode, iambic=iambic, hang=hang, qsk=qsk)
+    rng, squeezed = random.Random(mode + 2 * iambic), 0
+
+    def run(ms, paddle):
+        a.paddle = b.paddle = paddle
+        for _ in range(ms):
+            assert tick(a) == tick(b)
+        return a.word(KEYER + 0x14), a.word(KEYER + 0x40)        # of this element is left, which one
+
+    def until(kind, paddle):
+        while run(1, paddle)[1] != kind or not run(1, paddle)[0]:
+            pass
+
+    for _ in range(40):
+        first = rng.choice((1, 2))
+        other, kind = 3 - first, first if mode == 1 else 3 - first
+        until(kind, first)
+        if rng.random() < 0.6:                                   # squeeze, and let go of both, or of one before the other
+            until(3 - kind, 3)
+            for _ in range(rng.randrange(4)):
+                run(rng.randrange(150), 3)
+            run(rng.randrange(1, 100), rng.choice((first, other, 3)))
+            squeezed += 1
+        else:
+            run(rng.randrange(400), first)
+        run(400, 0)
+    assert squeezed > 10 and a.read(KEYER, 0x4C) == b.read(KEYER, 0x4C)
+
+
+def tapped(m, text, wpm, tap, early, mode=1, noise=None):
+    """An operator who taps every element with one short press, inside a letter `early` ms before the end of the gap in front of it."""
+    dit, log, at, presses = int(1200 / wpm), [], 5, []
+    for c in text:
+        for i, e in enumerate(ITU[c]):
+            presses.append((at - early * (i > 0), 1 if (e == ".") == (mode == 1) else 2))
+            at += dit * (2 if e == "." else 4)
+        at += 2 * dit + 5                                        # a letter waits for its first press
+    for ms in range(at + 5 * dit):
+        m.paddle = 0
+        for start, bit in presses:
+            if start <= ms < start + tap:
+                m.paddle |= bit
+            if noise and (0 <= ms - start < 4 or 0 <= ms - start - tap < 6):              # contacts bounce
+                m.paddle = m.paddle & ~bit | bit * noise.choice((0, 1))
+        log.append(tick(m))
+    return log
+
+
+@pytest.mark.parametrize("mode,iambic", [(1, 1), (2, 1), (1, 0)])
+@pytest.mark.parametrize("wpm,tap,early", [(20, 12, 50), (20, 12, 20), (20, 30, 55), (13, 15, 80), (30, 10, 30), (25, 20, 55)])
+def test_every_quick_tap_is_sent(wpm, tap, early, mode, iambic):
+    text = "CQTESTDEN0CALL599HI"
+    stock, ours = pair(wpm=wpm, mode=mode, iambic=iambic, hang=0)
+    for noise in None, random.Random(wpm):                       # contacts that bounce send nothing twice
+        assert decode_loosely(tapped(ours, text, wpm, max(tap, 12), early, mode, noise), wpm) == [text]
+    sent = sum(d for d, _ in runs(tapped(stock, text, wpm, tap, early, mode)))
+    assert sent < 0.9 * sum(len(ITU[c]) for c in text)           # what this is for
+
+
+def test_bounce_and_bad_contacts_do_not_add_elements():
+    for iambic in (0, 1):
+        a, b = pair(wpm=20, iambic=iambic, hang=0)
+        rng = random.Random(3)
+        for _ in range(60):                                      # one held paddle with short breaks, then let go
+            bit = rng.choice((1, 2))
+            for ms in range(rng.randrange(20, 500)):
+                if ms % 25 < 9 and ms > 25 and rng.random() < 0.8:
+                    a.paddle = b.paddle = 0
+                else:
+                    a.paddle = b.paddle = bit
+                assert tick(a) == tick(b)
+            back = rng.randrange(12, 60)
+            for ms in range(400):                                # the lever springs back and touches the other side
+                a.paddle = b.paddle = 3 - bit if back <= ms < back + 4 else 0
+                assert tick(a) == tick(b)
+
+
+def test_a_press_waits_for_one_element_only_and_not_outside_the_bands():
+    m = main_unit(wpm=20)
+    def run(ms, paddle):
+        m.paddle = paddle
+        return [tick(m) for _ in range(ms)]
+    log = run(3, 1) + run(12, 0) + run(8, 1) + run(12, 0) + run(8, 1) + run(500, 0)
+    assert [ms for d, ms in runs(log) if d] == [60, 60]          # two more taps during a dit: one more dit
+    for word, value in ((FRAME + 0x24, 0x10000), (0x2000D752, 1)):
+        good = m.word(word)
+        log = run(3, 1) + run(12, 0) + run(8, 1)
+        m.write(word, value)
+        log += run(100, 0)
+        m.write(word, good)
+        log += run(300, 0)
+        assert [ms for d, ms in runs(log) if d] == [60]
 
 
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():

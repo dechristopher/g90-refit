@@ -3,6 +3,8 @@
  * The stock keyer runs every millisecond. While a message plays, it is told that a straight key is connected and gets the
  * message instead of the paddle, so keying, sidetone, transmit/receive switching, hang time and QSK all stay stock.
  * While the head's message editor is open, it is told that QSK is off, so it cannot transmit.
+ * It looks at the paddles only at certain moments, so it misses a quick press between them: any press in the gap after an element
+ * that is over before the gap is, and a second press of the same paddle during the element. Here every new press counts.
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
@@ -16,10 +18,12 @@
 struct keyer {                                                /* stock, at 0x2000bcf8 */
     void (*output)(int down, int transmit);
     unsigned (*paddle)(void);
-    int gap0, mode, gap1[4], break_in, gap2, down, transmit, hang, hang_left;       /* mode 0 = straight key */
+    int gap0, mode, iambic, left, gap1[2], break_in, gap2, down, transmit, hang, hang_left;    /* left: ms of this element */
     float dit, ratio;                                         /* ms; dah / dit */
+    int element;                                              /* the last one: 1 = dit, 2 = dah */
 };
-_Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_offsetof(struct keyer, ratio) == 0x3c, "layout");
+enum { STRAIGHT, PADDLE, SWAPPED };                           /* mode */
+_Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_offsetof(struct keyer, element) == 0x40, "layout");
 #define stock_keyer ((void (*)(struct keyer *))0x0800e025)
 
 #define stock_decoded ((int (*)(void *, char *))0x0800cbdd)   /* takes one received character, 0 = there is none */
@@ -36,6 +40,12 @@ struct ear {                                                  /* turns keying in
     volatile unsigned char in, out;                           /* of text[], for the decoder's line */
     char text[16];
 };
+struct paddles {
+    unsigned (*read)(void);
+    unsigned char open[2], closed[2];                         /* ms; closed only counts a new press */
+    unsigned char waiting;                                    /* a bit for each paddle: pressed, but its element has not begun */
+};
+enum { REST = 10, PRESS = 5 };                                /* ms open before a press is a new one, not a bounce; ms it has to last */
 struct play {
     unsigned got;                                             /* one bit for each part received */
     int left;                                                 /* ms until the next change */
@@ -43,6 +53,7 @@ struct play {
     unsigned char number, running, down, lead, code, pos, touched;
     unsigned char text[3 * RECORD_PART];
     struct ear ear;
+    struct paddles paddles;
 };
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
 _Static_assert(sizeof(struct play) <= 0x100, "patch.toml reserves this much");
@@ -77,6 +88,54 @@ static void next(struct play *p, int dit, int dah)
 static unsigned any_paddle(void)                              /* the stock one is dead outside the amateur bands */
 {
     return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2);
+}
+
+static void forget(struct paddles *p)
+{
+    p->open[0] = p->open[1] = p->closed[0] = p->closed[1] = p->waiting = 0;
+}
+
+static unsigned remember(void)                                /* a paddle stays closed until its element begins */
+{
+    struct paddles *p = &PLAY->paddles;
+    unsigned now = p->read();
+    for (int i = 0; i < 2; i++) {
+        if (!(now >> i & 1)) {
+            if (p->open[i] < REST)
+                p->open[i]++;
+            continue;
+        }
+        if (p->open[i] == REST)
+            p->closed[i] = 1;
+        else if (p->closed[i])
+            p->closed[i]++;
+        p->open[i] = 0;
+        if (p->closed[i] == PRESS) {
+            p->closed[i] = 0;
+            p->waiting |= (unsigned char)(1 << i);
+        }
+    }
+    return now | p->waiting;
+}
+
+static void paddle_keyer(struct keyer *k)
+{
+    struct paddles *p = &PLAY->paddles;
+    int left = k->left;
+    if (k->mode == STRAIGHT) {
+        forget(p);
+        stock_keyer(k);
+        return;
+    }
+    p->read = k->paddle;
+    k->paddle = remember;
+    stock_keyer(k);
+    k->paddle = p->read;
+    if (!left && k->left) {                                   /* an element has begun: that press is dealt with */
+        int i = (k->element == 2) != (k->mode == SWAPPED);
+        p->closed[i] = 0;
+        p->waiting &= (unsigned char)~(1 << i);
+    }
 }
 
 static void hear(struct ear *e, char c)
@@ -163,7 +222,7 @@ static void record(struct keyer *k)
     k->break_in = 0;
     k->transmit = 0;
     k->paddle = any_paddle;
-    stock_keyer(k);
+    paddle_keyer(k);
     k->break_in = break_in;
     k->paddle = paddle;
 }
@@ -173,7 +232,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     struct play *p = PLAY;
     unsigned word = WORD(ZOOM_WORD), number = word >> 29, part = word >> 24 & 31;
     unsigned mode = FRAME[(FRAME[0x36] & 1) * 16 + 9], state;
-    int straight = k->mode == 0, recording = 0;
+    int straight = k->mode == STRAIGHT, recording = 0;
 
     p->touched = p->running && k->paddle() ? p->touched + 1 : 0;
     if (number != p->number || (p->running && (p->touched > 2 || (mode & ~1u) != 4 || !TRANSMIT_ALLOWED || LINK_LOST))) {
@@ -202,7 +261,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     if (p->running || p->left) {
         int stock_mode = k->mode;
         unsigned (*paddle)(void) = k->paddle;
-        k->mode = 0;
+        k->mode = STRAIGHT;
         k->paddle = message_key;
         if (p->lead && k->break_in) {                         /* switch to transmit before the first element, not during it */
             k->transmit = 1;
@@ -212,11 +271,14 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         k->mode = stock_mode;
         k->paddle = paddle;
         straight = 0;
+        forget(&p->paddles);
     } else if (!number && part == RECORD_PART && !LINK_LOST) {
         recording = 1;
         record(k);
     } else {
-        stock_keyer(k);
+        if (!TRANSMIT_ALLOWED || LINK_LOST)                   /* the paddle is dead then */
+            forget(&p->paddles);
+        paddle_keyer(k);
     }
     if (p->ear.on != recording || !p->ear.dit) {              /* start afresh, but remember the speed of a straight key */
         p->ear.on = (unsigned char)recording;
