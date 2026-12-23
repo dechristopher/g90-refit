@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from emu import ROOT, SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, build, g90fw
 from test_define import FILTER, OUR_CHOICE, STOCK_CHOICE, Two, power_on
-from test_keyer import HEAD
+from test_keyer import HEAD, LINES_BACK
 from test_volume import EXIT, HALF, SAVE, VOL, choose
 from test_xit import DIAL, FUNC_KEY, Desk as Plain
 
@@ -218,7 +218,7 @@ def test_our_byte_for_the_span_does_not_show_in_the_menus():
     for last in (0, 39):
         d = Two(3, 3)
         d.h.write(LAST_ZOOM, bytes([last]))
-        pictures.append(d.h.system_menu(0x14, 0x14, 0x14, 0x14, "look", ("turn", -1), "look", 0x24))
+        pictures.append(d.h.system_menu(*[0x14] * LINES_BACK["Filter Mode:"], "look", ("turn", -1), "look", 0x24))
         assert d.h.read(LAST_ZOOM, 1)[0] == last and d.h.read(SIMPLE, 1)[0] == 0
     assert all((a == b).all() for a, b in zip(*pictures)) and (pictures[0][0] != pictures[0][1]).any()
 

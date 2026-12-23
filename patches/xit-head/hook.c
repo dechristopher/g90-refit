@@ -1,6 +1,7 @@
 /* XIT, head unit V1.81. Holding the dial opens RIT, as in stock; after FUNC it opens XIT, which works the same way.
  * While receiving, an inverted X and the offset are shown where stock shows an inverted R and the offset for RIT.
  * XIT is saved and sent to the main unit in the high half of the RIT word (zoom.h). */
+#include "../colours.h"
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -16,9 +17,8 @@
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
 #define in_a_band ((int (*)(int))0x0800dd95)
 
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR; the stock painter is at GREEN here, and draws no background */
+#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR; the painter draws no background here */
 #define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define GREEN 0xff00
 #define go_to ((void (*)(int, int))0x080161c1)
 #define print_char ((void (*)(int, int, int))0x08016f55)
 #define print_signed ((void (*)(int, int))0x0801536d)         /* value, characters */
@@ -65,7 +65,7 @@ static void boxed_x(int x, int y)                             /* XIT's own sign,
         fill(x + side, y + 4, x + side, y + 5);
     }
     fill(x + 2, y + 3, x + 2, y + 3);
-    set_colour(GREEN);
+    set_colour(trace_colour());
 }
 
 /* One line, ending where stock's ends: R+250, X-300, RX+250 if both are the same, or R+250 X-300. */

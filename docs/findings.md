@@ -24,6 +24,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Receiver settles at once after transmitting, sound fades in at power-on (V1.87) | **radio**: the owner has ticked both off | `on-radio-2026-12-22-v1.87` |
 | Knobs with a worn contact step the right way (V1.88) | **emulated** only. The owner takes the knob itself for the cause | `G90_DispUnit_v1.88.xgf` |
 | Test tone at the CW tone, for a new CW volume (V1.89) and a new CW tone (V1.90); volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **radio**: "works great" | `on-radio-2026-12-23-v1.90` |
+| Palettes for the scope and the waterfall, colour of the decoder's text (V1.91) | **emulated** only | `G90_DispUnit_v1.91.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -100,7 +101,7 @@ Two builds had faults that only the radio showed:
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`) or A/B (`0x42`). Nothing is looked up while the keys are locked |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
-| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep a byte each for User define 2, 3 and 4 there. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
+| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep a byte each for User define 2, 3 and 4 there, and one for the colours. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. The menu offers the first six; the rest are for the keys F1 and F2 of the handle |
@@ -111,6 +112,9 @@ Two builds had faults that only the radio showed:
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
+| `0x0800a398` | waterfall: 15 rows of 160 pixels in a ring at `0x20005a5c`, the newest at `0x200001f8`. A level is 0 to 36; ten times that is the place in the table of 384 colours at `0x0801f1d4` |
+| `0x080153e0` | sets the colour to draw with, `0xBBGGRR`; the top byte is transparency. The text and the lines of the scope are all set with it, just before they are drawn |
+| `0x20008129` | 1 = the next line that a menu draws clears rows 24 to 95 first. Stock needs it for the Version page |
 | `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. All knob clicks and keys in a menu are read there. A patch adds a line with `menu = [...]` in its `patch.toml`; `g90fw.py` then puts a longer copy of the table into the image |
 | `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
 
@@ -132,6 +136,7 @@ Two builds had faults that only the radio showed:
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `button-head` | head | User define 3 and 4: hold MW or A/B to switch something |
 | `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 4 |
+| `colour-head` | head | System menu items "Scope Colors" and "Decoder Color" |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
@@ -300,15 +305,25 @@ the limit: the main unit puts noise at level 8 of 36, with 1 % of it above 12, o
 Squeezed, that is at least one row below the RIT and XIT label; with two sections less they would touch. The stock painter still draws
 all 37 rows in memory, and `decoder-head` copies the upper 31 to the screen. The waterfall's colors are those of the full levels.
 
+**Colours.** "Scope Colors:" in the system menu has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
+Gray and Pink. A palette sets the waterfall, the trace, the shade below it, and the level in dBm and the RIT and XIT label, which stock draws like
+the trace. The grid, the passband, the amber line and the light blue line are the same in all of them, and so is the rest of the screen.
+"Decoder Color:" sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both lines show a
+sample below the choice. Classic with Auto is stock, to the pixel (**emulated**), and is what a radio has that never saved a choice.
+
+Each new palette is six colours, evenly spread over the 36 levels, and gets brighter all the way. So noise, at level 8, is dark, and a
+stronger signal is always a brighter one; stock's goes from light blue through yellow to a darker red. A palette costs the head 13,000
+instructions a frame, one every 43 ms. After a change, rows that are already in the waterfall keep their colours until they have moved out.
+
 **Prosigns.** The same as in the owner's UV-K1 firmware: SK, BK, KA, SN, UR and SOS, each keyed as one character, show as their letters,
 underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`. On the way to the head each is one byte
 (`patches/prosign.h`), so none is ever cut in two; at the left edge it goes as a whole. An older head unit cannot show them. In the
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.90` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.91` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.90.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.91.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -440,7 +455,7 @@ harm (**emulated**).
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (954 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1014 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -465,4 +480,30 @@ Run the tests with
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
   a new encoder helps.
 - Comparison with `g90-open`. Not looked at yet.
+- **A notch filter** is possible, and not built yet. The G90 has no hardware for it, and stock has nothing hidden: its strings know only
+  the noise blanker. But behind the converter everything is software. A prototype at `0x08009916`, ahead of the AGC and at 48 kHz, with three
+  second-order sections, is over 30 dB deep across 20 Hz, and takes 4 dB at 50 Hz and under 0.5 dB at 100 Hz from its middle. It costs
+  2,560 instructions a block, 5 % of the receive interrupt. `0x080098e6`, just before that, runs at 12 kHz, so it would cost a quarter
+  there (calculated). What it does to the wanted signal at the speaker (**emulated**, slow AGC in the last row):
+
+  | Wanted, and carrier | Alone | With the carrier | With the notch |
+  |---|---|---|---|
+  | CW at 700 Hz, 40 dB stronger at 850 Hz | -53 dB | -85 dB | -53 dB |
+  | CW at 700 Hz, 60 dB stronger at 820 Hz | -53 dB | -105 dB | -53 dB |
+  | SSB tone at 800 Hz, 40 dB stronger at 1500 Hz | -56 dB | -85 dB | -56 dB |
+  | The same, 60 dB stronger | -56 dB | -105 dB | -56 dB |
+
+  It does not help if the converter itself is overloaded. The S-meter and the spectrum are made ahead of it, so the carrier stays visible.
+
+  The width matters more for how exactly it has to be set than for how deep it is. CW at 700 Hz, notch at 850 Hz, a carrier 40 dB
+  stronger; without the notch it takes 32 dB from the wanted signal (**emulated**):
+
+  | Width | Takes over 30 dB within | Takes over 3 dB within | Wanted signal is down, carrier 0, 10, 20, 30, 50 Hz beside the notch |
+  |---|---|---|---|
+  | 50 Hz | 11 Hz | 27 Hz | 0, 3, 24, 30, 32 dB |
+  | 100 Hz | 21 Hz | 54 Hz | 0, 0, 4, 17, 28 dB |
+  | 200 Hz | 41 Hz | 107 Hz | 1, 1, 1, 1, 12 dB |
+  | 300 Hz | 62 Hz | 161 Hz | 4, 4, 4, 4, 4 dB, all of it from the notch itself |
+
+  All widths cost the same.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.

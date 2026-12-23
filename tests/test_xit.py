@@ -80,7 +80,7 @@ def test_func_and_hold_the_dial():
 @pytest.mark.parametrize("hz", [-60, 0, 500, -500])
 def test_rit_works_as_in_stock_and_the_popup_adds_the_unit(hz):
     pictures = []
-    for patches in (("head",), ("xit-head",)):
+    for patches in (("head",), ("colour-head", "xit-head")):
         d = Desk(*patches)
         d.hold(DIAL), d.turn(hz)
         assert d.rit == hz
@@ -167,7 +167,7 @@ def stock(rit):
     return label(("head",), rit, 0)
 
 
-@pytest.mark.parametrize("patches", [("xit-head",), HEAD])
+@pytest.mark.parametrize("patches", [("colour-head", "xit-head"), HEAD])
 def test_label(patches):
     column = lambda x: x - 90
     digits, sign = slice(column(134), column(160)), slice(column(128), column(133))

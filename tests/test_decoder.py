@@ -114,7 +114,7 @@ def test_the_waterfall_goes_on_above_it():
 
 
 def test_the_rest_of_the_screen_is_as_in_stock():
-    ours, stock = Head("decoder-head"), Head("head")
+    ours, stock = Head("colour-head", "decoder-head"), Head("head")
     for h in (ours, stock):
         switch(h), show(h, "CQ CQ DE N0CALL", 8)
     assert (ours.lcd[:SCOPE] == stock.lcd[:SCOPE]).all()
@@ -177,7 +177,7 @@ def test_noise_stays_below_the_labels():
         assert row > 15
 
 
-@pytest.mark.parametrize("patches", [HEAD, ("decoder-head",)])
+@pytest.mark.parametrize("patches", [HEAD, ("colour-head", "decoder-head")])
 def test_nothing_is_different_once_the_decoder_is_off_again(patches):
     used, never = Head(*patches), Head(*patches)
     locks = used.word(0x2000870C + 0x1C)

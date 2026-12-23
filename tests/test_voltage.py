@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, Head, Machine
 from test_head import head, power_cycle, sent_edges
-from test_keyer import HEAD, MAIN
+from test_keyer import HEAD, LINES_BACK, MAIN
 from test_volume import Main
 
 WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
@@ -146,19 +146,19 @@ def test_the_battery_is_chosen_in_the_system_menu():
     seen = h.system_menu(PREV, PREV, "look", ("turn", 1), "look", ("turn", 5), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -1),
                        PREV, "look", NEXT, "look", SAVE)
     assert h.read(OURS, 4) == bytes([1, LEAD, 0, 0])
-    lifepo4, li_ion, lead, off, still_off, debounce, again = (p[48:80] for p in seen)
+    lifepo4, li_ion, lead, off, still_off, other, again = (p[48:80] for p in seen)
     assert (off == still_off).all() and (again == lead).all()
-    different = [lifepo4, li_ion, lead, off, debounce]
+    different = [lifepo4, li_ion, lead, off, other]
     assert all((a != b).any() for i, a in enumerate(different) for b in different[:i])
     assert all(p[48:80, 16:154].any() and not p[48:80, 154:].any() for p in seen)          # clear of the edge
-    assert (seen[0][:16] == seen[1][:16]).all() and (seen[0][:16] != seen[5][:16]).any()    # "12.Battery:", "11.Key Debounce:"
+    assert (seen[0][:16] == seen[1][:16]).all() and (seen[0][:16] != seen[5][:16]).any()    # "14.Battery:" and another line
 
 
 @pytest.mark.parametrize("before,clicks", [(0, 3), (1, -1)])
 def test_the_filter_mode_is_chosen_beside_it(before, clicks):
     h = Head(*HEAD)
     h.write(OURS, bytes([before, LEAD, 0, 0]))
-    h.system_menu(PREV, PREV, PREV, PREV, ("turn", clicks), EXIT)
+    h.system_menu(*[PREV] * LINES_BACK["Filter Mode:"], ("turn", clicks), EXIT)
     assert h.read(OURS, 4) == bytes([1 - before, LEAD, 0, 0])
 
 

@@ -9,7 +9,7 @@ from test_xit import FUNC_KEY, Desk
 NEXT, PREV, FILTER, MW, AB = 0x22, 0x14, 0x102, 0x44, 0x42
 CHOICES, STOCK_CHOICE, FLASH, TITLE = 0x20007FD8, 0x20007FEC, 0x0803E800, 0x20008094
 OLD = tuple(name for name in HEAD if name != "menu-head")
-LINES = 13                                                       # stock's 10 and three of ours
+LINES = 15                                                       # stock's 10 and five of ours
 
 
 class Menus(Desk):

@@ -6,6 +6,7 @@
  * five, so nothing is cut off, and the labels at the top stay where they are. Band noise is at 8 of 36 levels, with peaks at 12 to 16,
  * and the RIT and XIT label ends 15 rows below the top: with one section less they stay apart, with two they would not. */
 
+#include "../colours.h"
 #include "../prosign.h"
 
 enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are free at the right, too */
@@ -13,13 +14,11 @@ enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are f
 #define TOP 107                                               /* of the waterfall, which goes down to 127; 113 in stock */
 #define TEXT_TOP 119                                          /* the letters are 7 high; the last row of the font is for commas */
 #define UNDERLINE 127                                         /* of prosigns. Nobody else draws on this row, or clears it */
-#define GREEN 0x07e0
 #define ROWS (TEXT_TOP - 1 - TOP)                             /* of the waterfall that stay */
 
 #define LEVELS ((const unsigned short *)0x20006f08)           /* what stock hands to its waterfall */
 #define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* stock's 15 rows, a ring */
 #define NEWEST (*(unsigned char *)0x200001f8)                 /* the one to write next */
-#define COLOURS ((const unsigned *)0x0801f1d4)                /* 0xRRGGBB */
 #define lcd_window ((void (*)(int, int, int, int))0x08011979) /* x0, x1, y0, y1 */
 #define lcd_pixels ((void (*)(const unsigned short *, int))0x08011a79)
 #define print ((void (*)(const char *, int, int))0x08016d95)
@@ -63,10 +62,8 @@ __attribute__((naked)) void trace(void) { __asm__("push {r4, lr}\n mov r0, r5\n 
 static void waterfall(void)                                   /* as stock does it, but draws fewer rows */
 {
     int row = NEWEST;
-    for (int x = 0; x < 160; x++) {
-        unsigned level = LEVELS[x] * 10u, c = COLOURS[level < 0x17f ? level : 0x17f];
-        HISTORY[row][x] = (unsigned short)((c >> 8 & 0xf800) | (c >> 5 & 0x7e0) | (c >> 3 & 0x1f));
-    }
+    for (int x = 0; x < 160; x++)
+        HISTORY[row][x] = lcd_colour(waterfall_colour(LEVELS[x] * 10));
     NEWEST = (unsigned char)(row ? row - 1 : 14);
     for (int i = 0; i < ROWS; i++, row = row == 14 ? 0 : row + 1) {
         lcd_window(0, 159, TOP + i, TOP + 1 + i);
@@ -77,7 +74,7 @@ static void waterfall(void)                                   /* as stock does i
 void decoder_line(const char *text)                           /* font and colour are set */
 {
     char line[COLUMNS + 1];
-    unsigned short row[160];
+    unsigned short row[160], colour = lcd_colour(decoder_colour());
     int length = 0, at = COLUMNS;
     for (int x = 0; x < 160; x++)
         row[x] = 0;
@@ -97,7 +94,7 @@ void decoder_line(const char *text)                           /* font and colour
             continue;
         }
         for (int x = 0; x < PITCH * n - 1; x++)               /* so there is a gap between two prosigns */
-            row[LEFT + PITCH * (at - n) + x] = GREEN;
+            row[LEFT + PITCH * (at - n) + x] = colour;
         while (n)
             line[--at] = letters[--n];
     }

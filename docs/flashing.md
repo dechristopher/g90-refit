@@ -49,15 +49,15 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.90.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.90.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.91.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.91.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.89, step 2
-is enough: the head's file differs in the version number only. Coming from V1.87 or V1.88, both units have something new, but either also
-works with the other one's older version.
+and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.90, step 3
+is enough: the main unit's file differs in the version number only. Coming from anything older, both units have something new, but either
+also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-v1.87/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.90/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -164,10 +164,19 @@ Menus and test tone:
 47. Choose something for User define 2, 3 and 4, if SAVE in the system menu has put them back before. Then SAVE in the system menu: all
     three are still there.
 
+Colours:
+
+48. Hold FUNC, go to "Scope Colors:". Turn the dial: the sample below the name changes with every click. SAVE, and look at the scope
+    and the waterfall on a band with signals, with the decoder on and off. Can you still tell the amber line and the light blue one
+    (with XIT on) from the trace, and weak signals from noise?
+49. "Decoder Color:": Auto is the colour of the trace. Choose another one, SAVE, and receive some CW: text and underlines have it.
+50. Change both, then EXIT: nothing has changed. Off and on: both are as you saved them, and User define 2, 3 and 4 are, too.
+51. "Classic" and "Auto" look as they did before.
+
 Which firmware is it?
 
-48. At power-on the name under the logo, XIEGU or your callsign, is golden.
-49. System menu, "Version", the last line: BASE and APP both say V1.90, or V1.89 for APP if you only flashed the main unit. V1.81 on
+52. At power-on the name under the logo, XIEGU or your callsign, is golden.
+53. System menu, "Version", the last line: BASE and APP both say V1.91, or V1.90 for BASE if you only flashed the head. V1.81 on
     one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
