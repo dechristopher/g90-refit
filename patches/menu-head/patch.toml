@@ -1,0 +1,15 @@
+name = "menu-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "The system menu opens with the line that was shown last, and SAVE in it no longer loses User define 2 to 4. Needs keyer-head."
+src = "hook.c"
+
+[[site]]                # hold FUNC: opens the menu
+addr = 0x08010f9c
+old = "fff79efc"
+bl = "system_menu"
+
+[[site]]                # in the menu: reads the main dial
+addr = 0x080109f6
+old = "02f055fa"
+bl = "read_dial"

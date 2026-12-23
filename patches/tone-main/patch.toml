@@ -1,0 +1,10 @@
+name = "tone-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "The tone that is heard when the CW volume changes has the pitch of the CW tone, instead of always 523 Hz."
+src = "hook.c"
+
+[[site]]                # main loop, the CW volume has changed: plays the tune at 0x08017f54
+addr = 0x0800c80e
+old = "02f089fc"
+bl = "test_tone"

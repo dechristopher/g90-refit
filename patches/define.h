@@ -11,5 +11,6 @@ extern const struct function functions[LAST_FUNCTION + 1];
 int change_function(unsigned char *choice, int delta, int low, int high);     /* for a menu: the next one in its order */
 int brief_popup(const char *title, const char *text);         /* for 3 s, and the dial goes on tuning; returns 0 */
 
-/* The first word of what the stock menus save, not used by stock: a byte for each menu of ours. A radio that never saved it has -1. */
+/* The first word of what the stock menus save: a byte for each menu of ours. A radio that never saved it has -1. Stock never sets it, but
+ * starts the system menu with the line of that number, or clears it. menu-head stops that. */
 #define CHOICES ((unsigned char *)0x20007fd8)                 /* 0 = User define 2, 1 = 3, 2 = 4 */

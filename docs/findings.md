@@ -6,7 +6,7 @@ the patches came about is in the git history.
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-22
+## Status on 2026-12-23
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -22,7 +22,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
 | Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define", spectrum smaller while the decoder is on, two functions for held buttons, line in the middle of the passband (V1.86) | **radio**: "works great in all aspects" | `on-radio-2026-12-22-v1.86` |
 | Receiver settles at once after transmitting, sound fades in at power-on (V1.87) | **radio**: the owner has ticked both off | `on-radio-2026-12-22-v1.87` |
-| Knobs with a worn contact step the right way (V1.88) | **emulated** only | `G90_DispUnit_v1.88.xgf` |
+| Knobs with a worn contact step the right way (V1.88) | **emulated** only. The owner takes the knob itself for the cause | `G90_DispUnit_v1.88.xgf` |
+| Test tone of the CW volume at the CW tone, volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **emulated** only | `G90_MainUnit_v1.89.xgf`, `G90_DispUnit_v1.89.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -99,7 +100,7 @@ Two builds had faults that only the radio showed:
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`) or A/B (`0x42`). Nothing is looked up while the keys are locked |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
-| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused, so we keep a byte each for User define 2, 3 and 4 there; `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
+| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep a byte each for User define 2, 3 and 4 there. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. The menu offers the first six; the rest are for the keys F1 and F2 of the handle |
@@ -110,7 +111,7 @@ Two builds had faults that only the radio showed:
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
-| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, ...)`. A patch adds a line with `menu = [...]` in its `patch.toml`; `g90fw.py` then puts a longer copy of the table into the image |
+| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. All knob clicks and keys in a menu are read there. A patch adds a line with `menu = [...]` in its `patch.toml`; `g90fw.py` then puts a longer copy of the table into the image |
 | `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
 
 ## Patches
@@ -130,7 +131,9 @@ Two builds had faults that only the radio showed:
 | `define-head` | head | Eight more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `button-head` | head | User define 3 and 4: hold MW or A/B to switch something |
+| `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 4 |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
+| `tone-main` | main | The test tone of the CW volume has the pitch of the CW tone |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
@@ -154,8 +157,9 @@ stays as it was after flashing, and stock firmware in either unit still works, w
 **User define 2.** Hold the volume knob: it sets a function of your choice, from the same list as "User define", in the usual
 popup, and the volume bar goes grey. Back to volume: press the knob (that does not switch to the phones), hold it again, turn
 nothing for 30 s, or start RIT, XIT or another function of the dial. The dial goes on tuning meanwhile; with stock's user-defined
-functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. The
-choice is kept with the other menu settings. Until then it is "Freq 100 kHz".
+functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. In it the
+volume knob works like the filter knob: turn to choose, press to save. The choice is kept with the other menu settings. Until then it is
+"Freq 100 kHz".
 
 **User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, SQL Level, PO Level, Key Speed, FFT Span,
 RF Gain, RIT, XIT, Filter Width, Filter Center, CW Tone and CW Volume. Six of them are stock's. A press makes the filter knob set
@@ -302,9 +306,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.88` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.89` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.88.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.89.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -423,9 +427,19 @@ more. A wide filter meets the limit sooner.
 
 **CW tone.** 300 Hz is the lowest at which the normal 500 Hz filter still fits above the 50 Hz where the radio's audio begins.
 
+**Test tone.** Every step of the CW volume sounds a tone for 0.1 s. In stock it is always 523 Hz, a C, from a list of tunes that also has
+those for power-on and off. Now it has the pitch of the CW tone (`tone-main`). It was already as loud as the sidetone: the same oscillator
+and amplifier (**emulated**). Changing the tone itself is still silent.
+
+**System menu.** Hold FUNC: it opens with the line that was shown last, and after power-on with the first one (`menu-head`). Stock starts
+it with the line whose number is in a saved word that it never sets. We keep User define 2 to 4 in that word, so up to V1.88 the line
+depended on them. Worse, if there is no line with that number, stock clears the word, and SAVE then put all three back to what they are
+on a new radio. That happened when 3 or 4 had been chosen (V1.85 to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no
+harm (**emulated**).
+
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (922 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (947 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -435,8 +449,8 @@ is read back correctly from paddles at 12 to 60 WPM and from an uneven straight 
 volume bar are tested with the stock graphics library and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off), and `settle-main` 3,100
-instructions. The owner reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and zoom adds 5,000.
-Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
+instructions. The owner reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and
+zoom adds 5,000. Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
 takes the main loop about twice as long as a stock one.
 
 Run the tests with
