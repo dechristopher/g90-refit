@@ -73,7 +73,7 @@ __attribute__((naked)) void volume_bar(void) { __asm__("bl draw_volume\n ldr r0,
 
 /* ---- user define 2 ---- */
 
-static const struct function *chosen(void) { return &functions[saved_choice(2) > LAST_FUNCTION ? 0 : saved_choice(2)]; }
+static const struct function *chosen(void) { return &functions[volume_knob_choice()]; }
 
 static void set_function(int delta)                           /* 0 only shows the value */
 {

@@ -150,9 +150,9 @@ def test_the_battery_is_chosen_in_the_system_menu():
     assert [page(p).lines[2][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
 
 
-@pytest.mark.parametrize("before,clicks", [(0, 3), (1, -1)])
+@pytest.mark.parametrize("before,clicks", [(0, 1), (0, 5), (1, -1), (2, -1)])
 def test_the_filter_mode_is_chosen_beside_it(before, clicks):
-    for last, after in ((EXIT, before), (SAVE, 1 - before)):
+    for last, after in ((EXIT, before), (SAVE, (before + clicks) % 3)):
         h = Head(*HEAD)
         h.write(OURS, bytes([before, LEAD, 0, 0]))
         h.system_menu("Filter Mode", ("turn", clicks), last)

@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.94.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.94.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.95.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.95.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
 only the head flashed it can be set and seen, but not heard. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.94/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -193,7 +193,7 @@ The new menus:
 61. Hold FUNC. PREV and NEXT turn the five pages, one turn of the page a press. The filter knob goes from line to line, and past the last line to
     the next page; the volume knob does the same. All your settings are what they were before flashing.
 62. "Backlight": the dial changes it in tens, and the light follows. Press the dial: now in ones. EXIT: the light is as before.
-63. "Filter Mode": a press of the dial flips it. Change "Battery" and "Key Debounce", too, then EXIT: all three are as before.
+63. "ON/OFF Beep": a press of the dial flips it. Change "Filter Mode", "Battery" and "Key Debounce", too, then EXIT: all four are as before.
 64. "Scope", press the dial: the list of all palettes, yours in green. Turn, look at the sample, EXIT (BACK): your old one. Again, and SAVE (OK):
     the page shows the new one. SAVE keeps it.
 65. Page User: what each knob and button has. Press on one for its list. Compare with what they do.
@@ -208,11 +208,21 @@ Tuner (needs the main unit's V1.94):
 69. Tuner in, turn the dial past a multiple of 100 kHz: the same, if the relays click there. If they don't, nothing stops.
 70. Hold TUNE on a free frequency: it tunes as before. Then a short transmission: the picture comes back as fast as always.
 
+Filter edges and CW edges (V1.95; the first need the head, the last the main unit):
+
+71. System menu, "Filter Mode": Edges. In USB the box shows both ends, such as 300-2700. Press the filter knob and turn: only the low end moves, on the
+    scope too, and the bass goes. Press again: the high end, and the treble. In CW they are the pitches that you hear.
+72. FUNC, then hold the volume knob: the list is longer than the screen now, with a bar below the title. Choose "Filter Low". Hold the filter knob:
+    "Filter High". Now each knob has its own end. Off and on: both are still there, and so are the filter mode and the filter.
+73. Hold MW, if it still has "Filter Mode": Stock, Simple, Edges, and around again.
+74. CW into a dummy load, slow and at your usual speed: power as before, and the paddle feels the same. If you have a second receiver, tune it 500 to
+    1000 Hz beside your signal, first with the old main unit's firmware, then with this one: the clicks should be much weaker.
+75. The same with a short hang time and QSK on: the last dit is not cut off, and the receiver is back as fast as always.
+
 Which firmware is it?
 
-71. At power-on the name under the logo, XIEGU or your callsign, is golden.
-72. System menu, "Version": V1.94. If it says "V1.93/1.94", the head still has V1.93, which is fine: V1.94 changes nothing there but the
-    number. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+76. At power-on the name under the logo, XIEGU or your callsign, is golden.
+77. System menu, "Version": V1.95. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

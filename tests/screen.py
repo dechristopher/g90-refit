@@ -113,7 +113,7 @@ def choices(picture):
     title = title.strip()
     rows, places = 6, [(0, 160, 8, 18)]                          # left, right, where the text starts, and room for so many letters
     pitch, height, down, font = 15, 14, 0, LARGE
-    if title not in ("Battery", "Up Down", "F1", "F2"):
+    if title not in ("Filter Mode", "Battery", "Up Down", "F1", "F2"):
         rows, places = {"Scope": 5, "Decoder": 4}.get(title, 7), [(0, 81, 2, 13), (82, 160, 83, 12)]
         pitch, height, down, font = 13, 12, 2, SMALL
     names, was, at = [], None, None

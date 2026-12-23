@@ -64,7 +64,7 @@ def changed(d, before):
 @KEYS
 def test_each_one_changes_its_own_setting_and_says_so(key):
     steps = {QSK: [("QSK", "OFF", {0x26: 2}), ("QSK", "ON", {})], NB: [("NB", "ON", {0x24: 0x10}), ("NB", "OFF", {})],
-             FILTER_MODE: [("FILTER", "Stock", {0x5C: 0}), ("FILTER", "Simple", {})],
+             FILTER_MODE: [("FILTER", "Edges", {0x5C: 2}), ("FILTER", "Stock", {0x5C: 0}), ("FILTER", "Simple", {})],
              SIDEBAND: [("MODE", "CWR", {9: 5}), ("MODE", "CW", {})],
              KEY_TYPE: [("KEY", "AUTO-L", {0x3D: 1}), ("KEY", "AUTO-R", {0x3D: 2}), ("KEY", "MAN", {})]}
     for n, states in steps.items():
@@ -232,14 +232,14 @@ def test_our_byte_for_the_span_does_not_show_in_the_menus():
     assert all((a == b).all() for a, b in zip(*pictures)) and (pictures[0][0] != pictures[0][1]).any()
 
 
-@pytest.mark.parametrize("simple", [0, 1])
+@pytest.mark.parametrize("simple", [0, 1, 2])
 def test_the_filter_mode_is_the_one_of_the_menu(simple):
     d, menu = Desk(0, FILTER_MODE, simple=simple), Two(3, 3, simple=simple)
-    for turn in range(4):
+    for turn in range(6):
         for each in (d, menu):
             each.press(FILTER), each.filter(3 + turn)
         d.hold(AB)
-        simple = 1 - simple
+        simple = (simple + 1) % 3
         menu.h.write(SIMPLE, bytes([simple])), menu.h.call("mode_chosen", 0), menu.h.write(0x200071A8, b"\0"), menu.h.call(0x0800BCC0)
         menu.passes(2), d.wait(3100)                                       # as after any popup, the filter knob is not selected any more
         assert d.settings == menu.settings and d.filters == menu.filters and (d.filter_icon == menu.filter_icon).all()
@@ -251,11 +251,11 @@ def test_what_the_buttons_start_with(stored):
     d = Desk(*[stored] * 5)
     before = d.settings
     d.hold(MW)
-    assert changed(d, before) == {0x5C: 0}                                 # filter mode
+    assert changed(d, before) == {0x5C: 2}                                 # filter mode
     d.hold(AB)
-    assert changed(d, before) == {0x26: 2, 0x5C: 0}                        # QSK
+    assert changed(d, before) == {0x26: 2, 0x5C: 2}                        # QSK
     d.hold(PRE)
-    assert changed(d, before) == {0x26: 2, 0x5C: 0, 0x58: 25}              # span wide and back
+    assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 25}              # span wide and back
     set_offsets(d, 50, 0)
     d.hold(CMP)
     assert d.rit == 0 and (d.filter_icon == d.popup("RIT/XIT", "OFF")).all()

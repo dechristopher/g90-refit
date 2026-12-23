@@ -11,7 +11,7 @@ struct function {
     int (*set)(int);                                          /* number of steps; 0 only shows the value */
     const char *step;                                         /* for a function without a popup: what one step is */
 };
-enum { LAST_FUNCTION = 13 };
+enum { LAST_FUNCTION = 15 };
 extern const struct function functions[LAST_FUNCTION + 1];
 int brief_popup(const char *title, const char *text);         /* for 3 s, and the dial goes on tuning; returns 0 */
 
@@ -26,4 +26,14 @@ static inline void save_choice(int define, unsigned n)
 {
     unsigned char *byte = &CHOICES[(define - 2) % 3];
     *byte = (unsigned char)(define > 4 ? (*byte & 15) | n << 4 : (*byte & 0xf0) | n);
+}
+
+/* The function of the filter knob is in a word of stock's own. User define 2, the volume knob, has 16 functions as well, but only half a
+ * byte, in which 15 is a new radio. So its last two are both 14 there, and bit 4 of the filter knob's word says which one it is. */
+#define FILTER_KNOB (*(unsigned *)0x20007fec)
+static inline unsigned filter_knob_choice(void) { return FILTER_KNOB > 31 ? 0 : FILTER_KNOB & 15; }
+static inline unsigned volume_knob_choice(void)
+{
+    unsigned n = saved_choice(2);
+    return n == 15 ? 0 : n == 14 ? n + (FILTER_KNOB >> 4 & 1) : n;
 }

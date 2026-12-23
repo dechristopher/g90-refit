@@ -153,8 +153,8 @@ def test_stock_mode_is_unchanged():
     assert (label(b, 0), label(b, 1)) == ("B1234", "> B1234")
 
 
-def simple(mode, **kw):
-    m = head("filter-head", simple=1, mode=mode, **kw)
+def simple(mode, simple=1, **kw):
+    m = head("filter-head", simple=simple, mode=mode, **kw)
     m.stub(0x08009B30, 0x08009B30, lambda *_: 0)
     m.call(FILTER_KNOB, 0)                                       # first press only activates the knob
     assert m.read(0x200071A8, 1) == b"\1"
@@ -225,6 +225,97 @@ def test_simple_am_and_fm_only_change_width(cls):
         lo, hi = edges(m, cls)
         assert lo == -hi and hi - lo <= STOCK_WIDTH[cls]
     assert label(m, 1) == "> W1234"
+
+
+def test_edges_move_one_at_a_time():
+    m = simple(2, 2)
+    assert (label(m, 1), label(m, 0)) == ("> L300", "300-3000")
+    for delta, low in ((1, 350), (1, 400), (-1, 350), (-3, 200), (-1, 150), (-5, 50), (-1, 50), (2, 150)):
+        m.call(FILTER_KNOB, delta)
+        assert edges(m, SSB) == (low, 3000) and label(m, 1) == f"> L{low}"
+    m.call(FILTER_KNOB, 0)                                       # press: now the high end
+    for delta, high in ((-1, 2900), (-1, 2800), (3, 3100), (5, 3600), (5, 4100), (5, 4600), (1, 4600), (-1, 4500)):
+        m.call(FILTER_KNOB, delta)
+        assert edges(m, SSB) == (150, high) and (label(m, 1), label(m, 0)) == (f"> H{high}", f"150-{high}")
+    m.call(FILTER_KNOB, 0)
+    assert label(m, 1) == "> L150"
+
+
+def test_edges_are_shown_as_you_hear_them():
+    m = simple(4, 2, pitch=650)
+    assert (label(m, 1), label(m, 0)) == ("> L400", "400-900")
+    m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, 1)
+    assert edges(m, CW) == (-250, 300) and label(m, 1) == "> H950"
+    low, high, _ = sent_edges(m)
+    assert (50 + 50 * low, 50 + 50 * high) == (400, 950)         # and that is what the main unit gets
+
+
+@pytest.mark.parametrize("cls", [SSB, DIGITAL, CW])
+@pytest.mark.parametrize("pitch", [300, 550, 700, 1100])
+def test_an_edge_only_stops_at_a_limit(cls, pitch):
+    """At random: the other one never moves. Steps are 50 Hz, and 100 above 1 kHz if the passband is wider than that, too."""
+    m, rng = simple(MODES[cls], 2, pitch=pitch), random.Random(pitch + cls)
+    bottom, top = (max(-700, 50 - pitch // 50 * 50), 700) if cls == CW else (50, 4600)
+    selected, steps = 0, set()
+    for _ in range(150):
+        if rng.random() < 0.3:
+            m.call(FILTER_KNOB, 0)
+            selected ^= 1
+        up = rng.random() < 0.5
+        for _ in range(rng.choice((1, 3, 30))):
+            before = edges(m, cls)
+            m.call(FILTER_KNOB, 1 if up else -1)
+            after = edges(m, cls)
+            limits = (bottom, before[1] - 50) if selected == 0 else (before[0] + 50, top)
+            step = after[selected] - before[selected]
+            assert after[1 - selected] == before[1 - selected] and limits[0] <= after[selected] <= limits[1] and after[selected] % 50 == 0
+            if step == 0:
+                assert after[selected] == limits[up]
+                continue
+            assert (step > 0) == up
+            edge, width = max(before[selected], after[selected]), max(b - a for a, b in (before, after))
+            assert abs(step) == 50 or (edge > 1000 and width > 1000 and abs(step) == 100 and after[selected] % 100 == 0)
+            assert abs(step) == 100 or edge <= 1000 or width <= 1050 or before[selected] % 100 == 50 or after[selected] in limits
+            steps.add(abs(step))
+    assert steps == ({50} if cls == CW else {50, 100})
+
+
+@pytest.mark.parametrize("cls", [NFM, AM])
+def test_am_and_fm_have_a_width_in_edges_mode(cls):
+    a, b = simple(MODES[cls], 2), simple(MODES[cls])
+    for delta in (1, 0, 1, -1, -1, 0, -1, 9, -9):
+        a.call(FILTER_KNOB, delta), b.call(FILTER_KNOB, delta)
+        assert windows(a, cls) == windows(b, cls) and (label(a, 1), label(a, 0)) == ("> W1234", "W1234")
+
+
+def test_from_simple_to_edges_and_back_keeps_the_passband():
+    m = simple(2)
+    m.call(FILTER_KNOB, -3), m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, 4)
+    want = edges(m, SSB)
+    for n in (2, 1, 2, 1):
+        m.write(SIMPLE, bytes([n])), m.call("mode_chosen", 0)
+        assert edges(m, SSB) == want
+
+
+@pytest.mark.parametrize("touched", [0, 1])
+def test_a_centre_that_was_pushed_along_counts_until_an_edge_is_set(touched):
+    m = simple(4)
+    m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, -5)
+    assert edges(m, CW) == (-500, 0)
+    m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, 4), m.call(FILTER_KNOB, 4)
+    assert edges(m, CW) == (-650, 250)                           # pushed up by 50 Hz
+    if touched:                                                  # "Filter Low" on the other knob
+        m.call("filter_step", 1, 2), m.call("filter_step", -1, 2)
+    assert edges(m, CW) == (-650, 250)
+    m.call(FILTER_KNOB, -4)
+    assert edges(m, CW) == ((-550, 150) if touched else (-600, 100))
+
+
+def test_edges_follow_the_tone():
+    m = simple(4, 2)
+    m.call(FILTER_KNOB, -2)
+    assert edges(m, CW) == (-350, 250) and label(m, 0) == "350-950"
+    assert set_tone(m, 600) == 600 and edges(m, CW) == (-350, 250) and label(m, 0) == "250-850"
 
 
 TONE, SHOW = 0x0800B614, 0x08009A54
@@ -322,9 +413,10 @@ def test_width_gives_the_centre_back():
     assert edges(m, CW) == (50, 550)
 
 
-def test_simple_reset_keys():
+@pytest.mark.parametrize("mode", [1, 2])
+def test_simple_reset_keys(mode):
     for handler in (0x0800B090, 0x0800B0D0):
-        m = simple(4)
+        m = simple(4, mode)
         m.call(FILTER_KNOB, -4)
         m.call(handler, 0)
         assert edges(m, CW) == (-250, 250)
@@ -355,14 +447,14 @@ def test_main_unit_gets_the_edges_and_zoom_but_not_the_mode_flag():
 
 def power_cycle(m, *patches):
     """Save with the stock routine's layout, then run the stock settings loader in a fresh machine."""
-    where = []
-    m.stub(0x08005404, 0x08005404, lambda *_: 0)                 # flash unlock, erase, write, lock
-    m.stub(0x0800542C, 0x0800542C, lambda *_: 0)
-    m.stub(0x0800541C, 0x0800541C, lambda *_: 0)
-    m.stub(0x080054F8, 0x080054F8, lambda addr, value, *_: where.append((addr, value)))
+    if not hasattr(m, "flash"):
+        m.returns(0, 0x08005404, 0x0800542C, 0x0800541C)         # flash unlock, erase, lock
+        m.stub(0x080054F8, 0x080054F8, lambda addr, value, *_: m.flash.append((addr, value)))
+    m.flash = []
     m.call(0x0800FF44)
+    assert len(m.flash) > 20
     fresh = Machine(*patches)
-    for addr, value in where:
+    for addr, value in m.flash:
         fresh.write(addr, value)
     fresh.call(0x0800FFE0)
     return fresh
@@ -381,9 +473,12 @@ def test_settings_survive_a_power_cycle_and_going_back_to_stock():
     assert (again.word(ZOOM), again.word(SIMPLE)) == (30, 1)
     stock = power_cycle(m, "head")                               # stock firmware puts its own window back
     assert windows(stock, CW)[3:] == (-250, 250, -250, 250)
+    m.write(SIMPLE, b"\2"), m.call("mode_chosen", 0), m.call(FILTER_KNOB, 0), m.call(FILTER_KNOB, 2)
+    again = power_cycle(m, *both)
+    assert edges(again, CW) == (-100, 250) and again.read(SIMPLE, 1) == b"\2" and label(again, 1) == "> H950"
 
 
-@pytest.mark.parametrize("junk", [2, 0xFFFFFFFF])
+@pytest.mark.parametrize("junk", [3, 0xFFFFFFFF])
 def test_bad_saved_values(junk):
     m = head("filter-head", simple=junk)
     m.write(SETTINGS, struct.pack("<h", -0x55AB))

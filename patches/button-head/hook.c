@@ -11,7 +11,6 @@
 #define KEYS (*(unsigned *)(SETTINGS + 0x3c))                 /* bits 8 and 9: straight key, paddle, paddle the other way round */
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
 #define MODE_SEEN (*(unsigned char *)0x20000284)              /* by the main loop, which then draws it, and the filter icon, once more */
-#define SIMPLE (OUR_BYTES[0])                                 /* filter-head */
 #define OFFSETS (*(unsigned *)(SETTINGS + RIT_WORD))
 #define LAST_OFFSETS (*(unsigned *)0x20008860)                /* 0 after power-on; keyer-head makes room here */
 #define BAND_CHECKED (*(unsigned *)0x200071cc)                /* the dial frequency that was last looked up in the band table */
@@ -25,7 +24,8 @@ enum { ZOOM_5_KHZ = 25, FFT_SPAN = 4 };                       /* in span_hz[], i
 #define draw_what_changed ((void (*)(void))0x0800c171)        /* the screen update of the main loop */
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
 
-void mode_chosen(int);                                        /* filter-head: the filter mode has changed */
+extern const struct setting filter_mode;                      /* filter-head */
+void mode_chosen(int);                                        /* the filter mode has changed */
 int notch_open(int button);                                   /* notch-head: its settings, or close them */
 int notch_on_off(void);
 
@@ -46,9 +46,11 @@ static int noise_blanker(void) { return say("NB", flip(NOISE_BLANKER, DRAW_NB));
 
 static int filter(void)
 {
-    SIMPLE = !SIMPLE;
+    int n = filter_mode.now(0);
+    n = n < filter_mode.last ? n + 1 : 0;
+    filter_mode.choose(0, n);
     mode_chosen(0);
-    return say("FILTER", SIMPLE ? "Simple" : "Stock");
+    return say("FILTER", filter_mode.name(0, n, 0));
 }
 
 static int sideband(void)                                     /* AM and FM have none */

@@ -1,7 +1,7 @@
 name = "filter-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Adds 'Filter Mode: Stock / Simple' to the system menu. Simple sets filter width and centre directly."
+about = "Adds 'Filter Mode: Stock / Simple / Edges' to the system menu. Simple sets width and centre of the filter directly, Edges its low and high end."
 src = "hook.c"
 
 [[site]]                # filter knob handler: push {r4,r5,r6,lr}; ldr r4,[pc]
@@ -9,7 +9,7 @@ addr = 0x0800aba8
 old = "70b53a4c"
 b = "filter_knob"
 
-[[site]]                # "reset BPF1" and "reset BPF2" keys: in simple mode, either one resets the filter
+[[site]]                # "reset BPF1" and "reset BPF2" keys: in our modes, either one resets the filter
 addr = 0x0800b0a0
 old = "fdf712fe"
 bl = "reset_filter"

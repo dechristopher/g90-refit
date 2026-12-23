@@ -28,6 +28,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Notch filter; PRE, CMP and NB do something when held (V1.92) | **radio**: "looks nice and works well" | `on-radio-2026-12-23-v1.92`, both units needed for the notch |
 | System menu with pages, lists of all choices for User define (V1.93) | **emulated**. The owner: "looks very very nice" | `G90_DispUnit_v1.93.xgf` |
 | No line on the scope when the tuner goes in or out (V1.94) | **radio**: "works great" | `on-radio-2026-12-23-v1.94`, with the head's V1.93 |
+| Filter mode "Edges", Filter Low and High for the knobs, softer CW edges (V1.95) | **radio**: "feels and sounds good" | `on-radio-2026-12-23-v1.95` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -133,7 +134,7 @@ Two builds had faults that only the radio showed:
 |---|---|---|
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one in the middle of the passband |
-| `filter-head` | head | Filter mode "Simple", which sets width and center directly |
+| `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
@@ -141,7 +142,7 @@ Two builds had faults that only the radio showed:
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it and a slightly lower spectrum |
 | `volume-main` | main | Volume down to -29 dB |
-| `define-head` | head | Eight more functions for "User define", on either knob |
+| `define-head` | head | Ten more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch something, or for the notch's settings |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
@@ -151,6 +152,7 @@ Two builds had faults that only the radio showed:
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
+| `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
@@ -178,19 +180,23 @@ function from (see "System menu"). The choice is kept with the other menu settin
 "Freq 100 kHz".
 
 **User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, SQL Level, PO Level, Key Speed, FFT Span,
-RF Gain, RIT, XIT, Filter Width, Filter Center, CW Tone and CW Volume. Six of them are stock's. A press makes the filter knob set
+RF Gain, RIT, XIT, Filter Width, Center, Low and High, CW Tone and CW Volume. Six of them are stock's. A press makes the filter knob set
 the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its list.
 
 - With stock's functions the dial sets the same value for 30 s. With ours it goes on tuning, unless it was already setting that value.
 - RIT and XIT go in steps of 10 Hz, to the next multiple of 10, so 0 is easy to find. The dial still does single Hz.
-- Filter Width and Center are those of the simple filter mode, so width on one knob and center on the other needs no pressing. In stock
-  filter mode the popup says "Stock" and nothing changes, because its two windows have neither. AM and FM have no center.
+- Filter Width and Center are those of the filter mode Simple, Filter Low and High those of Edges, and all four work in both. So width on one knob
+  and center on the other, or low and high, needs no pressing. In stock filter mode the popup says "Stock" and nothing changes, because its two
+  windows have none of these. AM and FM have only a width, which Filter High sets, too.
 - On the filter knob, popups go after 3 s, and FFT Span's now does too: stock's stayed until something else drew over it (**emulated**).
   Stock gives a popup another 30 s when the dial turns; one that is not about the dial now keeps its 3 s.
   Stepping the frequency shows no popup there, as in stock.
 - The choice is a number in the menu settings. Stock's six kept theirs, and the list has an order of its own: what the receiver
-  is tuned with in the first column, the rest in the second. Stock firmware does
+  is tuned with first, then the rest. Stock firmware does
   nothing with a higher one (**emulated**).
+- The volume knob's number has half a byte, and the 15 in it is a radio that never saved one. So there both Filter Low and Filter High are 14, and a bit
+  of the filter knob's word says which (`patches/define.h`). A head with V1.94 or older makes Freq 100 kHz of what it does not know: of Filter Low
+  and High on either knob, and with Filter High on the volume knob also of the filter knob's choice.
 - V1.83 and V1.84 forgot the filter knob's choice at power-on if it was one of our eight: stock's check at start-up put it back to Freq
   100k. The volume knob's was kept. The test had only read the settings again; it now runs stock's start-up.
 
@@ -199,7 +205,7 @@ goes on tuning. FUNC, then hold: a list to choose from (`button-head`). A short 
 
 | Choice | Switches |
 |---|---|
-| Filter Mode (MW starts with it) | Simple and Stock, as in the system menu |
+| Filter Mode (MW starts with it) | Stock, Simple, Edges, and around again, as in the system menu |
 | QSK (A/B starts with it) | On and off. The mode in the corner is red while it is off (stock) |
 | Noise Blanker | On and off |
 | Sideband | CW and CWR, LSB and USB, L-D and U-D. Nothing in AM and FM |
@@ -509,6 +515,12 @@ Hz below the tone) to 700 Hz above the tone, in SSB and digital 50 to 4600 Hz au
 stock. Either "reset BPF" key resets the filter. Stock mode is unchanged. Changing Simple to Stock puts back any window that is
 not the stock width, and so does flashing stock firmware.
 
+**Edges.** The third filter mode: the knob sets the low end (`L300`), and after a press the high end (`H2700`), each without moving the other. While it
+sets neither, the box shows both: `300-2700`. In CW they are what you hear, tone included, and follow the tone. Steps of 50 Hz, or 100 Hz above
+1 kHz as long as the passband is wider than that. The limits are those of Simple, and the ends stay 50 Hz apart. AM and FM have a width, as in
+Simple. The passband is the same thing in both modes, so changing between them keeps it; only Stock puts its own windows back. A head with V1.94 or
+older makes Stock of Edges.
+
 For a day a moving centre squeezed the width at the edge, which the owner did not like. The first version refused any step that
 ended outside the range. Lowering the CW tone could leave the filter outside it, and then every step was refused until the next
 power-on put the stock filter back. Now a step always ends inside, and the filter follows the tone.
@@ -550,9 +562,10 @@ moves the bar, SAVE or a press of any knob saves. The same lists open from the p
 the page saves. Up to six choices are in one column, in large letters.
 
 14 choices fit on the screen. With more, the columns move on by one when the bar leaves them, so the column it comes from stays in sight, and the
-line below the title is a scroll bar. No list is that long yet; it is tested with made-up ones of up to 99. A new choice only needs a line in
+line below the title is a scroll bar. The list for the two knobs has 16; made-up ones are tested up to 99. A new choice only needs a line in
 its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `button-head`. Up to 13 letters. But the choices are saved in half a
-byte each, which is enough for 15 functions on the volume knob and 14 on a button. More than that needs another place to save them.
+byte each. That is enough for 14 on a button, and the volume knob's 16 already take a trick (see "User define"). More than that needs another
+place to save them.
 
 **What stock's system menu did to User define 2 to 4.** It starts with the line whose number is in a saved word that stock never sets. We keep User
 define 2 to 7 in that word (2 to 4 at the time), so up to V1.88 the line depended on them. Worse, if there is no line with that number,
@@ -561,7 +574,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1268 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1346 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -585,5 +598,57 @@ Run the tests with
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
   a new encoder helps.
-- Comparison with `g90-open`. Not looked at yet.
+- `g90-open`: of "Clean TX" the CW edges and of "Wide RX" the separate ends are done (V1.95). The rest is measured and planned below, not built. Its sources are not published, there is no license, and its
+  README says that most of it is not tested on a radio. So only its description was used, neither its files nor its code.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.
+
+## Cleaner transmitting, wider SSB: CW edges done, the rest not built yet
+
+All of this is **emulated**: stock's own main loop and interrupt, a computer voice into the microphone input, and a model of the amplifier (gain,
+soft saturation at 30 W) and of its power sensor. How much gain the real amplifier has in reserve is not known, and the benefit depends on it.
+
+| Address | What |
+|---|---|
+| `0x0800a47a` | CW edges: 0.005 a sample up (`0x0800a4b4`) and down (`0x0800a6de`), so a straight line of 200 samples, 4.2 ms. `0x20004b5c` = where it is, 0 to 1; times 0.75 |
+| `0x2000009c` | microphone compressor (CMP): level, threshold, gain, and on or off at `+0x10`. One gain for each block of 32 samples |
+| `0x20002010` | power control: power now `+8`, smoothed `+0xc`, wanted in dB `+0x14`, the gain used `+0x1c` and its memory `+0x24`, -40 to 0 dB |
+| `0x080096ec` to `0x08009cce` | runs it for every block. Too much power: half of the error is taken off at once. Too little: 1 % of the error is added |
+| `0x200016a2` | power sensor, 12 bits of 3.3 V; P = V (7 V + 3.5). `0x200016a4` is the reflected one, `0x200016a6` lowers the power when it is below 3500 |
+
+**Speech.** In a pause the sensor reads nothing, so the control turns the gain back up to its maximum, from -8 dB in 0.1 to 0.2 s, and the next word
+starts with too much. It then takes only some of that back: the amplifier saturates, so the sensor does not show how much too much it is. The gain
+also changes in steps from block to block, which widens the signal even before the amplifier. Set to 20 W, 4 s of speech:
+
+| Amplifier could give, in FM | Stock asks for up to | 3 to 6 kHz beside the channel | Look-ahead limiter, same mean power |
+|---|---|---|---|
+| 37 W | 18 W | -58 dB | -57 dB |
+| 94 W | 46 W | -48 dB | -50 dB |
+| 250 W | 104 W | -42 dB | -49 dB, never over 20 W |
+| 94 W, CMP on | 179 W | -41 dB | -49 dB with a little less mean power, never over 20 W |
+| 94 W, set to 5 W | 30 W | -44 dB | -52 dB, never over 5 W |
+
+The limiter knows the envelope 2 ms ahead: the smallest gain that is needed in that time, smoothed over the same time. For the table it was told the
+gain of the amplifier. In the radio it has to learn that from the sensor while there is speech, and keep it in pauses. The interrupt has room
+for it, because transmitting takes about a third of what receiving takes.
+
+**CW edges** (`clean-main`). Share of the power beside the carrier, calculated, dits of 48 ms:
+
+| Edge | 200 to 500 Hz | 500 to 1000 Hz | 1 to 2 kHz | 2 to 5 kHz |
+|---|---|---|---|---|
+| Stock, straight, 4.2 ms | -39 dB | -48 dB | -57 dB | -65 dB |
+| Raised cosine, 5 ms | -39 dB | -62 dB | -77 dB | -92 dB |
+| Raised cosine, 6 ms | -46 dB | -64 dB | -80 dB | -95 dB |
+| Ours, 6p⁵ - 15p⁴ + 10p³, 6 ms | -40 dB | -70 dB | -91 dB | -112 dB |
+
+From 10 to 90 % ours takes 3.0 ms, stock 3.3, so it should sound no softer. At half height the elements are as long as before, to 0.03 ms. The
+receiver is not back before the end, also with the shortest QSK time. In the whole transmitter (emulated, dits of 60 ms) stock has -40, -49, -58 and
+-66 dB, and ours -40, -70, -74 and -78: beyond 1 kHz what is left are the steps of the power control. What the amplifier adds is not in these
+numbers. Stock's own code still counts, in 288 steps instead of 200; the patch only bends the line.
+
+After a change of the power or the mode the control starts at -40 dB, so the first half second of keying is weaker than the rest.
+
+**Receiving.** Stock demodulates SSB at 12 kHz. With the edges set to 50 Hz and 7 kHz it is down by 9 dB at 5 kHz and has nothing above 6 kHz, and
+the other sideband is only 12 dB down at 100 Hz. The filters after that go up to 12.7 kHz, and the frame from the head has room for 7 kHz. So
+separate edges up to about 4.6 kHz only took the head; 7 kHz takes a demodulator of our own. One at 48 kHz with five elliptic sections for
+each of I and Q is flat from 10 Hz to 7 kHz, with the other sideband 41 dB down at 100 Hz (calculated). The notch filter is at 12 kHz and would have to
+move, too. The owner does not need it.
