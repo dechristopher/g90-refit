@@ -23,7 +23,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define", spectrum smaller while the decoder is on, two functions for held buttons, line in the middle of the passband (V1.86) | **radio**: "works great in all aspects" | `on-radio-2026-12-22-v1.86` |
 | Receiver settles at once after transmitting, sound fades in at power-on (V1.87) | **radio**: the owner has ticked both off | `on-radio-2026-12-22-v1.87` |
 | Knobs with a worn contact step the right way (V1.88) | **emulated** only. The owner takes the knob itself for the cause | `G90_DispUnit_v1.88.xgf` |
-| Test tone of the CW volume at the CW tone, volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **emulated** only | `G90_MainUnit_v1.89.xgf`, `G90_DispUnit_v1.89.xgf` |
+| Test tone at the CW tone, for a new CW volume (V1.89) and a new CW tone (V1.90); volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **radio**: "works great" | `on-radio-2026-12-23-v1.90` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -133,7 +133,7 @@ Two builds had faults that only the radio showed:
 | `button-head` | head | User define 3 and 4: hold MW or A/B to switch something |
 | `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 4 |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
-| `tone-main` | main | The test tone of the CW volume has the pitch of the CW tone |
+| `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
@@ -306,9 +306,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.89` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.90` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.89.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.90.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -427,9 +427,10 @@ more. A wide filter meets the limit sooner.
 
 **CW tone.** 300 Hz is the lowest at which the normal 500 Hz filter still fits above the 50 Hz where the radio's audio begins.
 
-**Test tone.** Every step of the CW volume sounds a tone for 0.1 s. In stock it is always 523 Hz, a C, from a list of tunes that also has
-those for power-on and off. Now it has the pitch of the CW tone (`tone-main`). It was already as loud as the sidetone: the same oscillator
-and amplifier (**emulated**). Changing the tone itself is still silent.
+**Test tone.** Every step of the CW volume or the CW tone sounds the CW tone for 0.1 s (`tone-main`). Stock always plays 523 Hz, a C, from a
+list of tunes that also has those for power-on and off, and nothing for a new CW tone. It is as loud as the sidetone: the same oscillator
+and amplifier. While the knob turns on, the tone goes on and follows it; stock starts it again for every step, which clicks. There is no
+test tone while you are sending. In stock its end switched the sidetone off until the next dit or dah (all **emulated**).
 
 **System menu.** Hold FUNC: it opens with the line that was shown last, and after power-on with the first one (`menu-head`). Stock starts
 it with the line whose number is in a saved word that it never sets. We keep User define 2 to 4 in that word, so up to V1.88 the line
@@ -439,7 +440,7 @@ harm (**emulated**).
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (947 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (954 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

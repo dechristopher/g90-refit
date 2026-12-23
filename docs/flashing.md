@@ -49,12 +49,13 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.89.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.89.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.90.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.90.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.87 or
-V1.88, both units have something new, but either also works with the other one's older version.
+and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.89, step 2
+is enough: the head's file differs in the version number only. Coming from V1.87 or V1.88, both units have something new, but either also
+works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-v1.87/`, the last
 pair that was found good on the radio.
@@ -155,7 +156,8 @@ Knobs:
 Menus and test tone:
 
 44. Change the CW volume, with "CW Volume" on one of the knobs or as you always did: every step sounds a short tone with the pitch of your
-    sidetone. Change the CW tone and try again: the pitch has followed.
+    sidetone. The same with the CW tone: you hear each new pitch, and turning quickly gives one tone that slides, without clicks. Do
+    both while sending into a dummy load too: the sidetone goes on.
 45. FUNC, then hold the volume knob: "User define 2:". Turn the volume knob: it goes through the functions, one a click. Press it: saved,
     the menu is closed, the speaker or phones sign has not changed, and the volume is what it was.
 46. Hold FUNC, go to "Battery:" with PREV, EXIT. Hold FUNC again: "Battery:". Off and on: the first line again.
@@ -165,8 +167,8 @@ Menus and test tone:
 Which firmware is it?
 
 48. At power-on the name under the logo, XIEGU or your callsign, is golden.
-49. System menu, "Version", the last line: BASE and APP both say V1.89. V1.81 on one of them means that
-    this unit still has stock, or a build from before these numbers.
+49. System menu, "Version", the last line: BASE and APP both say V1.90, or V1.89 for APP if you only flashed the main unit. V1.81 on
+    one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
