@@ -414,32 +414,6 @@ def test_switching_modes_from_the_menu():
     assert windows(m, CW)[3:] == (-250, 250, -250, 250)
 
 
-def opened(m):
-    """(address of the table, number of lines) that the firmware's own code gives its menu."""
-    seen = []
-    m.stub(0x080108DC, 0x080108DC, lambda table, count, *_: seen.append((table, count)))
-    m.stub(0x0800FD58, 0x0800FD58, lambda *_: 0)
-    m.stub(0x08013130, 0x08013130, lambda *_: 0)
-    m.call(0x08010F18)
-    return seen[0]
-
-
-@pytest.mark.parametrize("patches,ours", [(["filter-head"], ["Filter Mode:"]), (["keyer-head", "voltage-head"], ["Key Debounce:", "Battery:"]),
-                                          (["filter-head", "keyer-head", "voltage-head"], ["Filter Mode:", "Key Debounce:", "Battery:"])])
-def test_our_lines_come_before_the_last_one_of_the_system_menu(patches, ours):
-    m = head(*patches)
-    table, count = opened(m)
-    item = lambda at, i: m.read(at + 0x34 * i, 0x34)
-    stock = [item(0x08020A68, i) for i in range(10)]
-    lines = [item(table, i) for i in range(count)]
-    assert table % 4 == 0 and lines[:9] + lines[-1:] == stock
-    assert [m.text(struct.unpack("<I", line[:4])[0]) for line in lines[9:-1]] == ours
-
-
-def test_the_menu_stays_as_it_is_without_a_line_of_ours():
-    assert opened(head("zoom-head")) == (0x08020A68, 10)
-
-
 def test_patches_refuse_the_wrong_image():
     with pytest.raises(SystemExit):
         g90fw.apply(build("head")[0], [ROOT / "patches/zoom-main"])

@@ -3,7 +3,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_ARM_REG_SP, Head, Machine
+from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
 from test_head import line_at
 from test_keyer import HEAD, MAIN
 import test_zoom_main as zoom
@@ -35,6 +35,56 @@ class Desk:
 
     def turn(self, steps):
         self.h.turn("dial", steps), self.passes(2)
+
+    def menu(self, key, *acts, func=True):
+        """FUNC, then hold a key that opens a menu, and do this in it: press a key, or (knob, clicks), or (key, knob, clicks) if the clicks
+        come as the key is let go. Keys and knobs are set where the interrupts leave them, and the firmware reads them there. Returns the
+        screen after each act but the last, which has to close it."""
+        if not hasattr(self, "seen"):
+            u, self.todo = self.h.u, None
+            u.hook_add(UC_HOOK_CODE, self._poll, begin=0x08012EA4, end=0x08012EA4)
+            for name in ("system_menu", "define_choice", "define_knob"):
+                at = self.h.syms[name] & ~1
+                u.hook_add(UC_HOOK_CODE, self._opened, begin=at, end=at)
+            u.hook_add(UC_HOOK_CODE, self._closed, begin=0x0800BCC0, end=0x0800BCC0)          # the main screen again
+            u.ctl_flush_tb()
+        self.acts, self.seen, self.polls = acts, [], 0
+        if func:
+            self.press(FUNC_KEY)
+        self.hold(key)
+        assert self.polls and self.todo is None, "it did not open"
+        return self.seen
+
+    def system(self, *acts):
+        return self.menu(FUNC_KEY, *acts, func=False)
+
+    def _opened(self, *_):
+        assert self.todo is None, "a menu that nobody expected"
+        self.todo, self.polls = [0], 0
+        for act in self.acts:
+            self.todo += [act, 0, "look"] if isinstance(act, int) else [act[0], act[1:], "look"] if len(act) == 3 else [act, "look"]
+
+    def _closed(self, *_):
+        if self.todo is not None:
+            assert self.todo == ["look"], "it closed too early"  # the last key closes it
+            self.todo = None
+
+    def _poll(self, uc, *_):
+        if self.todo is None or uc.reg_read(UC_ARM_REG_R0) != 2:  # the main dial comes last
+            return
+        self.polls += 1
+        assert self.polls < 4000, "the menu stays open"
+        if self.polls % 4 or not self.todo:
+            return
+        act = self.todo.pop(0)
+        if self.todo and self.todo[0] == "look" and not isinstance(act, int) and self.h.word(Head.KEYS):
+            self.h.write(Head.KEYS, 0)
+        if act == "look":
+            self.seen.append(self.h.lcd.copy())
+        elif isinstance(act, int):
+            self.h.write(Head.KEYS, act)
+        else:
+            self.h.turn(*act)
 
     @property
     def rit(self):

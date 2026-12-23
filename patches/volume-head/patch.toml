@@ -28,13 +28,3 @@ bl = "before_volume"
 addr = 0x0800c33a
 old = "95f83040"
 b = "volume_bar"
-
-[[site]]                # in a menu: reads the filter knob
-addr = 0x080109fe
-old = "02f051fa"
-bl = "read_knob"
-
-[[site]]                # in a menu, a key has been let go: and r2,r4,#0x102, the filter key?
-addr = 0x08010a48
-old = "04f48172"
-bl = "read_key"

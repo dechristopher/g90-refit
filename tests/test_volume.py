@@ -6,12 +6,13 @@ import time
 import numpy as np
 import pytest
 from emu import RUNNING, SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, Head, Machine
+from screen import choices
 from test_keyer import HEAD, MAIN
 from test_xit import DIAL, FUNC_KEY, Desk
 
 VOL, SAVE, EXIT, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
-WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "volume-head", "button-head"))
+WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "volume-head", "button-head", "menu-head"))
 
 
 class Knob(Desk):
@@ -496,51 +497,18 @@ def test_the_dial_frequency_does_not_move_in_a_memory():
 
 def choose(d, turns, key, knob_key=VOL):
     """FUNC, hold the volume knob or a button, or just hold the filter knob, turn the dial in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
-    polls, script, pictures = [], [None, "turn", None, "picture", key, 0, 0], []
-    opened = []
-    d.h.u.hook_add(UC_HOOK_CODE, lambda *a: opened.append(1), begin=0x080108DC, end=0x080108DC)
-
-    def knob(which, *_):
-        if not opened or which != 2:
-            return real(which)
-        polls.append(1)
-        if len(polls) < 5:
-            d.h.write(Head.KEYS, 0)                              # let go of the knob that opened it
-            return 0
-        act = script.pop(0) if len(polls) % 4 == 0 and script else None
-        assert len(polls) < 200, "the menu stays open"
-        if act == "turn":
-            return turns & 0xFFFFFFFF
-        if act == "picture":
-            pictures.append(d.h.lcd.copy())
-        elif act is not None:
-            d.h.write(Head.KEYS, act)
-        return 0
-
-    def real(which):
-        address = 0x2000036C if which == 2 else 0x20000390 if which == 1 else 0x200003B4
-        steps, last = d.h.word(address), seen.get(which, d.h.word(address))
-        seen[which] = steps
-        return steps - last & 0xFFFFFFFF
-
-    seen = {}
-    if knob_key != 0x102:
-        d.press(FUNC_KEY)
-    d.h.stub(0x08012EA4, 0x08012EA4, knob), d.h.u.ctl_flush_tb()
-    d.hold(knob_key)
-    assert opened and pictures
-    return pictures[0]
+    return d.menu(knob_key, ("dial", turns), key, func=knob_key != 0x102)[0]
 
 
 def test_func_and_hold_opens_the_menu():
     d = Knob()
     d.user_define_2(2)
     main_screen = d.filter_icon
-    picture = choose(d, 1, SAVE)
+    picture = choose(d, 3, SAVE)
     assert d.h.word(0x20007FD8) == 3 and d.h.word(0x0803E800) == 3          # and in flash, with the rest of that page
     assert d.h.word(0x20007FEC) in (0, -1)                       # the stock one is not touched
     assert d.h.read(0x200071A9, 1) == b"\0" and (d.filter_icon == main_screen).all() and not d.phones
-    assert picture[:16, :112].any() and picture[48:80, 16:].any()
+    assert choices(picture)[2:4] == ("PO Level", "Key Speed")
     assert d.bar[1] == WHITE and d.h.word(0x200071B0) == 0       # still the volume, and not stock's volume menu of FUNC + press
     d.h.write(0x20007FD8, 0), d.h.call(0x0800FD58)               # as at power-on
     assert d.h.word(0x20007FD8) == 3
@@ -554,17 +522,6 @@ def test_exit_keeps_the_old_choice():
     d.user_define_2(5), d.h.call(0x0800FD6C)                     # stock's save
     choose(d, -2, EXIT)
     assert d.h.word(0x20007FD8) == 5 == d.h.word(0x0803E800)
-
-
-def test_the_menu_shows_the_same_names_as_the_stock_one():
-    pictures = []
-    for n in range(6):
-        d = Knob()
-        d.user_define_2(n), d.h.call(0x0800FD6C)
-        pictures.append(choose(d, 0, EXIT))
-    names = [p[48:80] for p in pictures]
-    assert all((a[:16] == b[:16]).all() for a, b in zip([p for p in pictures], pictures[1:]))
-    assert all(not (a == b).all() for i, a in enumerate(names) for b in names[:i])
 
 
 def test_a_radio_that_never_saved_one_starts_with_100_khz():

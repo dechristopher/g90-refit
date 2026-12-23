@@ -168,9 +168,14 @@ class Head(Machine):
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
 
-    def system_menu(self, *script):
-        """Opens the stock system menu and does this in it: keys below the screen, ("turn", clicks) or "look". Returns the pictures."""
-        todo, polls, pictures = [0x14, 0, None], [], []              # the menu ignores the first key: it is the one that opened it
+    LINES = ("Filter Mode", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "Scope", "Decoder", "AUX IN Volume",
+             "AUX OUT Volume", "ON/OFF Beep", "Up Down", "F1", "F2", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
+
+    def system_menu(self, line, *script):
+        """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""
+        self.write(0x20008864, Head.LINES.index(line))               # test_menu.py goes there with the knobs
+        self.write(Head.KEYS, 0x21)                                  # FUNC has opened it and is let go now
+        todo, polls, pictures = [0, None], [], []
         for act in script:
             todo += [act, 0, None] if isinstance(act, int) else [act, None]
 

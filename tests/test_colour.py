@@ -3,8 +3,10 @@ import numpy as np
 import pytest
 from emu import SETTINGS, Head
 from test_decoder import BAR, FRAMES, LINE, SCOPE, STOCK_TOP, TOP, switch
-from test_keyer import HEAD, LINES_BACK
-from test_menu import EXIT, PREV, SAVE, Menus
+from screen import choices, page
+from test_keyer import HEAD
+from test_menu import EXIT, FLASH, SAVE, STORED, desk, dial, go
+from test_xit import DIAL
 
 COLOURS = 0x20007FDB                                             # bits 0 to 3 the palette, 4 to 7 the text
 PALETTES, TEXTS = 10, 8
@@ -102,46 +104,40 @@ def test_the_text_has_its_own_colour_or_that_of_the_trace(n, text):
 
 
 def test_choosing_them_in_the_system_menu():
-    d = Menus(choices=0x030205)
-    here = [PREV] * 4                                            # Version, Battery, Decoder Color, Scope Colors
-    seen = d.system(*here, *[("dial", 1)] * PALETTES, ("filter", 0), EXIT)
-    assert seen[3][0] == "12.Scope Colors:" and d.h.read(COLOURS, 1) == b"\0"
-    pictures = [p for _, p in seen[3:]]
-    assert len({p[48:80].tobytes() for p in pictures[:PALETTES]}) == PALETTES == len({p[85].tobytes() for p in pictures[:PALETTES]})
-    assert (pictures[PALETTES] == pictures[0]).all()             # and round again
-    assert all(not p[81:95, :16].any() and not p[81:95, 144:].any() for p in pictures)
-    d.system(("dial", -1), SAVE)
-    assert d.h.read(COLOURS - 3, 4) == bytes([5, 2, 3, PALETTES - 1]) == d.h.read(0x0803E803 - 3, 4)
-    seen = d.system(PREV, PREV, *[0x22] * 3, *[("dial", 1)] * 3, SAVE)
-    assert seen[4][0] == "13.Decoder Color:" and d.h.read(COLOURS - 3, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
-    d.h.write(COLOURS - 3, bytes(4)), d.h.call(0x0800FD58), d.h.call(0x08010D40)               # as at power-on
-    assert d.h.read(COLOURS - 3, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
+    d = desk()
+    d.h.write(STORED, bytes([5, 2, 3, 0])), d.h.call(0x0800FD6C)               # the user defines are beside them
+    seen = d.system(go("Scope"), *[dial(1)] * PALETTES, EXIT)
+    assert len({p[85].tobytes() for p in seen[:PALETTES]}) == PALETTES and (seen[PALETTES] == seen[0]).all()          # and round again
+    assert all(not p[81:95, :16].any() and not p[81:95, 144:].any() for p in seen)
+    d.system(dial(-1), SAVE)
+    assert d.h.read(STORED, 4) == bytes([5, 2, 3, PALETTES - 1]) == d.h.read(FLASH, 4)
+    d.system(("filter", 1), *[dial(1)] * 3, SAVE)
+    assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
+    d.h.write(STORED, bytes(4)), d.h.call(0x0800FD58), d.h.call(0x08010D40)               # as at power-on
+    assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
 
 
 def test_a_choice_that_was_never_saved():
-    d = Menus(choices=0xFFFFFFFF)
-    d.system(*[PREV] * 4, ("dial", 1), SAVE)
-    assert d.h.read(COLOURS, 1) == b"\1"
-    d = Menus(choices=0xFFFFFFFF)
-    d.system(*[PREV] * 3, ("dial", 2), SAVE)
-    assert d.h.read(COLOURS, 1) == b"\x20"
+    for line, clicks, want in (("Scope", 1, b"\1"), ("Decoder", 2, b"\x20")):
+        d = desk()
+        d.h.write(COLOURS, b"\xff"), d.h.call(0x0800FD6C)
+        d.system(go(line), dial(clicks), SAVE)
+        assert d.h.read(COLOURS, 1) == want
 
 
-def test_the_sample_is_gone_on_the_next_line():
-    plain, d = Menus(), Menus()
-    battery, = [p for t, p in plain.system(PREV, PREV, EXIT) if "Battery" in t]
-    seen = d.system(*[PREV] * 4, 0x22, 0x22, EXIT)
-    assert [t.split(".")[1] for t, _ in seen] == ["Version:", "Battery:", "Decoder Color:", "Scope Colors:", "Decoder Color:", "Battery:"]
-    assert (seen[-1][1][16:104] == battery[16:104]).all() and (seen[4][1] == seen[2][1]).all()
-    text, = {tuple(c) for c in d_rgb(d, seen[4][1])[84:92].reshape(-1, 3)} - {(0, 0, 0)}
-    assert text == GREEN
-
-
-def d_rgb(d, picture):
-    d.h.lcd[:] = picture
-    return d.h.rgb()
-
-
-def test_the_order_of_our_lines():
-    seen = Menus().system(*[PREV] * max(LINES_BACK.values()), EXIT)
-    assert {name: [t.split(".")[1] for t, _ in seen].index(name) + 1 for name in LINES_BACK} == LINES_BACK
+def test_the_samples_are_what_the_scope_and_the_decoder_look_like():
+    d, h = desk(), Head(*HEAD)
+    seen = d.system(go("Scope"), DIAL, *[dial(1)] * PALETTES, EXIT, EXIT)[1:-1]
+    names = sum(choices(seen[0]).names, [])
+    assert len(names) == PALETTES
+    for n, picture in enumerate(seen[:PALETTES]):
+        assert choices(picture).at == names[n]
+        h.lcd[:] = picture
+        shown = h.rgb()[100, 16:144][[level * 128 // 37 for level in range(37)]].astype(int)
+        assert np.abs(shown - ramp(n)[:37]).max() <= 9           # the library rounds in its way
+    seen = d.system(("filter", 1), DIAL, *[dial(1)] * TEXTS, EXIT, EXIT)[1:-1]
+    for n, picture in enumerate(seen[:TEXTS]):
+        h.lcd[:] = picture
+        colour, = {tuple(int(v) for v in c) for c in h.rgb()[78:90].reshape(-1, 3)} - {(0, 0, 0)}
+        letters = head(n << 4, True).rgb()[BAR:LINE]
+        assert colour in {tuple(int(v) for v in c) for c in letters.reshape(-1, 3)}

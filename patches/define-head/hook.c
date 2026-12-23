@@ -1,7 +1,6 @@
 /* More functions for "User define", head unit V1.81. With stock's, the dial also sets the value for the next 30 s. With ours it goes on
  * tuning, unless it was setting the same thing already, and the popup is gone after 3 s. */
 #include "../define.h"
-#include "../menu.h"
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -128,15 +127,29 @@ const struct function functions[LAST_FUNCTION + 1] = {
     {"CW Volume", cw_volume, 0},
 };
 
-/* The saved numbers stay what they were, so the menus have their own order: the frequency steps together. */
-static const unsigned char order[LAST_FUNCTION + 1] = {0, 6, 7, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13};
+/* ---- the menu ---- */
 
-int change_function(unsigned char *choice, int delta, int low, int high)
+/* The saved numbers stay what they were, so the menu has its own order: the frequency steps together, then the receiver, then the rest. */
+static const unsigned char order[LAST_FUNCTION + 1] = {0, 6, 7, 8, 9, 10, 11, 1, 2, 5, 4, 3, 12, 13};
+#define FILTER_KNOB (*(unsigned *)0x20007fec)                 /* stock's own word for its "User define" */
+
+static int function_now(int define)
 {
-    int at = LAST_FUNCTION;
-    while (at && order[at] != *choice)
-        at--;
-    int result = wrap(&at, clicks(delta), low, high);
-    *choice = order[at];
-    return result;
+    unsigned choice = define == 1 ? FILTER_KNOB : saved_choice(2);
+    int n = LAST_FUNCTION;
+    while (n && order[n] != choice)
+        n--;
+    return n;
 }
+static void choose_function(int define, int n)
+{
+    if (define == 1)
+        FILTER_KNOB = order[n];
+    else
+        save_choice(2, order[n]);
+}
+static const char *function_name(int define, int n, char *room) { return (void)define, (void)room, functions[order[n]].name; }
+const struct setting knob_settings[2] = {{1, LAST_FUNCTION, function_now, choose_function, function_name, 0},
+                                         {2, LAST_FUNCTION, function_now, choose_function, function_name, 0}};
+
+__attribute__((weak)) int define_menu(int define) { return (void)define, 0; }                   /* menu-head puts a branch here */

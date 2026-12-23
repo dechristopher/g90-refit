@@ -26,6 +26,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Test tone at the CW tone, for a new CW volume (V1.89) and a new CW tone (V1.90); volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **radio**: "works great" | `on-radio-2026-12-23-v1.90` |
 | Palettes for the scope and the waterfall, colour of the decoder's text (V1.91) | **emulated** only | `G90_DispUnit_v1.91.xgf` |
 | Notch filter; PRE, CMP and NB do something when held (V1.92) | **radio**: "looks nice and works well" | `on-radio-2026-12-23-v1.92`, both units needed for the notch |
+| System menu with pages, lists of all choices for User define (V1.93) | **emulated**. The owner: "looks very very nice" | `G90_DispUnit_v1.93.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -104,10 +105,10 @@ Two builds had faults that only the radio showed:
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
-| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep User define 2 to 7 there, half a byte each (`patches/define.h`), and a byte for the colours. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
+| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep User define 2 to 7 there, half a byte each (`patches/define.h`), and a byte for the colours. But stock's system menu starts with the line of that number, and clears the word if there is none. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
-| `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. The menu offers the first six; the rest are for the keys F1 and F2 of the handle |
+| `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. Stock's menu offers the first six; the rest are for the keys F1 and F2 of the handle |
 | `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
@@ -118,7 +119,8 @@ Two builds had faults that only the radio showed:
 | `0x0800a398` | waterfall: 15 rows of 160 pixels in a ring at `0x20005a5c`, the newest at `0x200001f8`. A level is 0 to 36; ten times that is the place in the table of 384 colours at `0x0801f1d4` |
 | `0x080153e0` | sets the colour to draw with, `0xBBGGRR`; the top byte is transparency. The text and the lines of the scope are all set with it, just before they are drawn |
 | `0x20008129` | 1 = the next line that a menu draws clears rows 24 to 95 first. Stock needs it for the Version page |
-| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. All knob clicks and keys in a menu are read there. A patch adds a line with `menu = [...]` in its `patch.toml`; `g90fw.py` then puts a longer copy of the table into the image |
+| `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. Opened from `0x08010f18` (hold FUNC) and `0x08010fb4` ("User define" of the filter knob); `menu-head` replaces both. Name, unit, names, type, address of the value, lowest and highest are in an entry, in this order. Only "LCD BL" does something at once (`0x08013130`, the light) |
+| `0x080204cc`, `0x08020490`, `0x08020454` | what Up Down, F1 and F2 of the hand microphone can do: `{name, handler, flag}`, three and twice five of them |
 | `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
 
 ## Patches
@@ -127,9 +129,9 @@ Two builds had faults that only the radio showed:
 |---|---|---|
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one in the middle of the passband |
-| `filter-head` | head | System menu item "Filter Mode: Stock / Simple" |
+| `filter-head` | head | Filter mode "Simple", which sets width and center directly |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
-| `keyer-head` | head | Four CW messages: keys, editor and storage. System menu item "Key Debounce" |
+| `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
@@ -140,12 +142,12 @@ Two builds had faults that only the radio showed:
 | `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch something, or for the notch's settings |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
 | `notch-head` | head | Its settings on the dial, and its place on the scope |
-| `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 7 |
-| `colour-head` | head | System menu items "Scope Colors" and "Decoder Color" |
+| `menu-head` | head | The system menu with its pages, and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
+| `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
-| `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
+| `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
@@ -167,13 +169,13 @@ stays as it was after flashing, and stock firmware in either unit still works, w
 **User define 2.** Hold the volume knob: it sets a function of your choice, from the same list as "User define", in the usual
 popup, and the volume bar goes grey. Back to volume: press the knob (that does not switch to the phones), hold it again, turn
 nothing for 30 s, or start RIT, XIT or another function of the dial. The dial goes on tuning meanwhile; with stock's user-defined
-functions it often changes the same value. FUNC, then hold the volume knob: a menu to choose the function, with SAVE and EXIT. In it the
-volume knob works like the filter knob: turn to choose, press to save. The choice is kept with the other menu settings. Until then it is
+functions it often changes the same value. FUNC, then hold the volume knob: the list to choose the
+function from (see "System menu"). The choice is kept with the other menu settings. Until then it is
 "Freq 100 kHz".
 
 **User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, SQL Level, PO Level, Key Speed, FFT Span,
 RF Gain, RIT, XIT, Filter Width, Filter Center, CW Tone and CW Volume. Six of them are stock's. A press makes the filter knob set
-the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its menu (stock).
+the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its list.
 
 - With stock's functions the dial sets the same value for 30 s. With ours it goes on tuning, unless it was already setting that value.
 - RIT and XIT go in steps of 10 Hz, to the next multiple of 10, so 0 is easy to find. The dial still does single Hz.
@@ -182,13 +184,14 @@ the filter, until it is held for a second; then it sets its choice again. Held o
 - On the filter knob, popups go after 3 s, and FFT Span's now does too: stock's stayed until something else drew over it (**emulated**).
   Stock gives a popup another 30 s when the dial turns; one that is not about the dial now keeps its 3 s.
   Stepping the frequency shows no popup there, as in stock.
-- The choice is a number in the menu settings. Stock's six kept theirs, and the menus have an order of their own. Stock firmware does
+- The choice is a number in the menu settings. Stock's six kept theirs, and the list has an order of its own: what the receiver
+  is tuned with in the first column, the rest in the second. Stock firmware does
   nothing with a higher one (**emulated**).
 - V1.83 and V1.84 forgot the filter knob's choice at power-on if it was one of our eight: stock's check at start-up put it back to Freq
   100k. The volume knob's was kept. The test had only read the settings again; it now runs stock's start-up.
 
 **User define 3 to 7.** Hold MW, A/B, PRE, CMP or NB for a second: it switches something, and the new state shows for 3 s while the dial
-goes on tuning. FUNC, then hold: a menu to choose what (`button-head`). A short press does what it always did.
+goes on tuning. FUNC, then hold: a list to choose from (`button-head`). A short press does what it always did.
 
 | Choice | Switches |
 |---|---|
@@ -286,8 +289,7 @@ The timing of the keying is otherwise as in stock (**emulated**, both interrupts
 WPM, QSK time 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
 lost. Transmission starts at most 3 ms later than with stock when a zoomed picture is being calculated.
 
-**Supply voltage.** Amber when the battery is getting low, red when it is nearly empty. "Battery" in the system menu, next to last,
-sets the limits:
+**Supply voltage.** Amber when the battery is getting low, red when it is nearly empty. "Battery" in the system menu sets the limits:
 
 | Battery | Amber below | Red below | At amber, at rest, roughly |
 |---|---|---|---|
@@ -366,11 +368,11 @@ the limit: the main unit puts noise at level 8 of 36, with 1 % of it above 12, o
 Squeezed, that is at least one row below the RIT and XIT label; with two sections less they would touch. The stock painter still draws
 all 37 rows in memory, and `decoder-head` copies the upper 31 to the screen. The waterfall's colors are those of the full levels.
 
-**Colours.** "Scope Colors:" in the system menu has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
+**Colours.** "Scope" in the system menu has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
 Gray and Pink. A palette sets the waterfall, the trace, the shade below it, and the level in dBm and the RIT and XIT label, which stock draws like
 the trace. The grid, the passband, the amber line and the light blue line are the same in all of them, and so is the rest of the screen.
-"Decoder Color:" sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both lines show a
-sample below the choice. Classic with Auto is stock, to the pixel (**emulated**), and is what a radio has that never saved a choice.
+"Decoder" sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both show a
+sample below the lines, also in their lists. Classic with Auto is stock, to the pixel (**emulated**), and is what a radio has that never saved a choice.
 
 Each new palette is six colours, evenly spread over the 36 levels, and gets brighter all the way. So noise, at level 8, is dark, and a
 stronger signal is always a brighter one; stock's goes from light blue through yellow to a darker red. A palette costs the head 13,000
@@ -382,9 +384,10 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.92` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
-So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.92.xgf`; one with only some is named after stock's file and the
+Version line of the system menu shows `V1.93`, or `V1.93/1.92` if the main unit has another version: that number comes with every
+frame. A press opens stock's page, with `from V1.81` and the date of stock's build for each unit (BASE is the main unit). Only this page has
+to ask the main unit for its text, a letter at a time, which is the wait that stock has when one gets to the line. The number is in `patches/version.h`; raise it with every build.
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.93.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -508,15 +511,44 @@ list of tunes that also has those for power-on and off, and nothing for a new CW
 and amplifier. While the knob turns on, the tone goes on and follows it; stock starts it again for every step, which clicks. There is no
 test tone while you are sending. In stock its end switched the sidetone off until the next dit or dah (all **emulated**).
 
-**System menu.** Hold FUNC: it opens with the line that was shown last, and after power-on with the first one (`menu-head`). Stock starts
-it with the line whose number is in a saved word that it never sets. We keep User define 2 to 7 in that word (2 to 4 at the time), so up to V1.88 the line
-depended on them. Worse, if there is no line with that number, stock clears the word, and SAVE then put all three back to what they are
-on a new radio. That happened when 3 or 4 had been chosen (V1.85 to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no
-harm (**emulated**).
+**System menu.** Hold FUNC. Stock shows one of its lines at a time; ours has five pages with everything on a page in sight (`menu-head`):
+
+| Page | Lines |
+|---|---|
+| Radio | Filter Mode, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
+| Screen | Backlight, Scope, Decoder, with a sample of the colours |
+| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep |
+| Mic | Up Down, F1, F2: the keys of the hand microphone |
+| User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
+
+- PREV and NEXT turn the page; the filter knob or the volume knob goes from line to line, on through all pages. The dial changes the line.
+  SAVE, EXIT and FUNC do what they did.
+- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In Backlight
+  and RCLK Tune it goes on to the next digit, which is marked as in stock's menu. On Version it opens the Version page.
+- Numbers and switches stop at their ends. Names go round.
+- It opens with the line that was marked last, after power-on with the first one.
+- EXIT now also puts back Filter Mode, Key Debounce and Battery. Up to V1.92 it did so only for stock's lines and those of the colours.
+- Stock's lines keep their words in flash and their ranges, so nothing has to be set again. "LCD BL" is "Backlight", "Band Stack Mode" says HAM or Full,
+  and the region, which was in small letters below every line, is on the Version page.
+
+**Lists.** FUNC, then hold VOL, MW, A/B, PRE, CMP or NB, or hold the filter knob while it is user-defined: all choices for it, in two
+columns. The one that is saved is green, the one to be saved is marked with a bar, and the bar is green while both are the same. Any knob
+moves the bar, SAVE or a press of any knob saves. The same lists open from the pages; there the keys are OK and BACK, and SAVE on
+the page saves. Up to six choices are in one column, in large letters.
+
+14 choices fit on the screen. With more, the columns move on by one when the bar leaves them, so the column it comes from stays in sight, and the
+line below the title is a scroll bar. No list is that long yet; it is tested with made-up ones of up to 99. A new choice only needs a line in
+its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `button-head`. Up to 13 letters. But the choices are saved in half a
+byte each, which is enough for 15 functions on the volume knob and 14 on a button. More than that needs another place to save them.
+
+**What stock's system menu did to User define 2 to 4.** It starts with the line whose number is in a saved word that stock never sets. We keep User
+define 2 to 7 in that word (2 to 4 at the time), so up to V1.88 the line depended on them. Worse, if there is no line with that number,
+stock clears the word, and SAVE then put all three back to what they are on a new radio. That happened when 3 or 4 had been chosen (V1.85
+to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emulated**).
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1158 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1247 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

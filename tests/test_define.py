@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, Head
+from screen import choices
 from test_keyer import HEAD
 from test_volume import EXIT, HALF, SAVE, VOL, WHITE, WITHOUT, Knob, changes, choose
 from test_xit import DIAL, FUNC_KEY, Desk
@@ -9,7 +10,7 @@ from test_xit import DIAL, FUNC_KEY, Desk
 FILTER, OURS, STOCK_CHOICE, OUR_CHOICE = 0x102, 0x20005848, 0x20007FEC, 0x20007FD8
 SPAN, F10K, F1K, RIT, XIT, WIDTH, CENTRE, TONE, VOLUME = 4, *range(6, 14)
 NEW = range(6, 14)
-ORDER = 0, 6, 7, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13                         # in the menus
+ORDER = 0, 6, 7, 8, 9, 10, 11, 1, 2, 5, 4, 3, 12, 13                         # in the menus
 
 
 def power_on(h):
@@ -335,24 +336,19 @@ def test_the_volume_knob_shows_it_for_thirty(n):
 
 @pytest.mark.parametrize("key,where,other", [(FILTER, STOCK_CHOICE, OUR_CHOICE), (VOL, OUR_CHOICE, STOCK_CHOICE)])
 def test_both_menus_offer_all_and_keep_the_choice(key, where, other):
-    pictures = []
+    names = [h.text(h.word(h.syms["functions"] + 12 * n)) for h in [Head(*HEAD)] for n in range(14)]
     for n in range(14):
         d = Two(3, 3)
         d.h.call(0x0800FD6C)
-        pictures.append(choose(d, ORDER.index(n) - ORDER.index(3), SAVE, key))
+        seen = choices(choose(d, ORDER.index(n) - ORDER.index(3), SAVE, key))
+        assert (seen.was, seen.at) == (names[3], names[n]) and sum(seen.names, []) == [names[i] for i in ORDER]
         assert d.h.word(where) == n and d.h.word(other) == 3
         power_on(d.h)
         assert d.h.word(where) == n and d.h.word(other) == 3
         d = Two(3, 3)
         d.h.write(where, n), d.h.call(0x0800FD6C)
-        again = choose(d, 0, EXIT, key)                          # stock's menu goes back to the first one if it does not know it
-        assert (again == pictures[-1]).all() and d.h.word(where) == n
-    names = [p[48:80] for p in pictures]
-    assert all(not (a == b).all() for i, a in enumerate(names) for b in names[:i])
-    assert all(not p[48:80, 150:].any() and p[48:80, 16:].any() for p in pictures)
-    d = Two(3, 3)
-    choose(d, 37, SAVE, key)
-    assert d.h.word(where) in (0, 13)
+        seen = choices(choose(d, 1, EXIT, key))
+        assert (seen.was, seen.at) == (names[n], names[ORDER[(ORDER.index(n) + 1) % 14]]) and d.h.word(where) == n
 
 
 @pytest.mark.parametrize("choice", [14, 0xEE, -1])                     # user define 2 has the lower half of its byte

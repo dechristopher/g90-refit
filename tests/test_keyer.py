@@ -5,10 +5,10 @@ import struct
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
+from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "colour-head", "xit-head", "decoder-head", "define-head", "notch-head",
         "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "menu-head", "version-head")
-LINES_BACK = {"Battery:": 2, "Decoder Color:": 3, "Scope Colors:": 4, "Key Debounce:": 5, "Filter Mode:": 6}       # PREV so often from line 1
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "settle-main", "tone-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
@@ -527,14 +527,11 @@ def test_the_debounce_time_is_set_in_the_head(ms):
 
 
 def test_the_debounce_time_is_chosen_in_the_system_menu():
-    prev, leave = 0x14, 0x24
     h = Head(*HEAD)
     h.write(OURS, bytes([1, 2, 0, 0]))
-    seen = h.system_menu(*[prev] * LINES_BACK["Key Debounce:"], "look", ("turn", 3), "look", ("turn", -1), *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look",
-                         *[("turn", 1)] * 3, "look", leave)
+    seen = h.system_menu("Key Debounce", "look", ("turn", 3), "look", *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look", ("turn", 3), "look", 0x12)
     assert h.read(OURS, 4) == bytes([1, 2, 3 ^ 5, 0])
-    assert all((a[48:80] != b[48:80]).any() for i, a in enumerate(seen) for b in seen[:i])        # 5, 6, 15, Off, 3
-    assert all((p[:16] == seen[0][:16]).all() and p[48:80, 16:154].any() and not p[48:80, 154:].any() for p in seen)
+    assert [page(p).lines[1] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
 
 
 def test_damaged_storage_counts_as_empty():

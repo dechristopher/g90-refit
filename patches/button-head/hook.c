@@ -109,30 +109,15 @@ static int chosen(int which)
     return n <= LAST ? (int)n : first[which - 1];
 }
 
-/* All five menus share these. The menu gives change() the address in its item, and draw() the title, "User define 3:". */
-static int change(unsigned char *word, int delta, int low, int high)
-{
-    int which = word - CHOICES + 1, n = chosen(which), result = wrap(&n, clicks(delta), low, high);
-    save_choice(which + 2, (unsigned)n + 1);
-    return result;
-}
-static void draw(const char *name, const char *number, const char *unit, int cursor)
-{
-    const char *end = name;
-    (void)number, (void)unit, (void)cursor;
-    while (*end)
-        end++;
-    draw_line(name, switches[chosen(end[-2] - '0' - 2)].name, 0, -1);
-}
-#define MENU(n) {"User define " #n ":", 0, 0, 0, CHOICES + n - 3, 0, 0, LAST, 0, change, draw, 0, 0}
-static const struct item menus[] = {MENU(3), MENU(4), MENU(5), MENU(6), MENU(7)};
+static void choose(int which, int n) { save_choice(which + 2, (unsigned)n + 1); }
+static const char *name(int which, int n, char *room) { return (void)which, (void)room, switches[n].name; }
+#define BUTTON(which) {which, LAST, chosen, choose, name, 0}
+const struct setting button_settings[5] = {BUTTON(1), BUTTON(2), BUTTON(3), BUTTON(4), BUTTON(5)};
 
 int button(int which)                                         /* held for a second */
 {
-    if (FUNC) {
-        open_menu(&menus[which - 1]);
-        return 0;
-    }
+    if (FUNC)
+        return define_menu(which + 2);
     int (*press)(void) = switches[chosen(which)].press;
     return press ? press() : notch_open(which);               /* its settings listen to this button from now on */
 }

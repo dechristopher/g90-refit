@@ -1,15 +1,20 @@
 name = "menu-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The system menu opens with the line that was shown last, and SAVE in it no longer loses User define 2 to 4. Needs keyer-head."
+about = "The system menu has pages with several settings each, and the menus for User define list all choices. Needs all patches with a setting before it: filter-head, keyer-head, colour-head, define-head, button-head and voltage-head."
 src = "hook.c"
 
-[[site]]                # hold FUNC: opens the menu
-addr = 0x08010f9c
-old = "fff79efc"
-bl = "system_menu"
+[[site]]                # hold FUNC: stock's system menu
+addr = 0x08010f18
+old = "30b5244c"
+b = "system_menu"
 
-[[site]]                # in the menu: reads the main dial
-addr = 0x080109f6
-old = "02f055fa"
-bl = "read_dial"
+[[site]]                # the filter knob, held while it is user-defined: stock's menu for "User define"
+addr = 0x08010fb4
+old = "0a4b0022"
+b = "define_knob"
+
+[[site]]                # FUNC, then a knob or button held
+addr = "define_menu"
+old = "00207047"
+b = "define_choice"

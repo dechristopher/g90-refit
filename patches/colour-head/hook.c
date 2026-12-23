@@ -12,7 +12,6 @@
 #define TEXT_FONT ((const void *)0x08022e34)                  /* the decoder's */
 #define print ((void (*)(const char *, int, int))0x08016d95)
 #define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define CLEAR_NEXT (*(unsigned char *)0x20008129)             /* stock, for its Version page: the next line drawn first clears rows 24 to 95 */
 
 /* 0xRRGGBB here, because everybody writes them so. The waterfall goes evenly from the first to the last of its colours. Noise is at 8 of
  * 36, so it lies between the second and the third. */
@@ -76,39 +75,30 @@ __attribute__((naked)) void row_colour(void)
 
 /* ---- the menu ---- */
 
-enum { LEFT = 16, WIDTH = 128 };                              /* of the sample below a choice, which itself starts at 16, too */
+enum { LEFT = 16, WIDTH = 128 };                              /* of the sample */
 
-static int change(int shift, int now, int delta, int low, int high)
-{
-    int result = wrap(&now, clicks(delta), low, high), other = shift ? palette() : text() << 4;
-    CHOICE = (unsigned char)(now << shift | other);
-    return result;
-}
-static int change_palette(unsigned char *word, int delta, int low, int high) { return (void)word, change(0, palette(), delta, low, high); }
-static int change_text(unsigned char *word, int delta, int low, int high) { return (void)word, change(4, text(), delta, low, high); }
+static int palette_now(int which) { return (void)which, palette(); }
+static int text_now(int which) { return (void)which, text(); }
+static void choose_palette(int which, int n) { CHOICE = (unsigned char)((void)which, text() << 4 | n); }
+static void choose_text(int which, int n) { CHOICE = (unsigned char)((void)which, n << 4 | palette()); }
+static const char *palette_name(int which, int n, char *room) { return (void)which, (void)room, palettes[n].name; }
+static const char *text_name(int which, int n, char *room) { return (void)which, (void)room, texts[n].name; }
 
-static void draw_palette(const char *name, const char *number, const char *unit, int cursor)
+static void show_palette(int y)
 {
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, palettes[palette()].name, 0, -1);
     set_trace();
-    fill(LEFT, 81, LEFT + WIDTH - 1, 82);
+    fill(LEFT, y, LEFT + WIDTH - 1, y + 1);
     for (int level = 0; level <= LEVELS; level++) {
         set_colour(waterfall_colour(10 * level));
-        fill(LEFT + level * WIDTH / (LEVELS + 1), 85, LEFT + (level + 1) * WIDTH / (LEVELS + 1) - 1, 94);
+        fill(LEFT + level * WIDTH / (LEVELS + 1), y + 4, LEFT + (level + 1) * WIDTH / (LEVELS + 1) - 1, y + 13);
     }
-    CLEAR_NEXT = 1;
 }
-
-static void draw_text(const char *name, const char *number, const char *unit, int cursor)
+static void show_text(int y)
 {
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, texts[text()].name, 0, -1);
     set_font(TEXT_FONT);
     set_text();
-    print("CQ CQ DE", LEFT, 84);
-    CLEAR_NEXT = 1;
+    print("CQ CQ DE", LEFT, y + 3);
 }
 
-const struct item scope_colours = {"Scope Colors:", 0, 0, 0, CHOICES, 0, 0, PALETTES - 1, 0, change_palette, draw_palette, 0, 0};
-const struct item text_colour = {"Decoder Color:", 0, 0, 0, CHOICES, 0, 0, TEXTS - 1, 0, change_text, draw_text, 0, 0};
+const struct setting scope_colours = {0, PALETTES - 1, palette_now, choose_palette, palette_name, show_palette};
+const struct setting text_colour = {0, TEXTS - 1, text_now, choose_text, text_name, show_text};

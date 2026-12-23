@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.92.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.92.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.93.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.93.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
@@ -106,7 +106,7 @@ Paddle and supply voltage:
 23. The same into a dummy load at your usual speed.
 24. Straight key or bug, into a dummy load or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
     menu at Off, 5 and 10 ms. The dits should be fuller and more even with it.
-25. System menu, "Battery:" (next to last): choose LiFePO4, SAVE, and look again after switching off and on.
+25. System menu, "Battery": choose LiFePO4, SAVE, and look again after switching off and on.
 26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red
     after 11.4 V. Stay above 10.5 V. Transmitting does not change the colour.
 
@@ -130,7 +130,7 @@ The buttons:
 
 34. Hold MW for a second: the filter mode changes. No memory screen opens, not even when you let go. Hold A/B: the popup says QSK and
     OFF, the mode turns red, and the VFOs do not swap. Hold it again: ON.
-35. FUNC, then hold MW: "User define 3:", choose "Sideband", SAVE. Hold MW in CW: CWR and back. Off and on: it still does that.
+35. FUNC, then hold MW: "User define 3: MW", choose "Sideband", SAVE. Hold MW in CW: CWR and back. Off and on: it still does that.
 36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
     Then "Span Wide": 48 kHz, and back to your span.
 37. A short press of MW, A/B, PRE, CMP and NB, with and without FUNC: as before.
@@ -157,18 +157,18 @@ Menus and test tone:
 44. Change the CW volume, with "CW Volume" on one of the knobs or as you always did: every step sounds a short tone with the pitch of your
     sidetone. The same with the CW tone: you hear each new pitch, and turning quickly gives one tone that slides, without clicks. Do
     both while sending into a dummy load too: the sidetone goes on.
-45. FUNC, then hold the volume knob: "User define 2:". Turn the volume knob: it goes through the functions, one a click. Press it: saved,
-    the menu is closed, the speaker or phones sign has not changed, and the volume is what it was.
-46. Hold FUNC, go to "Battery:" with PREV, EXIT. Hold FUNC again: "Battery:". Off and on: the first line again.
+45. FUNC, then hold the volume knob: "User define 2: VOL". Turn the volume knob: the bar goes through all functions, one a click. Press it:
+    saved, the list is closed, the speaker or phones sign has not changed, and the volume is what it was.
+46. Hold FUNC, go to "Battery", EXIT. Hold FUNC again: "Battery". Off and on: the first line again.
 47. Choose something for User define 2, 3 and 4, if SAVE in the system menu has put them back before. Then SAVE in the system menu: all
     three are still there.
 
 Colours:
 
-48. Hold FUNC, go to "Scope Colors:". Turn the dial: the sample below the name changes with every click. SAVE, and look at the scope
+48. Hold FUNC, go to "Scope" on the page Screen. Turn the dial: the sample changes with every click. SAVE, and look at the scope
     and the waterfall on a band with signals, with the decoder on and off. Can you still tell the amber line and the light blue one
     (with XIT on) from the trace, and weak signals from noise?
-49. "Decoder Color:": Auto is the colour of the trace. Choose another one, SAVE, and receive some CW: text and underlines have it.
+49. "Decoder": Auto is the colour of the trace. Choose another one, SAVE, and receive some CW: text and underlines have it.
 50. Change both, then EXIT: nothing has changed. Off and on: both are as you saved them, and User define 2, 3 and 4 are, too.
 51. "Classic" and "Auto" look as they did before.
 
@@ -184,15 +184,29 @@ Notch filter, and the other three buttons:
 56. The same in CW, with a station you can copy and a stronger one 150 Hz beside it. The decoder should read the wanted one better, too.
 57. With the notch on, send with the paddle and send a stored message: both as always, and the notch is there again afterwards.
 58. Off and on: the notch is off, and the widths and "N FOLLOW" are as you left them.
-59. Hold PRE: 48 kHz, and back to your span. Hold CMP: RIT and XIT off, and back. FUNC, then hold PRE, CMP or NB: "User define 5:", 6 and
-    7. MW, A/B and both knobs still do what you had chosen before.
+59. Hold PRE: 48 kHz, and back to your span. Hold CMP: RIT and XIT off, and back. FUNC, then hold PRE, CMP or NB: "User define 5: PRE", 6
+    and 7. MW, A/B and both knobs still do what you had chosen before.
 60. Press NB as you always did: on and off, NB LEVEL and NB WIDTH are as before.
+
+The new menus:
+
+61. Hold FUNC. PREV and NEXT turn the five pages, one turn of the page a press. The filter knob goes from line to line, and past the last line to
+    the next page; the volume knob does the same. All your settings are what they were before flashing.
+62. "Backlight": the dial changes it in tens, and the light follows. Press the dial: now in ones. EXIT: the light is as before.
+63. "Filter Mode": a press of the dial flips it. Change "Battery" and "Key Debounce", too, then EXIT: all three are as before.
+64. "Scope", press the dial: the list of all palettes, yours in green. Turn, look at the sample, EXIT (BACK): your old one. Again, and SAVE (OK):
+    the page shows the new one. SAVE keeps it.
+65. Page User: what each knob and button has. Press on one for its list. Compare with what they do.
+66. FUNC, then hold each of VOL, MW, A/B, PRE, CMP and NB, and hold the filter knob (twice if it sets the filter): the list for it, with its
+    choice in green. A press of the knob that you turn saves, and EXIT does not.
+67. Is every line easy to read, and does the bar follow the knobs without lag?
 
 Which firmware is it?
 
-61. At power-on the name under the logo, XIEGU or your callsign, is golden.
-62. System menu, "Version", the last line: BASE and APP both say V1.92. V1.81 on
-    one of them means that this unit still has stock, or a build from before these numbers.
+68. At power-on the name under the logo, XIEGU or your callsign, is golden.
+69. System menu, "Version": V1.93. If it says "V1.93/1.92", the main unit still has V1.92, which is fine: V1.93 changes nothing there but the
+    number. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+    V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

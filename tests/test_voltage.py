@@ -5,17 +5,18 @@ import struct
 import numpy as np
 import pytest
 from emu import SETTINGS, Head, Machine
+from screen import page
 from test_head import head, power_cycle, sent_edges
-from test_keyer import HEAD, LINES_BACK, MAIN
+from test_keyer import HEAD, MAIN
 from test_volume import Main
 
 WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
 FRAME_MS = 43
 SECOND = 1000 // FRAME_MS + 1
-WITHOUT = tuple(p for p in HEAD if p != "voltage-head")
+WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "menu-head"))         # the menu needs it
 OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
 LIFEPO4, LI_ION, LEAD, OFF = range(4)
-NEXT, PREV, SAVE, EXIT = 0x22, 0x14, 0x12, 0x24                  # keys below the screen
+SAVE, EXIT = 0x12, 0x24
 
 
 def frame(volts):
@@ -144,29 +145,24 @@ def test_our_ram_is_free_and_cleared():
 def test_the_battery_is_chosen_in_the_system_menu():
     h = Head(*HEAD)
     h.write(OURS, 1)                                             # filter mode "Simple"
-    seen = h.system_menu(PREV, PREV, "look", ("turn", 1), "look", ("turn", 5), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -1),
-                       PREV, "look", NEXT, "look", SAVE)
+    seen = h.system_menu("Battery", "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -2), "look", SAVE)
     assert h.read(OURS, 4) == bytes([1, LEAD, 0, 0])
-    lifepo4, li_ion, lead, off, still_off, other, again = (p[48:80] for p in seen)
-    assert (off == still_off).all() and (again == lead).all()
-    different = [lifepo4, li_ion, lead, off, other]
-    assert all((a != b).any() for i, a in enumerate(different) for b in different[:i])
-    assert all(p[48:80, 16:154].any() and not p[48:80, 154:].any() for p in seen)          # clear of the edge
-    assert (seen[0][:16] == seen[1][:16]).all() and (seen[0][:16] != seen[5][:16]).any()    # "14.Battery:" and another line
+    assert [page(p).lines[2][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
 
 
 @pytest.mark.parametrize("before,clicks", [(0, 3), (1, -1)])
 def test_the_filter_mode_is_chosen_beside_it(before, clicks):
-    h = Head(*HEAD)
-    h.write(OURS, bytes([before, LEAD, 0, 0]))
-    h.system_menu(*[PREV] * LINES_BACK["Filter Mode:"], ("turn", clicks), EXIT)
-    assert h.read(OURS, 4) == bytes([1 - before, LEAD, 0, 0])
+    for last, after in ((EXIT, before), (SAVE, 1 - before)):
+        h = Head(*HEAD)
+        h.write(OURS, bytes([before, LEAD, 0, 0]))
+        h.system_menu("Filter Mode", ("turn", clicks), last)
+        assert h.read(OURS, 4) == bytes([after, LEAD, 0, 0])
 
 
 def test_a_new_battery_starts_from_white():
     s = Supply(LEAD)
     assert s.run(11.7, 10) == [WHITE, AMBER, RED]
-    s.h.system_menu(PREV, PREV, ("turn", -1), EXIT)             # Li-ion
+    s.h.system_menu("Battery", ("turn", -1), SAVE)               # Li-ion
     assert s.h.read(OURS + 1, 1)[0] == LI_ION and s.run(11.7, 10) == [WHITE]
 
 

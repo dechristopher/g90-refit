@@ -1,10 +1,8 @@
 /* Volume, head unit V1.81: the steps of volume.h, a solid bar, and a second user-defined function on the volume knob.
  *
  * Hold the knob and it sets that function, shown in the usual popup, while the bar is grey. A press, holding it again, 30 s
- * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: stock's menu, to choose the
- * function. In that menu the volume knob does what the filter knob does: a turn goes through the functions, a press saves. */
+ * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: the menu to choose the function. */
 #include "../define.h"
-#include "../menu.h"
 #include "../volume.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -77,39 +75,6 @@ __attribute__((naked)) void volume_bar(void) { __asm__("bl draw_volume\n ldr r0,
 
 static const struct function *chosen(void) { return &functions[saved_choice(2) > LAST_FUNCTION ? 0 : saved_choice(2)]; }
 
-static void draw_choice(const char *name, const char *number, const char *unit, int cursor)
-{
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, chosen()->name, 0, -1);
-}
-static int change_choice(unsigned char *word, int delta, int low, int high)
-{
-    unsigned char n = (unsigned char)saved_choice(2);
-    int result = change_function(&n, delta, low, high);
-    (void)word;
-    save_choice(2, n);
-    return result;
-}
-static const struct item choose = {"User define 2:", 0, 0, 0, CHOICES, 0, 0, LAST_FUNCTION, 0, change_choice, draw_choice, 0, 0};
-
-#define VOLUME_KEY 0x104u
-#define FILTER_KEY 0x102u                                     /* saves in a menu of one line */
-#define steps ((int (*)(int))0x08012ea5)                      /* of a knob since the last call: 0 = volume, 1 = filter */
-
-int menu_steps(int knob, const struct item *items) { return steps(knob) + (items == &choose ? steps(0) : 0); }
-unsigned menu_key(unsigned keys, const struct item *items)    /* keys that were down and are not any more */
-{
-    return items == &choose && (keys & VOLUME_KEY) == VOLUME_KEY ? FILTER_KEY : keys & FILTER_KEY;
-}
-
-/* The menu has its table at sp + 8 and the keys in r4. Replaces the call that reads the filter knob ... */
-__attribute__((naked)) void read_knob(void) { __asm__("ldr r1, [sp, #8]\n b menu_steps"); }
-/* ... and "and r2,r4,#0x102", before it looks whether that is the whole filter key. r0 and r3 are in use. */
-__attribute__((naked)) void read_key(void)
-{
-    __asm__("push {r0, r3, r4, lr}\n ldr r1, [sp, #24]\n mov r0, r4\n bl menu_key\n mov r2, r0\n pop {r0, r3, r4, pc}");
-}
-
 static void set_function(int delta)                           /* 0 only shows the value */
 {
     const struct function *f = chosen();
@@ -145,7 +110,7 @@ int volume_key(int pressed)                                   /* 0: held for a s
     int active = user();
     USER = 0;
     if (!pressed && FUNC) {
-        open_menu(&choose);
+        define_menu(2);
     } else if (active) {
         POPUP_MS = 0;
     } else if (pressed) {

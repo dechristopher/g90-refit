@@ -31,32 +31,21 @@ static const struct battery {
 } batteries[] = {{"LiFePO4", {120, 115, 0}}, {"Li-ion 3S", {111, 108, 0}}, {"Lead-acid", {122, 118, 0}}, {"Off", {0, 0, 0}}};
 enum { BATTERIES = sizeof batteries / sizeof *batteries };
 
-static const struct battery *battery(void)
+static int battery_now(int which) { return (void)which, OUR_BYTES[1] < BATTERIES ? OUR_BYTES[1] : 0; }
+static void choose_battery(int which, int n)
 {
-    unsigned chosen = OUR_BYTES[1];
-    return &batteries[chosen < BATTERIES ? chosen : 0];
-}
-
-static int change_battery(unsigned char *word, int delta, int low, int high) { return change_byte(word + 1, delta, low, high); }
-
-static void draw_battery(const char *name, const char *number, const char *unit, int cursor)
-{
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, battery()->name, 0, -1);
-}
-
-static void battery_chosen(int word)                          /* start again from white */
-{
-    (void)word;
-    SUPPLY->level = 0;
+    (void)which;
+    OUR_BYTES[1] = (unsigned char)n;
+    SUPPLY->level = 0;                                        /* start again from white */
     SUPPLY->votes = 0;
 }
-const struct item battery_type = {"Battery:", 0, 0, 0, OUR_BYTES, 0, 0, BATTERIES - 1, 0, change_battery, draw_battery, battery_chosen, 0};
+static const char *battery_name(int which, int n, char *room) { return (void)which, (void)room, batteries[n].name; }
+const struct setting battery_type = {0, BATTERIES - 1, battery_now, choose_battery, battery_name, 0};
 
 void voltage_colour(void)                                     /* once for each frame; stock then prints the number and its V */
 {
     struct supply *s = SUPPLY;
-    const unsigned char *below = battery()->below;
+    const unsigned char *below = batteries[battery_now(0)].below;
     int volts = VOLTS;
     if (TRANSMITTING) {
         s->settle = SETTLE;

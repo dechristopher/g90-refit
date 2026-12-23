@@ -150,25 +150,18 @@ void before_crc(void)                                         /* timer interrupt
 
 /* ---- system menu: debounce of a straight key ---- */
 
-static int change_debounce(unsigned char *word, int delta, int low, int high)
+static int debounce_now(int which) { return (void)which, (OUR_BYTES[2] & DEBOUNCE_MAX) ^ DEBOUNCE; }
+static void choose_debounce(int which, int ms)
 {
-    unsigned char ms = (word[2] & DEBOUNCE_MAX) ^ DEBOUNCE;
-    int result = change_byte(&ms, delta, low, high);
-    word[2] = (unsigned char)((word[2] & ~DEBOUNCE_MAX) | (ms ^ DEBOUNCE));              /* the rest is notch-head's */
-    return result;
+    (void)which;
+    OUR_BYTES[2] = (unsigned char)((OUR_BYTES[2] & ~DEBOUNCE_MAX) | (ms ^ DEBOUNCE));          /* the rest is notch-head's */
 }
-
-static void draw_debounce(const char *name, const char *number, const char *unit, int cursor)
+static const char *debounce_name(int which, int ms, char *room)
 {
-    char ms[8];
-    (void)number, (void)cursor;
-    format(ms, "%d", (OUR_BYTES[2] & DEBOUNCE_MAX) ^ DEBOUNCE);
-    if (ms[0] == '0')
-        draw_line(name, "Off", 0, -1);
-    else
-        draw_line(name, ms, unit, -1);
+    (void)which;
+    return ms ? format(room, "%d ms", ms), room : "Off";
 }
-const struct item key_debounce = {"Key Debounce:", "ms", 0, 0, OUR_BYTES, 0, 0, DEBOUNCE_MAX, 0, change_debounce, draw_debounce, 0, 0};
+const struct setting key_debounce = {0, DEBOUNCE_MAX, debounce_now, choose_debounce, debounce_name, 0};
 
 /* ---- editor ---- */
 

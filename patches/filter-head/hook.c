@@ -203,12 +203,10 @@ void mode_chosen(int word)
         merge(CLASSES[i]);
 }
 
-static void draw_mode(const char *name, const char *number, const char *unit, int cursor)
-{
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, SIMPLE ? "Simple" : "Stock", 0, -1);
-}
-const struct item filter_mode = {"Filter Mode:", 0, 0, 0, OUR_BYTES, 0, 0, 1, 0, change_byte, draw_mode, mode_chosen, 0};
+static int mode_now(int which) { return (void)which, SIMPLE != 0; }
+static void choose_mode(int which, int n) { SIMPLE = (unsigned char)((void)which, n); }        /* menu-head calls mode_chosen() if it is saved */
+static const char *mode_name(int which, int n, char *room) { return (void)which, (void)room, n ? "Simple" : "Stock"; }
+const struct setting filter_mode = {0, 1, mode_now, choose_mode, mode_name, 0};
 
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */
 __attribute__((naked)) int filter_knob(int delta)

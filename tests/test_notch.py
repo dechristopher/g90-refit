@@ -4,9 +4,10 @@ import struct
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R1, UC_ARM_REG_SP, UC_HOOK_CODE, Head
+from screen import choices
 from test_button import AB, CMP, LAST_ZOOM, MW, NB_KEY, NOTCH, PRE, SPAN, Desk
 from test_define import power_on
-from test_keyer import HEAD, LINES_BACK, MAIN
+from test_keyer import HEAD, MAIN
 from test_keyer import Radio as Both
 from test_settle import AUTO, SLOW, Radio
 from test_xit import DIAL, FUNC_KEY
@@ -437,7 +438,7 @@ def test_the_other_settings_in_the_same_bytes_leave_it_alone():
     assert d.h.word(ZOOM) == 28
     h = Head(*HEAD)
     h.write(OURS + 2, b"\xB0")
-    h.system_menu(*[0x14] * LINES_BACK["Key Debounce:"], ("turn", 1), 0x24)            # from 5 to 6 ms
+    h.system_menu("Key Debounce", ("turn", 1), 0x12)                      # from 5 to 6 ms
     assert h.read(OURS + 2, 1)[0] == 0xB0 | 6 ^ 5
 
 
@@ -564,9 +565,5 @@ def test_am_has_two_and_fm_none():
 
 def test_func_and_hold_is_the_menu_and_not_the_notch():
     d = Desk()
-    opened = []
-    d.h.stub(0x080108DC, 0x080108DC, lambda items, count, *_: opened.append((d.h.text(d.h.word(items)), count)))
-    d.h.u.ctl_flush_tb()
-    for key in (MW, AB, PRE, CMP, NB_KEY):
-        d.press(FUNC_KEY), d.hold(key)
-    assert opened == [(f"User define {n}:", 1) for n in (3, 4, 5, 6, 7)] and not dials(d)
+    titles = [choices(d.menu(key, ("dial", 0), 0x24)[0]).title for key in (MW, AB, PRE, CMP, NB_KEY)]
+    assert titles == ["User define 3: MW", "User define 4: A/B", "User define 5: PRE", "User define 6: CMP", "User define 7: NB"] and not dials(d)

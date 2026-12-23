@@ -20,8 +20,6 @@ ROOT = Path(__file__).resolve().parent
 STOCK = ROOT / "firmware" / "stock"
 BASE = 0x08004000                       # both units: the application follows a 16 KB bootloader
 UNITS = {0x2000C000: "head", 0x20030000: "main"}          # initial stack pointer, V1.77b and later
-MENU, MENU_ITEMS, ITEM = 0x08020A68, 10, 0x34          # head: system menu
-MENU_COUNT, MENU_POINTER = 0x08010F30, 0x08010FB0         # where the code has the number of its lines and its address
 LIMIT = {"head": 0x0803C800, "main": 0x08100000}          # head: CW messages, then settings pages from 0x0803d000
 
 
@@ -131,7 +129,7 @@ def branch(src, dst, link):
 def combine(image, patch_dirs):
     """Apply patches to a stock image. Every site states the bytes it expects, and overlapping sites are refused. Returns the new image
     and {symbol: address} of the added code."""
-    out, taken, known, lines = bytearray(image), {}, {}, []
+    out, taken, known = bytearray(image), {}, {}
     for d in map(Path, patch_dirs):
         spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
         if "src" in spec:
@@ -139,7 +137,6 @@ def combine(image, patch_dirs):
             code, syms = link(d / spec["src"], spec["unit"], BASE + len(out), known)
             out += code
             known |= syms
-            lines += [syms[name] - BASE for name in spec.get("menu", ())]
         for site in spec["site"]:
             addr, old, now = site["addr"], bytes.fromhex(site["old"]), image
             if isinstance(addr, str):                                          # a function of a patch before this one
@@ -158,15 +155,6 @@ def combine(image, patch_dirs):
                 if taken.setdefault(b, spec["name"]) != spec["name"]:
                     die(f"{spec['name']} and {taken[b]} both change {BASE + b:#x}")
             out[at:at + len(new)] = new
-    if lines:                                                       # the head's system menu: a copy of its table, ours before the last
-        out += bytes(-len(out) % 16)
-        table, size = image[MENU - BASE:MENU - BASE + MENU_ITEMS * ITEM], len(lines) + MENU_ITEMS
-        for addr, old, new in ((MENU_COUNT, MENU_ITEMS, size), (MENU_POINTER, MENU, BASE + len(out))):
-            width = 1 if addr == MENU_COUNT else 4
-            if int.from_bytes(out[addr - BASE:addr - BASE + width], "little") != old:
-                die(f"{addr:#x} is not what the system menu needs")
-            out[addr - BASE:addr - BASE + width] = new.to_bytes(width, "little")
-        out += table[:-ITEM] + b"".join(bytes(out[at:at + ITEM]) for at in lines) + table[-ITEM:]
     out += bytes(-len(out) % 16)
     if BASE + len(out) > LIMIT[unit_of(out)]:
         die("patched image runs into reserved flash")
