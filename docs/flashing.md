@@ -49,11 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.87.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.87.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.88.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.88.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done.
+and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.87, step 3 is enough: the main
+unit's file differs in the version number only.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-22-v1.86/`, the last
 pair that was found good on the radio.
@@ -146,11 +147,16 @@ After transmitting and at power-on:
     a loud station.
 42. Change bands a few times: no loud noise afterwards. AM, FM and the data modes sound as before.
 
+Knobs:
+
+43. Turn each of the three knobs slowly, 20 clicks one way and 20 back: every click counts, none goes the wrong way, and you end where you
+    started. Then quickly. The main dial should feel just as before.
+
 Which firmware is it?
 
-43. At power-on the name under the logo, XIEGU or your callsign, is golden.
-44. System menu, "Version", the last line: BASE and APP both say V1.87. V1.81 on one of them means that this unit still has stock, or a build
-    from before these numbers.
+44. At power-on the name under the logo, XIEGU or your callsign, is golden.
+45. System menu, "Version", the last line: BASE and APP both say V1.88, or V1.87 for BASE if you only flashed the head. V1.81 on one of
+    them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

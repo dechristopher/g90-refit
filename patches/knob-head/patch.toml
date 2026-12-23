@@ -1,0 +1,25 @@
+name = "knob-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "A knob with a worn or dirty contact no longer steps the wrong way. Clicks of a good knob count as in stock."
+src = "hook.c"
+
+[[site]]                # 1 ms timer: the call of the routine that reads the three knobs
+addr = 0x08009028
+old = "09f058ff"
+bl = "read_knobs"
+
+[[site]]                # there, when a click of the volume knob is over: ldrb r3,[r4,#0x1b]; ldr r1,[r4,#4]
+addr = 0x08013058
+old = "e37e6168"
+bl = "click_hook"
+
+[[site]]                # the main dial
+addr = 0x0801307e
+old = "e37e6168"
+bl = "click_hook"
+
+[[site]]                # the filter knob
+addr = 0x080130a2
+old = "e37e6168"
+bl = "click_hook"

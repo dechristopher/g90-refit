@@ -22,6 +22,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | New CW decoder, battery type in the system menu | On the radio, but not tried yet: **emulated** only | `on-radio-2026-12-22-debounce` |
 | Prosigns in the decoder, golden name at power-on, version number, eight more functions for "User define", spectrum smaller while the decoder is on, two functions for held buttons, line in the middle of the passband (V1.86) | **radio**: "works great in all aspects" | `on-radio-2026-12-22-v1.86` |
 | Receiver settles at once after transmitting, sound fades in at power-on (V1.87) | **radio**: the owner has ticked both off | `on-radio-2026-12-22-v1.87` |
+| Knobs with a worn contact step the right way (V1.88) | **emulated** only | `G90_DispUnit_v1.88.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -97,6 +98,7 @@ Two builds had faults that only the radio showed:
 | `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode, the battery, the debounce time and the last span (`patches/menu.h`) |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`) or A/B (`0x42`). Nothing is looked up while the keys are locked |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
+| `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Word 0 is unused, so we keep a byte each for User define 2, 3 and 4 there; `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
@@ -132,6 +134,7 @@ Two builds had faults that only the radio showed:
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `voltage-head` | head | The supply voltage turns amber, then red. System menu item "Battery" |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
+| `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
@@ -299,9 +302,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.87` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.88` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.87.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.88.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -341,6 +344,31 @@ misleads both. A lower corner of the filter, 38 Hz instead of 300, was no better
 
 The same jolt comes from the relays when the band changes, where nothing is muted. Stock is then 13 dB too loud or more for over 0.3 s;
 now it is not (**emulated**).
+
+**Knobs.** On 2026-12-22 the owner's filter knob began to jump back and forth when turned one way, whatever it was setting; the volume
+knob set the same things well. Both are read by the same code, which is stock's, so the fault is most likely in the knob: a worn or dirty
+contact. A knob has two, A and B. Stock counts a click when A opens again, and takes the direction from B in that one ms. If B makes no
+contact just then, a step forward becomes one back (**emulated**: with B failing half of the time, half of the steps forward).
+
+`knob-head` leaves the counting to stock and decides the direction only. It looks at B for the whole time that A is closed, and relies on a
+bad contact being open when it should be closed, not the other way round. A click counts if the knob went in on one side and came out on
+the other. If B made no contact at all the click is lost, but does not go the wrong way.
+
+| **Emulated**, 15 clicks a second, turned forward | Stock: wrong way | Ours: wrong way | Ours: lost |
+|---|---|---|---|
+| B fails 20 % of the time | 22 % | 0 | 0 |
+| B fails 50 % | 50 % | 0 | 0 |
+| B fails 80 % | 80 % | 0 | 7 to 14 % |
+| B misses half of the clicks completely | 48 % | 0 | 48 % |
+| B is dead | 100 % | 0 | 100 % |
+
+Turned back, stock is always right with a bad B, because open means back. Ours loses about as many clicks as forward: without B there is
+no telling.
+
+Good knobs count as in stock, in the same ms: no difference in the 2,901 random turns, 55,000 clicks in all, that stock counted right, with
+up to 70 clicks a second, chatter up to 2 ms and contacts that were not quite even. Where stock went wrong, at high speed, ours was never
+further off. The one intended difference: going halfway into a click and back is no step now. Stock counts one, which on the main dial
+adds up when it is rocked back and forth. With a bad contact, turning very fast (over 40 clicks a second) still gives some wrong steps.
 
 **The hole one pitch from the dial.** In CW the receiver is tuned one pitch away from the dial, and there the stock DC filter
 leaves a hole about 80 Hz wide. At 48 kHz it is lost in a 300 Hz pixel; zoomed in, it is 5 to 24 dB deep. The zoomed picture
@@ -397,7 +425,7 @@ more. A wide filter meets the limit sooner.
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (842 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (922 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -419,5 +447,7 @@ Run the tests with
 
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
+- Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
+  a new encoder helps.
 - Comparison with `g90-open`. Not looked at yet.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.

@@ -7,7 +7,7 @@ import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "xit-head", "decoder-head", "define-head", "volume-head", "button-head", "voltage-head",
-        "boot-head", "version-head")
+        "boot-head", "knob-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "settle-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
