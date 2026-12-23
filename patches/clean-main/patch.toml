@@ -1,0 +1,25 @@
+name = "clean-main"
+unit = "main"
+about = "Cleaner transmitting: CW starts and ends each dit along a curve of 6 ms instead of a straight line of 4.2 ms."
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+src = "hook.c"
+
+[[site]]                # audio interrupt, key down: vmul.f32 s14,s15,s13 (0.75)
+addr = 0x0800a4c0
+old = "27eea67a"
+bl = "edge"
+
+[[site]]                # key up: vmul.f32 s14,s15,s12 (0.75)
+addr = 0x0800a6ea
+old = "27ee867a"
+bl = "edge"
+
+[[site]]                # key down: one step, 0.005 -> 1/288
+addr = 0x0800a554
+old = "0ad7a33b"
+new = "398e633b"
+
+[[site]]                # key up: one step, 0.005 -> 1/288
+addr = 0x0800a774
+old = "0ad7a33b"
+new = "398e633b"
