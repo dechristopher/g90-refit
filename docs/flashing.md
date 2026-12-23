@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.93.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.93.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.94.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.94.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
 only the head flashed it can be set and seen, but not heard. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.92/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.94/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -201,10 +201,17 @@ The new menus:
     choice in green. A press of the knob that you turn saves, and EXIT does not.
 67. Is every line easy to read, and does the bar follow the knobs without lag?
 
+Tuner (needs the main unit's V1.94):
+
+68. Short presses of TUNE, in SSB and in CW, at 48 kHz and at a narrow span: no line on the waterfall. The picture stands still for a moment
+    and the sound is gone for 53 ms. Then stations are as loud as they should be.
+69. Tuner in, turn the dial past a multiple of 100 kHz: the same, if the relays click there. If they don't, nothing stops.
+70. Hold TUNE on a free frequency: it tunes as before. Then a short transmission: the picture comes back as fast as always.
+
 Which firmware is it?
 
-68. At power-on the name under the logo, XIEGU or your callsign, is golden.
-69. System menu, "Version": V1.93. If it says "V1.93/1.92", the main unit still has V1.92, which is fine: V1.93 changes nothing there but the
+71. At power-on the name under the logo, XIEGU or your callsign, is golden.
+72. System menu, "Version": V1.94. If it says "V1.93/1.94", the head still has V1.93, which is fine: V1.94 changes nothing there but the
     number. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 

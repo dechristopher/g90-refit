@@ -27,6 +27,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Palettes for the scope and the waterfall, colour of the decoder's text (V1.91) | **emulated** only | `G90_DispUnit_v1.91.xgf` |
 | Notch filter; PRE, CMP and NB do something when held (V1.92) | **radio**: "looks nice and works well" | `on-radio-2026-12-23-v1.92`, both units needed for the notch |
 | System menu with pages, lists of all choices for User define (V1.93) | **emulated**. The owner: "looks very very nice" | `G90_DispUnit_v1.93.xgf` |
+| No line on the scope when the tuner goes in or out (V1.94) | **radio**: "works great" | `on-radio-2026-12-23-v1.94`, with the head's V1.93 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -91,6 +92,9 @@ Two builds had faults that only the radio showed:
 | `0x2000bd48` | stock CW decoder. Its text goes into a ring of 128 at `+0x1740`; next to read `+0x17c5`, next to write `+0x17c6` |
 | `0x20005ae8` | 1 while transmitting. It decides which half of the receive interrupt runs. Bit 30 in the frame to the head follows up to 43 ms later |
 | `0x0800b87e` | start of every pass of the main loop |
+| `0x0800e214` | antenna tuner, once for every frame from the head: bit 5 of settings word `0x24` puts it in or out. For each 100 kHz there is a tuning in the EEPROM |
+| `0x080073d4` | sends the word at `0x20001ed0` to the relays: bits 0 to 7 and 8 to 15 the tuner's two banks, 16 to 21 the band filter, 22 tuner in, 23 its side |
+| `0x0800c05a` | tune-up (TUNE held): transmits at 5 W while `0x0800deb0` tries the relays |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
@@ -127,7 +131,7 @@ Two builds had faults that only the radio showed:
 
 | Patch | Unit | Effect |
 |---|---|---|
-| `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code |
+| `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one in the middle of the passband |
 | `filter-head` | head | Filter mode "Simple", which sets width and center directly |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
@@ -397,6 +401,15 @@ pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoom
 the last picture from before the transmission until it has a whole buffer of new ones: about 0.11 s at 48 kHz, 0.26 s at the
 narrowest spans.
 
+**The line when the tuner goes in or out.** It is not transmitted. A short press of TUNE only sends the relays new words: no transmit pin
+and no sample for the transmitter changes, in stock and in ours (**emulated**). But the receiver keeps running, and a small DC step on I and Q
+gives just the picture the owner saw: a narrow line where the receiver is tuned, on the dial or one pitch from it in CW. That the
+relays cause such a step was only a guess, but with the change below the line is gone on the radio. The same relays move with the tuner in when the dial gets to another
+100 kHz with a different tuning. `zoom-main` now watches the words. If one of the tuner's relays is to move while receiving, it starts stock's
+53 ms mute, with all that `settle-main` does then, and the last picture stays for about 0.3 s, up to 0.45 s at the narrowest spans. In
+the emulator nothing is left of a step of 0.1 % of full scale that takes 30 ms to fade. If the real one takes longer, `SETTLING_RELAYS` is the
+number to raise. The relays of the band filter are left alone, and holding TUNE still transmits, as it must.
+
 **Too loud or deaf after transmitting, and loud at power-on.** Both have the same cause. Switching over jolts the converter's input: a DC
 step on I and Q that fades. Stock mutes the audio meanwhile, but the jolt upsets two things that remember it for longer:
 
@@ -548,7 +561,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1247 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1268 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

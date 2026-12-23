@@ -23,3 +23,8 @@ new = "53e0"
 addr = 0x080082a4
 old = "07ee908ab8eee70a"
 bl = "pixel_hook"
+
+[[site]]                # word for the relays' shift registers, in r0 and r4: ubfx r1,r4,#16,#8
+addr = 0x080073d8
+old = "c4f30741"
+bl = "relays"

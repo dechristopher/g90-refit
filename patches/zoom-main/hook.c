@@ -10,6 +10,10 @@
  * for 53 ms, and stock's DC filter, which has been running on the microphone, empties itself into them, right where the receiver is
  * tuned. They are left out, and the last picture from before stays until there are enough good ones for a new one.
  *
+ * The tuner's relays jolt the receiver as well, and that looks like a carrier in the same place. Stock sends them a new word when the tuner
+ * goes in or out, and with it in, when the dial gets to another 100 kHz that has a tuning of its own. relays() mutes the receiver then
+ * as if it had been transmitting, and the picture waits a little longer, until nothing is left of it even at the narrowest span.
+ *
  * Received samples have been through a filter that removes DC, y = x - x' + 0.995 y', and with it 38 Hz to either side: a hole
  * in the picture where the receiver is tuned, one pitch from the dial in CW. pixel() divides that out again. */
 #include "../zoom.h"
@@ -25,6 +29,10 @@
 #define STOCK_BINS ((float *)0x20005c5c)                      /* the same in display order: bin b is STOCK_AVG[512 - b] */
 #define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
 #define SETTLING (40 * 32)                                    /* samples after that until the last of a jolt has left the DC filter */
+#define SETTLING_RELAYS (300 * 32)                            /* 200 ms: the same after the tuner's relays */
+#define AFTER_TRANSMITTING 80                                 /* what stock sets MUTED to */
+#define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
+#define TUNER 0xc0ffff                                        /* its relays: coils, capacitors, their side, in or out. The rest: band filter */
 #define DC_FILTER ((volatile float *)0x20005c4c)              /* x', y' of I, then of Q */
 #define cfft ((void (*)(const void *, float *, int, int))0x0800fd91)
 #define cfft_1024 ((const void *)0x08029504)
@@ -58,9 +66,11 @@ struct zoom {
     float first, step;                     /* display-order bin at the left edge, and bins per pixel */
     struct tap tap[2];                     /* receive, transmit */
     float mag[1024];
+    unsigned relays;                       /* what they were told last */
+    int jolted;                            /* muted because of them */
 };
 #define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
-#define MAGIC 0x5a4f4f4f                   /* change it with the layout: RAM can survive flashing */
+#define MAGIC 0x5a4f4f50                   /* change it with the layout: RAM can survive flashing */
 _Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
 struct view { int span; float centre; };
@@ -128,9 +138,10 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
     if (!transmit && MUTED) {
         if (MUTED > 40)                    /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
             DC_FILTER[1] = DC_FILTER[3] = 0;
-        t->fresh = -SETTLING / rate;
+        t->fresh = -(z->jolted ? SETTLING_RELAYS : SETTLING) / rate;
         return;
     }
+    z->jolted = 0;
     if (t->fresh < 4096)
         t->fresh += 32 / rate;
     if (rate == 1 && !transmit)            /* the stock FFT will do */
@@ -146,6 +157,18 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
 }
 void feed_received(void) { feed(0); }
 void feed_transmitted(void) { feed(1); }
+
+unsigned long long relays(unsigned word)   /* main loop, before a word goes to them; returns r1 = its first byte */
+{
+    struct zoom *z = Z;
+    if ((z->relays ^ word) & TUNER && !TRANSMITTING) {
+        z->jolted = 1;
+        if (MUTED < AFTER_TRANSMITTING)
+            MUTED = AFTER_TRANSMITTING;
+    }
+    z->relays = word;
+    return (unsigned long long)(word >> 16 & 0xff) << 32;
+}
 
 static void spectrum(struct tap *t, float scale)
 {

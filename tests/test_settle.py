@@ -1,10 +1,11 @@
-"""The receiver just after transmitting and at power-on: main loop, timer and audio interrupt of the main unit, all in step."""
+"""The receiver just after transmitting, after the tuner's relays and at power-on: main loop, timer and audio interrupt of the main unit, all
+in step."""
 import struct
 import time
 
 import numpy as np
 import pytest
-from emu import DATA, RUNNING, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_HOOK_CODE, g90fw
+from emu import DATA, RUNNING, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, g90fw
 from test_keyer import MAIN
 from test_volume import Main
 
@@ -365,3 +366,213 @@ def test_transmitting_during_the_fade_does_not_end_it():
     before = level(r.log[-30:])
     r.key(0xFF, True), r.passes(3), r.key(0, False), r.passes(12)
     assert before < -65 and before - 1 < level(r.log[-30:]) < before + 8
+
+
+# ---- the tuner's relays ----
+
+PIXELS, TUNER_ON, SPI, RELAYS = 0x20005B0C, 0x20, 0x40015400, 0x080073D4
+TUNINGS = {140: b"\x35\x12\xa1", 141: b"\x31\x10\xa1", 142: b"\x31\x10\xa1"}         # saved for 14.0, 14.1 and 14.2 MHz: coils, capacitors, side
+SMALL, LARGE = ("dc", 1e-5, 1e-4, 30), ("dc", 1e-4, 1e-3, 30)
+
+
+class Tuner(Radio):
+    """Real relays: they move some ms after they have been told something new, and that jolts the receiver."""
+    late, jolted, moved, byte, words, tunings = 5, None, None, [], [], TUNINGS
+
+    def __init__(self, stock, mode=CW, zoom=0):
+        super().__init__(stock=stock, mode=mode)
+        self.u.hook_add(UC_HOOK_MEM_WRITE, self._shift, begin=SPI + 12, end=SPI + 13)
+        self.stub(0x0800EAC4, 0x0800EAC4, self._saved)
+        self.write(SPI + 8, b"\2\0")                            # ready for the next byte
+        struct.pack_into("<I", self.settings, 0x58, zoom)
+        self.dial(14_025_000)
+        self.ready()
+
+    def returns(self, value, *at):
+        super().returns(value, *(a for a in at if a not in (RELAYS, 0x080075F8)))
+
+    def _shift(self, uc, access, at, size, value, _):
+        self.byte = self.byte + [value & 0xFF]
+        if len(self.byte) == 3:
+            word, self.byte = int.from_bytes(bytes(self.byte), "big"), []
+            if self.words and word != self.words[-1]:
+                self.moved = self.at + self.late * 48
+            self.words = self.words + [word]
+
+    def _saved(self, data, n, band, _):
+        self.write(data, self.tunings.get(band + 5, b"\xff" * 3)[:n])
+        return 0
+
+    def antenna(self, n):
+        self.jolt, self.since = (self.jolted, self.moved) if self.moved is not None and n[0] >= self.moved else (None, n[0])
+        return super().antenna(n)
+
+    def dial(self, hz):
+        struct.pack_into("<I", self.settings, 4, hz)
+
+    def tuner(self, on):
+        self.settings[0x24] = self.settings[0x24] & ~TUNER_ON | (TUNER_ON if on else 0)
+
+    def pictures(self, n):
+        """The strongest pixel of all that are shown in n passes, and its place."""
+        seen = []
+        for _ in range(n):
+            self.passes(1)
+            seen.append(np.frombuffer(self.read(PIXELS, 320), "<u2").astype(int))
+        best = max(seen, key=max)
+        return int(best.max()), int(np.argmax(best))
+
+
+def lines(r, jolt, lates=(2, 6, 9, 12)):
+    """What switching the tuner adds to the strongest pixel at most, and where. Stock makes a picture of 21 ms in every 30, so it is luck
+    whether a jolt gets into one."""
+    r.passes(60)
+    quiet, r.jolted, found = r.pictures(40)[0], jolt, []
+    for n, r.late in enumerate(lates):
+        r.tuner(not n & 1)
+        found.append(r.pictures(60))
+        assert r.moved > r.at - 60 * 480
+    above, where = max(found)
+    return above - quiet, where
+
+
+@pytest.mark.parametrize("mode,zoom", [(CW, 0), (USB, 0), (CW, 20), (USB, 39)])
+@pytest.mark.parametrize("jolt", [SMALL, LARGE], ids=["small", "large"])
+def test_the_tuner_leaves_no_line(mode, zoom, jolt):
+    assert lines(Tuner(False, mode, zoom), jolt)[0] < 6
+
+
+@pytest.mark.parametrize("mode,zoom,where", [(CW, 0, 80), (USB, 0, 80), (CW, 20, 67), (USB, 39, 80)])
+def test_without_the_mute_there_is_a_line(mode, zoom, where):
+    """It is where the receiver is tuned: on the dial, or one pitch from it in CW."""
+    r = Tuner(False, mode, zoom)
+    r.write(r.syms["relays"] & ~1, bytes.fromhex("000c 00f0ff01 7047"))       # lsrs r0,r0,#16; and r1,r0,#255; bx lr: what stock does there
+    r.u.ctl_flush_tb()
+    level, at = lines(r, SMALL)
+    assert level > 10 and abs(at - where) <= 1
+
+
+def test_stock_has_the_line():
+    level, at = lines(Tuner(True), SMALL)
+    assert level > 10 and abs(at - 80) <= 1
+
+
+def test_nor_does_the_next_tuning():
+    r = Tuner(False)
+    r.passes(20), r.tuner(True), r.passes(60)
+    quiet, r.jolted = r.pictures(40)[0], LARGE
+    for hz in (14_125_000, 14_025_000) * 2:
+        r.dial(hz)
+        assert r.pictures(60)[0] < quiet + 6 and r.moved > r.at - 60 * 480
+
+
+def test_the_relays_are_told_the_same():
+    told = {}
+    for stock in (True, False):
+        r = Tuner(stock)
+        r.words = []
+        for act in (lambda: r.tuner(True), lambda: r.dial(14_125_000), lambda: r.dial(14_225_000), lambda: r.dial(7_025_000),
+                    lambda: r.tuner(False), lambda: r.dial(14_025_000), lambda: r.key(0xFF, True), lambda: r.key(0, False)):
+            act(), r.passes(8)
+            r.words = r.words + [None]
+        told[stock] = r.words
+    assert told[False] == told[True]
+    assert {0x840000, 0x840035, 0x841235, 0xC41235, 0xC41031} < set(told[True])
+
+
+def test_only_muted_if_a_relay_of_the_tuner_moves():
+    r = Tuner(False)
+    r.passes(20)
+
+    def muted(act):
+        act()
+        r.log.clear()
+        r.passes(12)
+        return sum(row[2] > 0 for row in r.log)
+
+    assert muted(lambda: r.tuner(True)) in (79, 80)                # stock's 53 ms
+    assert muted(lambda: r.dial(14_099_990)) == 0                  # the same 100 kHz
+    assert muted(lambda: r.dial(14_100_010)) in (79, 80)
+    assert muted(lambda: r.dial(14_200_010)) == 0                  # the same tuning saved there
+    assert muted(lambda: r.tuner(False)) in (79, 80)
+    assert muted(lambda: r.dial(7_025_000)) == 0                   # another band, which only moves the band filter
+    assert muted(lambda: r.tuner(True)) == 0                       # nothing saved for it: no relay moves
+    assert muted(lambda: None) == 0
+
+
+def test_the_sound_is_back_after_the_tuner():
+    """And not too loud: a jolt used to upset the AGC and the balance of I and Q."""
+    r = Tuner(False)
+    r.stations = [(1e-4, 700)]
+    r.passes(40)
+    before, r.jolted = level(r.log[-150:]), LARGE
+    r.tuner(True)
+    r.passes(9)
+    r.log.clear(), r.passes(20)
+    assert abs(level(r.log[:75]) - before) < 3 and abs(level(r.log[-75:]) - before) < 1
+
+
+def test_the_meter_does_not_jump_with_the_tuner():
+    r = Tuner(False)
+    r.passes(60)
+    r.log.clear(), r.passes(40)
+    before, r.jolted = max(row[4] for row in r.log), LARGE
+    for n, r.late in enumerate((2, 9)):
+        r.log.clear(), r.tuner(not n & 1), r.passes(50)
+        assert max(row[4] for row in r.log) <= before + 2
+
+
+def test_how_long_the_picture_waits():
+    """Until a station shows that was not there before. After the tuner it waits longer, but only that once."""
+    def wait(r, act):
+        side = r.stations[0][1] if r.stations else 3000
+        r.stations = [(1e-4, -side)]
+        act()
+        start = max([r.at - 480] + [round(row[0] * 48) for row in r.log if row[1]])
+        while True:
+            r.passes(1)
+            picture = np.frombuffer(r.read(PIXELS, 320), "<u2").astype(int)
+            if (picture[85:] if side < 0 else picture[:75]).max() > 10:
+                return (r.at - start) / 48
+
+    def transmit():
+        r.log.clear(), r.key(0xFF, True), r.passes(3), r.key(0, False)
+
+    waits = {}
+    for tuner in (False, True):
+        r = Tuner(False)
+        r.passes(60)
+        if tuner:
+            assert 250 < wait(r, lambda: r.tuner(True)) < 350
+            r.passes(60)
+        waits[tuner] = wait(r, transmit), wait(r, transmit)
+        if tuner:
+            r.passes(60), r.tuner(False), r.passes(1), wait(r, transmit)                                  # the key goes down in the mute
+            r.passes(60)
+            waits["again"] = wait(r, transmit),
+    assert max(sum(waits.values(), ())) < 150
+
+
+def test_the_tuner_does_not_mute_a_transmission_or_shorten_the_mute_at_power_on():
+    r = Tuner(False)
+    old = r.words[-1]
+    for transmitting, muted, wanted in ((1, 0, 0), (0, 0, 80), (0, 30, 80), (0, 700, 700), (0, 80, 80)):
+        old ^= 0x400000
+        r.write(0x20005AE8, bytes([transmitting])), r.write(MUTED, muted)
+        r.call(RELAYS, old)
+        assert r.word(MUTED) == wanted and r.words[-1] == old
+
+
+def test_the_key_is_as_quick_right_after_the_tuner():
+    delay = {}
+    for stock in (True, False):
+        r = Tuner(stock)
+        r.passes(20)
+        r.tuner(True), r.passes(1)
+        r.key(0xFF, True)
+        start = r.at
+        while not r.transmitting:
+            r.passes(1)
+            assert r.at - start < 48000
+        delay[stock] = r.at - start
+    assert delay[False] == delay[True]
