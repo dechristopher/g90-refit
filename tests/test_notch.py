@@ -1,0 +1,572 @@
+"""The notch filter: its settings and its place on the scope in the head, the filter in the main unit, and the way from one to the other."""
+import struct
+
+import numpy as np
+import pytest
+from emu import SETTINGS, UC_ARM_REG_R1, UC_ARM_REG_SP, UC_HOOK_CODE, Head
+from test_button import AB, CMP, LAST_ZOOM, MW, NB_KEY, NOTCH, PRE, SPAN, Desk
+from test_define import power_on
+from test_keyer import HEAD, LINES_BACK, MAIN
+from test_keyer import Radio as Both
+from test_settle import AUTO, SLOW, Radio
+from test_xit import DIAL, FUNC_KEY
+from unicorn.arm_const import UC_ARM_REG_S0
+
+LSB, L_D, USB, U_D, CW, CWR, AM, FM = range(8)
+STATE, OURS, ZOOM, WORD = 0x20008868, 0x20005848, SETTINGS + 0x58, 0x58
+WIDTHS = 50, 100, 200, 300
+BLACK, WHITE, GRAY, AMBER = 0, 0xFFFF, 0x9492, 0x05FF
+DB = lambda ratio: 20 * np.log10(np.abs(ratio) + 1e-12)
+
+
+# ---- the filter, main unit ----
+
+def setting(pitch, width):
+    return pitch // 2 << 10 | WIDTHS.index(width) << 22
+
+
+def response(pitch, width, n=6000):
+    """What the filter itself does to a single 1 among zeros, once it has taken a new setting; as a function of the pitch in Hz."""
+    r = Radio()
+    r.write(r.FRAME + WORD, struct.pack("<I", setting(pitch, width) | 25))
+    out = []
+    for i in range(100 + n):
+        r.u.reg_write(UC_ARM_REG_S0, struct.unpack("<I", struct.pack("<f", i == 100))[0])
+        r.call("notch")
+        out.append(struct.unpack("<f", struct.pack("<I", r.u.reg_read(UC_ARM_REG_S0)))[0])
+    assert out[:100] == [0] * 100 and max(map(abs, out[-100:])) < 1e-6
+    out = np.array(out[100:])
+    return lambda hz: DB((out * np.exp(-2j * np.pi * hz * np.arange(n) / 12000)).sum())
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+@pytest.mark.parametrize("pitch", [300, 850, 1500, 2700, 4400])
+def test_the_shape(pitch, width):
+    gain = response(pitch, width)
+    for hz in np.linspace(-0.2, 0.2, 9) * width:
+        assert gain(pitch + hz) < -27                            # deep enough to miss the middle by a fifth of the width
+    for side in (-1, 1):
+        assert -7 < gain(pitch + side * width / 2) < -2.5
+        assert -1.6 < gain(pitch + side * width) < 0.2
+    for hz in (50, 5900, *(pitch + side * k * width for side in (-1, 1) for k in (2, 3, 5))):
+        if 40 < hz < 5950 and abs(hz - pitch) >= 2 * width:
+            assert -0.5 < gain(hz) < 0.3
+
+
+def tone(x, hz):
+    x, t = x - x.mean(), np.arange(len(x)) / 48000
+    w = np.hanning(len(x))
+    return DB((x * w * np.exp(-2j * np.pi * hz * t)).sum() / w.sum() * 2)
+
+
+def heard(mode, wanted, carrier=None, louder=0, word=0, agc=AUTO, passes=80):
+    """The level of the wanted tone, -95 dB at the antenna, and that of the carrier at the speaker."""
+    r = Radio(mode=mode, edges=(9, 19) if mode == CW else (4, 54), agc=agc).ready()
+    r.stations = [(10 ** (-95 / 20), wanted)] + ([(10 ** ((louder - 95) / 20), carrier)] if carrier else [])
+    r.settings[WORD:WORD + 4] = struct.pack("<I", word | r.settings[WORD] & 63)
+    r.log = []
+    r.passes(passes)
+    x = np.concatenate([row[3] for row in r.log[-500:]])
+    return tone(x, wanted), tone(x, carrier or 3000)
+
+
+@pytest.mark.parametrize("mode,wanted,carrier,louder,width,agc", [
+    (CW, 700, 850, 40, 100, AUTO), (CW, 700, 820, 60, 100, AUTO), (CW, 700, 780, 40, 50, AUTO), (USB, 800, 1500, 40, 200, AUTO),
+    (USB, 800, 1500, 60, 200, SLOW), (USB, 1500, 400, 40, 300, AUTO)])
+def test_a_carrier_no_longer_turns_the_receiver_down(mode, wanted, carrier, louder, width, agc):
+    alone, _ = heard(mode, wanted, agc=agc)
+    covered, there = heard(mode, wanted, carrier, louder, agc=agc)
+    notched, gone = heard(mode, wanted, carrier, louder, setting(carrier, width), agc)
+    assert covered < alone - 25 and there > alone                # what is wrong without it
+    assert abs(notched - alone) < 2.5 and gone < alone - 25
+
+
+@pytest.mark.parametrize("width,off,left", [(50, 10, 4), (100, 20, 5), (200, 30, 2), (300, 50, 5)])
+def test_how_far_off_it_may_be(width, off, left):
+    alone, _ = heard(CW, 700)
+    notched, _ = heard(CW, 700, 850 + off, 40, setting(850, width))
+    assert notched > alone - left
+
+
+def blocks(names, word, stations=((1e-3, 700), (3e-2, 850)), passes=12):
+    r = Radio.__new__(Radio)
+    r.__init__(stock=False)
+    if names != MAIN:
+        r = with_patches(names)
+    r.ready()
+    r.stations = list(stations)
+    r.settings[WORD:WORD + 4] = struct.pack("<I", word)
+    r.log = []
+    r.passes(passes)
+    return np.concatenate([row[3] for row in r.log])
+
+
+def with_patches(names):
+    import test_settle
+    old, test_settle.MAIN = test_settle.MAIN, names
+    try:
+        return Radio()
+    finally:
+        test_settle.MAIN = old
+
+
+def test_switched_off_the_sound_is_the_same_to_the_last_bit():
+    without = tuple(n for n in MAIN if n != "notch-main")
+    assert (blocks(MAIN, 10) == blocks(without, 10)).all()
+    assert not (blocks(MAIN, 10 | setting(850, 100)) == blocks(without, 10 | setting(850, 100))).all()      # an older main unit ignores it
+
+
+def test_it_moves_when_the_carrier_gets_there():
+    """The dial moves by 10 Hz 25 times a second. A new frequency and a new pitch arrive in the same frame."""
+    r = Radio(mode=CW, edges=(9, 19)).ready()
+    pitch, station, carrier = 850, (10 ** (-95 / 20), 700), 10 ** (-55 / 20)
+    r.stations = [station, (carrier, pitch)]
+    r.settings[WORD:WORD + 4] = struct.pack("<I", setting(pitch, 100) | 10)
+    r.passes(50)
+    r.log = []
+    for i in range(12):
+        new = pitch + (10 if i < 6 else -10)
+        carrier *= np.exp(-2j * np.pi * (pitch - new) * r.at / 48000)      # retuning does not make the phase jump
+        pitch = new
+        r.stations = [station, (carrier, pitch)]
+        r.settings[WORD:WORD + 4] = struct.pack("<I", setting(pitch, 100) | 10)
+        r.write(r.FRAME + WORD, bytes(r.settings[WORD:WORD + 4]))
+        r.run_for(40)
+    x = np.concatenate([row[3] for row in r.log])
+    levels = np.array([tone(part, 700) for part in x[:len(x) // 480 * 480].reshape(-1, 480)])
+    assert np.median(levels) > -54 and levels.min() > -60       # -53 without a carrier, -85 with it and without the notch
+
+
+def test_a_message_does_not_move_it():
+    """Its text is in the same bits."""
+    r = Radio()
+    say = lambda word: (r.write(r.FRAME + WORD, struct.pack("<I", word)), [r.call("notch") for _ in range(80)], r.word(0x2002C604))[-1]
+    assert say(setting(850, 200)) == setting(850, 200) >> 10
+    for text in (0x123450, 0xFFFFC0, 0):
+        assert say(3 << 29 | 2 << 24 | text) == setting(850, 200) >> 10
+    assert say(30 << 24 | setting(1200, 50)) == setting(1200, 50) >> 10                # the editor is open: that is no message
+    assert say(0) == 0
+
+
+@pytest.mark.parametrize("rubbish", [b"\x5a", b"\xff", b"\x3f"])
+def test_whatever_is_in_ram_at_power_on(rubbish):
+    """Nothing clears it there. 3f is a number near 1 everywhere, so it would be a filter."""
+    def notch(*settings):
+        r, out = Radio(), []
+        r.write(0x2002C600, rubbish * 0x80 if settings[0] is None else bytes(0x80))
+        for word in settings[1:]:
+            r.write(r.FRAME + WORD, struct.pack("<I", word))
+            for i in range(200):
+                r.u.reg_write(UC_ARM_REG_S0, struct.unpack("<I", struct.pack("<f", np.sin(i)))[0])
+                r.call("notch")
+                out.append(r.u.reg_read(UC_ARM_REG_S0))
+        return out
+    dirty = notch(None, 0, setting(850, 100))
+    assert dirty == notch(0, 0, setting(850, 100))
+    assert dirty[:200] == [struct.unpack("<I", struct.pack("<f", np.sin(i)))[0] for i in range(200)]
+
+
+def test_the_decoder_and_the_speaker_get_the_same():
+    r = Radio(mode=CW, edges=(9, 19)).ready()
+    r.stations = [(1e-3, 700), (3e-2, 850)]
+    r.settings[WORD:WORD + 4] = struct.pack("<I", setting(850, 100))
+    r.passes(10)
+    decoder, speaker = [], []
+    r.u.hook_add(UC_HOOK_CODE, lambda uc, *_: decoder.append(uc.reg_read(UC_ARM_REG_S0)), begin=r.syms["heard"] & ~1, end=r.syms["heard"] & ~1)
+    r.u.hook_add(UC_HOOK_CODE, lambda uc, *_: speaker.append(r.word(uc.reg_read(UC_ARM_REG_SP) + 0x30 + uc.reg_read(UC_ARM_REG_R1)) & 0xFFFFFFFF),
+                 begin=0x080098FE, end=0x080098FE)
+    r.u.ctl_flush_tb()
+    r.passes(5)
+    assert len(decoder) > 500 and decoder == speaker
+
+
+# ---- the settings, head unit ----
+
+def state(d):
+    """(on, page, pitch it was set to)"""
+    _, pitch, on, page = struct.unpack("<ihBB", d.h.read(STATE, 8))
+    return on, page, pitch
+
+
+def sent(d):
+    """(pitch, width) that the head puts into its frame, None = off."""
+    d.h.write(0x20007604, d.h.read(SETTINGS, 0x60))
+    d.h.call("before_crc")
+    word = d.h.word(0x20007604 + WORD)
+    assert word & 63 == d.h.word(ZOOM) and word >> 24 == 0
+    return (2 * (word >> 10 & 0xFFF), WIDTHS[word >> 22 & 3]) if word >> 10 & 0xFFF else None
+
+
+def dials(d):
+    return d.h.word(0x200071B0) == 14
+
+
+def ready(mode=CW, pitch=850, **kw):
+    """On, at this pitch, and the settings are closed."""
+    d = Desk(mode=mode, **kw)
+    d.hold(NB_KEY), d.turn(1), d.press(NB_KEY)
+    d.turn((pitch - state(d)[2]) // 10)
+    d.hold(NB_KEY)
+    assert not dials(d) and state(d)[::2] == (1, pitch) and sent(d)[0] == pitch
+    return d
+
+
+def test_the_settings_one_after_the_other():
+    """As for the noise blanker: hold, the dial changes, a press goes on, and after the last one the dial tunes again."""
+    d = Desk()
+    start, icon = d.freq, d.filter_icon
+    shows = lambda title, text: (d.filter_icon == d.popup(title, text)).all()
+    assert sent(d) is None
+    d.hold(NB_KEY)
+    assert shows("NOTCH", "OFF") and dials(d) and sent(d) is None
+    d.turn(1)
+    assert shows("NOTCH", "ON") and sent(d) == (900, 100)        # 200 Hz beside the station
+    d.press(NB_KEY)
+    assert shows("N PITCH", "900 Hz")
+    d.turn(-7)
+    assert shows("N PITCH", "830 Hz") and sent(d) == (830, 100)
+    d.press(NB_KEY)
+    assert shows("N WIDTH", "100 Hz")
+    d.turn(1)
+    assert shows("N WIDTH", "200 Hz") and sent(d) == (830, 200)
+    d.turn(9)
+    assert shows("N WIDTH", "300 Hz") and sent(d) == (830, 300)
+    d.turn(-9)
+    assert shows("N WIDTH", "50 Hz") and sent(d) == (830, 50)
+    d.press(NB_KEY)
+    assert shows("N FOLLOW", "ON")
+    d.turn(1)
+    assert shows("N FOLLOW", "OFF")
+    d.turn(1)
+    assert shows("N FOLLOW", "ON") and d.freq == start
+    d.press(NB_KEY), d.passes(3)
+    assert not dials(d) and (d.filter_icon == icon).all() and sent(d) == (830, 50)
+    d.turn(3)
+    assert d.freq != start
+    d.hold(NB_KEY), d.turn(1)
+    assert sent(d) is None and shows("NOTCH", "OFF") and d.stock == []
+
+
+@pytest.mark.parametrize("end", ["hold", "wait"])
+def test_other_ways_to_close_them(end):
+    d = Desk()
+    icon, start = d.filter_icon, d.freq
+    d.hold(NB_KEY), d.press(NB_KEY), d.turn(2)
+    d.wait(29_000)
+    assert dials(d)
+    d.turn(1), d.wait(28_000)                                    # every turn gives it another 30 s
+    assert dials(d)
+    d.hold(NB_KEY) if end == "hold" else d.wait(2100)
+    d.passes(3)
+    assert not dials(d) and (d.filter_icon == icon).all()
+    d.press(NB_KEY)
+    assert d.stock == ["NB"]                                     # a press is stock's again
+    d.h.write(0x200071B0, 0), d.turn(1)
+    assert d.freq != start
+
+
+@pytest.mark.parametrize("key,name", [(MW, "MW"), (AB, "A/B"), (PRE, "PRE"), (CMP, "CMP"), (NB_KEY, "NB")])
+def test_on_any_button_and_only_that_one_goes_on(key, name):
+    d = Desk(*[NOTCH if k == key else SPAN for k in (MW, AB, PRE, CMP, NB_KEY)])
+    d.hold(key)
+    for page in (1, 2, 3):
+        d.press(key)
+        assert dials(d) and state(d)[1] == page and d.stock == []
+    d.press(key), d.passes(3)
+    assert not dials(d) and d.stock == []
+    d.press(key)
+    assert d.stock == [name]
+    d.passes(3), d.hold(key)
+    other = {PRE: CMP}.get(key, PRE)
+    d.press(other)
+    assert dials(d) and state(d)[1] == 0 and d.stock == [name, {PRE: "PRE", CMP: "CMP"}[other]]
+
+
+def test_another_function_on_the_dial_closes_them():
+    d = Desk()
+    d.hold(NB_KEY), d.turn(1), d.hold(DIAL), d.turn(40)
+    assert d.rit == 40 and not dials(d) and sent(d) is not None
+    d.press(NB_KEY)
+    assert d.stock == ["NB"]
+
+
+def test_it_can_be_switched_by_one_button():
+    d = Desk(on_pre=9)
+    for want in ("ON", "OFF", "ON"):
+        d.hold(PRE)
+        assert (d.filter_icon == d.popup("NOTCH", want)).all() and not dials(d) and (sent(d) == (900, 100)) == (want == "ON")
+
+
+@pytest.mark.parametrize("mode,low,high", [(CW, 450, 950), (CWR, 450, 950), (USB, 300, 3000), (LSB, 300, 3000), (U_D, 100, 3100), (AM, 50, 4500)])
+def test_the_pitch_stays_where_something_is_heard(mode, low, high):
+    d = Desk(mode=mode, simple=0)
+    d.hold(NB_KEY), d.turn(1)
+    assert sent(d) == ((900, 100) if mode in (CW, CWR) else (1000, 200))
+    d.press(NB_KEY), d.turn(-700)
+    assert sent(d)[0] == low and (d.filter_icon == d.popup("N PITCH", f"{low} Hz")).all()
+    d.turn(700)
+    assert sent(d)[0] == high
+
+
+# ---- it follows a carrier, or stays at one pitch ----
+
+def pitch_of(on_air, d, mode, tone=700):
+    """What a carrier sounds like. Written down mode by mode, from what these modes are."""
+    zero = d.freq + d.rit
+    return {USB: on_air - zero, U_D: on_air - zero, LSB: zero - on_air, L_D: zero - on_air, CW: on_air - zero + tone, CWR: zero - on_air + tone}[mode]
+
+
+@pytest.mark.parametrize("mode,pitch", [(USB, 1500), (U_D, 1500), (LSB, 1500), (L_D, 1500), (CW, 850), (CWR, 850)])
+def test_it_follows_the_carrier(mode, pitch):
+    d = ready(mode, pitch)
+    side = -1 if mode in (LSB, L_D, CWR) else 1
+    on_air = d.freq + side * (pitch - (700 if mode in (CW, CWR) else 0))
+    assert pitch_of(on_air, d, mode) == pitch
+    moves = [lambda: d.turn(5), lambda: d.turn(-9), lambda: (d.hold(DIAL), d.turn(130)), lambda: d.turn(-270), lambda: (d.press(DIAL), d.turn(3))]
+    seen = {pitch}
+    for move in moves:
+        move()
+        want = pitch_of(on_air, d, mode)
+        assert abs(sent(d)[0] - want) <= 1                       # 2 Hz a step on the way
+        seen.add(want)
+    assert len(seen) > 4
+
+
+def test_it_follows_through_a_change_of_the_mode_or_the_cw_tone():
+    d = ready(USB, 1500)
+    on_air = d.freq + 1500
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 1400))
+    for mode in (USB, CW, CWR, USB):
+        d.h.write(SETTINGS + 9, bytes([mode]))
+        want = pitch_of(on_air, d, mode)
+        assert sent(d) == (want, 100 if mode in (CW, CWR) else 200)
+    d.h.write(SETTINGS + 9, bytes([CW]))
+    d.h.write(SETTINGS + 0x50, d.h.word(SETTINGS + 0x50) & ~0xFFF0 | 600 << 4)
+    assert sent(d)[0] == pitch_of(on_air, d, CW, 600) == 700
+
+
+def test_off_while_the_carrier_cannot_be_heard_and_back_with_it():
+    d = ready(USB, 1500)
+    home = d.freq
+    for away, want in ((1500, None), (1470, None), (1440, 60), (-4200, 5700), (-4500, None), (7_000_000, None), (-14_000_000, None), (0, 1500)):
+        d.h.write(SETTINGS + 4, struct.pack("<I", home + away))
+        assert sent(d) == (want and (want, 200))
+    d.h.write(SETTINGS + 4, struct.pack("<I", home + 100_000))
+    d.hold(NB_KEY), d.press(NB_KEY)
+    assert (d.filter_icon == d.popup("N PITCH", "---")).all()
+    d.turn(-1)                                                   # the dial fetches it
+    assert sent(d) == (3000 if sent(d)[0] > 1000 else 300, 200)
+
+
+def test_switching_it_on_finds_a_place_that_can_be_heard():
+    d = ready(USB, 1500)
+    d.hold(NB_KEY), d.turn(1), d.hold(NB_KEY)
+    d.turn(2)                                                    # still near: it is where it was
+    moved = pitch_of(d.freq, d, USB)
+    d.hold(NB_KEY), d.turn(1)
+    near = sent(d)[0]
+    assert near != 1500 and abs(near - 1500) < 300 and moved == 0
+    d.turn(1), d.hold(NB_KEY)
+    d.h.write(SETTINGS + 4, struct.pack("<I", 7_030_000))
+    d.hold(NB_KEY), d.turn(1)
+    assert sent(d) == (1000, 200)
+
+
+@pytest.mark.parametrize("mode,pitch", [(USB, 1500), (CWR, 850), (AM, 1500)])
+def test_or_it_stays_at_one_pitch(mode, pitch):
+    d = ready(mode, pitch)
+    if mode != AM:                                               # there it always does
+        d.hold(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.turn(1), d.press(NB_KEY), d.passes(3)
+    start = d.freq
+    d.turn(20), d.hold(DIAL), d.turn(200), d.press(DIAL)
+    assert d.freq != start and d.rit == 200 and sent(d)[0] == pitch
+
+
+def test_the_pitch_belongs_to_the_frequency_in_the_same_frame():
+    """The dial, the mode or RIT may change between the copy that is sent and the next one."""
+    d = ready(USB, 1500)
+    d.h.write(0x20007604, d.h.read(SETTINGS, 0x60))
+    word = lambda: (d.h.call("before_crc"), d.h.word(0x20007604 + WORD) >> 10)[1]
+    before = word()
+    assert before == setting(1500, 200) >> 10
+    for at, new in ((4, struct.pack("<I", d.freq + 300)), (0x54, struct.pack("<h", 100)), (9, bytes([CW]))):
+        d.h.write(SETTINGS + at, new)
+        assert word() == before
+
+
+def test_following_starts_from_where_it_is():
+    d = ready(USB, 1500)
+    follow = lambda: (d.hold(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.turn(1), d.press(NB_KEY), d.passes(3))
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 200))
+    follow()
+    assert sent(d)[0] == 1300
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 5000))
+    assert sent(d)[0] == 1300
+    follow()
+    assert sent(d)[0] == 1300
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq - 100))
+    assert sent(d)[0] == 1400
+
+
+def test_what_is_saved():
+    """A width for CW and one for the rest, and whether it follows. Not that it is on, or where."""
+    d = Desk(mode=CW)
+    others = d.h.read(OURS, 4)
+    d.h.write(OURS + 2, b"\x07"), d.h.write(LAST_ZOOM, b"\x21")  # debounce and last span
+    d.hold(NB_KEY), d.turn(1), d.press(NB_KEY), d.press(NB_KEY), d.turn(-1), d.press(NB_KEY), d.turn(1), d.press(NB_KEY)
+    assert sent(d) == (900, 50)
+    d.h.write(SETTINGS + 9, bytes([USB]))
+    assert sent(d) == (900, 200)
+    d.hold(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.turn(1), d.hold(NB_KEY)
+    assert sent(d) == (900, 300)
+    ours = d.h.read(OURS, 4)
+    assert ours[:2] == others[:2] and ours[2] & 15 == 7 and ours[3] & 127 == 0x21
+    d.h.call(0x0800FD6C), d.h.call(0x0800FF44)                   # saved, reset, power on
+    d.h.write(SETTINGS, bytes(0x60))
+    d.h.u.reg_write(UC_ARM_REG_SP, d.h.stack), d.h.u.emu_start(0x08011818 | 1, 0x08011842)
+    power_on(d.h)
+    assert d.h.read(OURS, 4) == ours and d.h.read(STATE, 16) == bytes(16) and sent(d) is None
+
+
+def test_the_other_settings_in_the_same_bytes_leave_it_alone():
+    d = Desk(on_mw=SPAN)
+    d.h.write(OURS + 2, bytes([0xB0, 0x80]))
+    d.h.write(ZOOM, 28), d.hold(MW)
+    assert d.h.read(OURS + 2, 2) == bytes([0xB0, 0x80 | 28]) and d.h.word(ZOOM) == 0
+    d.hold(MW)
+    assert d.h.word(ZOOM) == 28
+    h = Head(*HEAD)
+    h.write(OURS + 2, b"\xB0")
+    h.system_menu(*[0x14] * LINES_BACK["Key Debounce:"], ("turn", 1), 0x24)            # from 5 to 6 ms
+    assert h.read(OURS + 2, 1)[0] == 0xB0 | 6 ^ 5
+
+
+def test_a_radio_that_never_saved_anything():
+    d = Desk(on_mw=SPAN)
+    d.h.write(LAST_ZOOM, b"\xFF")
+    d.hold(NB_KEY), d.turn(1)
+    before = sent(d)[0]
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 40))
+    assert sent(d)[0] == before - 40                             # it follows
+
+
+# ---- both units together ----
+
+def test_from_the_dial_to_the_filter():
+    r = Both({1: ("PARIS", 0)}, mode=CW)
+    code = lambda: r.main.word(0x2000D968 + WORD) >> 10 & 0x3FFF if not r.main.word(0x2000D968 + WORD) >> 29 else "message"
+    r.head.write(0x200071C7, b"\0")
+    r.head.write(Head.KEYS, NB_KEY), r.run(1200), r.head.write(Head.KEYS, 0), r.run(100)
+    assert code() == 0
+    r.head.turn("dial", 1), r.run(150)
+    assert code() == setting(900, 100) >> 10
+    r.press(NB_KEY), r.head.turn("dial", -5), r.run(150)
+    assert code() == setting(850, 100) >> 10
+    r.hold(1), r.run(400)
+    assert r.playing and code() == "message"
+    r.run(9000)
+    assert not r.playing and code() == setting(850, 100) >> 10
+
+
+# ---- on the scope ----
+
+def scope(d, transmit=False):
+    """The columns of the picture with a flat trace at the bottom, as LCD colours, from row 5 of the scope: no grid line, no label."""
+    d.h.lcd[:] = 0
+    for _ in range(30):
+        d.h.spectrum(np.zeros(160, int), transmit)
+    return d.h.lcd[76 + 20].copy()
+
+
+def edges(d):
+    """First and last column of the passband."""
+    row = scope(d)
+    at = np.flatnonzero((row >> 11 > 7) & (row & 31 < 5))        # blue and green, hardly any red; brighter on a grid line
+    return at.min(), at.max()
+
+
+@pytest.mark.parametrize("mode,low,high", [(USB, 300, 3000), (LSB, 300, 3000), (CW, 450, 950), (CWR, 450, 950)])
+@pytest.mark.parametrize("zoom,rit", [(0, 0), (25, 0), (25, 300), (39, -120)])
+def test_it_is_drawn_where_the_passband_has_that_pitch(mode, low, high, zoom, rit):
+    """tests of the zoom check the passband against the signals of the main unit, so this ties the line to them."""
+    d = Desk(mode=mode, simple=0)
+    d.h.write(ZOOM, zoom), d.h.write(SETTINGS + 0x54, struct.pack("<h", rit))
+    left, right = edges(d)
+    d.hold(NB_KEY), d.turn(1), d.press(NB_KEY)
+    for steps, column in ((-700, left), (700, right)):
+        d.turn(steps)
+        if mode in (LSB, CWR):
+            column = left + right - column
+        row = scope(d)
+        white = np.flatnonzero(row == WHITE)
+        if 2 < column < 157:                                     # else the passband goes on beyond the edge of the screen
+            assert len(white) == 1 and abs(white[0] - column) <= 1 or AMBER in row[column - 1:column + 2]          # the dial comes first
+        else:
+            assert len(white) <= 1
+
+
+@pytest.mark.parametrize("width,columns", [(50, 5), (100, 11), (200, 21), (300, 32)])
+def test_the_gap_is_as_wide_as_the_notch(width, columns):
+    d = ready(CW, 850)
+    d.h.write(ZOOM, 39)                                          # 1.5 kHz: 9.4 Hz a column
+    d.h.write(OURS + 2, bytes([(WIDTHS.index(width) ^ 1) << 4]))
+    d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 100))     # to the middle of the passband
+    row = scope(d)
+    line, = np.flatnonzero(row == WHITE)
+    passband = np.flatnonzero((row >> 11 > 7) & (row & 31 < 4) & (row != AMBER))
+    before, after = passband[passband < line].max(), passband[passband > line].min()       # there is some on both sides
+    assert abs(after - before - 1 - columns) <= 1 and abs((after + before) / 2 - line) <= 1
+
+
+def test_from_far_away_there_is_only_the_line():
+    d = ready(USB, 1500)
+    d.h.write(ZOOM, 0)
+    row = scope(d)
+    x, = np.flatnonzero(row == WHITE)
+    assert x == 85 and row[x - 1] and row[x + 1]
+
+
+def test_gray_while_it_does_nothing():
+    d = Desk(mode=USB)
+    plain = scope(d)
+    assert GRAY not in plain and WHITE not in plain
+    d.hold(NB_KEY)                                               # off, but the settings are open: where it would be
+    row = scope(d)
+    assert (row == GRAY).sum() == 1 and WHITE not in row and (row != plain).sum() == 1
+    d.hold(NB_KEY), d.passes(3)
+    assert (scope(d) == plain).all()
+    d.hold(NB_KEY), d.turn(1), d.hold(NB_KEY)
+    assert (scope(d) == WHITE).sum() == 1
+    d.h.write(ZOOM, 0), d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 3000))          # below 0 Hz
+    row = scope(d)
+    assert (row == GRAY).sum() == 1 and WHITE not in row
+
+
+def test_the_rest_of_the_picture_stays():
+    d, without = ready(CW, 850), Desk(mode=CW)
+    for x in (d, without):
+        x.h.write(ZOOM, 25), x.h.write(SETTINGS + 0x54, 2 * 300 << 16)                     # XIT, so there is a light blue line
+        scope(x), x.passes(3)
+    a, b = d.h.lcd[76:113], without.h.lcd[76:113]
+    changed = np.flatnonzero((a != b).any(axis=0))
+    assert 1 <= len(changed) <= 6 and changed[-1] - changed[0] == len(changed) - 1
+    assert (scope(d, transmit=True) == scope(without, transmit=True)).all()
+
+
+def test_am_has_two_and_fm_none():
+    for mode, lines in ((AM, 2), (FM, 0)):
+        d = Desk(mode=mode)
+        d.hold(NB_KEY), d.turn(1)
+        at = np.flatnonzero(scope(d) == WHITE)
+        assert len(at) == lines and (lines == 0 or at.sum() == 160)
+        assert sent(d) == (1000, 200)
+
+
+def test_func_and_hold_is_the_menu_and_not_the_notch():
+    d = Desk()
+    opened = []
+    d.h.stub(0x080108DC, 0x080108DC, lambda items, count, *_: opened.append((d.h.text(d.h.word(items)), count)))
+    d.h.u.ctl_flush_tb()
+    for key in (MW, AB, PRE, CMP, NB_KEY):
+        d.press(FUNC_KEY), d.hold(key)
+    assert opened == [(f"User define {n}:", 1) for n in (3, 4, 5, 6, 7)] and not dials(d)

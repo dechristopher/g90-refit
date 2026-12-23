@@ -1,5 +1,5 @@
-/* User define 3 and 4, head unit V1.81: what holding the MW and the A/B button switches. Stock does nothing then. The new state is
- * shown for 3 s. FUNC, then hold: the menu to choose it. */
+/* User define 3 to 7, head unit V1.81: what holding the MW, A/B, PRE, CMP and NB buttons does. Stock does nothing then. They switch
+ * something, and the new state is shown for 3 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it. */
 #include "../define.h"
 #include "../menu.h"
 #include "../zoom.h"
@@ -16,7 +16,8 @@
 #define LAST_OFFSETS (*(unsigned *)0x20008860)                /* 0 after power-on; keyer-head makes room here */
 #define BAND_CHECKED (*(unsigned *)0x200071cc)                /* the dial frequency that was last looked up in the band table */
 #define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
-#define LAST_ZOOM (OUR_BYTES[3])                              /* 0 = none yet; saved with the settings */
+#define LAST_ZOOM (OUR_BYTES[3])                              /* 0 = none yet; saved with the settings. Bit 7 is notch-head's */
+#define OTHERS 0x80u
 enum { ZOOM_5_KHZ = 25, FFT_SPAN = 4 };                       /* in span_hz[], in functions[] */
 #define REDRAW (*(unsigned *)0x200071a4)
 #define DRAW_MODE 4u                                          /* QSK too */
@@ -25,6 +26,8 @@ enum { ZOOM_5_KHZ = 25, FFT_SPAN = 4 };                       /* in span_hz[], i
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
 
 void mode_chosen(int);                                        /* filter-head: the filter mode has changed */
+int notch_open(int button);                                   /* notch-head: its settings, or close them */
+int notch_on_off(void);
 
 static int say(const char *title, const char *text)
 {
@@ -81,54 +84,55 @@ static int offsets(void)                                      /* RIT and XIT to 
 static int span_wide(void)                                    /* 48 kHz, then back to the last zoom */
 {
     if (ZOOM - 1 < ZOOMS - 1u) {
-        LAST_ZOOM = (unsigned char)ZOOM;
+        LAST_ZOOM = (unsigned char)((LAST_ZOOM == 255 ? 0 : LAST_ZOOM & OTHERS) | ZOOM);         /* 255: never saved */
         ZOOM = 0;
     } else {
-        ZOOM = LAST_ZOOM - 1u < ZOOMS - 1u ? LAST_ZOOM : ZOOM_5_KHZ;
+        unsigned last = LAST_ZOOM & ~OTHERS;
+        ZOOM = last - 1 < ZOOMS - 1u ? last : ZOOM_5_KHZ;
     }
     return functions[FFT_SPAN].set(0);                        /* its popup */
 }
 
-static const struct { const char *name; int (*press)(void); } switches[] = {
-    {"QSK", qsk}, {"Filter Mode", filter}, {"Noise Blanker", noise_blanker}, {"Sideband", sideband}, {"Key Type", key_type},
-    {"RIT/XIT", offsets}, {"Span Wide", span_wide}};
-enum { LAST = sizeof switches / sizeof *switches - 1 };
+static int notch(void) { return say("NOTCH", notch_on_off() ? "ON" : "OFF"); }
 
-/* Saved as 1 to 7. Anything else, such as the 0 of V1.84 or the 255 of a radio that never saved it, is what the button starts with. */
+static const struct { const char *name; int (*press)(void); } switches[] = {                      /* new ones go last: their numbers are saved */
+    {"QSK", qsk}, {"Filter Mode", filter}, {"Noise Blanker", noise_blanker}, {"Sideband", sideband}, {"Key Type", key_type},
+    {"RIT/XIT", offsets}, {"Span Wide", span_wide}, {"Notch", 0}, {"Notch On/Off", notch}};
+enum { QSK_ON_OFF, FILTER_MODE, RIT_XIT = 5, SPAN_WIDE, NOTCH_SETTINGS, LAST = sizeof switches / sizeof *switches - 1 };
+
+/* Saved as 1 to 9. Anything else, such as the 0 of an older version or the 15 of a radio that never saved it, is what the button starts
+ * with. User define 3 to 7 are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
 static int chosen(int which)
 {
-    unsigned n = CHOICES[which] - 1u;
-    return n <= LAST ? (int)n : 2 - which;                    /* MW: filter mode, A/B: QSK */
+    static const unsigned char first[] = {FILTER_MODE, QSK_ON_OFF, SPAN_WIDE, RIT_XIT, NOTCH_SETTINGS};
+    unsigned n = saved_choice(which + 2) - 1u;
+    return n <= LAST ? (int)n : first[which - 1];
 }
 
-static int change(int which, int delta, int low, int high)
+/* All five menus share these. The menu gives change() the address in its item, and draw() the title, "User define 3:". */
+static int change(unsigned char *word, int delta, int low, int high)
 {
-    int n = chosen(which), result = wrap(&n, clicks(delta), low, high);
-    CHOICES[which] = (unsigned char)(n + 1);
+    int which = word - CHOICES + 1, n = chosen(which), result = wrap(&n, clicks(delta), low, high);
+    save_choice(which + 2, (unsigned)n + 1);
     return result;
 }
-static int change_3(unsigned char *word, int delta, int low, int high) { return (void)word, change(1, delta, low, high); }
-static int change_4(unsigned char *word, int delta, int low, int high) { return (void)word, change(2, delta, low, high); }
-
-static void draw_3(const char *name, const char *number, const char *unit, int cursor)
+static void draw(const char *name, const char *number, const char *unit, int cursor)
 {
+    const char *end = name;
     (void)number, (void)unit, (void)cursor;
-    draw_line(name, switches[chosen(1)].name, 0, -1);
+    while (*end)
+        end++;
+    draw_line(name, switches[chosen(end[-2] - '0' - 2)].name, 0, -1);
 }
-static void draw_4(const char *name, const char *number, const char *unit, int cursor)
-{
-    (void)number, (void)unit, (void)cursor;
-    draw_line(name, switches[chosen(2)].name, 0, -1);
-}
-static const struct item menus[] = {
-    {"User define 3:", 0, 0, 0, CHOICES, 0, 0, LAST, 0, change_3, draw_3, 0, 0},
-    {"User define 4:", 0, 0, 0, CHOICES, 0, 0, LAST, 0, change_4, draw_4, 0, 0}};
+#define MENU(n) {"User define " #n ":", 0, 0, 0, CHOICES + n - 3, 0, 0, LAST, 0, change, draw, 0, 0}
+static const struct item menus[] = {MENU(3), MENU(4), MENU(5), MENU(6), MENU(7)};
 
-int button(int which)                                         /* 1 = MW, 2 = A/B, held for a second */
+int button(int which)                                         /* held for a second */
 {
     if (FUNC) {
         open_menu(&menus[which - 1]);
         return 0;
     }
-    return switches[chosen(which)].press();
+    int (*press)(void) = switches[chosen(which)].press;
+    return press ? press() : notch_open(which);               /* its settings listen to this button from now on */
 }

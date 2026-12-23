@@ -25,6 +25,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Knobs with a worn contact step the right way (V1.88) | **emulated** only. The owner takes the knob itself for the cause | `G90_DispUnit_v1.88.xgf` |
 | Test tone at the CW tone, for a new CW volume (V1.89) and a new CW tone (V1.90); volume knob in the menu of User define 2, system menu opens where it was left, SAVE there keeps User define 2 to 4 (V1.89) | **radio**: "works great" | `on-radio-2026-12-23-v1.90` |
 | Palettes for the scope and the waterfall, colour of the decoder's text (V1.91) | **emulated** only | `G90_DispUnit_v1.91.xgf` |
+| Notch filter; PRE, CMP and NB do something when held (V1.92) | **radio**: "looks nice and works well" | `on-radio-2026-12-23-v1.92`, both units needed for the notch |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -80,7 +81,7 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`; `keyer-main` moves the heap up by 256 bytes. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`; `keyer-main` moves the heap up by 256 bytes. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
 | `0x2000d754` | calibration, read from the EEPROM at start-up; *not* the settings, which are at `0x2000d968` (`r8` in the main loop) |
@@ -97,11 +98,13 @@ Two builds had faults that only the radio showed:
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode, the battery, the debounce time and the last span (`patches/menu.h`) |
-| `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`) or A/B (`0x42`). Nothing is looked up while the keys are locked |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode, the battery, the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits |
+| `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
+| `0x0800b73c` | NB button: a press opens the first of three settings, the dial changes it, more presses go on to NB LEVEL and NB WIDTH, and then it closes. So does 30 s without a turn |
+| `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
-| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep a byte each for User define 2, 3 and 4 there, and one for the colours. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
+| `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep User define 2 to 7 there, half a byte each (`patches/define.h`), and a byte for the colours. But the system menu starts with the line of that number, and clears the word if there is none: `menu-head` gives it a word of its own. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. The menu offers the first six; the rest are for the keys F1 and F2 of the handle |
@@ -134,8 +137,10 @@ Two builds had faults that only the radio showed:
 | `volume-main` | main | Volume down to -29 dB |
 | `define-head` | head | Eight more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
-| `button-head` | head | User define 3 and 4: hold MW or A/B to switch something |
-| `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 4 |
+| `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch something, or for the notch's settings |
+| `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
+| `notch-head` | head | Its settings on the dial, and its place on the scope |
+| `menu-head` | head | The system menu opens with the line that was shown last. SAVE there keeps User define 2 to 7 |
 | `colour-head` | head | System menu items "Scope Colors" and "Decoder Color" |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
@@ -182,8 +187,8 @@ the filter, until it is held for a second; then it sets its choice again. Held o
 - V1.83 and V1.84 forgot the filter knob's choice at power-on if it was one of our eight: stock's check at start-up put it back to Freq
   100k. The volume knob's was kept. The test had only read the settings again; it now runs stock's start-up.
 
-**User define 3 and 4.** Hold MW or A/B for a second: it switches something, and the new state shows for 3 s while the dial goes on
-tuning. FUNC, then hold: a menu to choose what (`button-head`). A short press does what it always did.
+**User define 3 to 7.** Hold MW, A/B, PRE, CMP or NB for a second: it switches something, and the new state shows for 3 s while the dial
+goes on tuning. FUNC, then hold: a menu to choose what (`button-head`). A short press does what it always did.
 
 | Choice | Switches |
 |---|---|
@@ -192,11 +197,67 @@ tuning. FUNC, then hold: a menu to choose what (`button-head`). A short press do
 | Noise Blanker | On and off |
 | Sideband | CW and CWR, LSB and USB, L-D and U-D. Nothing in AM and FM |
 | Key Type | MAN, AUTO-L, AUTO-R: a straight key or bug, or a paddle either way round |
-| RIT/XIT | Both to 0, then both back to what they were |
-| Span Wide | 48 kHz, then back to the last span; 5 kHz if there has been none |
+| RIT/XIT (CMP starts with it) | Both to 0, then both back to what they were |
+| Span Wide (PRE starts with it) | 48 kHz, then back to the last span; 5 kHz if there has been none |
+| Notch (NB starts with it) | Nothing yet: it opens the settings of the notch filter, see below |
+| Notch On/Off | The notch filter, without its settings |
 
-The two offsets to come back to are forgotten at power-off, so an old one cannot turn up the next day. The span is kept. Nothing
-changes for the main unit: all of these are settings that it gets anyway.
+The two offsets to come back to are forgotten at power-off, so an old one cannot turn up the next day. The span is kept. Apart
+from the notch nothing changes for the main unit: all of these are settings that it gets anyway.
+
+**Notch filter.** The G90 has no hardware for one, and stock has nothing hidden: its strings know only the noise blanker. But behind the
+converter everything is software. `notch-main` takes a narrow piece out of the audio, ahead of the AGC and of the CW decoder. So a carrier in
+it is not only gone from the speaker, but no longer turns the receiver down either. The filter's own windows cannot do that for a
+carrier between their edges. It works in every mode, but not if the converter itself is overloaded. The S-meter and the spectrum are made
+elsewhere, so the carrier stays visible.
+
+Hold NB, or the button that has it. The settings work like those of the noise blanker: the dial changes one, a short press of the same
+button goes on to the next, and after the last one the dial tunes again. Holding it again closes them at any time, and so do 30 s
+without a turn.
+
+| Setting | What it does |
+|---|---|
+| NOTCH | On and off. It is off at power-on. The first time it is 200 Hz above the CW tone, or at 1000 Hz in the other modes |
+| N PITCH | Where it is in the audio, 10 Hz a click, as far as the filter lets something through |
+| N WIDTH | 50, 100, 200 or 300 Hz. One for CW (100) and one for the other modes (200) |
+| N FOLLOW | On: it stays on the carrier when the dial, RIT, the mode or the CW tone changes. Off: it stays at the same pitch |
+
+In AM and FM it always stays at its pitch: a whistle there is the difference between two carriers, and tuning does not change it. When the
+carrier is tuned out of what can be heard the notch does nothing, and N PITCH says `---`; tuned back, it is there again. The widths and N
+FOLLOW are saved. Both VFOs and all bands share them.
+
+On the scope the notch is a gap in the painted passband, as wide as the filter, with a white line in the middle. Zoomed out the gap is
+narrower than a pixel or two, and only the line is left. The line is grey while it does nothing: switched off with its settings open, or out
+of reach. AM has one on each side. In FM a pitch has no place on the scope, so there is none.
+
+The wanted signal at the speaker (**emulated**, the whole receive path; the last row is the same with slow AGC):
+
+| Wanted, and carrier | Alone | With the carrier | With the notch |
+|---|---|---|---|
+| CW at 700 Hz, 40 dB stronger at 850 Hz | -53 dB | -85 dB | -53 dB |
+| CW at 700 Hz, 60 dB stronger at 820 Hz | -53 dB | -105 dB | -53 dB |
+| SSB tone at 800 Hz, 40 dB stronger at 1500 Hz | -55 dB | -85 dB | -55 dB |
+| The same, 60 dB stronger | -55 dB | -105 dB | -55 dB |
+
+The width matters more for how exactly it has to be set than for how deep it is. CW at 700 Hz, notch at 850 Hz, a carrier 40 dB stronger;
+without the notch it takes 32 dB from the wanted signal (**emulated**):
+
+| Width | Takes over 30 dB within | Takes over 3 dB within | Wanted signal is down, carrier 0, 10, 20, 30, 50 Hz beside the notch |
+|---|---|---|---|
+| 50 Hz | 11 Hz | 27 Hz | 0, 3, 24, 30, 32 dB |
+| 100 Hz | 21 Hz | 54 Hz | 0, 0, 3, 16, 28 dB |
+| 200 Hz | 42 Hz | 109 Hz | 1, 1, 1, 1, 12 dB |
+| 300 Hz | 62 Hz | 165 Hz | 4, 4, 4, 4, 4 dB, all of it from the notch itself |
+
+The new frequency and the new pitch travel in the same frame, but the carrier needs 5 ms through the receiver's filters, so the notch
+waits for it. Without that, every step of the dial let a strong carrier through for a moment, and the AGC turned the station down. Now,
+with a carrier 40 dB stronger, 10 Hz steps 25 times a second and a width of 100 Hz, the station drops by 4 to 7 dB for a moment. A notch
+that stands still while the carrier moves costs 13 dB on average. Fast tuning, 50 Hz a step and 200 Hz wide, still gives short dips of 10
+to 18 dB (all **emulated**).
+
+It costs 425 instructions a block, about 1 % of the receive interrupt. Switched off, the sound is the same to the last bit. The setting
+travels in bits that stock does not use (`patches/notch.h`). While a CW message plays these carry its text, and the notch stays as it
+was. An older main unit ignores them.
 
 **Quick paddle presses.** The owner's quick presses did not always register. The stock keyer looks at the paddles when an element's
 gap ends, and in MODE-B at the opposite paddle during an element. Whatever is pressed and released in between is lost: any press
@@ -321,9 +382,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.91` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
+Version line of the system menu shows `V1.92` and `from V1.81` with the date of stock's build, for each unit (BASE is the main unit).
 So it also shows when only one of them has been flashed. The number is in `patches/version.h`; raise it with every build.
-A build with all patches of a unit is named after it, `G90_MainUnit_v1.91.xgf`; one with only some is named after stock's file and the
+A build with all patches of a unit is named after it, `G90_MainUnit_v1.92.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
@@ -448,14 +509,14 @@ and amplifier. While the knob turns on, the tone goes on and follows it; stock s
 test tone while you are sending. In stock its end switched the sidetone off until the next dit or dah (all **emulated**).
 
 **System menu.** Hold FUNC: it opens with the line that was shown last, and after power-on with the first one (`menu-head`). Stock starts
-it with the line whose number is in a saved word that it never sets. We keep User define 2 to 4 in that word, so up to V1.88 the line
+it with the line whose number is in a saved word that it never sets. We keep User define 2 to 7 in that word (2 to 4 at the time), so up to V1.88 the line
 depended on them. Worse, if there is no line with that number, stock clears the word, and SAVE then put all three back to what they are
 on a new radio. That happened when 3 or 4 had been chosen (V1.85 to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no
 harm (**emulated**).
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1014 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1158 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -480,30 +541,4 @@ Run the tests with
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
   a new encoder helps.
 - Comparison with `g90-open`. Not looked at yet.
-- **A notch filter** is possible, and not built yet. The G90 has no hardware for it, and stock has nothing hidden: its strings know only
-  the noise blanker. But behind the converter everything is software. A prototype at `0x08009916`, ahead of the AGC and at 48 kHz, with three
-  second-order sections, is over 30 dB deep across 20 Hz, and takes 4 dB at 50 Hz and under 0.5 dB at 100 Hz from its middle. It costs
-  2,560 instructions a block, 5 % of the receive interrupt. `0x080098e6`, just before that, runs at 12 kHz, so it would cost a quarter
-  there (calculated). What it does to the wanted signal at the speaker (**emulated**, slow AGC in the last row):
-
-  | Wanted, and carrier | Alone | With the carrier | With the notch |
-  |---|---|---|---|
-  | CW at 700 Hz, 40 dB stronger at 850 Hz | -53 dB | -85 dB | -53 dB |
-  | CW at 700 Hz, 60 dB stronger at 820 Hz | -53 dB | -105 dB | -53 dB |
-  | SSB tone at 800 Hz, 40 dB stronger at 1500 Hz | -56 dB | -85 dB | -56 dB |
-  | The same, 60 dB stronger | -56 dB | -105 dB | -56 dB |
-
-  It does not help if the converter itself is overloaded. The S-meter and the spectrum are made ahead of it, so the carrier stays visible.
-
-  The width matters more for how exactly it has to be set than for how deep it is. CW at 700 Hz, notch at 850 Hz, a carrier 40 dB
-  stronger; without the notch it takes 32 dB from the wanted signal (**emulated**):
-
-  | Width | Takes over 30 dB within | Takes over 3 dB within | Wanted signal is down, carrier 0, 10, 20, 30, 50 Hz beside the notch |
-  |---|---|---|---|
-  | 50 Hz | 11 Hz | 27 Hz | 0, 3, 24, 30, 32 dB |
-  | 100 Hz | 21 Hz | 54 Hz | 0, 0, 4, 17, 28 dB |
-  | 200 Hz | 41 Hz | 107 Hz | 1, 1, 1, 1, 12 dB |
-  | 300 Hz | 62 Hz | 161 Hz | 4, 4, 4, 4, 4 dB, all of it from the notch itself |
-
-  All widths cost the same.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.

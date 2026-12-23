@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 
-HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "colour-head", "xit-head", "decoder-head", "define-head", "volume-head", "button-head",
-        "voltage-head", "boot-head", "knob-head", "menu-head", "version-head")
+HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "colour-head", "xit-head", "decoder-head", "define-head", "notch-head",
+        "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "menu-head", "version-head")
 LINES_BACK = {"Battery:": 2, "Decoder Color:": 3, "Scope Colors:": 4, "Key Debounce:": 5, "Filter Mode:": 6}       # PREV so often from line 1
-MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "settle-main", "tone-main", "version-main"
+MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "settle-main", "tone-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -551,11 +551,17 @@ def test_key_table():
     h = Head(*HEAD)
     ours, entry = h.syms["events"], struct.Struct("<IiI")
     stock = [entry.unpack(h.read(0x08020204 + 12 * i, 12)) for i in range(41)]
-    mine = [entry.unpack(h.read(ours + 12 * i, 12)) for i in range(52)]
-    assert mine[:40] == stock[:40] and mine[51] == stock[40] == (0, 0, 0)
-    assert mine[40] == (0x40000104, 0, 0x0800A8C1)               # the volume knob held: its stock key handler, but with 0
-    assert {k for k, _, _ in mine[40:51]}.isdisjoint({k for k, _, _ in stock}) and len({k for k, _, _ in mine[:51]}) == 51
-    assert mine[49:51] == [(0x40000044, 1, h.syms["button_held"]), (0x40000042, 2, h.syms["button_held"])]          # MW, A/B
+    mine = [entry.unpack(h.read(ours + 12 * i, 12)) for i in range(55)]
+    pressed, held = h.syms["button_pressed"], h.syms["button_held"]
+    buttons = {0x44: 1, 0x42: 2, 0x14: 3, 0x12: 4, 0x11: 5}      # MW, A/B, PRE, CMP, NB
+    assert mine[0] == (0x14, 3, pressed) and stock[0][0] == 0x14 and h.word(0x0800DAF4) == pressed                   # a special one
+    assert set(mine[:5]) == {(key, n, pressed) for key, n in buttons.items()}
+    assert set(mine[13:18]) == {(0x40000000 | key, n, held) for key, n in buttons.items()}
+    assert mine[18:53] == [e for e in stock[:40] if e[0] not in buttons] and mine[54] == stock[40] == (0, 0, 0)
+    assert mine[53] == (0x40000104, 0, 0x0800A8C1)               # the volume knob held: its stock key handler, but with 0
+    keys = [k for k, _, _ in mine[:54]]
+    assert {k for k in keys if keys.count(k) > 1} == {0x40000012, 0x40000011}                 # for these stock's handlers do nothing
+    assert h.read(0x0800AE70, 4) == h.read(0x0800A9B4, 4) == bytes.fromhex("00207047")
     assert all(h.word(a) == ours for a in (0x0800D714, 0x0800DA44, 0x0800DAF0))
 
 

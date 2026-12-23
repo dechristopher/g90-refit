@@ -51,10 +51,12 @@ int rit_knob(int delta)                                       /* 0: the dial has
 
 int may_transmit(int dial) { return in_a_band(dial + xit_of(OFFSETS)); }
 
-/* The stock table of what the dial can do, plus one. */
-const struct { unsigned stock[13]; int (*own)(int); } dial_functions = {
+__attribute__((weak)) int notch_dial(int delta) { return (void)delta, 0; }                    /* notch-head puts a branch here */
+
+/* The stock table of what the dial can do, plus two. */
+const struct { unsigned stock[13]; int (*own[2])(int); } dial_functions = {
     {0x0800affd, 0x0800b519, 0x0800ba6d, 0x0800ab45, 0x0800b34d, 0x0800b419, 0x0800b2a5, 0x0800b091, 0x0800b0d1, 0x0800b615,
-     0x0800b73d, 0x0800b8a9, 0x0800b209}, xit_knob};
+     0x0800b73d, 0x0800b8a9, 0x0800b209}, {xit_knob, notch_dial}};
 
 static void boxed_x(int x, int y)                             /* XIT's own sign, because the font has none */
 {

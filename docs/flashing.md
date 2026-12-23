@@ -49,15 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.91.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.91.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.92.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.92.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done. Coming from V1.90, step 3
-is enough: the main unit's file differs in the version number only. Coming from anything older, both units have something new, but either
-also works with the other one's older version.
+and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
+only the head flashed it can be set and seen, but not heard. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.90/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.92/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -134,7 +133,7 @@ The buttons:
 35. FUNC, then hold MW: "User define 3:", choose "Sideband", SAVE. Hold MW in CW: CWR and back. Off and on: it still does that.
 36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
     Then "Span Wide": 48 kHz, and back to your span.
-37. A short press of MW and A/B, with and without FUNC: as before.
+37. A short press of MW, A/B, PRE, CMP and NB, with and without FUNC: as before.
 38. Zoom to about 3 kHz and set XIT to +300: a light blue line in the middle of the passband, amber line to its right. XIT back to 0:
     only the amber line.
 
@@ -173,10 +172,26 @@ Colours:
 50. Change both, then EXIT: nothing has changed. Off and on: both are as you saved them, and User define 2, 3 and 4 are, too.
 51. "Classic" and "Auto" look as they did before.
 
+Notch filter, and the other three buttons:
+
+52. Tune in a steady carrier in USB, so that it whistles, and zoom to about 5 kHz. Hold NB: "NOTCH OFF", and a grey line in the passband.
+    Turn the dial a click: "NOTCH ON", and the line is white, in a black gap.
+53. Press NB: "N PITCH". Turn the dial until the line is on the carrier. The whistle is gone, and what is beside it gets louder, because the
+    AGC no longer hears the carrier. The carrier itself is still on the scope, and the S-meter still shows it.
+54. Press NB: "N WIDTH", 50 to 300 Hz. Press NB: "N FOLLOW". Press NB: the filter icon is back, and the dial tunes.
+55. Tune slowly up and down: the line stays on the carrier, and the whistle stays away. With "N FOLLOW" off the line stays where it is in
+    the passband, and the whistle comes back when you tune.
+56. The same in CW, with a station you can copy and a stronger one 150 Hz beside it. The decoder should read the wanted one better, too.
+57. With the notch on, send with the paddle and send a stored message: both as always, and the notch is there again afterwards.
+58. Off and on: the notch is off, and the widths and "N FOLLOW" are as you left them.
+59. Hold PRE: 48 kHz, and back to your span. Hold CMP: RIT and XIT off, and back. FUNC, then hold PRE, CMP or NB: "User define 5:", 6 and
+    7. MW, A/B and both knobs still do what you had chosen before.
+60. Press NB as you always did: on and off, NB LEVEL and NB WIDTH are as before.
+
 Which firmware is it?
 
-52. At power-on the name under the logo, XIEGU or your callsign, is golden.
-53. System menu, "Version", the last line: BASE and APP both say V1.91, or V1.90 for BASE if you only flashed the head. V1.81 on
+61. At power-on the name under the logo, XIEGU or your callsign, is golden.
+62. System menu, "Version", the last line: BASE and APP both say V1.92. V1.81 on
     one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

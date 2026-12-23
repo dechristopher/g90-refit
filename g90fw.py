@@ -89,7 +89,7 @@ def link(path, unit, start, known):
         name, value, _, info, _, shndx = struct.unpack_from("<IIIBBH", elf, off)
         name = cstr(table[6], name)
         syms.append((name, where[shndx] + value if shndx in where else known.get(name)))
-        if info >> 4 == 1 and shndx in where:
+        if info >> 4 in (1, 2) and shndx in where:            # global, or weak: a function for a later patch to branch away from
             names[name] = where[shndx] + value
     for h in heads:
         if h[1] == 4:

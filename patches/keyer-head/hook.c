@@ -124,6 +124,9 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
+/* notch-head puts a branch to its own here. Weak, so that the compiler does not reckon with the 0. */
+__attribute__((weak)) unsigned notch_code(void) { return 0; }
+
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
     unsigned word = ZOOM & ZOOM_BITS, part = PLAY->part;
@@ -139,7 +142,7 @@ void before_crc(void)                                         /* timer interrupt
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
     } else {
-        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : 0);
+        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : 0) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     crc_reset();
@@ -151,7 +154,7 @@ static int change_debounce(unsigned char *word, int delta, int low, int high)
 {
     unsigned char ms = (word[2] & DEBOUNCE_MAX) ^ DEBOUNCE;
     int result = change_byte(&ms, delta, low, high);
-    word[2] = ms ^ DEBOUNCE;
+    word[2] = (unsigned char)((word[2] & ~DEBOUNCE_MAX) | (ms ^ DEBOUNCE));              /* the rest is notch-head's */
     return result;
 }
 
@@ -327,25 +330,40 @@ int edit_message(int n)                                       /* FUNC, then MODE
 
 /* ---- keys ---- */
 
-int button_held(int which) { return (void)which, 0; }         /* button-head puts a branch to its own here */
+/* MW, A/B, PRE, CMP and NB, in this order from 1. Holding one: button-head puts a branch to its own here. Pressing one: notch-head has the
+ * first look and returns 1 if it was for the notch. Stock does nothing when they are held, or has a handler that does nothing. */
+int button_held(int which) { return (void)which, 0; }
+__attribute__((weak)) int press_used(int which) { return (void)which, 0; }
+int button_pressed(int which)
+{
+    static const struct { int argument; int (*handler)(int); } stock[] = {
+        {0, (int (*)(int))0x0800cef5}, {1, (int (*)(int))0x0800a9f9}, {1, (int (*)(int))0x0800a805}, {1, (int (*)(int))0x0800a89d},
+        {0, (int (*)(int))0x0800b73d}};
+    return press_used(which) ? 0 : stock[which - 1].handler(stock[which - 1].argument);
+}
 
-/* The stock table of the main loop, plus eleven entries. 0x40000000: held for a second. 0x80000000: pressed after FUNC. The last
- * one in stock[] is new: holding the volume knob, for volume-head. Without that patch it only redraws the volume. */
+/* Our entries, then the stock table of the main loop, which goes through all of it and calls every entry that fits. So the five that
+ * button_pressed() calls are not in stock[]. The first entry is special: stock's code has its key and handler as constants, and only
+ * looks at it for a press. It has to be the one of PRE, as in stock, and patch.toml puts our handler there, too.
+ *
+ * 0x40000000: held for a second. 0x80000000: pressed after FUNC. The last one in stock[] is new: holding the volume knob, for
+ * volume-head. Without that patch it only redraws the volume. */
 struct event { unsigned keys; int argument; unsigned handler; };
 struct own_event { unsigned keys; int argument; int (*handler)(int); };
-const struct { struct event stock[41]; struct own_event own[10]; struct event end; } events = {{
-    {0x14, 1, 0x0800a805}, {0x12, 1, 0x0800a89d}, {0x80000012, 0, 0x0800b0d1}, {0x40000012, 0, 0x0800ae71},
-    {0x11, 0, 0x0800b73d}, {0x80000011, 0, 0x0800b091}, {0x40000011, 0, 0x0800a9b5}, {0x24, 1, 0x0800a8e5},
+const struct { struct own_event own[18]; struct event stock[36], end; } events = {{
+    {0x14, 3, button_pressed}, {0x44, 1, button_pressed}, {0x42, 2, button_pressed}, {0x12, 4, button_pressed}, {0x11, 5, button_pressed},
+    {0x40000018, 1, send_message}, {0x40000028, 2, send_message}, {0x40000048, 3, send_message}, {0x40000088, 4, send_message},
+    {0x80000018, 1, edit_message}, {0x80000028, 2, edit_message}, {0x80000048, 3, edit_message}, {0x80000088, 4, edit_message},
+    {0x40000044, 1, button_held}, {0x40000042, 2, button_held}, {0x40000014, 3, button_held}, {0x40000012, 4, button_held},
+    {0x40000011, 5, button_held}}, {
+    {0x80000012, 0, 0x0800b0d1}, {0x40000012, 0, 0x0800ae71},
+    {0x80000011, 0, 0x0800b091}, {0x40000011, 0, 0x0800a9b5}, {0x24, 1, 0x0800a8e5},
     {0x80000024, 1, 0x0800a855}, {0x40000024, 0, 0x0800b209}, {0x22, 1, 0x0800aca9}, {0x40000022, 0, 0x0800bfb5},
-    {0x21, 1, 0x0800b111}, {0x40000021, 1, 0x0800bfa5}, {0x44, 0, 0x0800cef5}, {0x80000044, 0, 0x0800cc99},
-    {0x42, 1, 0x0800a9f9}, {0x80000042, 0, 0x0800aa35}, {0x41, 1, 0x0800a929}, {0x40000041, 0, 0x0800cb51},
+    {0x21, 1, 0x0800b111}, {0x40000021, 1, 0x0800bfa5}, {0x80000044, 0, 0x0800cc99},
+    {0x80000042, 0, 0x0800aa35}, {0x41, 1, 0x0800a929}, {0x40000041, 0, 0x0800cb51},
     {0x84, 0, 0x0800b519}, {0x80000084, 0, 0x0800b419}, {0x40000084, 0, 0x0800bf95}, {0x82, 0, 0x0800ba6d},
     {0x80000082, 0, 0x0800b615}, {0x40000082, 1, 0x0800ae45}, {0x81, 0, 0x0800a94d}, {0x40000081, 1, 0x0800a879},
     {0x80000081, 0, 0x0800b34d}, {0x101, -1, 0x0800b17d}, {0x40000101, 0, 0x0800ab45}, {0x80000101, 1, 0x0800b17d},
     {0x104, 1, 0x0800a8c1}, {0x80000104, 0, 0x0800b8a9}, {0x102, 0, 0x0800aba9}, {0x40000102, 0, 0x0800bf51},
     {0x28, 1, 0x0800b029}, {0x18, -1, 0x0800b029}, {0x88, 1, 0x0800afb1}, {0x48, -1, 0x0800afb1},
-    {0x40000104, 0, 0x0800a8c1}}, {
-    {0x40000018, 1, send_message}, {0x40000028, 2, send_message}, {0x40000048, 3, send_message}, {0x40000088, 4, send_message},
-    {0x80000018, 1, edit_message}, {0x80000028, 2, edit_message}, {0x80000048, 3, edit_message}, {0x80000088, 4, edit_message},
-    {0x40000044, 1, button_held}, {0x40000042, 2, button_held}},          /* MW, A/B */
-    {0, 0, 0}};
+    {0x40000104, 0, 0x0800a8c1}}, {0, 0, 0}};

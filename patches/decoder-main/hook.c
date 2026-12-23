@@ -62,10 +62,14 @@ void heard(float audio)
         S->idle++;
 }
 
-/* Replaces the start of the stock decoder at 0x080098e6: r0 = the sample, and what follows needs r1 = 4 * r2. */
+__attribute__((naked)) float clean(float audio) { __asm__("nop\n bx lr"); }                 /* notch-main puts a branch to its own here */
+
+/* Replaces the start of the stock decoder at 0x080098e6: r0 = the sample, and what follows needs r1 = 4 * r2. It then goes on with the
+ * sample from sp + 0x30 + r1, on its way to the speaker. */
 __attribute__((naked)) void audio_hook(void)
 {
-    __asm__("push {r2, lr}\n vmov s0, r0\n bl heard\n pop {r2, lr}\n lsls r1, r2, #2\n bx lr");
+    __asm__("push {r2, lr}\n vmov s0, r0\n bl clean\n ldr r2, [sp]\n add r1, sp, r2, lsl #2\n vstr s0, [r1, #0x38]\n bl heard\n"
+            "pop {r2, lr}\n lsls r1, r2, #2\n bx lr");
 }
 
 void turn(void)                                               /* every pass of the main loop */

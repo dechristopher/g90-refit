@@ -13,4 +13,13 @@ int brief_popup(const char *title, const char *text);         /* for 3 s, and th
 
 /* The first word of what the stock menus save: a byte for each menu of ours. A radio that never saved it has -1. Stock never sets it, but
  * starts the system menu with the line of that number, or clears it. menu-head stops that. */
-#define CHOICES ((unsigned char *)0x20007fd8)                 /* 0 = User define 2, 1 = 3, 2 = 4; 3 = colours.h */
+#define CHOICES ((unsigned char *)0x20007fd8)                 /* 3 = colours.h; the others are two choices each: */
+
+/* User define 2 to 4 are in the low halves of bytes 0 to 2, and 5 to 7 in the high ones. 15 is what a new radio has, and 0 what was there
+ * before there were 5 to 7. */
+static inline unsigned saved_choice(int define) { return CHOICES[(define - 2) % 3] >> (define > 4 ? 4 : 0) & 15; }
+static inline void save_choice(int define, unsigned n)
+{
+    unsigned char *byte = &CHOICES[(define - 2) % 3];
+    *byte = (unsigned char)(define > 4 ? (*byte & 15) | n << 4 : (*byte & 0xf0) | n);
+}

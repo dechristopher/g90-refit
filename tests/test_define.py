@@ -355,7 +355,7 @@ def test_both_menus_offer_all_and_keep_the_choice(key, where, other):
     assert d.h.word(where) in (0, 13)
 
 
-@pytest.mark.parametrize("choice", [14, 99, -1])
+@pytest.mark.parametrize("choice", [14, 0xEE, -1])                     # user define 2 has the lower half of its byte
 def test_nonsense_is_not_run(choice):
     d = Two(choice, choice)
     before = d.h.read(SETTINGS, 0x60)

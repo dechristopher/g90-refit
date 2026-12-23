@@ -63,7 +63,7 @@ static int centre_of(struct filter *f)
  * whole range. What was wanted is kept here, so the centre goes back when there is room again. It is only believed while the
  * filter is the one it was made for, so it does not matter what this RAM holds at power-on. */
 struct wish { struct filter *f; int low, high, width, centre; };
-#define WISH ((struct wish *)0x20009800)                      /* unused: the heap starts at 0x20008868, the stack ends at 0x2000c000 */
+#define WISH ((struct wish *)0x20009800)                      /* unused: the heap starts at 0x20008878, the stack ends at 0x2000c000 */
 
 static struct wish *wish_for(struct filter *f)
 {

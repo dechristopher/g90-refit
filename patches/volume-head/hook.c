@@ -11,7 +11,6 @@
 #define VOLUME (*(unsigned *)(SETTINGS + VOLUME_WORD))
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define PHONES 4u
-#define CHOICE (CHOICES[0])
 #define USER (*(unsigned char *)0x2000885d)                   /* the knob sets the chosen function; keyer-head makes room here */
 
 #define REDRAW (*(unsigned *)0x200071a4)
@@ -76,14 +75,22 @@ __attribute__((naked)) void volume_bar(void) { __asm__("bl draw_volume\n ldr r0,
 
 /* ---- user define 2 ---- */
 
-static const struct function *chosen(void) { return &functions[CHOICE > LAST_FUNCTION ? 0 : CHOICE]; }
+static const struct function *chosen(void) { return &functions[saved_choice(2) > LAST_FUNCTION ? 0 : saved_choice(2)]; }
 
 static void draw_choice(const char *name, const char *number, const char *unit, int cursor)
 {
     (void)number, (void)unit, (void)cursor;
     draw_line(name, chosen()->name, 0, -1);
 }
-static const struct item choose = {"User define 2:", 0, 0, 0, CHOICES, 0, 0, LAST_FUNCTION, 0, change_function, draw_choice, 0, 0};
+static int change_choice(unsigned char *word, int delta, int low, int high)
+{
+    unsigned char n = (unsigned char)saved_choice(2);
+    int result = change_function(&n, delta, low, high);
+    (void)word;
+    save_choice(2, n);
+    return result;
+}
+static const struct item choose = {"User define 2:", 0, 0, 0, CHOICES, 0, 0, LAST_FUNCTION, 0, change_choice, draw_choice, 0, 0};
 
 #define VOLUME_KEY 0x104u
 #define FILTER_KEY 0x102u                                     /* saves in a menu of one line */

@@ -10,7 +10,7 @@
  * the paddle has stopped it. Lost frames do no harm: the part comes round again, and the main unit waits for it.
  *
  * While nothing plays, bits 6-9 are the debounce time for a straight key, in ms, XOR DEBOUNCE. So 0, which an older head sends,
- * means the default.
+ * means the default. Bits 10-23 are the notch filter then (notch.h).
  *
  * While the editor is open, the head sends play number 0 with part RECORD_PART. The paddle then only makes sidetone, and what
  * is keyed comes back in the same word: the last three characters from bit HEARD on, latest one lowest, and above them a 5 bit

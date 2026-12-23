@@ -71,6 +71,13 @@ void paint(struct spectrum *s)
 
 static const unsigned char *vfo(int other) { return SETTINGS + ((SETTINGS[0x36] ^ other) & 1) * 16; }
 
+int scope_x(int hz)                                           /* the column where a pitch is now, on the screen or not; for notch-head */
+{
+    int mode = vfo(0)[9], dial = dial_offset(mode, *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff);
+    return 80 + placed(hz, dial, *(short *)(SETTINGS + RIT_WORD), mirrored(mode)) / 300;
+}
+__attribute__((weak)) int before_lines(void) { return 0; }    /* and it puts a branch here. Weak: the compiler must not leave the call out */
+
 static void line(int x, unsigned colour)
 {
     if (x < 0 || x > 159)
@@ -89,6 +96,8 @@ void lines(const struct spectrum *s)                          /* both are off th
     }
     up += xit_of(*(unsigned *)(SETTINGS + RIT_WORD));
     set_alpha(0);
+    if (!s->transmit)
+        before_lines();
     if (!s->transmit && up != rit) {
         const int *edges = passband(mode, pitch);
         int side = mirrored(mode), low = mode > 5 ? -edges[1] : edges[0];

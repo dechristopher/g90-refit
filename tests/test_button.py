@@ -1,15 +1,16 @@
-"""User define 3 and 4: what holding the MW and the A/B button does."""
+"""User define 3 to 7: what holding the MW, A/B, PRE, CMP and NB buttons does."""
 import numpy as np
 import pytest
-from emu import ROOT, SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, build, g90fw
+from emu import ROOT, SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, Head, build, g90fw
 from test_define import FILTER, OUR_CHOICE, STOCK_CHOICE, Two, power_on
 from test_keyer import HEAD, LINES_BACK
 from test_volume import EXIT, HALF, SAVE, VOL, choose
 from test_xit import DIAL, FUNC_KEY, Desk as Plain
 
-MW, AB = 0x44, 0x42
-KEYS = pytest.mark.parametrize("key,byte", [(MW, 1), (AB, 2)])
-QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN = ALL = range(1, 8)
+BUTTONS = MW, AB, PRE, CMP, NB_KEY = 0x44, 0x42, 0x14, 0x12, 0x11            # user define 3, 4, ...
+KEYS, TWO = pytest.mark.parametrize("key", BUTTONS), pytest.mark.parametrize("key", [AB, CMP])
+QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH = range(1, 10)
+ALL = *range(1, 8), NOTCH_SWITCH                                         # that show something for 3 s; test_notch.py has the other one
 FLAGS, TYPE, MODE, SIMPLE = SETTINGS + 0x24, SETTINGS + 0x3D, SETTINGS + 9, SETTINGS + 0x5C
 ZOOM, LAST_ZOOM = SETTINGS + 0x58, SETTINGS + 0x5F
 MODES = "LSB L-D USB U-D CW CWR AM NFM".split()
@@ -18,13 +19,14 @@ MODES = "LSB L-D USB U-D CW CWR AM NFM".split()
 class Desk(Two):
     """A radio with something on each button; counts what the buttons do in stock."""
 
-    def __init__(self, on_mw=0, on_ab=0, **kw):
+    def __init__(self, on_mw=0, on_ab=0, on_pre=0, on_cmp=0, on_nb=0, **kw):
         super().__init__(3, 3, **kw)
-        self.h.write(OUR_CHOICE + 1, bytes([on_mw, on_ab]))
+        self.h.write(OUR_CHOICE, bytes([3 | on_pre << 4, on_mw | on_cmp << 4, on_ab | on_nb << 4]))
         self.stock, self.popups = [], []
         for name, at in (("MW", 0x0800CEF4), ("FUNC MW", 0x0800CC98)):     # they wait for keys
             self.h.stub(at, at, lambda *_, name=name: self.stock.append(name) or 0)
-        for name, at in (("A/B", 0x0800A9F8), ("FUNC A/B", 0x0800AA34)):
+        for name, at in (("A/B", 0x0800A9F8), ("FUNC A/B", 0x0800AA34), ("PRE", 0x0800A804), ("CMP", 0x0800A89C), ("FUNC CMP", 0x0800B0D0),
+                         ("NB", 0x0800B73C), ("FUNC NB", 0x0800B090)):
             self.h.u.hook_add(UC_HOOK_CODE, lambda *_, name=name: self.stock.append(name), begin=at, end=at)
         self.h.u.ctl_flush_tb()
 
@@ -45,7 +47,13 @@ class Desk(Two):
 
 
 def on(key, n, **kw):
-    return Desk(**{"on_mw" if key == MW else "on_ab": n}, **kw)
+    return Desk(*[n if k == key else 0 for k in BUTTONS], **kw)
+
+
+def on_buttons(h):
+    """What is saved for the five of them, and for user define 2."""
+    a, b, c = h.read(OUR_CHOICE, 3)
+    return [b & 15, c & 15, a >> 4, b >> 4, c >> 4], a & 15
 
 
 def changed(d, before):
@@ -53,7 +61,7 @@ def changed(d, before):
 
 
 @KEYS
-def test_each_one_changes_its_own_setting_and_says_so(key, byte):
+def test_each_one_changes_its_own_setting_and_says_so(key):
     steps = {QSK: [("QSK", "OFF", {0x26: 2}), ("QSK", "ON", {})], NB: [("NB", "ON", {0x24: 0x10}), ("NB", "OFF", {})],
              FILTER_MODE: [("FILTER", "Stock", {0x5C: 0}), ("FILTER", "Simple", {})],
              SIDEBAND: [("MODE", "CWR", {9: 5}), ("MODE", "CW", {})],
@@ -121,7 +129,7 @@ def set_offsets(d, rit, xit):
 
 @KEYS
 @pytest.mark.parametrize("rit,xit", [(250, 0), (0, -300), (-50, 0), (250, -300), (120, 120), (-500, 500), (1, 0), (0, -1)])
-def test_rit_and_xit_off_and_back(key, byte, rit, xit):
+def test_rit_and_xit_off_and_back(key, rit, xit):
     d = on(key, OFFSETS)
     set_offsets(d, rit, xit)
     d.wait(100)
@@ -172,8 +180,8 @@ def test_the_edge_of_the_band_counts_with_and_without_xit():
         assert d.may_transmit == want
 
 
-@KEYS
-def test_span_wide_and_back(key, byte):
+@TWO
+def test_span_wide_and_back(key):
     d = on(key, SPAN)
     d.h.write(ZOOM, 28)                                                    # 4 kHz
     d.passes(2)
@@ -236,29 +244,54 @@ def test_the_filter_mode_is_the_one_of_the_menu(simple):
         assert d.settings == menu.settings and d.filters == menu.filters and (d.filter_icon == menu.filter_icon).all()
 
 
-@pytest.mark.parametrize("stored", [0, 8, 13, 200, 255])
+@pytest.mark.parametrize("stored", [0, 10, 14, 15])
 def test_what_the_buttons_start_with(stored):
-    """0 is what V1.84 left there, 255 what a radio has that never saved any."""
-    d = Desk(stored, stored)
+    """0 is what older versions left there, 15 what a radio has that never saved any."""
+    d = Desk(*[stored] * 5)
     before = d.settings
     d.hold(MW)
     assert changed(d, before) == {0x5C: 0}                                 # filter mode
     d.hold(AB)
     assert changed(d, before) == {0x26: 2, 0x5C: 0}                        # QSK
+    d.hold(PRE)
+    assert changed(d, before) == {0x26: 2, 0x5C: 0, 0x58: 25}              # span wide and back
+    set_offsets(d, 50, 0)
+    d.hold(CMP)
+    assert d.rit == 0 and (d.filter_icon == d.popup("RIT/XIT", "OFF")).all()
+    d.hold(NB_KEY)
+    assert d.h.word(0x200071B0) == 14 and (d.filter_icon == d.popup("NOTCH", "OFF")).all()
 
 
 @KEYS
-def test_a_short_press_is_still_stocks(key, byte):
-    name = {MW: "MW", AB: "A/B"}[key]
-    for n in ALL:
+def test_a_short_press_is_still_stocks(key):
+    name = dict(zip(BUTTONS, ("MW", "A/B", "PRE", "CMP", "NB")))[key]
+    for n in (*ALL, NOTCH):
         d = on(key, n)
         d.press(key), d.press(FUNC_KEY), d.press(key)
-        assert d.stock == [name, "FUNC " + name]
+        assert d.stock == [name] + ["FUNC " + name] * (key != PRE)         # stock has nothing for FUNC and PRE
 
 
-@KEYS
+@pytest.mark.parametrize("part", range(4))
+def test_every_key_does_once_what_it_does_in_stock(part):
+    """All events of stock's table: which functions are called, how often and with which argument."""
+    image = Head("head").image
+    table = [np.frombuffer(image, "<u4", 3, 0x08020204 - g90fw.BASE + 12 * i).tolist() for i in range(40)]
+    for keys, _, _ in table[part::4]:
+        seen = []
+        for names in ((), HEAD):
+            d, calls = Plain(*(names or ("head",))), []
+            for at in {handler & ~1 for *_, handler in table}:
+                d.h.stub(at, at, lambda r0, *_, at=at: calls.append((at, r0)))
+            d.h.u.ctl_flush_tb()
+            d.h.write(0x200071A9, bytes([keys >> 31]))
+            (d.hold if keys >> 30 & 1 else d.press)(keys & 0xFFF)
+            seen.append(sorted(calls))
+        assert seen[0] == seen[1] and len(seen[0]) == 1
+
+
+@TWO
 @pytest.mark.parametrize("n", ALL)
-def test_the_popup_is_gone_after_three_seconds_and_the_dial_tunes(key, byte, n):
+def test_the_popup_is_gone_after_three_seconds_and_the_dial_tunes(key, n):
     d = on(key, n)
     d.hold(key)
     shown, before = d.filter_icon, d.settings
@@ -294,32 +327,32 @@ def test_rit_on_the_dial_is_over_but_stays_on():
 
 
 @KEYS
-def test_nothing_happens_while_the_keys_are_locked(key, byte):
-    for n in ALL:
+def test_nothing_happens_while_the_keys_are_locked(key):
+    for n in (NOTCH, NOTCH_SWITCH, QSK, FILTER_MODE, SPAN):
         d = on(key, n)
         d.h.write(FLAGS, d.h.word(FLAGS) | 1)
         d.passes(3)
         before = d.settings
         d.hold(key)
-        assert d.settings == before and d.stock == []
+        assert d.settings == before and d.stock == [] and d.h.read(0x20008868, 16) == bytes(16)
 
 
 @KEYS
-def test_choosing(key, byte):
+def test_choosing(key):
     """FUNC, then hold. One click at a time, both ways; the other choices stay, and it is all there after power-on."""
-    pictures = []
-    for n in ALL:
+    pictures, everything, which = [], range(1, 10), BUTTONS.index(key)
+    for n in everything:
         for click in (1, -1):
-            d = on(key, n)
-            other = d.h.read(OUR_CHOICE + 3 - byte, 1)
+            others = [(n + k) % 9 + 1 for k in range(5)]
+            others[which] = n
+            d = Desk(*others)
             before = d.settings
             choose(d, click, SAVE, key)
-            want = (n - 1 + click) % 7 + 1
-            assert d.h.read(OUR_CHOICE + byte, 1)[0] == want and d.h.read(OUR_CHOICE, 1)[0] == 3 == d.h.word(STOCK_CHOICE)
-            assert d.h.read(OUR_CHOICE + 3 - byte, 1) == other
+            others[which] = (n - 1 + click) % 9 + 1
+            assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
             assert d.settings == before and d.stock == [] and d.h.read(0x200071A9, 1) == b"\0"
             power_on(d.h)
-            assert d.h.read(OUR_CHOICE, 4)[byte] == want and d.h.read(OUR_CHOICE, 1)[0] == 3 == d.h.word(STOCK_CHOICE)
+            assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
         d = on(key, n)
         d.h.call(0x0800FD6C)
         pictures.append(choose(d, 0, EXIT, key))
@@ -329,9 +362,9 @@ def test_choosing(key, byte):
 
 
 @KEYS
-def test_what_is_chosen_is_what_the_button_does(key, byte):
+def test_what_is_chosen_is_what_the_button_does(key):
     d = on(key, 0)
-    choose(d, 1 if key == MW else 2, SAVE, key)                            # from the filter mode, or from QSK
+    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: OFFSETS, NB_KEY: NOTCH}[key], SAVE, key)
     d.passes(3)
     before = d.settings
     d.hold(key)
@@ -339,24 +372,24 @@ def test_what_is_chosen_is_what_the_button_does(key, byte):
 
 
 @KEYS
-def test_exit_keeps_the_old_choice(key, byte):
+def test_exit_keeps_the_old_choice(key):
     d = on(key, KEY_TYPE)
     d.h.call(0x0800FD6C)
     choose(d, 2, EXIT, key)
-    assert d.h.read(OUR_CHOICE + byte, 1)[0] == KEY_TYPE
+    assert on_buttons(d.h)[0][BUTTONS.index(key)] == KEY_TYPE
 
 
 def test_the_menu_of_the_volume_knob_leaves_the_buttons_alone():
-    d = Desk(NB, SPAN)
+    d = Desk(NB, SPAN, QSK, NOTCH, NOTCH_SWITCH)
     choose(d, 2, SAVE)
     power_on(d.h)
-    assert d.h.read(OUR_CHOICE, 4) == bytes([5, NB, SPAN, 0])
+    assert on_buttons(d.h) == ([NB, SPAN, QSK, NOTCH, NOTCH_SWITCH], 5) and d.h.read(OUR_CHOICE + 3, 1) == b"\0"
 
 
 def test_without_the_button_patch_a_held_button_does_nothing():
     d = Plain(*(name for name in HEAD if name != "button-head"))
     before, picture = d.h.read(SETTINGS, 0x60), d.h.lcd.copy()
-    for key in (MW, AB):
+    for key in BUTTONS:
         d.hold(key)
     assert d.h.read(SETTINGS, 0x60) == before and (d.h.lcd[22:52, 106:] == picture[22:52, 106:]).all()
 

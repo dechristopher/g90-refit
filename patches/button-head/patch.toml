@@ -1,10 +1,10 @@
 name = "button-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Hold MW or A/B: user define 3 and 4, which switch QSK, the filter mode, the noise blanker, the sideband or the key type, RIT and XIT off and back, or a wide span and back. FUNC, then hold: choose it. Needs zoom-head, filter-head, keyer-head, xit-head and define-head before it."
+about = "Hold MW, A/B, PRE, CMP or NB: user define 3 to 7. They switch QSK, the filter mode, the noise blanker, the sideband, the key type, RIT and XIT, a wide span or the notch filter, or open the settings of the notch. FUNC, then hold: choose it. Needs zoom-head, filter-head, keyer-head, xit-head, define-head and notch-head before it."
 src = "hook.c"
 
-[[site]]                # keyer-head's key table calls this when MW or A/B is held: movs r0,#0; bx lr
+[[site]]                # keyer-head's key table calls this when one of the five buttons is held: movs r0,#0; bx lr
 addr = "button_held"
 old = "00207047"
 b = "button"

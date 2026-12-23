@@ -396,11 +396,14 @@ def test_recovers_when_the_main_loop_was_away():
     assert a.line.strip().endswith("CQ DE N0CALL")
 
 
+WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main"))     # the notch, which is off here, needs the decoder's hook
+
+
 @pytest.mark.parametrize("mode", range(1, 8))
 def test_the_audio_is_undisturbed(mode):
     """audio_hook stands for two instructions."""
     x, heard = sent("TE", 40, fs=48000, lead=0, tail=0), []
-    for names in (MAIN, [n for n in MAIN if n != "decoder-main"]):
+    for names in (MAIN, WITHOUT):
         m, out = Receiver(*names, mode=mode), []
         m.u.hook_add(UC_HOOK_CODE, lambda uc, *_, m=m, out=out: out.append(m.read(m.BUFFERS[0], 256) + m.read(m.BUFFERS[2], 256)),
                      begin=0x0800880C, end=0x0800880C)
@@ -411,7 +414,7 @@ def test_the_audio_is_undisturbed(mode):
 
 def test_the_rest_of_the_main_loop_is_undisturbed():
     """turn_hook stands for one instruction."""
-    with_us, without = Main(*MAIN), Main(*(n for n in MAIN if n != "decoder-main"))
+    with_us, without = Main(*MAIN), Main(*WITHOUT)
     for unit in (with_us, without):
         unit.passes(5)
     assert with_us.read(0x20000000, 0xD000) == without.read(0x20000000, 0xD000)
