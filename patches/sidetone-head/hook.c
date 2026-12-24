@@ -12,7 +12,7 @@ static int sound_now(int which)
 static void choose_sound(int which, int n)
 {
     (void)which;
-    OUR_BYTES[1] = (unsigned char)((OUR_BYTES[1] & BATTERY_BITS) | n << AT);
+    OUR_BYTES[1] = (unsigned char)((OUR_BYTES[1] & ~(3 << AT)) | n << AT);
 }
 static const char *sound_name(int which, int n, char *room)
 {

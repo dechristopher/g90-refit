@@ -1,6 +1,6 @@
 name = "clean-main"
 unit = "main"
-about = "Cleaner transmitting: CW starts and ends each dit along a curve of 6 ms instead of a straight line of 4.2 ms."
+about = "Cleaner transmitting: curved CW edges of 6 ms, and for SSB a look-ahead limiter and steady power control, unless clean-head says no."
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
 src = "hook.c"
 
@@ -23,3 +23,18 @@ new = "398e633b"
 addr = 0x0800a774
 old = "0ad7a33b"
 new = "398e633b"
+
+[[site]]                # SSB, I and Q are ready: movs r3,#1; strb r3,[r5]
+addr = 0x080096ec
+old = "01232b70"
+bl = "speech"
+
+[[site]]                # power control, not enough power: vldr s14,[r5,#0x2c]
+addr = 0x08009c36
+old = "95ed0b7a"
+bl = "raise"
+
+[[site]]                # all modes, the loop that applies the gain: vldr s15,[r3]
+addr = 0x08009cbe
+old = "d3ed007a"
+b = "scaled"

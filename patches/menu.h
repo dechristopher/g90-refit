@@ -12,4 +12,4 @@ struct setting {
     void (*sample)(int y);                                    /* 0, or shows on 14 rows from y what the choice looks like */
 };
 #define OUR_BYTES ((unsigned char *)0x20005848)               /* SETTINGS + 0x5c: 0 = filter mode, 1 = battery, 2 = debounce, 3 = last zoom */
-#define BATTERY_BITS 15                                       /* sidetone-head has bits 4 and 5 of that byte */
+#define BATTERY_BITS 15                                       /* sidetone-head has bits 4 and 5 of that byte, clean-head bit 6 */

@@ -85,7 +85,7 @@ def test_all_pages():
         [("Filter Mode", "Stock"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))],
         [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto")],
         [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft")],
-        [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT")],
+        [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "RIT/XIT"),
          ("NB", "Notch")]]
 
@@ -120,7 +120,7 @@ def test_the_system_menu_opens_where_it_was_left():
             d.menu(key, knob(1), last, func=func)
             assert line(d) == ("User", "PRE")
     first, end = 0x20008854 - 0x200057EC, d.h.read(0x08011864, 4)
-    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 20            # start-up clears it
+    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 21            # start-up clears it
 
 
 def test_a_line_looks_the_same_whichever_way_one_gets_there():
@@ -158,6 +158,7 @@ def flash_after(name, *acts):
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Up Down", 1, {0x20007FE0: 1}, "BAND+/-"), ("Up Down", 2, {0x20007FE0: 2}, "VOLUM+/-"),
     ("F1", 1, {0x20007FE4: 1}, "SPLT"), ("F1", 2, {0x20007FE4: 2}, "NB"), ("F1", -2, {0x20007FE4: 3}, "COMP"), ("F2", 3, {0x20007FE8: 4}, "AGC"),
+    ("Clean TX", -1, {OURS + 1: 0x40}, "Off"),
     ("KNOB", 1, {0x20007FEC: 6}, "Freq 10 kHz"), ("VOL", -1, {0x20007FD8: 13}, "CW Volume"),
     ("MW", 1, {0x20007FD9: 3}, "Noise Blanker"), ("A/B", 1, {0x20007FDA: 2}, "Filter Mode"), ("PRE", 1, {0x20007FD8: 8 << 4}, "Notch"),
     ("CMP", 1, {0x20007FD9: 7 << 4}, "Span Wide"), ("NB", 1, {0x20007FDA: 9 << 4}, "Notch On/Off")])
@@ -212,7 +213,7 @@ def test_a_press_goes_on_to_the_next_digit(press):
 
 @pytest.mark.parametrize("press", [DIAL, FILTER, VOL])
 def test_a_press_flips_a_switch_and_leaves_plain_numbers_alone(press):
-    for name, values in (("Band Stack", ("Full", "HAM")), ("ON/OFF Beep", ("Disable", "Enable")),
+    for name, values in (("Band Stack", ("Full", "HAM")), ("ON/OFF Beep", ("Disable", "Enable")), ("Clean TX", ("Off", "On")),
                          ("Key Debounce", ("5 ms", "5 ms")), ("AUX IN Volume", ("8", "8")), ("AUX OUT Volume", ("15", "15"))):
         d = desk()
         flags = d.h.word(SETTINGS + 0x24)
@@ -344,7 +345,7 @@ def test_the_list_of_a_user_define(name):
         assert choices(d.menu(key, dial(0), EXIT, func=name != "KNOB")[0])[2:4] == (every[start], every[start])
 
 
-@pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") or n in ("Filter Mode", "Battery", "Scope", "Decoder")])
+@pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") and n != "Clean TX" or n in ("Filter Mode", "Battery", "Scope", "Decoder")])
 def test_a_press_lists_what_the_dial_goes_through(name):
     d = desk()
     count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3}.get(name, 9)

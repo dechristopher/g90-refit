@@ -30,6 +30,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | No line on the scope when the tuner goes in or out (V1.94) | **radio**: "works great" | `on-radio-2026-12-23-v1.94`, with the head's V1.93 |
 | Filter mode "Edges", Filter Low and High for the knobs, softer CW edges (V1.95) | **radio**: "feels and sounds good" | `on-radio-2026-12-23-v1.95` |
 | Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
+| Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **emulated** only | `G90_{Main,Disp}Unit_v1.97.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -85,7 +86,7 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
@@ -566,7 +567,7 @@ anew from stock's switch and pitch. "Sidetone" on the Audio page of the system m
 | Radio | Filter Mode, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
 | Screen | Backlight, Scope, Decoder, with a sample of the colours |
 | Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone |
-| Mic | Up Down, F1, F2: the keys of the hand microphone |
+| Mic | Up Down, F1, F2: the keys of the hand microphone; Clean TX |
 | User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
 
 - PREV and NEXT turn the page; the filter knob or the volume knob goes from line to line, on through all pages. The dial changes the line.
@@ -597,7 +598,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1397 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1461 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -621,11 +622,12 @@ Run the tests with
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
   a new encoder helps.
-- `g90-open`: of "Clean TX" the CW edges and of "Wide RX" the separate ends are done (V1.95). The rest is measured and planned below, not built. Its sources are not published, there is no license, and its
+- Clean TX on the radio: how much gain the real amplifier has in reserve, and how quick its power sensor is, decide how much it helps.
+- `g90-open`: "Clean TX" is done our own way (V1.95 and V1.97), and of "Wide RX" the separate ends (V1.95). Its sources are not published, there is no license, and its
   README says that most of it is not tested on a radio. So only its description was used, neither its files nor its code.
 - Functions that could still go on the knobs: microphone gain, noise blanker, AVE. Their stock handlers take a number of steps already.
 
-## Cleaner transmitting, wider SSB: CW edges done, the rest not built yet
+## Cleaner transmitting, wider SSB
 
 All of this is **emulated**: stock's own main loop and interrupt, a computer voice into the microphone input, and a model of the amplifier (gain,
 soft saturation at 30 W) and of its power sensor. How much gain the real amplifier has in reserve is not known, and the benefit depends on it.
@@ -650,9 +652,62 @@ also changes in steps from block to block, which widens the signal even before t
 | 94 W, CMP on | 179 W | -41 dB | -49 dB with a little less mean power, never over 20 W |
 | 94 W, set to 5 W | 30 W | -44 dB | -52 dB, never over 5 W |
 
-The limiter knows the envelope 2 ms ahead: the smallest gain that is needed in that time, smoothed over the same time. For the table it was told the
-gain of the amplifier. In the radio it has to learn that from the sensor while there is speech, and keep it in pauses. The interrupt has room
-for it, because transmitting takes about a third of what receiving takes.
+That was the plan, with a limiter that was told the gain of the amplifier. The one that was built has to find it out.
+
+**The limiter** (`clean-main`, `limiter.h`; "Clean TX" on the Mic page, on unless it is switched off). For LSB, USB, L-D and U-D, in this order:
+
+1. A leveller brings the peaks of the speech to 8 dB above the limit within about 10 ms, and back up in a second, but not in pauses. A pause is where
+   the envelope is not much above the least that it was lately, so a fan beside the microphone is not turned up. In L-D and U-D the peaks come
+   just to the limit, so nothing is squeezed there and a signal from a computer stays linear.
+2. The limiter keeps the envelope at or below 0.75, what a CW carrier has. It knows 2 ms ahead what is coming: the smallest gain that is needed
+   in that time, averaged three times. So speech is transmitted 2 ms later.
+3. Stock's gain behind it now only makes up for the amplifier. It goes up only while something loud is sent: the largest envelope in 10 ms is compared
+   with the largest power in that time and 3 ms more. In a pause it does not move.
+4. If a loud sound gets 2 dB less out of the amplifier than a weak one, the amplifier is at its end, and it is not driven harder.
+5. The gain goes from block to block in a slope, in all modes. Stock's steps are 32 samples long and are heard beside the channel.
+
+What stays stock's: everything that takes power back. Too much power, a bad match and a low supply still lower the gain within the same block. When the
+antenna or the supply goes bad in the middle of a word, stock comes down from 90 to 13 to 15 W of drive and ours from 30 to 5 W, in the same time. A weak
+microphone gets no more than stock's highest gain, but for some ms up to 3 dB more while the gain is found. CW, AM, FM and TUNE keep stock's control.
+With Clean TX off, what is sent in SSB, AM and FM is stock's to the bit.
+
+Set to 20 W, 5 s of a computer voice through the whole emulated radio. The amplifier would give 4000 W for full scale and ends at 30 W:
+
+| | Peaks | Asked of the amplifier | Mean | 3 to 6 kHz beside | 6 to 12 kHz |
+|---|---|---|---|---|---|
+| Stock | 27.5 W | 99 W | 2.3 W | -44.0 dB | -67 dB |
+| Clean TX | 21.3 W | 31 W | 2.1 W | -47.2 dB | -86 dB |
+| Stock, CMP on | 29.1 W | 226 W | 3.8 W | -42.2 dB | -61 dB |
+| Clean TX, CMP on | 21.6 W | 32 W | 3.5 W | -45.5 dB | -79 dB |
+| Stock, set to 5 W | 11.8 W | 23 W | 0.77 W | -42.5 dB | -46 dB |
+| Clean TX, set to 5 W | 6.2 W | 7 W | 0.80 W | -51.8 dB | -91 dB |
+
+With other amplifiers (its core in a loop with stock's control, `tests/limiter_loop.c`):
+
+- It helps most when less than full power is set: at 1 to 10 W it is 8 to 10 dB better, because the amplifier is not at its end there. At 20 W the
+  amplifier itself makes most of what is left. Set to 1 W, stock's peaks have 4.8 W and ours 1.7.
+- An amplifier with little gain (600 W for full scale) is never overdriven by stock either, and there ours is no narrower.
+- If the sensor is slow to rise (0.5 ms), it misses the tops and both send too much, ours less: 25 W instead of 29.
+- An amplifier that cannot give what is set is driven with 2 to 4 times its end instead of 7 to 30 times, and is 0.6 to 2 dB less loud on average.
+- Two tones 31 Hz apart, as PSK31 has them: distortion -77 dB before the amplifier, stock -21 dB, because its gain follows the beat.
+- Steady noise 14 to 40 dB below the voice comes up by less than 1 dB in pauses of 6 s. After a knock on the microphone 20 dB louder than the voice, the
+  voice is back within 7 s, after one of 40 dB within 18 s.
+- After a new power, a new mode or TUNE, stock starts at -40 dB. Ours starts 1 dB below where it was for that power. After power-on the first word is
+  used up for finding it.
+- On another band, with 4 times more or less gain in the amplifier, the power is right after a word or two. The first peak can be as high as stock's
+  usual ones.
+- It takes 4,900 instructions a block, 36,700 in all, and 48,300 in the first block of a transmission. Receiving takes 40,600 in stock.
+
+| Place | What |
+|---|---|
+| `0x080096ec` | SSB only, I and Q are complete in `0x200056f8`, the power control comes next: levels, limits and learns |
+| `0x08009c36` | too little power: stock's step up, `+0x2c`, is 0 for SSB |
+| `0x08009cbe` | the loop that multiplies I and Q by the gain, all modes: with a slope |
+| `0x2002c700` | its memory, 1.3 KB of SRAM that nothing else uses |
+
+The setting is bit 6 of the battery's byte (0 = On), and goes to the main unit as bit 26 of the zoom word, beside the sidetone's two. It is taken over
+when a transmission starts. Stock's older parts ignore it. "V1.96" on the main unit with a newer head: with Clean TX off, that unit keeps the sound of the
+sidetone that it had.
 
 **CW edges** (`clean-main`). Share of the power beside the carrier, calculated, dits of 48 ms:
 

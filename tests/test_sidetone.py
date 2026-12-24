@@ -119,6 +119,13 @@ def test_stock_still_sounds_like_stock(way):
     assert np.abs(ours - old).max() < 0.01 * TOP and np.abs(old).max() > 0.99 * TOP
 
 
+@pytest.mark.parametrize("sound", [SOFT, WARM, STRAIGHT])
+def test_clean_tx_off_does_not_change_the_sound(sound):
+    """Its bit is the next one in the same word."""
+    ours, alone = keyed(sound | 4, 1)[0], keyed(sound, 1)[0]
+    assert np.abs(alone).max() > 0.9 * TOP and (ours == alone).all()
+
+
 def clicks(x, hz=600):
     """dB of what is more than 150 Hz away from the tone and its harmonics, against all."""
     power, f = np.abs(np.fft.rfft(x * np.blackman(len(x)))) ** 2, np.fft.rfftfreq(len(x), 1 / 48000)
@@ -327,7 +334,7 @@ def test_the_battery_and_the_sidetone_share_a_byte():
     assert d.h.read(OURS + 1, 1)[0] == 3 | SOFT << 4
 
 
-@pytest.mark.parametrize("byte,sound", [(0, SOFT), (3, SOFT), (0x12, WARM), (0x21, STRAIGHT), (0x30, SOFT), (0xFF, SOFT)])
+@pytest.mark.parametrize("byte,sound", [(0, SOFT), (3, SOFT), (0x12, WARM), (0x21, STRAIGHT), (0x30, SOFT), (0xBF, SOFT)])
 def test_from_the_head_to_the_main_unit(byte, sound):
     """The whole word, with a message and the editor in between."""
     link = Link({1: ("E", 0)})

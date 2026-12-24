@@ -41,7 +41,7 @@ static int sample(struct state *s)                            /* is there a tone
 void sidetone(const float *from, float *to, int count)
 {
     struct state *s = S;
-    unsigned word = WORD(ZOOM_WORD) >> SOUND_AT, sound = word < 4 ? word : (unsigned)s->sound;
+    unsigned word = WORD(ZOOM_WORD) >> SOUND_AT, sound = word < NO_MESSAGE ? word & 3 : (unsigned)s->sound;
     copy(from, to, count);
     if (!s->known) {                                          /* what the first frame says is not a new choice */
         s->known = WORD(4) != 0;                              /* the frequency */

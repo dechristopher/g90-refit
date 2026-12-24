@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.96.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.96.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.97.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.97.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
@@ -226,10 +226,22 @@ Sidetone (V1.96, both units):
     off and on: the choice is still there, and nothing is played at power-on. "Battery" on the page Radio is what it was.
 78. CW into a dummy load, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
 
+Clean TX (V1.97, both units; into a dummy load first, LSB or USB):
+
+79. System menu, page Mic: "Clean TX" On. Set 5 W, talk normally, and watch the power meter: peaks near 5 W, also in the first word after a pause.
+    Then 20 W. SWR and supply voltage as always.
+80. Off, SAVE, and the same words: this is stock. The peaks after each pause are higher, and the needle falls back while you talk. On again.
+81. CMP on and off, a whisper and a loud voice, a long pause in the middle: no pumping, no clicks, nothing cut off at the start or the end.
+82. If you have a second receiver, or a web receiver in reach: listen 3 to 5 kHz beside your signal, On against Off. That is where it should be quieter.
+    On the channel, the voice should sound natural and be about as loud as before.
+83. Change the power, the band, and hold TUNE once: the first words after it have about the right power.
+84. If you use a computer, U-D or L-D, with an FT8 or PSK31 signal: steady power, at a level that does not depend much on the computer's volume.
+85. CW, AM and FM once each: as before.
+
 Which firmware is it?
 
-79. At power-on the name under the logo, XIEGU or your callsign, is golden.
-80. System menu, "Version": V1.96. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+86. At power-on the name under the logo, XIEGU or your callsign, is golden.
+87. System menu, "Version": V1.97. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

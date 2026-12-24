@@ -7,7 +7,7 @@ from emu import Head
 
 WHITE, BLACK, GREEN, GRAY = 0xFFFF, 0, 0x07E0, 0x9492
 SMALL, LARGE = (0x08022E34, 6, 8), (0x080210AC, 8, 14)
-TABS = {"Radio": 6, "Screen": 3, "Audio": 4, "Mic": 3, "User": 7}                              # and the number of lines
+TABS = {"Radio": 6, "Screen": 3, "Audio": 4, "Mic": 4, "User": 7}                              # and the number of lines
 Page = namedtuple("Page", "tab lines at digit keys")             # lines: (name, value); digit: which letter of the value is marked
 List = namedtuple("List", "title names was at keys bar")         # names: columns of names; was, at: the green one, the marked one
 
@@ -94,7 +94,7 @@ def page(picture):
 
 
 NAMES = {"Radio": ["Filter Mode", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version"], "Screen": ["Backlight", "Scope", "Decoder"],
-         "Audio": ["AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone"], "Mic": ["Up Down", "F1", "F2"],
+         "Audio": ["AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone"], "Mic": ["Up Down", "F1", "F2", "Clean TX"],
          "User": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB"]}
 
 
