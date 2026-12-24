@@ -65,9 +65,9 @@ def test_span_knob(patches, vfo):
     m.call(SPAN_KNOB, -100)
     assert m.word(ZOOM) == 0
     assert m.read(SETTINGS, 0x60) == before                      # nothing else was touched
-    m.write(ZOOM, 0xFFFFFFFF)
+    m.write(ZOOM, 0xFFFFFFFF)                                    # the upper bytes are for something else: MORE in menu.h
     m.call(SPAN_KNOB, 1)
-    assert m.word(ZOOM) == 1
+    assert m.word(ZOOM) == 0xFFFFFF01 - (1 << 32)
 
 
 def painted_band(m, mode, pitch, low, high, transmit=0):

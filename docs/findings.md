@@ -34,6 +34,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Peak filter and CW Auto Tune for the held buttons (V1.98) | **emulated** only | `G90_{Main,Disp}Unit_v1.98.xgf`, both units needed |
 | Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | pictures **radio**: "look great"; the dits **emulated** only | `on-radio-2026-12-24-v1.99`, the main unit only for the dits |
 | A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
+| Fast Dial, and the frequency in amber outside the segments of a US license (V1.101) | **emulated** only | `G90_DispUnit_v1.101.xgf`, the head only |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -77,7 +78,7 @@ Two builds had faults that only the radio showed:
 | `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c`. S-meter and squelch use the same FFT |
 | `0x080082a4` | pixel loop: `bin = ceilf(6.4 * pixel)`, then sums 6 bins (46.9 Hz each) |
 | `0x2000014c` | I/Q correction, in the receive interrupt before everything else: Q += I * `+0x24`, then I *= `+0x28`. Stock works both out after every block from the mean levels of the raw samples, DC included, over about 220 ms |
-| `0x0800a05e` | AGC: a delay of 40 ms, a peak detector and a gain in dB (`0x20002f64`: peak, gain, attack, decay, target -20 dB; `+0x18` hang left, `+0x1c` hang time in samples at 12 kHz). It gets louder with a time constant of 40 ms (fast, and auto in CW), 0.2 s (auto in SSB) or 2 s (slow, after 1.6 s of hang), quieter always with 1.4 ms. So nothing gets past it, however strong. Gain stops at -10 dB, where it also starts |
+| `0x0800a05e` | AGC, on blocks of 32 samples at 48 kHz: a delay of 10 ms, a peak detector and a gain in dB (`0x20002f64`: peak, gain, attack, decay, target -20 dB; `+0x18` hang left, `+0x1c` hang time in samples). It gets louder with a time constant of 10 ms (fast, and auto in CW), 50 ms (auto in SSB) or 0.5 s (slow, after 0.4 s of hang), quieter always with 0.35 ms (**emulated**; up to V1.100 these notes had all times four times too long). AM does without it. So nothing gets past it, however strong. Gain stops at -10 dB, where it also starts |
 | `0x20003028` | blocks until received audio is let through: 80 after every change between receive and transmit, 750 when the main loop starts. The volume (`0x20000180`) then rises in 10 blocks |
 | `0x2000d751` | 1 when a frame from the head has come in. Start-up waits up to 1.2 s for the first one, then goes on without |
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
@@ -124,7 +125,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008878` up | heap start as `keyer-head` sets it, 32 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
+| `0x20008880` up | heap start as `keyer-head` sets it, 40 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -176,6 +177,8 @@ Two builds had faults that only the radio showed:
 | `power-head` | head | Moving pictures when switching on and off, and the choices for them and for "dit dit" |
 | `power-main` | main | Sends "dit dit" when switching off |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
+| `dial-head` | head | Fast Dial: more steps a click when the dial is spun |
+| `license-head` | head | The frequency turns amber outside the segments of a US license |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
 **Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
@@ -676,10 +679,10 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
 
 | Page | Lines |
 |---|---|
-| Radio | Filter Mode, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
+| Radio | Filter Mode, Fast Dial, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
 | Screen | Backlight, Scope, Decoder, with a sample of the colours |
 | Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone |
-| Mic | Up Down, F1, F2: the keys of the hand microphone; Clean TX |
+| Mic | Up Down, F1, F2: the keys of the hand microphone; Clean TX, License |
 | User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
 
 - PREV and NEXT turn the page; the filter knob or the volume knob goes from line to line, on through all pages. The dial changes the line.
@@ -703,6 +706,33 @@ its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `butt
 byte each. That is enough for 14 on a button, and the volume knob's 16 already take a trick (see "User define"). More than that needs another
 place to save them.
 
+**Fast Dial.** Stock's dial is strictly linear: 30 clicks are 30 steps, however fast. System menu, page Radio: Off (stock, and what a radio starts with), Low,
+Medium or High (`dial-head`).
+
+| | One step more a click for every ... | At most |
+|---|---|---|
+| Low | 20 clicks a second above 15 | 4 |
+| Medium | 10 | 8 |
+| High | 5 | 16 |
+
+- Up to 15 clicks a second it is the same as Off in every setting, and the first click the other way is a single step again, for aiming.
+- The speed is measured over the last 128 ms. The frequency moves in whole steps, so its last digits stay what they were, and never more than 10 kHz a click,
+  unless the step itself is larger.
+- Only tuning gets faster: not RIT, XIT, memories, or anything else that the dial can set.
+- How many clicks a turn of the real dial has is not known here, so the three strengths are a first guess.
+
+**License.** System menu, page Mic: Off, Technician, General, Advanced or Extra (`license-head`). The frequency is amber where the FCC's tables do not let that class
+transmit with this mode, and red while transmitting there. It only shows; nothing is blocked. Off is stock to the last pixel.
+
+- It looks at everything that is sent, not at the dial: 2.8 kHz to one side in SSB and data, 75 Hz around the carrier in CW, 3 kHz to both sides in AM, 5.5 kHz in FM. So
+  LSB is amber on 7.177 MHz for a General, whose segment starts at 7.175, and USB on 14.349 for all. XIT counts, and with split it is the other VFO that turns amber.
+- Bands: 47 CFR 97.301; modes: 97.305 and 97.307 (f) (9) and (10), which leave a Technician CW on 80, 40 and 15 m and SSB from 28.3 to 28.5 MHz.
+- 60 m is as it has been since 13 February 2026 (97.303 (h)): 5351.5 to 5366.5 kHz, and the channels around 5332, 5348, 5373 and 5405 kHz, where USB
+  and data belong 1.5 kHz below the middle and CW in the middle. The limits for power there (9.15 W ERP in the new segment) are not checked.
+- It stays white where the radio would not transmit anyway, such as on the broadcast bands. A jumper in the main unit (bit 4 of the second word of its frame; pin PB0, **static**)
+  lets the radio transmit everywhere. With it set, the frequency is amber there, too.
+- Both settings are in the word of the zoom, which has room (`patches/menu.h`). A head with V1.100 or older starts with a span of 48 kHz after that and forgets them.
+
 **What stock's system menu did to User define 2 to 4.** It starts with the line whose number is in a saved word that stock never sets. We keep User
 define 2 to 7 in that word (2 to 4 at the time), so up to V1.88 the line depended on them. Worse, if there is no line with that number,
 stock clears the word, and SAVE then put all three back to what they are on a new radio. That happened when 3 or 4 had been chosen (V1.85
@@ -710,7 +740,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1652 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1690 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -735,6 +765,7 @@ Run the tests with
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or
   a new encoder helps.
+- Fast Dial on the real dial: is Low, Medium or High right, and does it stay exact when turned slowly?
 - Clean TX on the radio: how much gain the real amplifier has in reserve, and how quick its power sensor is, decide how much it helps.
 - `g90-open`: "Clean TX" is done our own way (V1.95 and V1.97), and of "Wide RX" the separate ends (V1.95). Its sources are not published, there is no license, and its
   README says that most of it is not tested on a radio. So only its description was used, neither its files nor its code.

@@ -128,16 +128,16 @@ def test_single_bad_samples_and_a_missing_main_unit_are_ignored():
 
 def test_our_ram_is_free_and_cleared():
     h = Head(*HEAD)
-    assert h.word(0x08009518) == 0x20008878                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
-                                                                 # to 63, menu-head 64 to 67, notch-head 68 to 73
+    assert h.word(0x08009518) == 0x20008880                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
+                                                                 # to 63, menu-head 64 to 67, notch-head 68 to 73, peak-head 74, autotune-head 75, power-head 76, license-head 77, dial-head 78 to 7f
     before = h.read(0x20008858, 6)
     h.write(0x20005678, struct.pack("<III", 110 << 24, 0, 0))
     for _ in range(100):
         h.call("voltage_colour")
     assert h.read(0x20008858, 6) == before and h.read(0x2000885E, 2) != b"\0\0"
-    h.write(0x20008850, b"\xaa" * 0x30)
+    h.write(0x20008850, b"\xaa" * 0x38)
     h.u.emu_start(0x08011818 | 1, 0x08011842)                    # from reset until main
-    assert h.read(0x20008850, 0x30) == bytes(0x28) + b"\xaa" * 8
+    assert h.read(0x20008850, 0x38) == bytes(0x30) + b"\xaa" * 8
 
 
 # ---- choosing the battery ----
@@ -147,7 +147,7 @@ def test_the_battery_is_chosen_in_the_system_menu():
     h.write(OURS, 1)                                             # filter mode "Simple"
     seen = h.system_menu("Battery", "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -2), "look", SAVE)
     assert h.read(OURS, 4) == bytes([1, LEAD, 0, 0])
-    assert [page(p).lines[2][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
+    assert [page(p).lines[3][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
 
 
 @pytest.mark.parametrize("before,clicks", [(0, 1), (0, 5), (1, -1), (2, -1)])

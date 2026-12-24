@@ -5,7 +5,7 @@
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)               /* saved to flash and sent to the main unit */
-#define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
+#define ZOOM (*(SETTINGS + ZOOM_WORD))                        /* the rest of the word: MORE in menu.h */
 #define POPUP_CTX ((void *)0x20000224)
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define clamp ((void (*)(int *, int, int, int))0x080117a1)
@@ -24,13 +24,13 @@ struct spectrum {                                             /* the fields used
 };
 _Static_assert(__builtin_offsetof(struct spectrum, pitch) == 0x10 && __builtin_offsetof(struct spectrum, low) == 0x28, "layout");
 
-static int zoom(void) { return ZOOM < (unsigned)ZOOMS ? (int)ZOOM : 0; }
+static int zoom(void) { return ZOOM < ZOOMS ? ZOOM : 0; }
 
 int span_knob(int delta)                                      /* clockwise zooms in; 0 only shows the popup */
 {
     int code = zoom();
     clamp(&code, delta, 0, ZOOMS - 1);
-    ZOOM = (unsigned)code;
+    ZOOM = (unsigned char)code;
     int tenths = span_hz[code] / 100;
     popup(POPUP_CTX, "SPAN", tenths % 10 ? "%d.%d kHz" : "%d kHz", tenths / 10, tenths % 10);
     return 0;
@@ -48,6 +48,8 @@ static int scaled(int hz, int dial, int rit, int side)
     return side * (hz < -24000 ? -24000 : hz > 24000 ? 24000 : hz);
 }
 
+__attribute__((naked, weak)) void before_digits(void) { __asm__("nop\n bx lr"); }            /* license-head puts a branch here */
+
 void paint(struct spectrum *s)
 {
     int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low;
@@ -62,6 +64,7 @@ void paint(struct spectrum *s)
         s->high = scaled(high, dial, rit, side);
         s->low = scaled(bottom, dial, rit, side);
     }
+    before_digits();
     paint_spectrum(s);
     s->mode = (unsigned char)mode;
     s->pitch = pitch;

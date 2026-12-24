@@ -128,7 +128,7 @@ static const char *version_name(int which, int n, char *room)                 /*
 static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(BACKLIGHT, 90), WORD(AUX_IN, 15), WORD(AUX_OUT, 15),
                                        WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
-extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep;
+extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep, fast_dial, license;
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
 
 static const struct line {
@@ -137,6 +137,7 @@ static const struct line {
     unsigned char digits, first;                              /* of a number: how many a press goes through, and the one to begin with */
     const char *title;                                        /* of its list, if it is not the name */
 } radio[] = {{"Filter Mode", &filter_mode, 0, 0, 0},
+             {"Fast Dial", &fast_dial, 0, 0, 0},
              {"Key Debounce", &key_debounce, 0, 0, 0},
              {"Battery", &battery_type, 0, 0, 0},
              {"Band Stack", &stock[BANDS], 0, 0, 0},
@@ -151,7 +152,8 @@ static const struct line {
              {"AUX OUT Volume", &stock[AUX_OUT], 0, 0, 0},
              {"ON/OFF Beep", &on_off_beep, 0, 0, 0},
              {"Sidetone", &sidetone_sound, 0, 0, 0}},
-  handle[] = {{"Up Down", &stock[UP_DOWN], 0, 0, 0}, {"F1", &stock[F1], 0, 0, 0}, {"F2", &stock[F2], 0, 0, 0}, {"Clean TX", &clean_tx, 0, 0, 0}},
+  handle[] = {{"Up Down", &stock[UP_DOWN], 0, 0, 0}, {"F1", &stock[F1], 0, 0, 0}, {"F2", &stock[F2], 0, 0, 0}, {"Clean TX", &clean_tx, 0, 0, 0},
+              {"License", &license, 0, 0, 0}},
   user[] = {{"KNOB", &knob_settings[0], 0, 0, "User define: KNOB"},
             {"VOL", &knob_settings[1], 0, 0, "User define 2: VOL"},
             {"MW", &button_settings[0], 0, 0, "User define 3: MW"},
@@ -425,6 +427,7 @@ static int press(struct menu *m)                              /* 1 = the whole s
 void system_menu(void)                                        /* replaces stock's. Its caller draws the main screen */
 {
     unsigned ours = *(unsigned *)OUR_BYTES, keys = keys_at_start();
+    const struct more more = *MORE;
     struct menu m;
     reload();
     check();
@@ -444,7 +447,7 @@ void system_menu(void)                                        /* replaces stock'
             if (action == SAVE)
                 save();
             else
-                *(unsigned *)OUR_BYTES = ours;
+                *(unsigned *)OUR_BYTES = ours, *MORE = more;
             if ((OUR_BYTES[0] ^ ours) & 3)                    /* the filter mode, see menu.h */
                 mode_chosen(0);
             break;

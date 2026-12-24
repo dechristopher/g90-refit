@@ -8,7 +8,8 @@ from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head", "notch-head",
-        "peak-head", "autotune-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "menu-head", "version-head")
+        "peak-head", "autotune-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
+        "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
@@ -325,7 +326,7 @@ def test_a_press_waits_for_one_element_only_and_not_outside_the_bands():
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():
     for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 5, 0x08011864, 0x08009518),
                                            (Machine(*MAIN), 0x2000DB30, 0x100, 0x0800F244, 0x0800D32C)):
-        assert addr + size <= m.word(clear_end) == m.word(heap) < addr + size + 0x20
+        assert addr + size <= m.word(clear_end) == m.word(heap) < addr + size + 0x28
         assert m.word(clear_end) % 8 == 0
 
 
@@ -532,7 +533,7 @@ def test_the_debounce_time_is_chosen_in_the_system_menu():
     h.write(OURS, bytes([1, 2, 0, 0]))
     seen = h.system_menu("Key Debounce", "look", ("turn", 3), "look", *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look", ("turn", 3), "look", 0x12)
     assert h.read(OURS, 4) == bytes([1, 2, 3 ^ 5, 0])
-    assert [page(p).lines[1] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
+    assert [page(p).lines[2] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
 
 
 def test_damaged_storage_counts_as_empty():

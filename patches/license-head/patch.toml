@@ -1,0 +1,25 @@
+name = "license-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "The frequency turns amber where a US license may not transmit in this mode. Needs zoom-head and xit-head before it and menu-head after it."
+src = "hook.c"
+
+[[site]]                # zoom-head, before anything is drawn: nop; bx lr
+addr = "before_digits"
+old = "00bf7047"
+b = "check_license"
+
+[[site]]                # drawing a frequency: set_colour(white) for a digit
+addr = 0x0800ae96
+old = "0af0a3fa"
+bl = "digit_ink"
+
+[[site]]                # set_background(white) for the digit that is tuned
+addr = 0x0800aeee
+old = "0af075fa"
+bl = "digit_paper"
+
+[[site]]                # set_colour(white) for the two dots
+addr = 0x0800aefe
+old = "0af06ffa"
+bl = "digit_ink"

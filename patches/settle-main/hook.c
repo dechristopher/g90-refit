@@ -9,7 +9,7 @@
  *
  * DC: the rest of the jolt fades slowly, and a step or a slope is heard in a wide filter. clean() takes it out of the audio.
  *
- * AGC: it turns the gain down for the jolt, and in the slow setting holds that for over a second. It hears everything 40 ms before we
+ * AGC: it turns the gain down for the jolt, and in the slow setting holds that for almost a second. It hears everything 10 ms before we
  * do, so the first 13 ms after transmitting are never heard, and clean() replaces them by silence. For a moment after that agc()
  * lets it recover fast, also from a strong station that has stopped meanwhile.
  *
@@ -32,12 +32,12 @@ struct balance { int count, samples; float stock[7], mix, scale; };             
 #define METER (*(volatile signed char *)0x2000d7f0)           /* dB for the S-meter, in the frame to the head */
 #define NO_SIGNAL (-128)
 #define METER_HOLD 60                                         /* blocks after the mute until it is made from good samples only */
-#define LOOK_AHEAD 60                                         /* blocks that the AGC knows the audio in advance */
+#define LOOK_AHEAD 60                                         /* the AGC knows the audio 15 blocks in advance, so this is on the safe side */
 #define RECOVERING 190                                        /* blocks after the mute with a fast AGC, 127 ms */
 
 struct agc { float peak, gain, attack; unsigned decay; float target; int unused; unsigned hang, hang_length; };      /* gain in dB */
 #define AGC ((volatile struct agc *)0x20002f64)
-#define FAST 0x3c03126fu                                      /* decay 0.008 of the way per sample: 10 ms. Stock: 40 ms to 2 s */
+#define FAST 0x3c03126fu                                      /* decay 0.008 of the way per sample: 2.6 ms. Stock: 10 ms to 0.5 s */
 
 #define FADE_FROM 0.005f                                      /* -46 dB */
 #define FADE_STEP 1.00118f                                    /* 3 s to 1 */

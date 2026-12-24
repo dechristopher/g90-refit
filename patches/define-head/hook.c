@@ -41,11 +41,14 @@ static int shown(struct before b, int function)
 }
 
 /* Stock gives any popup another 30 s when the dial turns, because it is for what the dial sets. Not one that only shows something. */
+/* As many steps as clicks. dial-head puts a branch here; weak, so that the call stays. */
+__attribute__((naked, weak)) int dial_speed(__attribute__((unused)) int clicks) { __asm__("nop\n bx lr"); }
+
 int dial_turned(int delta, int ms, int *left, int (*function)(int))
 {
     if (DIAL_FUNCTION || !POPUP_SHOWN || *left > 3000)
         *left = ms;
-    return function(delta);
+    return function(DIAL_FUNCTION ? delta : dial_speed(delta));
 }
 
 int brief_popup(const char *title, const char *text)

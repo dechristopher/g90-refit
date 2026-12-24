@@ -13,6 +13,7 @@ import g90fw
 
 NEXT, PREV, FILTER, MW, AB, PRE, CMP, NB = 0x22, 0x14, 0x102, 0x44, 0x42, 0x14, 0x12, 0x11
 STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
+MORE = SETTINGS + 0x59
 MAIN_NUMBER = 0x2000567E                                         # in every frame
 LINES = [(tab, name) for tab, names in NAMES.items() for name in names]
 FUNCTIONS = [["Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"],
@@ -84,10 +85,11 @@ def test_all_pages():
     assert pages[0] == pages[5] and all(p.keys == "PREV SAVE EXIT NEXT" and p.at == 0 for p in pages)
     assert [p.tab for p in pages[:5]] == list(NAMES)
     assert [p.lines for p in pages[:5]] == [
-        [("Filter Mode", "Stock"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))],
+        [("Filter Mode", "Stock"), ("Fast Dial", "Off"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"),
+         ("Version", number(VERSION))],
         [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto"), ("Power On", "CRT"), ("Power Off", "CRT")],
         [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft")],
-        [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On")],
+        [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On"), ("License", "Off")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch")]]
 
@@ -122,7 +124,7 @@ def test_the_system_menu_opens_where_it_was_left():
             d.menu(key, knob(1), last, func=func)
             assert line(d) == ("User", "PRE")
     first, end = 0x20008854 - 0x200057EC, d.h.read(0x08011864, 4)
-    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 23            # start-up clears it
+    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == LINES.index(("User", "PRE"))            # start-up clears it
 
 
 def test_a_line_looks_the_same_whichever_way_one_gets_there():
@@ -163,7 +165,8 @@ def flash_after(name, *acts):
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Up Down", 1, {0x20007FE0: 1}, "BAND+/-"), ("Up Down", 2, {0x20007FE0: 2}, "VOLUM+/-"),
     ("F1", 1, {0x20007FE4: 1}, "SPLT"), ("F1", 2, {0x20007FE4: 2}, "NB"), ("F1", -2, {0x20007FE4: 3}, "COMP"), ("F2", 3, {0x20007FE8: 4}, "AGC"),
-    ("Clean TX", -1, {OURS + 1: 0x40}, "Off"),
+    ("Clean TX", -1, {OURS + 1: 0x40}, "Off"), ("Fast Dial", 2, {MORE: 2}, "Medium"), ("Fast Dial", -1, {MORE: 3}, "High"),
+    ("License", 1, {MORE: 1 << 2}, "Technician"), ("License", 4, {MORE: 4 << 2}, "Extra"),
     ("KNOB", 1, {0x20007FEC: 6}, "Freq 10 kHz"), ("VOL", -1, {0x20007FD8: 13}, "CW Volume"),
     ("MW", 1, {0x20007FD9: 3}, "Noise Blanker"), ("A/B", 1, {0x20007FDA: 2}, "Filter Mode"), ("PRE", 1, {0x20007FD8: 8 << 4}, "Notch"),
     ("CMP", 1, {0x20007FD9: 11 << 4}, "CW Auto Tune"), ("NB", 1, {0x20007FDA: 9 << 4}, "Notch On/Off")])
@@ -207,7 +210,7 @@ def test_a_press_goes_on_to_the_next_digit(press):
     d = desk()
     seen = [page(p) for p in d.system(go("RCLK Tune"), dial(-3), press, dial(-2), press, dial(-5), press, dial(1), press, dial(3), press, dial(20), knob(1),
                                       knob(-1), SAVE)]
-    assert [(p.lines[4][1], p.digit) for p in seen] == [
+    assert [(p.lines[5][1], p.digit) for p in seen] == [
         ("0 Hz", 0), ("-3 Hz", 1), ("-03 Hz", 1), ("-23 Hz", 1), ("-023 Hz", 1), ("-523 Hz", 1), ("-523 Hz", 3), ("-522 Hz", 3), ("-522 Hz", 2),
         ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), ("1000 Hz", None), ("1000 Hz", 3)]
     assert d.h.word(0x20008068) == 1000
@@ -291,7 +294,7 @@ def test_a_click_that_comes_with_a_key_counts_first():
 
 def test_the_samples():
     """The page shows what the colours look like on its line, and only there."""
-    plain, scope, fire, decoder, white, back = desk().system(knob(6), knob(1), dial(3), knob(1), dial(2), knob(-2), EXIT)
+    plain, scope, fire, decoder, white, back = desk().system(go("Backlight"), knob(1), dial(3), knob(1), dial(2), knob(-2), EXIT)
     assert not plain[91:111].any() and (plain == back)[91:111].all()
     for p in (scope, fire, decoder, white):
         assert p[96:110].any() and not p[91:96].any() and not p[110:111].any() and not p[96:110, :16].any() and not p[96:110, 144:].any()
@@ -320,7 +323,7 @@ def test_a_press_opens_the_version_page(press, back):
     d = desk()
     d.h.write(0x200080E4, b"\1"), d.h.write(0x20008108, b"from the main unit\0")               # already asked for
     here, version, again = d.system(go("Version"), press, back, EXIT)
-    assert (here == again).all() and page(here).at == 5
+    assert (here == again).all() and page(here).at == 6
     n = number(VERSION)
     assert text(version, 0, 0, 8)[0] == "Version:" and text(version, 86, 112, 4)[0] == "BACK" and not version[112:, :86].any()
     assert (version[24:96] == printed(d.h, {40: "BASE:" + n, 48: "from the main unit", 64: "APP :" + n, 72: "from V1.81, Aug 22 2025"})).all()
@@ -355,11 +358,11 @@ def test_the_list_of_a_user_define(name):
 
 
 @pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") and n != "Clean TX" or n in ("Filter Mode", "Battery", "Scope", "Decoder", "Power On",
-                                                                                                                       "Power Off", "ON/OFF Beep")])
+                                                                                                                       "Power Off", "ON/OFF Beep", "Fast Dial")])
 def test_a_press_lists_what_the_dial_goes_through(name):
     d = desk()
     count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3, "Power On": 4,
-             "Power Off": 3, "ON/OFF Beep": 3}.get(name, 11)
+             "Power Off": 3, "ON/OFF Beep": 3, "Fast Dial": 4, "License": 5}.get(name, 11)
     pages = [page(p) for p in d.system(go(name), *[dial(1)] * count, EXIT)]
     values = [p.lines[p.at][1] for p in pages]
     d.system(go(LINES[-1][1]), knob(1), EXIT)

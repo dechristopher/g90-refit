@@ -329,7 +329,7 @@ def test_the_battery_and_the_sidetone_share_a_byte():
     d.system(knob(-way), dial(-1), SAVE)                         # the menu opens where it was left
     assert d.h.read(OURS + 1, 1)[0] == 3 | STRAIGHT << 4
     battery, sidetone = (page(p) for p in d.system(knob(0), knob(way), EXIT))
-    assert battery.lines[2] == ("Battery", "Off") and sidetone.lines[3] == ("Sidetone", "Stock")
+    assert battery.lines[3] == ("Battery", "Off") and sidetone.lines[3] == ("Sidetone", "Stock")
     d.system(dial(1), SAVE)
     assert d.h.read(OURS + 1, 1)[0] == 3 | SOFT << 4
 

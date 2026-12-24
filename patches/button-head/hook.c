@@ -14,7 +14,7 @@
 #define OFFSETS (*(unsigned *)(SETTINGS + RIT_WORD))
 #define LAST_OFFSETS (*(unsigned *)0x20008860)                /* 0 after power-on; keyer-head makes room here */
 #define BAND_CHECKED (*(unsigned *)0x200071cc)                /* the dial frequency that was last looked up in the band table */
-#define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
+#define ZOOM (*(unsigned char *)(SETTINGS + ZOOM_WORD))
 #define LAST_ZOOM (OUR_BYTES[3])                              /* 0 = none yet; saved with the settings. Bit 7 is notch-head's */
 #define OTHERS 0x80u
 enum { ZOOM_5_KHZ = 25, FFT_SPAN = 4 };                       /* in span_hz[], in functions[] */
@@ -88,12 +88,12 @@ static int offsets(void)                                      /* RIT and XIT to 
 
 static int span_wide(void)                                    /* 48 kHz, then back to the last zoom */
 {
-    if (ZOOM - 1 < ZOOMS - 1u) {
+    if (ZOOM - 1u < ZOOMS - 1u) {
         LAST_ZOOM = (unsigned char)((LAST_ZOOM == 255 ? 0 : LAST_ZOOM & OTHERS) | ZOOM);         /* 255: never saved */
         ZOOM = 0;
     } else {
         unsigned last = LAST_ZOOM & ~OTHERS;
-        ZOOM = last - 1 < ZOOMS - 1u ? last : ZOOM_5_KHZ;
+        ZOOM = (unsigned char)(last - 1 < ZOOMS - 1u ? last : ZOOM_5_KHZ);
     }
     return functions[FFT_SPAN].set(0);                        /* its popup */
 }
