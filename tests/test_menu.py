@@ -16,7 +16,8 @@ MAIN_NUMBER = 0x2000567E                                         # in every fram
 LINES = [(tab, name) for tab, names in NAMES.items() for name in names]
 FUNCTIONS = [["Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"],
              ["Filter Low", "Filter High", "SQL Level", "PO Level", "RF Gain", "FFT Span", "Key Speed"], ["CW Tone", "CW Volume"]]
-SWITCHES = [["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type"], ["RIT/XIT", "Span Wide", "Notch", "Notch On/Off"]]
+SWITCHES = [["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT"],
+            ["Span Wide", "Notch", "Notch On/Off", "Peak Filter", "CW Auto Tune"]]
 DEFINES = {"KNOB": (FILTER, "User define: KNOB", FUNCTIONS), "VOL": (VOL, "User define 2: VOL", FUNCTIONS), "MW": (MW, "User define 3: MW", SWITCHES),
            "A/B": (AB, "User define 4: A/B", SWITCHES), "PRE": (PRE, "User define 5: PRE", SWITCHES),
            "CMP": (CMP, "User define 6: CMP", SWITCHES), "NB": (NB, "User define 7: NB", SWITCHES)}
@@ -86,7 +87,7 @@ def test_all_pages():
         [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto")],
         [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft")],
         [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On")],
-        [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "RIT/XIT"),
+        [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch")]]
 
 
@@ -161,7 +162,7 @@ def flash_after(name, *acts):
     ("Clean TX", -1, {OURS + 1: 0x40}, "Off"),
     ("KNOB", 1, {0x20007FEC: 6}, "Freq 10 kHz"), ("VOL", -1, {0x20007FD8: 13}, "CW Volume"),
     ("MW", 1, {0x20007FD9: 3}, "Noise Blanker"), ("A/B", 1, {0x20007FDA: 2}, "Filter Mode"), ("PRE", 1, {0x20007FD8: 8 << 4}, "Notch"),
-    ("CMP", 1, {0x20007FD9: 7 << 4}, "Span Wide"), ("NB", 1, {0x20007FDA: 9 << 4}, "Notch On/Off")])
+    ("CMP", 1, {0x20007FD9: 11 << 4}, "CW Auto Tune"), ("NB", 1, {0x20007FDA: 9 << 4}, "Notch On/Off")])
 def test_every_line_changes_its_own_setting_and_nothing_else(name, clicks, change, value):
     got, p = flash_after(name, dial(clicks))
     assert got == change and p.lines[p.at] == (name, value)
@@ -192,7 +193,7 @@ def test_numbers_and_switches_have_two_ends_and_names_go_round():
     for name, clicks, value in (("Key Debounce", 99, "15 ms"), ("Key Debounce", -99, "Off"), ("AUX IN Volume", 99, "15"), ("AUX IN Volume", -99, "0"),
                                 ("Backlight", 99, "100 %"), ("Backlight", -99, "10 %"), ("Filter Mode", 5, "Edges"), ("Filter Mode", -2, "Simple"),
                                 ("ON/OFF Beep", 5, "Enable"), ("Band Stack", -5, "HAM"), ("Battery", 5, "Li-ion 3S"), ("Scope", -11, "Pink"),
-                                ("Up Down", 3, "FREQ CH+/-"), ("KNOB", 17, "Freq 10 kHz"), ("NB", -10, "Span Wide")):
+                                ("Up Down", 3, "FREQ CH+/-"), ("KNOB", 17, "Freq 10 kHz"), ("NB", -12, "Span Wide")):
         p = page(desk().system(go(name), dial(clicks), EXIT)[1])
         assert p.lines[p.at] == (name, value)
 
@@ -327,7 +328,7 @@ def test_the_list_of_a_user_define(name):
     key, title, names = DEFINES[name]
     d, every = desk(), sum(names, [])
     before, pictures = stored(d), None
-    start = {"MW": 1, "PRE": 6, "CMP": 5, "NB": 7}.get(name, 0)
+    start = {"MW": 1, "PRE": 6, "CMP": 9, "NB": 7}.get(name, 0)
     pictures = d.menu(key, *[dial(1)] * len(every), dial(-2), EXIT, func=name != "KNOB")
     lists = [choices(p) for p in pictures]
     assert [l.at for l in lists] == [every[(start + i + 1) % len(every)] for i in range(len(every))] + [every[start - 2]]
@@ -348,7 +349,7 @@ def test_the_list_of_a_user_define(name):
 @pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") and n != "Clean TX" or n in ("Filter Mode", "Battery", "Scope", "Decoder")])
 def test_a_press_lists_what_the_dial_goes_through(name):
     d = desk()
-    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3}.get(name, 9)
+    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3}.get(name, 11)
     pages = [page(p) for p in d.system(go(name), *[dial(1)] * count, EXIT)]
     values = [p.lines[p.at][1] for p in pages]
     d.system(go(LINES[-1][1]), knob(1), EXIT)

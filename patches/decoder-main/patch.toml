@@ -1,7 +1,7 @@
 name = "decoder-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "A new CW decoder: finds the signal within 100 Hz of the CW tone and follows its strength and speed, 8 to 47 WPM."
+about = "A new CW decoder: finds the signal within 100 Hz of the CW tone and follows its strength and speed, 8 to 47 WPM. Also finds the station for CW Auto Tune. Goes after keyer-main."
 src = "hook.c"
 
 [[site]]                # receive interrupt, every 12 kHz sample: lsls r1,r2,#2, and half of the next instruction
@@ -18,3 +18,8 @@ new = "08e0"
 addr = 0x0800b87e
 old = "9bf80030"
 bl = "turn_hook"
+
+[[site]]                # keyer-main asks where the station is: movs r0,#0; bx lr
+addr = "station"
+old = "00207047"
+b = "station_answer"

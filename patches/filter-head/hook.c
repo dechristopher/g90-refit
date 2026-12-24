@@ -8,7 +8,7 @@
 #include "../filter.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)                /* saved to flash */
-#define FILTER_MODE (OUR_BYTES[0])
+#define FILTER_MODE (((struct filter_byte *)OUR_BYTES)->mode)
 enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define PITCH ((int)(*(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff))
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
@@ -201,7 +201,7 @@ void load_filters(void)                                       /* at power-on, af
 {
     int saved[NCLASS][2];
     if (FILTER_MODE > LAST_MODE)
-        FILTER_MODE = STOCK;
+        OUR_BYTES[0] = STOCK;                                 /* nor is the rest of it to be trusted */
     for (int i = 0; i < NCLASS; i++) {
         saved[i][0] = max(CLASSES[i]->low1, CLASSES[i]->low2);
         saved[i][1] = min(CLASSES[i]->high1, CLASSES[i]->high2);
@@ -248,7 +248,7 @@ const struct setting filter_mode = {0, LAST_MODE, mode_now, choose_mode, mode_na
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */
 __attribute__((naked)) int filter_knob(int delta)
 {
-    __asm__("ldr r1, =0x20005848\n ldrb r1, [r1]\n cbnz r1, 1f\n"
+    __asm__("ldr r1, =0x20005848\n ldrb r1, [r1]\n lsls r1, r1, #30\n cbnz r1, 1f\n"
             "push {r4, r5, r6, lr}\n ldr r4, =0x200057ec\n ldr pc, =0x0800abad\n"
             "1: b our_knob\n .ltorg");
 }

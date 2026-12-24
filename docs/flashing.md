@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.97.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.97.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.98.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.98.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
-only the head flashed it can be set and seen, but not heard. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+and 3, except that prosigns do not show in the decoder's line until the head is done. The notch and the peak filter need both: with
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -184,7 +184,7 @@ Notch filter, and the other three buttons:
 56. The same in CW, with a station you can copy and a stronger one 150 Hz beside it. The decoder should read the wanted one better, too.
 57. With the notch on, send with the paddle and send a stored message: both as always, and the notch is there again afterwards.
 58. Off and on: the notch is off, and the widths and "N FOLLOW" are as you left them.
-59. Hold PRE: 48 kHz, and back to your span. Hold CMP: RIT and XIT off, and back. FUNC, then hold PRE, CMP or NB: "User define 5: PRE", 6
+59. Hold PRE: 48 kHz, and back to your span. FUNC, then hold PRE, CMP or NB: "User define 5: PRE", 6
     and 7. MW, A/B and both knobs still do what you had chosen before.
 60. Press NB as you always did: on and off, NB LEVEL and NB WIDTH are as before.
 
@@ -238,10 +238,23 @@ Clean TX (V1.97, both units; into a dummy load first, LSB or USB):
 84. If you use a computer, U-D or L-D, with an FT8 or PSK31 signal: steady power, at a level that does not depend much on the computer's volume.
 85. CW, AM and FM once each: as before.
 
+Peak filter and CW Auto Tune (V1.98, both units; with an antenna, in CW):
+
+86. Tune in a station. Hold CMP: the popup says PEAK and 80 Hz, the noise and the neighbours drop, and the station stays as loud as it was, or gets a bit louder because the
+    AGC has less to do. When the popup has gone, the filter icon has a golden spike.
+87. Hold CMP twice (off, on), and press it while the popup shows: 150, 40, 80 Hz. At 40 Hz there should be little ringing. Turn the dial by 50 Hz: the station gets quieter.
+88. Wait until the popup has gone and press CMP: the compressor, as always. Hold CMP in USB: CW ONLY.
+89. With the peak filter on, the CW decoder reads as before, also a station 80 Hz off.
+90. FUNC, then hold A/B or another button you can spare: choose "CW Auto Tune", SAVE. Tune 100 to 200 Hz beside a station and hold the button: the dial jumps, and the station has the
+    pitch of your sidetone. Hold again: 0 Hz. The same in CWR.
+91. Hold the dial for RIT, turn it to about +100, and hold the button: RIT moves, and the dial does not.
+92. On a free frequency: NO SIG. With a weak station: how weak may it be before it says so, compared with what you can copy?
+93. Off and on: the peak filter is off, and its width is what it was. Both buttons still have what you chose.
+
 Which firmware is it?
 
-86. At power-on the name under the logo, XIEGU or your callsign, is golden.
-87. System menu, "Version": V1.97. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+94. At power-on the name under the logo, XIEGU or your callsign, is golden.
+95. System menu, "Version": V1.98. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

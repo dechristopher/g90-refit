@@ -11,6 +11,7 @@
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../prosign.h"
+#include "../station.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -252,6 +253,8 @@ static void record(struct keyer *k)
     k->paddle = paddle;
 }
 
+__attribute__((weak)) unsigned station(void) { return 0; }    /* decoder-main puts a branch to its own here */
+
 void keyer(struct keyer *k)                                   /* every ms, just after a new frame may have been taken */
 {
     struct play *p = PLAY;
@@ -314,7 +317,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         p->ear.ms = 60000;
     }
     listen(&p->ear, k, straight);
-    state = p->number | (p->running ? RUNNING : 0) | p->ear.heard << HEARD;
-    if ((REPLY & 0x7ffffff) != state)
-        REPLY = (REPLY & ~0x7ffffffu) | state;
+    state = p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? station() : p->ear.heard << HEARD);
+    if ((REPLY & 0xfffffff) != state)
+        REPLY = (REPLY & ~0xfffffffu) | state;
 }

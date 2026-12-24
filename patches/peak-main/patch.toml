@@ -1,0 +1,10 @@
+name = "peak-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Peak filter around the CW tone in the received audio, ahead of the AGC, when the head says so. The CW decoder does not see it. Goes after decoder-main."
+src = "hook.c"
+
+[[site]]                # decoder-main hands it every sample on its way to the speaker: nop; bx lr
+addr = "peak"
+old = "00bf7047"
+b = "peak_filter"

@@ -117,6 +117,8 @@ static inline complex unit(complex a)                         /* keeps rounding 
 
 /* ---- interrupt ---- */
 
+static void wide(complex z);                                  /* gets what comes out of the first filter, 2 kHz, for finder.h */
+
 static void received(struct front *f, float audio)
 {
     complex sum = {0, 0};
@@ -134,6 +136,7 @@ static void received(struct front *f, float audio)
     for (int i = 0; i < FIRST; i++)
         f->first[i] = f->first[i + 6];
     f->second[SECOND + f->second_at] = sum;
+    wide(sum);
     if (++f->second_at < 4)
         return;
     f->second_at = 0;
@@ -223,14 +226,14 @@ static void limit(struct decoder *d, struct front *f, unsigned end)           /*
     }
 }
 
-static void transform(struct decoder *d, const struct front *f, unsigned end)
+static void transform(struct decoder *d, const complex *ring, unsigned size, unsigned end)       /* of the FFT samples before end */
 {
     complex *x = d->x;
     for (unsigned i = 0; i < FFT; i++) {
         unsigned at = 0;
         for (int bit = 0; bit < 7; bit++)
             at |= (i >> bit & 1) << (6 - bit);
-        complex z = f->iq[(end - FFT + i) % IQ];
+        complex z = ring[(end - FFT + i) % size];
         x[at] = (complex){z.re * d->window[i], z.im * d->window[i]};
     }
     for (int half = 1; half < FFT; half *= 2)
@@ -248,17 +251,17 @@ static float keyed(const struct decoder *d, int i)            /* power in and be
     return p[-1] + 2 * p[0] + p[1] - 1.5f * (s[-1] + 2 * s[0] + s[1]);
 }
 
-static float usual_noise(const struct decoder *d)             /* the power that two fifths of the bins do not reach */
+static float usual_noise(const float *power, int bins)        /* the power that two fifths of the bins do not reach */
 {
     float low = 0, high = 0;
-    for (int i = 0; i < BINS; i++)
-        high = d->power[i] > high ? d->power[i] : high;
+    for (int i = 0; i < bins; i++)
+        high = power[i] > high ? power[i] : high;
     for (int n = 0; n < 24; n++) {
         float middle = n < 12 ? root(low * high + high * high * 1e-12f) : (low + high) / 2;           /* it can be very far down */
         int below = 0;
-        for (int i = 0; i < BINS; i++)
-            below += d->power[i] < middle;
-        if (below > BINS * 2 / 5)
+        for (int i = 0; i < bins; i++)
+            below += power[i] < middle;
+        if (below > bins * 2 / 5)
             high = middle;
         else
             low = middle;
@@ -270,7 +273,7 @@ static void tune_in(struct decoder *d, const struct front *f, unsigned end)
 {
     float best = 0;
     int at = TONE_BIN, first = d->heard < 4;
-    transform(d, f, end);
+    transform(d, f->iq, IQ, end);
     d->heard++;
     for (int i = 0; i < BINS; i++) {
         float p = square(d->x[(i - TONE_BIN) & (FFT - 1)]) * (1.0f / 48);     /* 48 = sum of the squares of the window */
@@ -278,7 +281,7 @@ static void tune_in(struct decoder *d, const struct front *f, unsigned end)
         float more = d->steady[i] * 1.04f;
         d->steady[i] = d->heard > 1 && more < d->power[i] ? more : d->power[i];
     }
-    float noise = usual_noise(d) + NOTHING;                   /* the attenuator, or another band, can make it drop at once */
+    float noise = usual_noise(d->power, BINS) + NOTHING;                   /* the attenuator, or another band, can make it drop at once */
     d->noise += (d->heard < 17 ? 1 / (float)d->heard : noise < d->noise / 4 ? 0.5f : 0.06f) * (noise - d->noise);
 
     for (int i = d->from; i <= d->to; i++) {                  /* only peaks: not the flank of something outside the filter */

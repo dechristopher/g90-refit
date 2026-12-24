@@ -27,6 +27,9 @@ HOST = """
 static char meaning(unsigned code);
 #include "%s/patches/prosign.h"
 #include "%s/patches/decoder-main/decoder.h"
+#include "%s/patches/decoder-main/finder.h"
+static struct finder *finder;
+static void wide(complex z) { if (finder) collect(finder, z); }
 static char meaning(unsigned code)
 {
     for (unsigned i = 1; i < 64 && !prosign(code); i++) if (morse[i] == code) return (char)(' ' + i);
@@ -50,6 +53,19 @@ void hear(struct both *b, const float *x, int n, char *out)
     }
     *out = 0;
 }
+void search(float tone, float from, float to, const float *x, int n, int *out)       /* out: {found, hz} every 384 samples, 0 = not yet */
+{
+    static struct finder w;
+    struct both *b = start(tone, from, to, 0);
+    finder = &w, w.in = w.done = 0, begin(finder);
+    for (int i = 0; i < n; i++) {
+        received(&b->f, x[i]);
+        find(&w, &b->d, from, to);
+        if (i %% 384 == 383) *out++ = w.heard < SOON ? -1 : w.found, *out++ = w.hz;
+    }
+    finder = 0;
+    free(b);
+}
 """
 
 
@@ -57,11 +73,12 @@ void hear(struct both *b, const float *x, int n, char *out)
 def host():
     folder = Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, folder)
-    (folder / "host.c").write_text(HOST % (ROOT, ROOT))
+    (folder / "host.c").write_text(HOST % (ROOT, ROOT, ROOT))
     subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", "-shared", "-o", folder / "host.dylib", folder / "host.c", "-lm"], check=True)
     lib = ctypes.CDLL(str(folder / "host.dylib"))
     lib.start.restype, lib.start.argtypes = ctypes.c_void_p, [ctypes.c_float] * 3 + [ctypes.c_uint]
     lib.hear.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p]
+    lib.search.argtypes = [ctypes.c_float] * 3 + [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
     return lib
 
 
@@ -396,7 +413,8 @@ def test_recovers_when_the_main_loop_was_away():
     assert a.line.strip().endswith("CQ DE N0CALL")
 
 
-WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main"))     # the notch, which is off here, needs the decoder's hook
+# The notch and the peak filter, which are off here, need the decoder's hook.
+WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main"))
 
 
 @pytest.mark.parametrize("mode", range(1, 8))

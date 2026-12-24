@@ -5,6 +5,7 @@
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../menu.h"
+#include "../extra.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
@@ -124,10 +125,13 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
-/* notch-head, sidetone-head and clean-head put branches to their own here. Weak, so that the compiler does not reckon with the 0. */
+/* notch-head, sidetone-head, clean-head, peak-head and autotune-head put branches to their own here. Weak, so that the compiler does not
+ * reckon with the 0. */
 __attribute__((weak)) unsigned notch_code(void) { return 0; }
 __attribute__((weak)) unsigned sidetone_code(void) { return 0; }
 __attribute__((weak)) unsigned clean_code(void) { return 0; }
+__attribute__((weak)) unsigned peak_code(void) { return 0; }
+__attribute__((weak)) unsigned ask_code(void) { return 0; }
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
@@ -147,6 +151,7 @@ void before_crc(void)                                         /* timer interrupt
         word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
+    FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code());
     crc_reset();
 }
 
@@ -325,16 +330,18 @@ int edit_message(int n)                                       /* FUNC, then MODE
 
 /* ---- keys ---- */
 
-/* MW, A/B, PRE, CMP and NB, in this order from 1. Holding one: button-head puts a branch to its own here. Pressing one: notch-head has the
- * first look and returns 1 if it was for the notch. Stock does nothing when they are held, or has a handler that does nothing. */
+/* MW, A/B, PRE, CMP and NB, in this order from 1. Holding one: button-head puts a branch to its own here. Pressing one: notch-head and
+ * then button-head have a look first, and return 1 if it was for them. Stock does nothing when they are held, or has a handler that does
+ * nothing. */
 int button_held(int which) { return (void)which, 0; }
 __attribute__((weak)) int press_used(int which) { return (void)which, 0; }
+__attribute__((weak)) int press_used_too(int which) { return (void)which, 0; }
 int button_pressed(int which)
 {
     static const struct { int argument; int (*handler)(int); } stock[] = {
         {0, (int (*)(int))0x0800cef5}, {1, (int (*)(int))0x0800a9f9}, {1, (int (*)(int))0x0800a805}, {1, (int (*)(int))0x0800a89d},
         {0, (int (*)(int))0x0800b73d}};
-    return press_used(which) ? 0 : stock[which - 1].handler(stock[which - 1].argument);
+    return press_used(which) || press_used_too(which) ? 0 : stock[which - 1].handler(stock[which - 1].argument);
 }
 
 /* Our entries, then the stock table of the main loop, which goes through all of it and calls every entry that fits. So the five that

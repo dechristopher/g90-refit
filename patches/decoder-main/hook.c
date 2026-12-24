@@ -4,6 +4,8 @@
  * 12 or 30 WPM, or noise, are too much for it. Its part of the receive interrupt is skipped. The new one gets the same audio: 12 kHz,
  * before AGC, volume and audio filter. It only collects samples there, and the main loop does the rest, a little in every pass.
  *
+ * The same signal tells CW Auto Tune where the nearest station is, up to 500 Hz from the tone (finder.h, station.h).
+ *
  * The text goes into the ring that stock's own decoder writes, and on from there as in stock. While we transmit nothing is
  * received, so the decoder is given silence then: that brings out the last letters, before the first ones of our own keying. */
 static inline float root(float v)
@@ -15,7 +17,10 @@ static inline float root(float v)
 #define cosine ((float (*)(float))0x08010f69)
 static char meaning(unsigned code);
 #include "../prosign.h"
+#include "../station.h"
+#include "../zoom.h"
 #include "decoder.h"
+#include "finder.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -41,7 +46,15 @@ struct state {
     struct decoder decoder;
 };
 #define S ((struct state *)0x20021000)                        /* unused SRAM, after zoom-main's. Not cleared at start-up */
-_Static_assert(sizeof(struct state) <= 0xd000, "leave 8 KB for the stack");
+_Static_assert(sizeof(struct state) <= 0xb500, "settle-main has the memory after it");
+
+struct search {
+    unsigned frequency, offset, mode;                         /* it is for these */
+    volatile unsigned answer;                                 /* as in station.h, 0 = not yet */
+    struct finder finder;
+};
+#define SEARCH ((struct search *)0x2002cc80)                  /* unused SRAM, after peak-main's. Not cleared at start-up */
+_Static_assert(sizeof(struct search) <= 0x1000, "leave 8 KB for the stack");
 
 static char meaning(unsigned code)
 {
@@ -54,6 +67,12 @@ static char meaning(unsigned code)
     return code < STOCK_CODES ? STOCK_LETTERS[code] : 0;
 }
 
+static void wide(complex z)
+{
+    if (RECEIVER == OPEN)                                     /* else it is the silence that turn() makes. The station is where it was */
+        collect(&SEARCH->finder, z);
+}
+
 void heard(float audio)
 {
     if (RECEIVER == OPEN)
@@ -64,13 +83,33 @@ void heard(float audio)
 
 __attribute__((naked)) float clean(float audio) { __asm__("nop\n bx lr"); }                 /* notch-main puts a branch to its own here */
 
+__attribute__((naked)) float peak(float audio) { __asm__("nop\n bx lr"); }                  /* and peak-main here: only for the ear */
+
 /* Replaces the start of the stock decoder at 0x080098e6: r0 = the sample, and what follows needs r1 = 4 * r2. It then goes on with the
  * sample from sp + 0x30 + r1, on its way to the speaker. */
 __attribute__((naked)) void audio_hook(void)
 {
-    __asm__("push {r2, lr}\n vmov s0, r0\n bl clean\n ldr r2, [sp]\n add r1, sp, r2, lsl #2\n vstr s0, [r1, #0x38]\n bl heard\n"
-            "pop {r2, lr}\n lsls r1, r2, #2\n bx lr");
+    __asm__("push {r2, lr}\n vmov s0, r0\n bl clean\n sub sp, #8\n vstr s0, [sp]\n bl heard\n vldr s0, [sp]\n bl peak\n add sp, #8\n"
+            "pop {r2, lr}\n lsls r1, r2, #2\n add r1, sp, r1\n vstr s0, [r1, #0x30]\n lsls r1, r2, #2\n bx lr");
 }
+
+static void search(unsigned tone, unsigned edges)             /* main loop */
+{
+    struct search *s = SEARCH;
+    unsigned frequency = *(volatile unsigned *)(VFO + 4), offset = WORD(RIT_WORD) & 0xffff, mode = VFO[9] | tone << 8;
+    if (frequency != s->frequency || offset != s->offset || mode != s->mode) {
+        s->frequency = frequency;
+        s->offset = offset;
+        s->mode = mode;
+        s->answer = 0;
+        begin(&s->finder);
+    }
+    find(&s->finder, &S->decoder, (float)((edges & 255) + 1) * 50 - (float)tone, (float)((edges >> 8) + 1) * 50 - (float)tone);
+    if (s->finder.heard >= SOON)
+        s->answer = ANSWER | (s->finder.found ? (unsigned)(s->finder.hz + 1024) << STATION : 0);
+}
+
+unsigned station_answer(void) { return RECEIVER ? SEARCH->answer : 0; }              /* keyer-main asks, every ms while the head does */
 
 void turn(void)                                               /* every pass of the main loop */
 {
@@ -83,6 +122,7 @@ void turn(void)                                               /* every pass of t
     if (!RECEIVER) {
         prepare(d);
         s->tone = 0;
+        SEARCH->mode = 0;                                     /* so that it begins */
     }
     if (tone != s->tone || d->noise != d->noise) {            /* the second is true for a NaN only */
         RECEIVER = SHUT;
@@ -105,8 +145,10 @@ void turn(void)                                               /* every pass of t
             d->text.any = 1;                                  /* a space between our text and the answer */
         }
     } else if (RECEIVER == SHUT && s->idle >= BACK) {
+        resume(&SEARCH->finder);
         RECEIVER = OPEN;
     }
+    search(tone, edges);
     for (int i = 0; i < PER_PASS; i++) {
         if (decode(d, f, RECEIVER != OPEN))
             continue;

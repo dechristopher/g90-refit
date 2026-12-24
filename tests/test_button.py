@@ -10,8 +10,8 @@ from test_xit import DIAL, FUNC_KEY, Desk as Plain
 
 BUTTONS = MW, AB, PRE, CMP, NB_KEY = 0x44, 0x42, 0x14, 0x12, 0x11            # user define 3, 4, ...
 KEYS, TWO = pytest.mark.parametrize("key", BUTTONS), pytest.mark.parametrize("key", [AB, CMP])
-QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH = range(1, 10)
-ALL = *range(1, 8), NOTCH_SWITCH                                         # that show something for 3 s; test_notch.py has the other one
+QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH, PEAK, AUTO_TUNE = range(1, 12)
+ALL = *range(1, 8), *range(9, 12)                                         # that show something for 3 s; test_notch.py has the other one
 FLAGS, TYPE, MODE, SIMPLE = SETTINGS + 0x24, SETTINGS + 0x3D, SETTINGS + 9, SETTINGS + 0x5C
 ZOOM, LAST_ZOOM = SETTINGS + 0x58, SETTINGS + 0x5F
 MODES = "LSB L-D USB U-D CW CWR AM NFM".split()
@@ -245,7 +245,7 @@ def test_the_filter_mode_is_the_one_of_the_menu(simple):
         assert d.settings == menu.settings and d.filters == menu.filters and (d.filter_icon == menu.filter_icon).all()
 
 
-@pytest.mark.parametrize("stored", [0, 10, 14, 15])
+@pytest.mark.parametrize("stored", [0, 12, 14, 15])
 def test_what_the_buttons_start_with(stored):
     """0 is what older versions left there, 15 what a radio has that never saved any."""
     d = Desk(*[stored] * 5)
@@ -256,9 +256,8 @@ def test_what_the_buttons_start_with(stored):
     assert changed(d, before) == {0x26: 2, 0x5C: 2}                        # QSK
     d.hold(PRE)
     assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 25}              # span wide and back
-    set_offsets(d, 50, 0)
     d.hold(CMP)
-    assert d.rit == 0 and (d.filter_icon == d.popup("RIT/XIT", "OFF")).all()
+    assert (d.filter_icon == d.popup("PEAK", "80 Hz")).all()
     d.hold(NB_KEY)
     assert d.h.word(0x200071B0) == 14 and (d.filter_icon == d.popup("NOTCH", "OFF")).all()
 
@@ -329,7 +328,7 @@ def test_rit_on_the_dial_is_over_but_stays_on():
 
 @KEYS
 def test_nothing_happens_while_the_keys_are_locked(key):
-    for n in (NOTCH, NOTCH_SWITCH, QSK, FILTER_MODE, SPAN):
+    for n in (NOTCH, NOTCH_SWITCH, QSK, FILTER_MODE, SPAN, PEAK, AUTO_TUNE):
         d = on(key, n)
         d.h.write(FLAGS, d.h.word(FLAGS) | 1)
         d.passes(3)
@@ -341,16 +340,17 @@ def test_nothing_happens_while_the_keys_are_locked(key):
 @KEYS
 def test_choosing(key):
     """FUNC, then hold. One click at a time, both ways; the other choices stay, and it is all there after power-on."""
-    names = ["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off"]
-    everything, which = range(1, 10), BUTTONS.index(key)
+    names = ["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off",
+             "Peak Filter", "CW Auto Tune"]
+    everything, which = range(1, 12), BUTTONS.index(key)
     for n in everything:
         for click in (1, -1):
-            others = [(n + k) % 9 + 1 for k in range(5)]
+            others = [(n + k) % 11 + 1 for k in range(5)]
             others[which] = n
             d = Desk(*others)
             before = d.settings
             choose(d, click, SAVE, key)
-            others[which] = (n - 1 + click) % 9 + 1
+            others[which] = (n - 1 + click) % 11 + 1
             assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
             assert d.settings == before and d.stock == [] and d.h.read(0x200071A9, 1) == b"\0"
             power_on(d.h)
@@ -359,13 +359,13 @@ def test_choosing(key):
         d.h.call(0x0800FD6C)
         seen = choices(choose(d, 1, EXIT, key))
         assert seen.title == f"User define {which + 3}: " + ["MW", "A/B", "PRE", "CMP", "NB"][which]
-        assert sum(seen.names, []) == names and (seen.was, seen.at) == (names[n - 1], names[n % 9])
+        assert sum(seen.names, []) == names and (seen.was, seen.at) == (names[n - 1], names[n % 11])
 
 
 @KEYS
 def test_what_is_chosen_is_what_the_button_does(key):
     d = on(key, 0)
-    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: OFFSETS, NB_KEY: NOTCH}[key], SAVE, key)
+    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: PEAK, NB_KEY: NOTCH}[key], SAVE, key)
     d.passes(3)
     before = d.settings
     d.hold(key)

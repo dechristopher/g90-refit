@@ -31,6 +31,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Filter mode "Edges", Filter Low and High for the knobs, softer CW edges (V1.95) | **radio**: "feels and sounds good" | `on-radio-2026-12-23-v1.95` |
 | Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
 | Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **emulated** only | `G90_{Main,Disp}Unit_v1.97.xgf` |
+| Peak filter and CW Auto Tune for the held buttons (V1.98) | **emulated** only | `G90_{Main,Disp}Unit_v1.98.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -85,8 +86,8 @@ Two builds had faults that only the radio showed:
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
-| `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27 |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
@@ -114,7 +115,7 @@ Two builds had faults that only the radio showed:
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
 | `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep User define 2 to 7 there, half a byte each (`patches/define.h`), and a byte for the colours. But stock's system menu starts with the line of that number, and clears the word if there is none. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
-| `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Bits 16 to 19 of that word are unused |
+| `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Stock does not use bits 16 to 19 of that word; `volume-head` has our finer steps there |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. Stock's menu offers the first six; the rest are for the keys F1 and F2 of the handle |
 | `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
@@ -147,12 +148,15 @@ Two builds had faults that only the radio showed:
 | `volume-main` | main | Volume down to -29 dB |
 | `define-head` | head | Ten more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
-| `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch something, or for the notch's settings |
+| `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch or do something, or for the notch's settings |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
 | `notch-head` | head | Its settings on the dial, and its place on the scope |
+| `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
+| `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
+| `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
 | `menu-head` | head | The system menu with its pages, and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
-| `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station |
+| `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
@@ -215,13 +219,16 @@ goes on tuning. FUNC, then hold: a list to choose from (`button-head`). A short 
 | Noise Blanker | On and off |
 | Sideband | CW and CWR, LSB and USB, L-D and U-D. Nothing in AM and FM |
 | Key Type | MAN, AUTO-L, AUTO-R: a straight key or bug, or a paddle either way round |
-| RIT/XIT (CMP starts with it) | Both to 0, then both back to what they were |
+| RIT/XIT | Both to 0, then both back to what they were |
 | Span Wide (PRE starts with it) | 48 kHz, then back to the last span; 5 kHz if there has been none |
 | Notch (NB starts with it) | Nothing yet: it opens the settings of the notch filter, see below |
 | Notch On/Off | The notch filter, without its settings |
+| Peak Filter (CMP starts with it) | The peak filter on and off; a short press then sets its width, see below |
+| CW Auto Tune | Nothing: it tunes to the station that is heard, see below |
 
 The two offsets to come back to are forgotten at power-off, so an old one cannot turn up the next day. The span is kept. Apart
-from the notch nothing changes for the main unit: all of these are settings that it gets anyway.
+from the notch, the peak filter and CW Auto Tune nothing changes for the main unit: all of these are settings that it gets anyway.
+Up to V1.97 CMP started with RIT/XIT.
 
 **Notch filter.** The G90 has no hardware for one, and stock has nothing hidden: its strings know only the noise blanker. But behind the
 converter everything is software. `notch-main` takes a narrow piece out of the audio, ahead of the AGC and of the CW decoder. So a carrier in
@@ -333,6 +340,52 @@ XIT equal there is only the amber line, and also while transmitting. In SSB the 
 **RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
 line for ALC while transmitting, so there is no label then.
+
+**Peak filter.** In CW and CWR only. Everything but the CW tone gets quieter, down to a sixth (-15.6 dB), but does not vanish as it would with a narrow
+filter. So a station can be heard on its own, and one still notices when somebody calls beside it. The station itself stays exactly as it is.
+
+- Hold CMP, or the button that has it: on, and the popup shows the width. While it does, a short press of the same button sets the next one: 40, 80 or
+  150 Hz. After that a short press is stock's again. Hold: off.
+- It is off at power-on. The width is saved, in the byte of the filter mode. A head with V1.97 or older starts with the Stock filter mode if that width was
+  not 80 Hz, and has to be told the filter mode again.
+- The filter icon has a golden spike in the middle while it is on, as wide as the filter is.
+- It is at the CW tone, wherever that is set, so the station has to be tuned in. That is what CW Auto Tune is for.
+- It is ahead of the AGC, so a station beside the tone turns the receiver down less. The CW decoder, CW Auto Tune, the S-meter and the scope do not notice it.
+
+| Width | Noise, with a 500 Hz filter | 40 Hz off | 100 Hz off | 200 Hz off |
+|---|---|---|---|---|
+| 40 Hz | -8.5 dB | -6.5 dB | -11.7 dB | -14.1 dB |
+| 80 Hz | -6.2 dB | -2.9 dB | -7.7 dB | -11.4 dB |
+| 150 Hz | -4.1 dB | -1.0 dB | -4.0 dB | -7.8 dB |
+
+These are calculated; at the speaker the emulated receiver has the same 11 dB at 200 Hz. It is a single second-order section with soft sides, so it rings much
+less than a steep filter of that width. It costs 190 instructions a block. Switched off, or in another mode, the sound is the same to the last bit.
+
+**CW Auto Tune.** Hold the button that has it (none does at first: FUNC, then hold a button, and choose it). The dial goes to the station that is heard, in steps
+of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The popup shows by how much. Stock's TUNE is for the antenna; this has nothing to do with it.
+
+- If RIT is on, RIT moves instead: then the dial is where one wants to transmit. The same with a memory, because stock does not let the dial move there.
+  Past RIT's 500 Hz it says TOO FAR and does nothing.
+- NO SIG: nothing is 3 times as strong as the noise. CW ONLY: another mode.
+- The main unit listens all the time (`decoder-main/finder.h`), so there is nothing to wait for: about 0.1 s for question and answer. After the dial has moved it needs
+  0.7 s, less than the second that the button is held.
+- Only what the filter lets through counts, up to 500 Hz from the tone. Keying wins over any steady carrier; a carrier is only taken if nobody is sending. Of two stations
+  the stronger one wins, but 250 Hz off counts as 3 dB weaker. With several in the filter, make it narrower, or tune closer first.
+- While we transmit it takes nothing in, and what it knew stays. The first 0.13 s afterwards do not count: a cut in the sound looks like keying, and a carrier
+  would win. A test found that.
+- It takes up to 91,000 instructions every 32 ms in the main loop, about 2 % of the processor's time.
+
+| Simulated, within 5 Hz of the station | |
+|---|---|
+| 0 dB in 500 Hz or better, 8 to 40 WPM | 99 to 100 % of the time |
+| -3 dB, -4 dB, -5 dB | 99 %, 91 %, 67 % |
+| A carrier 40 dB stronger 140 Hz away | 100 % |
+| A carrier 20 dB stronger that fades by 20 dB in 2.5 s | hardly ever: it takes that for keying |
+| 40 minutes of noise | nothing found |
+
+How the units talk about both: byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
+stock's head sets it (`patches/extra.h`). Two places that looked free were not. Bits 16 to 19 of word `0x30` are `volume-head`'s; a test for the
+peak filter noticed. And word `0x4c` is the value for writing the calibration: a request in word `0x48` puts it into the main unit's table at `0x2000d754`. Leave that one alone.
 
 **CW decoder.** Stock's takes a dit to be 80 ms and compares with the tops of the marks, and its filter is narrow. So it needs a clean
 signal of about 18 to 22 WPM within 20 Hz of the CW tone. `decoder-main` replaces it; how it works is at the top of
@@ -560,6 +613,23 @@ anew from stock's switch and pitch. "Sidetone" on the Audio page of the system m
 - The choice is in bits 4 and 5 of the battery's byte, and goes to the main unit in bits 24 and 25 of the zoom word while no message plays and the
   editor is closed. A head with V1.95 or older takes the battery for LiFePO4 if Warm or Stock was saved, until it is chosen again.
 
+**Break-in.** What stock does with QSK on and "QSK Time" at 0 ms, for a paddle at 20 WPM (**emulated**; times from the end of the last element):
+
+| | QSK Time 0 | 100 ms | 200 ms |
+|---|---|---|---|
+| Transmitter off | 116 ms | | |
+| Receiver heard again | 169 ms | 219 ms | 319 ms |
+
+- 60 ms of the 116 are the gap that belongs to the last element. The next 50 are a hang time that stock puts in place of 0 (`0x0800e04a`), so 0 ms is really 50, less than the
+  100 ms of the next step. Then the receiver stays muted for 80 blocks, 53 ms, as after every change-over.
+- At 30 WPM it is 149 ms, and with a straight key, which has no gap of its own, 110 ms at 20 WPM. Between letters there are 180 ms at 20 WPM and 120 ms at 30, so one hears
+  something between words, hardly anything between letters, and nothing between dits.
+- From the press to the first power it is 2 ms.
+
+**The first dits.** Stock's power control starts 40 dB down after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
+20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
+through long pauses, so it is only the first word after such a change. In SSB Clean TX starts from a good guess instead (V1.97); in CW nothing has been changed.
+
 **System menu.** Hold FUNC. Stock shows one of its lines at a time; ours has five pages with everything on a page in sight (`menu-head`):
 
 | Page | Lines |
@@ -598,7 +668,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1461 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1565 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

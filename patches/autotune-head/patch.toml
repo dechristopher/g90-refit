@@ -1,0 +1,10 @@
+name = "autotune-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "CW Auto Tune: moves the dial, or RIT if it is on, so that the station that is heard is at the CW tone. Needs decoder-main, and keyer-head and define-head before it, and button-head after it."
+src = "hook.c"
+
+[[site]]                # keyer-head asks for the bit of the frame that asks the main unit: movs r0,#0; bx lr
+addr = "ask_code"
+old = "00207047"
+b = "ask_bits"

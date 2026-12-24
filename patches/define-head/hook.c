@@ -55,7 +55,7 @@ int brief_popup(const char *title, const char *text)
     return shown(b, TUNING);
 }
 
-static int frequency(int hz)
+int move_dial(int hz)                                         /* autotune-head uses it too */
 {
     if (hz && !(FLAGS & MEMORY)) {
         tune(hz);
@@ -63,9 +63,9 @@ static int frequency(int hz)
     }
     return 0;
 }
-static int by_100k(int delta) { return frequency(delta * 100000); }
-static int by_10k(int delta) { return frequency(delta * 10000); }
-static int by_1k(int delta) { return frequency(delta * 1000); }
+static int by_100k(int delta) { return move_dial(delta * 100000); }
+static int by_10k(int delta) { return move_dial(delta * 10000); }
+static int by_1k(int delta) { return move_dial(delta * 1000); }
 
 static int offset(int delta, int which)                       /* to the next multiple of 10 Hz, so that 0 is easy to find */
 {
