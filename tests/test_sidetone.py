@@ -306,7 +306,7 @@ def test_the_menu_has_it_and_saves_it():
     pictures = d.system(go("Sidetone"), dial(1), dial(1), dial(1), dial(-1), EXIT)
     assert [page(p).lines[3] for p in pictures] == [("Sidetone", name) for name in ("Soft", "Warm", "Stock", "Soft", "Stock")]
     assert d.h.read(OURS + 1, 1) == b"\0"
-    assert not pictures[0][76:111].any()
+    assert not pictures[0][104:111].any()
 
 
 def test_the_list_plays_every_choice_and_exit_goes_back():

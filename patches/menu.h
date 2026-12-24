@@ -18,5 +18,5 @@ struct filter_byte { unsigned char mode : 2, peak : 2, off : 2, on : 2; };     /
 /* Two bytes more, in the saved copy of the zoom word (zoom.h). keyer-head fills these bits of the copy that is sent with other things. An
  * older head takes all of the word for the zoom: it starts at 48 kHz then, and forgets these with the next turn of the knob. Only bytes 1
  * and 2: a head from before the CW messages sends the word as it is, and byte 3 would start one. */
-struct more { unsigned char dial : 2, license : 3, : 3, : 8; };                /* dial-head, license-head */
+struct more { unsigned char dial : 2, license : 3, reduce : 1, amount : 2, notch : 1, : 7; };          /* dial-head, license-head, noise-head */
 #define MORE ((struct more *)0x20005845)                      /* SETTINGS + ZOOM_WORD + 1 */

@@ -98,7 +98,7 @@ int licensed(int class, int mode, int hz)
 
 /* ---- the digits ---- */
 
-#define COLOURS (*(volatile unsigned char *)0x20008877)       /* bits 0-1 the large frequency, 2-3 the small one. keyer-head makes room here */
+#define COLOURS (*(volatile unsigned char *)0x20008877)       /* bits 0-1 the large frequency, 2-3 the small one, 4-5 noise-head's */
 static const unsigned colours[] = {0xffffff, 0x00bfff, 0x4040ff};             /* as the voltage has them */
 
 void check_license(void)                                      /* with every pass of the painter, before it draws the digits: zoom-head */
@@ -109,8 +109,8 @@ void check_license(void)                                      /* with every pass
         if (may_transmit(v->hz) && !licensed(license_now(0), v->mode, v->hz + XIT))
             now = (TRANSMITTING ? 2u : 1u) << (SPLIT && !SWAPPED ? 2 : 0);
     }
-    if (now != COLOURS) {
-        COLOURS = (unsigned char)now;
+    if (now != (COLOURS & 15)) {
+        COLOURS = (unsigned char)((COLOURS & ~15) | now);
         REDRAW |= BOTH_VFOS;
     }
 }

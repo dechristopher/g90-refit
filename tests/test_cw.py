@@ -414,7 +414,7 @@ def test_recovers_when_the_main_loop_was_away():
 
 
 # The notch and the peak filter, which are off here, need the decoder's hook.
-WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main"))
+WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main", "noise-main"))
 
 
 @pytest.mark.parametrize("mode", range(1, 8))

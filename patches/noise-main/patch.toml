@@ -1,0 +1,20 @@
+name = "noise-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Noise reduction behind the AGC, and an automatic notch for whistles in SSB ahead of it, when the head says so. Goes after decoder-main."
+src = "hook.c"
+
+[[site]]                # receive interrupt: bl 0x080078bc, the audio filter, 32 samples at 48 kHz
+addr = 0x08009536
+old = "fef7c1f9"
+bl = "filtered"
+
+[[site]]                # after the AGC and the squelch, ahead of the volume: ldr r6,=0x20002f9c; str r6,[sp,#4]
+addr = 0x0800957a
+old = "4c4e0196"
+bl = "gained_hook"
+
+[[site]]                # decoder-main hands it every sample at 12 kHz: nop; bx lr
+addr = "no_whistles"
+old = "00bf7047"
+b = "without_whistles"

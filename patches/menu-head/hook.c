@@ -128,7 +128,8 @@ static const char *version_name(int which, int n, char *room)                 /*
 static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(BACKLIGHT, 90), WORD(AUX_IN, 15), WORD(AUX_OUT, 15),
                                        WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
-extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep, fast_dial, license;
+extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep, fast_dial, license,
+    noise_reduction, automatic_notch;
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
 
 static const struct line {
@@ -151,7 +152,9 @@ static const struct line {
   audio[] = {{"AUX IN Volume", &stock[AUX_IN], 0, 0, 0},
              {"AUX OUT Volume", &stock[AUX_OUT], 0, 0, 0},
              {"ON/OFF Beep", &on_off_beep, 0, 0, 0},
-             {"Sidetone", &sidetone_sound, 0, 0, 0}},
+             {"Sidetone", &sidetone_sound, 0, 0, 0},
+             {"Digital NR", &noise_reduction, 0, 0, 0},
+             {"Auto Notch", &automatic_notch, 0, 0, 0}},
   handle[] = {{"Up Down", &stock[UP_DOWN], 0, 0, 0}, {"F1", &stock[F1], 0, 0, 0}, {"F2", &stock[F2], 0, 0, 0}, {"Clean TX", &clean_tx, 0, 0, 0},
               {"License", &license, 0, 0, 0}},
   user[] = {{"KNOB", &knob_settings[0], 0, 0, "User define: KNOB"},

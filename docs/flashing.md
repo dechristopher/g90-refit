@@ -49,11 +49,11 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.101.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.101.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.102.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.102.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
-and 3, except that prosigns do not show in the decoder's line until the head is done. The notch and the peak filter need both: with
+and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
 only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
@@ -272,10 +272,19 @@ Fast Dial and License (V1.101, the head only):
 104. SPLT on, with the other VFO outside your segment: the small frequency is amber. With XIT on, the edge moves by as much.
 105. On a broadcast band the frequency should stay white. If it is amber, the radio is set to transmit everywhere (a jumper inside); please say so.
 
+Digital NR and Auto Notch (V1.102, both units):
+
+106. Tune to a quiet spot in SSB. System menu, page Audio: Digital NR, Low, Medium, High. The noise gets quieter each time, evenly, without bubbles or chirps. "N" shows at the top.
+107. Listen to a voice and to CW with it on and off: as loud as before, only the noise is gone. Which strength do you like best?
+108. FUNC, then hold a button of your choice: "Digital NR". Hold it: on and off. Press it while the popup shows: the next strength.
+109. Auto Notch On, in LSB or USB. Tune across a carrier, for instance a broadcast station on 40 m in the evening: the whistle vanishes after a moment, and the voice beside it stays.
+110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.5 kHz. Does the waterfall still run smoothly? Then transmit into a dummy load and come back.
+111. CW with QSK and Digital NR on: the noise comes back between words as before, only quieter.
+
 Which firmware is it?
 
-106. At power-on the name under the logo, XIEGU or your callsign, is golden.
-107. System menu, "Version": V1.101. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+112. At power-on the name under the logo, XIEGU or your callsign, is golden.
+113. System menu, "Version": V1.102. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

@@ -245,7 +245,7 @@ def test_the_filter_mode_is_the_one_of_the_menu(simple):
         assert d.settings == menu.settings and d.filters == menu.filters and (d.filter_icon == menu.filter_icon).all()
 
 
-@pytest.mark.parametrize("stored", [0, 12, 14, 15])
+@pytest.mark.parametrize("stored", [0, 14, 15])
 def test_what_the_buttons_start_with(stored):
     """0 is what older versions left there, 15 what a radio has that never saved any."""
     d = Desk(*[stored] * 5)
@@ -341,16 +341,16 @@ def test_nothing_happens_while_the_keys_are_locked(key):
 def test_choosing(key):
     """FUNC, then hold. One click at a time, both ways; the other choices stay, and it is all there after power-on."""
     names = ["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off",
-             "Peak Filter", "CW Auto Tune"]
-    everything, which = range(1, 12), BUTTONS.index(key)
+             "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"]
+    everything, which = range(1, 14), BUTTONS.index(key)
     for n in everything:
         for click in (1, -1):
-            others = [(n + k) % 11 + 1 for k in range(5)]
+            others = [(n + k) % 13 + 1 for k in range(5)]
             others[which] = n
             d = Desk(*others)
             before = d.settings
             choose(d, click, SAVE, key)
-            others[which] = (n - 1 + click) % 11 + 1
+            others[which] = (n - 1 + click) % 13 + 1
             assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
             assert d.settings == before and d.stock == [] and d.h.read(0x200071A9, 1) == b"\0"
             power_on(d.h)
@@ -359,7 +359,7 @@ def test_choosing(key):
         d.h.call(0x0800FD6C)
         seen = choices(choose(d, 1, EXIT, key))
         assert seen.title == f"User define {which + 3}: " + ["MW", "A/B", "PRE", "CMP", "NB"][which]
-        assert sum(seen.names, []) == names and (seen.was, seen.at) == (names[n - 1], names[n % 11])
+        assert sum(seen.names, []) == names and (seen.was, seen.at) == (names[n - 1], names[n % 13])
 
 
 @KEYS

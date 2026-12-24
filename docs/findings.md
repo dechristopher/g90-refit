@@ -35,6 +35,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | pictures **radio**: "look great"; the dits **emulated** only | `on-radio-2026-12-24-v1.99`, the main unit only for the dits |
 | A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
 | Fast Dial, and the frequency in amber outside the segments of a US license (V1.101) | **emulated** only | `G90_DispUnit_v1.101.xgf`, the head only |
+| Digital NR and Auto Notch, on the Audio page and for the held buttons (V1.102) | **emulated** only | `G90_{Main,Disp}Unit_v1.102.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -90,7 +91,7 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
@@ -161,6 +162,8 @@ Two builds had faults that only the radio showed:
 | `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch or do something, or for the notch's settings |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
 | `notch-head` | head | Its settings on the dial, and its place on the scope |
+| `noise-main` | main | Noise reduction, behind the AGC, and an automatic notch for whistles in SSB, ahead of it |
+| `noise-head` | head | Switches both, sets how much, and shows a sign for what is at work |
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
@@ -428,7 +431,7 @@ CW tone, the speed of the keyer, and the sound and the volume of the sidetone, i
 unit waits a little longer before it answers, so it is never cut off; at 5 WPM it answers after 1.3 s instead of 1 s. With "dit dit" stock's own setting is Disable, so a unit with older
 firmware is silent.
 
-How the units talk about the peak filter, CW Auto Tune and "dit dit": byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
+How the units talk about the peak filter, CW Auto Tune, "dit dit", noise reduction and Auto Notch: byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
 stock's head sets it (`patches/extra.h`). Two places that looked free were not. Bits 16 to 19 of word `0x30` are `volume-head`'s; a test for the
 peak filter noticed. And word `0x4c` is the value for writing the calibration: a request in word `0x48` puts it into the main unit's table at `0x2000d754`. Leave that one alone.
 
@@ -658,6 +661,34 @@ anew from stock's switch and pitch. "Sidetone" on the Audio page of the system m
 - The choice is in bits 4 and 5 of the battery's byte, and goes to the main unit in bits 24 and 25 of the zoom word while no message plays and the
   editor is closed. A head with V1.95 or older takes the battery for LiFePO4 if Warm or Stock was saved, until it is chosen again.
 
+**Digital NR.** System menu, page Audio: Off, Low, Medium or High (`noise-main`). Every 47 Hz of the audio get their own volume, 94 times a second, the lower, the less they
+stand out from the noise there. Or choose "Digital NR" for one of the buttons that do something when held (FUNC, then hold it): holding it switches, and while
+the popup still shows how much, a press sets the next one. "N" at the top, beside the AGC, says that it is at work. Off is stock to the last bit.
+
+| **Emulated** | Noise | Speech | CW, 5 dB above the noise in 500 Hz |
+|---|---|---|---|
+| Low | -7 dB | within 1 dB | within 2 dB |
+| Medium | -11 dB | within 1.5 dB | within 3 dB |
+| High | -17 dB | within 2.5 dB | within 2.5 dB, but only 10 dB above the noise |
+
+- It evens out the noise around a signal. It does not find signals that one could not hear before, and the weakest get weaker with it: CW as loud as the noise in 500 Hz loses
+  4 dB at Medium. For those switch it off, or take the peak filter, which goes well with it.
+- All modes but the data modes, whose decoders want the noise as it is; there the popup says "DATA:OFF". The CW decoder, CW Auto Tune and the S-meter do not notice it.
+- It learns what is noise in the pauses, a tenth of a second after another band, mode, filter or preamplifier. Transmitting does not disturb it. If the noise itself
+  gets much louder (20 dB), it takes 3 s.
+- It listens ahead of the AGC and works behind it. The other way round, the AGC would turn up what is left of the noise again.
+- One hears everything 18 ms later than without, so after one's own keying the band comes back 18 ms later, too. The sidetone is not delayed.
+
+**Auto Notch.** The same page: Off or On, or a held button. Only in SSB. Whistles, such as someone tuning up or the carrier of a broadcast station, are gone after 0.3 to 0.4 s, up to three
+at a time, and as they are taken out ahead of the AGC, the voice is as loud again as without them (**emulated**: loud ones by 35 dB and more). A whistle is a tone
+whose phase goes on evenly for a quarter of a second; voices did not pass for one, high or low. It follows a tone that drifts, and lets go 0.4 s after
+it stops. The sign is a small notch. The notch filter by hand is another one: it works in CW, too, and both can be on.
+
+They share one transform of 256 points at 12 kHz, 12 to 13 steps of work that take one block each, so that no block gets long. Estimated for 180 MHz, which is what the start-up
+code sets (**static**), and without waiting for the flash: the audio interrupt takes 54 % of the time in stock, 60 % with our other patches, 67 % with noise reduction (73 % in the longest block),
+and 76 % (82 %) with the blanker, the notch, the peak filter and the smallest span on top. That is the least room there has been so far. If the sound crackles
+or the picture gets slow on the radio, this is the first suspect.
+
 **Break-in.** What stock does with QSK on and "QSK Time" at 0 ms, for a paddle at 20 WPM (**emulated**; times from the end of the last element):
 
 | | QSK Time 0 | 100 ms | 200 ms |
@@ -740,7 +771,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1690 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1786 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -751,7 +782,7 @@ volume bar are tested with the stock graphics library and main loop.
 
 The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NB off), and `settle-main` 3,100
 instructions. The owner reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and
-zoom adds 5,000. Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
+zoom adds 5,000. How much of the processor's time the receive interrupt takes is estimated under "Auto Notch". A zoomed picture
 takes the main loop about twice as long as a stock one.
 
 Run the tests with

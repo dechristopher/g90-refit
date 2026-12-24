@@ -49,6 +49,7 @@ static int scaled(int hz, int dial, int rit, int side)
 }
 
 __attribute__((naked, weak)) void before_digits(void) { __asm__("nop\n bx lr"); }            /* license-head puts a branch here */
+__attribute__((naked, weak)) void before_signs(void) { __asm__("nop\n bx lr"); }             /* and noise-head here */
 
 void paint(struct spectrum *s)
 {
@@ -65,6 +66,7 @@ void paint(struct spectrum *s)
         s->low = scaled(bottom, dial, rit, side);
     }
     before_digits();
+    before_signs();
     paint_spectrum(s);
     s->mode = (unsigned char)mode;
     s->pitch = pitch;

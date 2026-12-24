@@ -31,6 +31,9 @@ int notch_on_off(void);
 int peak_on_off(void);                                        /* peak-head */
 int peak_width(void);                                         /* the next one, if its popup is still there: 1 = it was */
 int auto_tune(void);                                          /* autotune-head */
+int noise_on_off(void);                                       /* noise-head */
+int noise_amount(void);                                       /* the next one, if its popup is still there: 1 = it was */
+int auto_notch(void);
 
 static int say(const char *title, const char *text)
 {
@@ -103,10 +106,10 @@ static int notch(void) { return say("NOTCH", notch_on_off() ? "ON" : "OFF"); }
 static const struct { const char *name; int (*press)(void); } switches[] = {                      /* new ones go last: their numbers are saved */
     {"QSK", qsk}, {"Filter Mode", filter}, {"Noise Blanker", noise_blanker}, {"Sideband", sideband}, {"Key Type", key_type},
     {"RIT/XIT", offsets}, {"Span Wide", span_wide}, {"Notch", 0}, {"Notch On/Off", notch},
-    {"Peak Filter", peak_on_off}, {"CW Auto Tune", auto_tune}};
-enum { QSK_ON_OFF, FILTER_MODE, SPAN_WIDE = 6, NOTCH_SETTINGS, PEAK_FILTER = 9, LAST = sizeof switches / sizeof *switches - 1 };
+    {"Peak Filter", peak_on_off}, {"CW Auto Tune", auto_tune}, {"Digital NR", noise_on_off}, {"Auto Notch", auto_notch}};
+enum { QSK_ON_OFF, FILTER_MODE, SPAN_WIDE = 6, NOTCH_SETTINGS, PEAK_FILTER = 9, DIGITAL_NR = 11, LAST = sizeof switches / sizeof *switches - 1 };
 
-/* Saved as 1 to 11. Anything else, such as the 0 of an older version or the 15 of a radio that never saved it, is what the button starts
+/* Saved as 1 to 13. Anything else, such as the 0 of an older version or the 15 of a radio that never saved it, is what the button starts
  * with. User define 3 to 7 are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
 static int chosen(int which)
 {
@@ -120,7 +123,11 @@ static const char *name(int which, int n, char *room) { return (void)which, (voi
 #define BUTTON(which) {which, LAST, chosen, choose, name, 0}
 const struct setting button_settings[5] = {BUTTON(1), BUTTON(2), BUTTON(3), BUTTON(4), BUTTON(5)};
 
-int button_press(int which) { return chosen(which) == PEAK_FILTER && peak_width(); }          /* a short press: 1 = it was for us */
+int button_press(int which)                                   /* a short press: 1 = it was for us */
+{
+    int now = chosen(which);
+    return now == PEAK_FILTER ? peak_width() : now == DIGITAL_NR && noise_amount();
+}
 
 int button(int which)                                         /* held for a second */
 {

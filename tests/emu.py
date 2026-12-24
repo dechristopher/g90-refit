@@ -175,7 +175,8 @@ class Head(Machine):
         self.call(0x0800C170)
 
     LINES = ("Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "Scope", "Decoder", "Power On", "Power Off",
-             "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Up Down", "F1", "F2", "Clean TX", "License", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
+             "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch", "Up Down", "F1", "F2", "Clean TX", "License", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP",
+             "NB")
 
     def system_menu(self, line, *script):
         """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""

@@ -83,13 +83,15 @@ void heard(float audio)
 
 __attribute__((naked)) float clean(float audio) { __asm__("nop\n bx lr"); }                 /* notch-main puts a branch to its own here */
 
+__attribute__((naked, weak)) float no_whistles(float audio) { __asm__("nop\n bx lr"); }     /* noise-main here: no carriers in SSB */
+
 __attribute__((naked)) float peak(float audio) { __asm__("nop\n bx lr"); }                  /* and peak-main here: only for the ear */
 
 /* Replaces the start of the stock decoder at 0x080098e6: r0 = the sample, and what follows needs r1 = 4 * r2. It then goes on with the
  * sample from sp + 0x30 + r1, on its way to the speaker. */
 __attribute__((naked)) void audio_hook(void)
 {
-    __asm__("push {r2, lr}\n vmov s0, r0\n bl clean\n sub sp, #8\n vstr s0, [sp]\n bl heard\n vldr s0, [sp]\n bl peak\n add sp, #8\n"
+    __asm__("push {r2, lr}\n vmov s0, r0\n bl clean\n bl no_whistles\n sub sp, #8\n vstr s0, [sp]\n bl heard\n vldr s0, [sp]\n bl peak\n add sp, #8\n"
             "pop {r2, lr}\n lsls r1, r2, #2\n add r1, sp, r1\n vstr s0, [r1, #0x30]\n lsls r1, r2, #2\n bx lr");
 }
 

@@ -1,0 +1,20 @@
+name = "noise-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Noise reduction and automatic notch: on, off, how much, and two signs on the main screen. Needs zoom-head, keyer-head and define-head before it, button-head and menu-head after it."
+src = "hook.c"
+
+[[site]]                # keyer-head asks for the bits of the frame that switch them on: movs r0,#0; bx lr
+addr = "noise_code"
+old = "00207047"
+b = "noise_bits"
+
+[[site]]                # zoom-head, before anything is drawn: nop; bx lr
+addr = "before_signs"
+old = "00bf7047"
+b = "check_signs"
+
+[[site]]                # the last of the signs at the top is drawn: ldr r3,=0x200071b0; ldr r3,[r3]
+addr = 0x0800c5d6
+old = "4f4b1b68"
+bl = "signs"
