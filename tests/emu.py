@@ -109,9 +109,9 @@ class Head(Machine):
         self.lcd, self.window, self.at = np.zeros((128, 160), "<u2"), [0, 159, 0, 127], 0
         self.command, self.args, self.is_data, self.on_delay = 0, b"", False, lambda ms: None
         self.u.hook_add(UC_HOOK_MEM_WRITE, self._pin, begin=0x40010810, end=0x40010817)
-        self.stub(0x0801345C, 0x0801345C, lambda p, n, *_: self._bytes(self.read(p, n & 0xFFFF)))
-        self.stub(0x080134AC, 0x080134AC, lambda p, n, *_: self._pixels(self.read(p, 2) * (n & 0xFFFF)))
-        self.stub(0x080134F8, 0x080134F8, lambda p, n, *_: self._pixels(self.read(p, 2 * (n & 0xFFFF))))
+        for start, send in ((0x0801345C, lambda p, n: self._bytes(self.read(p, n))), (0x080134AC, lambda p, n: self._pixels(self.read(p, 2) * n)),
+                            (0x080134F8, lambda p, n: self._pixels(self.read(p, 2 * n)))):
+            self.stub(start + 4, start + 4, lambda p, n, *_, send=send: self._send(send, p, n & 0xFFFF))
         self.stub(0x0800A464, 0x0800A464, lambda ms, *_: self.on_delay(ms))
         self.stub(0x08005404, 0x08005404, lambda *_: 0)          # flash: unlock, lock, erase page, write word
         self.stub(0x0800541C, 0x0800541C, lambda *_: 0)
@@ -134,6 +134,12 @@ class Head(Machine):
     def _pin(self, uc, kind, addr, size, value, _):
         if value & 8:
             self.is_data = addr == 0x40010810
+            uc.mem_write(0x4001080C, b"\x08" if self.is_data else b"\0")          # as the pin is
+
+    def _send(self, send, p, n):
+        """Stock's functions for the screen, after their first two instructions, where power-head may branch off: r4 is on the stack."""
+        self.u.reg_write(UC_ARM_REG_SP, self.u.reg_read(UC_ARM_REG_SP) + 4)
+        send(p, n)
 
     def _bytes(self, data):
         if not self.is_data:
@@ -168,8 +174,8 @@ class Head(Machine):
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
 
-    LINES = ("Filter Mode", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "Scope", "Decoder", "AUX IN Volume",
-             "AUX OUT Volume", "ON/OFF Beep", "Up Down", "F1", "F2", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
+    LINES = ("Filter Mode", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "Scope", "Decoder", "Power On", "Power Off",
+             "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Up Down", "F1", "F2", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
 
     def system_menu(self, line, *script):
         """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""

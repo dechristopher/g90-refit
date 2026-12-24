@@ -1,0 +1,50 @@
+name = "power-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Moving pictures when switching on and off, and \"dit dit\" for the beep. Needs keyer-head before it, menu-head after it, and power-main for the dits."
+src = "hook.c"
+
+[[site]]                # keyer-head asks for the bit of the frame that is for the dits: movs r0,#0; bx lr
+addr = "beep_code"
+old = "00207047"
+b = "beep_bits"
+
+[[site]]                # switching off: the call that draws BYE
+addr = 0x0800c07c
+old = "fdf77cfc"
+bl = "switch_off"
+
+[[site]]                # start-up screen: skip "WorkParam=96 Bytes" and "BandGroup=0 Bytes"; b 0x0800a558
+addr = 0x0800a51e
+old = "9448"
+new = "1be0"
+
+[[site]]                # start-up screen: the call that draws the logo
+addr = 0x0800a5b8
+old = "0cf0f8fa"
+bl = "draw_logo"
+
+[[site]]                # start-up screen: the call that waits for 0.1 s ...
+addr = 0x0800a60a
+old = "fff72bff"
+bl = "switch_on"
+
+[[site]]                # ... and how often it then waits for 10 ms: movs r3,#100 becomes mov r3,r0
+addr = 0x0800a60e
+old = "6423"
+new = "0346"
+
+[[site]]                # the function that sends bytes to the screen, commands too
+addr = 0x0801345c
+old = "104b10b4"
+b = "send_bytes"
+
+[[site]]                # the one that sends one colour many times
+addr = 0x080134ac
+old = "0f4b10b4"
+b = "send_repeat"
+
+[[site]]                # the one that sends pixels
+addr = 0x080134f8
+old = "0f4b10b4"
+b = "send_pixels"

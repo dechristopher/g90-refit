@@ -8,15 +8,16 @@ from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_SP, UC_HOOK_CODE, Head
 from test_keyer import HEAD, MAIN
 import g90fw
 
-GOLD, WHITE = 0xF6BA41, 0xFFFFFF                                 # the nearest to #f6bc45 that the screen has
+STOCK, GOLD, WHITE = 2, 0xF6BA41, 0xFFFFFF                                 # the nearest to #f6bc45 that the screen has
 VERSION = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
 
 
-def started(names, callsign=""):
-    """The screen, 0xRRGGBB, when the stock start-up routine switches the light on."""
+def started(names, callsign="", power_on=0):
+    """The screen, 0xRRGGBB, when the stock start-up routine has drawn it."""
     h = Head(*names)
     h.call(0x08017280), h.call(0x0801720C)                       # the graphics library starts afresh, as after power-on
     h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x08013130, 0x08013114, 0x0800DF84)        # hardware, settings
+    h.write(SETTINGS + 0x5C, bytes([power_on << 6]))
     if callsign:
         h.write(0x2000587C, struct.pack("<2I", 0xAA, len(callsign)) + callsign.encode() + b"\0")
     h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=0x0800A5E0, end=0x0800A5E0)
@@ -27,13 +28,14 @@ def started(names, callsign=""):
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P"])
 def test_the_name_is_golden_and_nothing_else(callsign):
-    ours, stock = started(HEAD, callsign), started(["head"], callsign)
-    name = slice(88, 106)
+    ours, stock = started(HEAD, callsign, STOCK), started(["head"], callsign)
+    name, logo = slice(88, 106), slice(38, 88)
     assert set(np.unique(stock)) == {0, WHITE} and (stock[name] == WHITE).sum() > 100
     assert (ours[name] == np.where(stock[name], GOLD, 0)).all()
     assert all(abs((GOLD >> s & 255) - (0xF6BC45 >> s & 255)) <= 4 for s in (0, 8, 16))
     ours[name] = stock[name]
-    assert (ours == stock).all() and (stock[:88] == WHITE).sum() > 500
+    assert (ours[38:] == stock[38:]).all() and (stock[logo] == WHITE).sum() > 500
+    assert (stock[:38] == WHITE).sum() > 200 and not ours[:38].any()              # "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
 
 
 class Link:

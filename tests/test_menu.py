@@ -84,7 +84,7 @@ def test_all_pages():
     assert [p.tab for p in pages[:5]] == list(NAMES)
     assert [p.lines for p in pages[:5]] == [
         [("Filter Mode", "Stock"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))],
-        [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto")],
+        [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto"), ("Power On", "CRT"), ("Power Off", "CRT")],
         [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft")],
         [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
@@ -121,7 +121,7 @@ def test_the_system_menu_opens_where_it_was_left():
             d.menu(key, knob(1), last, func=func)
             assert line(d) == ("User", "PRE")
     first, end = 0x20008854 - 0x200057EC, d.h.read(0x08011864, 4)
-    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 21            # start-up clears it
+    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 23            # start-up clears it
 
 
 def test_a_line_looks_the_same_whichever_way_one_gets_there():
@@ -156,6 +156,9 @@ def flash_after(name, *acts):
     ("Backlight", -3, {0x2000800C: 50}, "50 %"),
     ("Scope", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
+    ("ON/OFF Beep", 3, {}, "Enable"), ("ON/OFF Beep", 1, {0x20008070: 0, OURS + 1: 0x80}, "dit dit"),
+    ("Power On", 1, {OURS: 1 << 6}, "Dish"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
+    ("Power Off", 1, {OURS: 1 << 4}, "Band fade"), ("Power Off", -1, {OURS: 2 << 4}, "Stock"),
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Up Down", 1, {0x20007FE0: 1}, "BAND+/-"), ("Up Down", 2, {0x20007FE0: 2}, "VOLUM+/-"),
     ("F1", 1, {0x20007FE4: 1}, "SPLT"), ("F1", 2, {0x20007FE4: 2}, "NB"), ("F1", -2, {0x20007FE4: 3}, "COMP"), ("F2", 3, {0x20007FE8: 4}, "AGC"),
@@ -192,7 +195,7 @@ def test_stocks_settings_have_stocks_ranges_and_words(name):
 def test_numbers_and_switches_have_two_ends_and_names_go_round():
     for name, clicks, value in (("Key Debounce", 99, "15 ms"), ("Key Debounce", -99, "Off"), ("AUX IN Volume", 99, "15"), ("AUX IN Volume", -99, "0"),
                                 ("Backlight", 99, "100 %"), ("Backlight", -99, "10 %"), ("Filter Mode", 5, "Edges"), ("Filter Mode", -2, "Simple"),
-                                ("ON/OFF Beep", 5, "Enable"), ("Band Stack", -5, "HAM"), ("Battery", 5, "Li-ion 3S"), ("Scope", -11, "Pink"),
+                                ("ON/OFF Beep", 5, "Disable"), ("Band Stack", -5, "HAM"), ("Battery", 5, "Li-ion 3S"), ("Scope", -11, "Pink"),
                                 ("Up Down", 3, "FREQ CH+/-"), ("KNOB", 17, "Freq 10 kHz"), ("NB", -12, "Span Wide")):
         p = page(desk().system(go(name), dial(clicks), EXIT)[1])
         assert p.lines[p.at] == (name, value)
@@ -214,7 +217,7 @@ def test_a_press_goes_on_to_the_next_digit(press):
 
 @pytest.mark.parametrize("press", [DIAL, FILTER, VOL])
 def test_a_press_flips_a_switch_and_leaves_plain_numbers_alone(press):
-    for name, values in (("Band Stack", ("Full", "HAM")), ("ON/OFF Beep", ("Disable", "Enable")), ("Clean TX", ("Off", "On")),
+    for name, values in (("Band Stack", ("Full", "HAM")), ("Clean TX", ("Off", "On")),
                          ("Key Debounce", ("5 ms", "5 ms")), ("AUX IN Volume", ("8", "8")), ("AUX OUT Volume", ("15", "15"))):
         d = desk()
         flags = d.h.word(SETTINGS + 0x24)
@@ -241,6 +244,8 @@ def test_a_new_filter_mode_is_put_to_use_when_it_is_saved(last, simple, clicks):
     assert d.h.read(OURS, 1)[0] == simple and calls == ([simple] if simple else [])
     d.system(last)
     assert calls == ([simple] if simple else [])                 # and only then
+    d.system(go("Power Off"), dial(1), SAVE)                     # which is in the same byte
+    assert d.h.read(OURS, 1)[0] == simple | 1 << 4 and calls == ([simple] if simple else [])
 
 
 @pytest.mark.parametrize("key", [EXIT, FUNC_KEY])
@@ -286,12 +291,12 @@ def test_a_click_that_comes_with_a_key_counts_first():
 def test_the_samples():
     """The page shows what the colours look like on its line, and only there."""
     plain, scope, fire, decoder, white, back = desk().system(knob(6), knob(1), dial(3), knob(1), dial(2), knob(-2), EXIT)
-    assert not plain[64:111].any() and (plain == back)[64:111].all()
+    assert not plain[91:111].any() and (plain == back)[91:111].all()
     for p in (scope, fire, decoder, white):
-        assert p[80:94].any() and not p[64:80].any() and not p[94:111].any() and not p[80:94, :16].any() and not p[80:94, 144:].any()
-    assert (scope != fire)[80:94].any()
-    assert text(decoder, 16, 83, 8, SMALL)[0] == "CQ CQ DE" == text(white, 16, 83, 8, SMALL)[0]
-    assert text(white, 16, 83, 8, SMALL)[1] == {0xFFFF} != text(decoder, 16, 83, 8, SMALL)[1]
+        assert p[96:110].any() and not p[91:96].any() and not p[110:111].any() and not p[96:110, :16].any() and not p[96:110, 144:].any()
+    assert (scope != fire)[96:110].any()
+    assert text(decoder, 16, 99, 8, SMALL)[0] == "CQ CQ DE" == text(white, 16, 99, 8, SMALL)[0]
+    assert text(white, 16, 99, 8, SMALL)[1] == {0xFFFF} != text(decoder, 16, 99, 8, SMALL)[1]
 
 
 # ---- the version ----
@@ -346,10 +351,12 @@ def test_the_list_of_a_user_define(name):
         assert choices(d.menu(key, dial(0), EXIT, func=name != "KNOB")[0])[2:4] == (every[start], every[start])
 
 
-@pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") and n != "Clean TX" or n in ("Filter Mode", "Battery", "Scope", "Decoder")])
+@pytest.mark.parametrize("name", [n for tab, n in LINES if tab in ("Mic", "User") and n != "Clean TX" or n in ("Filter Mode", "Battery", "Scope", "Decoder", "Power On",
+                                                                                                                       "Power Off", "ON/OFF Beep")])
 def test_a_press_lists_what_the_dial_goes_through(name):
     d = desk()
-    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3}.get(name, 11)
+    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3, "Power On": 3,
+             "Power Off": 3, "ON/OFF Beep": 3}.get(name, 11)
     pages = [page(p) for p in d.system(go(name), *[dial(1)] * count, EXIT)]
     values = [p.lines[p.at][1] for p in pages]
     d.system(go(LINES[-1][1]), knob(1), EXIT)
@@ -381,7 +388,7 @@ def test_any_knob_moves_in_a_list(which):
 def test_the_sample_in_a_list_follows_and_comes_back():
     seen = desk().system(go("Scope"), DIAL, dial(3), EXIT, EXIT)
     page_, first, fire, again = seen
-    assert (page_[80:94] == first[90:104]).all() and (first != fire)[90:104].any() and (again == page_).all()
+    assert (page_[96:110] == first[90:104]).all() and (first != fire)[90:104].any() and (again == page_).all()
     assert not first[104:112].any() and not first[85:90].any()
     seen = desk().system(go("Decoder"), DIAL, dial(3), EXIT, EXIT)
     assert [text(p, 16, 80, 8, SMALL)[0] for p in seen[1:3]] == ["CQ CQ DE"] * 2

@@ -8,9 +8,9 @@ from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head", "notch-head",
-        "peak-head", "autotune-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "menu-head", "version-head")
+        "peak-head", "autotune-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "settle-main", "tone-main", "clean-main", \
-    "sidetone-main", "version-main"
+    "sidetone-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))

@@ -125,13 +125,14 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
-/* notch-head, sidetone-head, clean-head, peak-head and autotune-head put branches to their own here. Weak, so that the compiler does not
- * reckon with the 0. */
+/* notch-head, sidetone-head, clean-head, peak-head, autotune-head and power-head put branches to their own here. Weak, so that the
+ * compiler does not reckon with the 0. */
 __attribute__((weak)) unsigned notch_code(void) { return 0; }
 __attribute__((weak)) unsigned sidetone_code(void) { return 0; }
 __attribute__((weak)) unsigned clean_code(void) { return 0; }
 __attribute__((weak)) unsigned peak_code(void) { return 0; }
 __attribute__((weak)) unsigned ask_code(void) { return 0; }
+__attribute__((weak)) unsigned beep_code(void) { return 0; }
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
@@ -151,7 +152,7 @@ void before_crc(void)                                         /* timer interrupt
         word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
-    FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code());
+    FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code());
     crc_reset();
 }
 

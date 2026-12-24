@@ -6,7 +6,7 @@ the patches came about is in the git history.
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-23
+## Status on 2026-12-24
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -32,6 +32,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
 | Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **emulated** only | `G90_{Main,Disp}Unit_v1.97.xgf` |
 | Peak filter and CW Auto Tune for the held buttons (V1.98) | **emulated** only | `G90_{Main,Disp}Unit_v1.98.xgf`, both units needed |
+| Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | **emulated** only | `G90_{Main,Disp}Unit_v1.99.xgf`, the main unit only for the dits |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -87,7 +88,7 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
@@ -108,7 +109,7 @@ Two builds had faults that only the radio showed:
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode, the battery, the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits |
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
 | `0x0800b73c` | NB button: a press opens the first of three settings, the dial changes it, more presses go on to NB LEVEL and NB WIDTH, and then it closes. So does 30 s without a turn |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
@@ -119,6 +120,12 @@ Two builds had faults that only the radio showed:
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. Stock's menu offers the first six; the rest are for the keys F1 and F2 of the handle |
 | `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
+| `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
+| `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
+| `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
+| `0x20008878` up | heap start as `keyer-head` sets it, 32 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
+| `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
+| `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
@@ -164,6 +171,8 @@ Two builds had faults that only the radio showed:
 | `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
+| `power-head` | head | Moving pictures when switching on and off, and the choices for them and for "dit dit" |
+| `power-main` | main | Sends "dit dit" when switching off |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
@@ -383,7 +392,34 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 | A carrier 20 dB stronger that fades by 20 dB in 2.5 s | hardly ever: it takes that for keying |
 | 40 minutes of noise | nothing found |
 
-How the units talk about both: byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
+**Power On and Power Off.** Two lines on the page Screen of the system menu. New is CRT for both; Stock is still there.
+
+| Power Off | | Power On | |
+|---|---|---|---|
+| CRT | The screen as it is at that moment is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
+| Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter: 0.8 s |
+| Stock | BYE | Stock | The logo |
+
+- Neither takes longer than stock (**emulated**: 1.15 s after the settings are saved, 1.1 s for the logo). Stock waits anyway: with the logo for 1.1 s, and when switching
+  off for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark and the head waits as before, up to 3 s.
+- Any key but POWER still ends the start-up picture at once, and FUNC still leads to stock's reset.
+- The two lines at power-on, "WorkParam=96 Bytes" and "BandGroup=0 Bytes", are gone with every choice.
+- When the supply is cut, nothing plays: there is no time for it, and stock shows no BYE then either.
+
+How it works: the screen cannot be read, so it is drawn once more, but what goes to it is kept in unused memory (50 ms). That is a number for the colour of each pixel, and
+every other row: 160 x 64 bytes, and the main screen has about 60 colours. While nothing is kept, the three functions that send to the screen do what stock's do. At power-on the
+logo and the name are kept in full, so the last picture is exactly stock's.
+
+"Band fade" lets stock paint: it only gets a weaker spectrum in every frame, and frames from the main unit are not taken meanwhile.
+
+Both choices are saved in the byte of the filter mode, so a head with V1.97 or older starts with the Stock filter mode if one of them is not CRT.
+
+**dit dit.** A third choice of "ON/OFF Beep", for switching off only. The main unit then sends two single dits, with the space between letters: E E, as at the end of a contact. They have the
+CW tone, the speed of the keyer, and the sound and the volume of the sidetone, in every mode. Nothing is played at power-on. At 20 WPM it takes 0.3 s. Slower than 7 WPM the main
+unit waits a little longer before it answers, so it is never cut off; at 5 WPM it answers after 1.3 s instead of 1 s. With "dit dit" stock's own setting is Disable, so a unit with older
+firmware is silent.
+
+How the units talk about the peak filter, CW Auto Tune and "dit dit": byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
 stock's head sets it (`patches/extra.h`). Two places that looked free were not. Bits 16 to 19 of word `0x30` are `volume-head`'s; a test for the
 peak filter noticed. And word `0x4c` is the value for writing the calibration: a request in word `0x48` puts it into the main unit's table at `0x2000d754`. Leave that one alone.
 
@@ -668,7 +704,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1565 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1640 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -688,6 +724,7 @@ Run the tests with
 
 ## Open
 
+- The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:
   examples of what it gets wrong, with speed and band conditions, would show what to work on.
 - Is the filter knob steady with V1.88, and does cleaning help? If clicks go missing, the contact fails for whole clicks, and only cleaning or

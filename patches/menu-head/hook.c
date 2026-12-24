@@ -68,7 +68,7 @@ static void show_sample(const struct setting *s, int y)
 
 /* ---- stock's settings ---- */
 
-static const char *const bands[] = {"HAM", "Full"}, *const beeps[] = {"Disable", "Enable"};
+static const char *const bands[] = {"HAM", "Full"};
 static const struct word {
     int *value;
     short low;
@@ -85,9 +85,8 @@ static const struct word {
     {(int *)0x20008010, 0, 0, 0, "", 0},
     {(int *)0x20008068, -1000, 0, 0, " Hz", 0},
     {(int *)0x2000806c, 0, 1, bands, 0, 0},
-    {(int *)0x20008070, 0, 1, beeps, 0, 0},
 };
-enum { UP_DOWN, F1, F2, BACKLIGHT, AUX_IN, AUX_OUT, RCLK, BANDS, BEEP };
+enum { UP_DOWN, F1, F2, BACKLIGHT, AUX_IN, AUX_OUT, RCLK, BANDS };
 
 static int word_now(int which) { return *words[which].value - words[which].low; }
 static void choose_word(int which, int n)
@@ -127,13 +126,13 @@ static const char *version_name(int which, int n, char *room)                 /*
 
 #define WORD(which, last) [which] = {which, last, word_now, choose_word, word_name, 0}
 static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(BACKLIGHT, 90), WORD(AUX_IN, 15), WORD(AUX_OUT, 15),
-                                       WORD(RCLK, 2000), WORD(BANDS, 1), WORD(BEEP, 1)};
+                                       WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
-extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx;
+extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep;
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
 
 static const struct line {
-    const char *name;                                         /* with the longest value 18 letters, 7 lines a page, or 3 with a sample to see */
+    const char *name;                                         /* with the longest value 18 letters, 7 lines a page, or 5 with a sample to see */
     const struct setting *setting;
     unsigned char digits, first;                              /* of a number: how many a press goes through, and the one to begin with */
     const char *title;                                        /* of its list, if it is not the name */
@@ -143,10 +142,14 @@ static const struct line {
              {"Band Stack", &stock[BANDS], 0, 0, 0},
              {"RCLK Tune", &stock[RCLK], 3, 1, 0},
              {"Version", &version, 0, 0, 0}},
-  screen[] = {{"Backlight", &stock[BACKLIGHT], 2, 2, 0}, {"Scope", &scope_colours, 0, 0, 0}, {"Decoder", &text_colour, 0, 0, 0}},
+  screen[] = {{"Backlight", &stock[BACKLIGHT], 2, 2, 0},
+              {"Scope", &scope_colours, 0, 0, 0},
+              {"Decoder", &text_colour, 0, 0, 0},
+              {"Power On", &power_on, 0, 0, 0},
+              {"Power Off", &power_off, 0, 0, 0}},
   audio[] = {{"AUX IN Volume", &stock[AUX_IN], 0, 0, 0},
              {"AUX OUT Volume", &stock[AUX_OUT], 0, 0, 0},
-             {"ON/OFF Beep", &stock[BEEP], 0, 0, 0},
+             {"ON/OFF Beep", &on_off_beep, 0, 0, 0},
              {"Sidetone", &sidetone_sound, 0, 0, 0}},
   handle[] = {{"Up Down", &stock[UP_DOWN], 0, 0, 0}, {"F1", &stock[F1], 0, 0, 0}, {"F2", &stock[F2], 0, 0, 0}, {"Clean TX", &clean_tx, 0, 0, 0}},
   user[] = {{"KNOB", &knob_settings[0], 0, 0, "User define: KNOB"},
@@ -345,9 +348,9 @@ static void draw_line(const struct menu *m, int n)
 static void draw_sample(const struct menu *m, int new_line)
 {
     const struct setting *s = m->page->lines[m->line].setting;
-    if (new_line && m->page->count < 4)
-        box(0, 64, 159, KEY_ROW - 1, BLACK);
-    show_sample(s, 80);
+    if (new_line && m->page->count < 6)
+        box(0, 91, 159, KEY_ROW - 1, BLACK);
+    show_sample(s, 96);
 }
 
 static void draw_page(const struct menu *m)
@@ -442,7 +445,7 @@ void system_menu(void)                                        /* replaces stock'
                 save();
             else
                 *(unsigned *)OUR_BYTES = ours;
-            if (OUR_BYTES[0] != (ours & 255))
+            if ((OUR_BYTES[0] ^ ours) & 3)                    /* the filter mode, see menu.h */
                 mode_chosen(0);
             break;
         }
