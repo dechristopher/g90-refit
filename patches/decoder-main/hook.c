@@ -54,7 +54,7 @@ struct search {
     struct finder finder;
 };
 #define SEARCH ((struct search *)0x2002cc80)                  /* unused SRAM, after peak-main's. Not cleared at start-up */
-_Static_assert(sizeof(struct search) <= 0x1000, "leave 8 KB for the stack");
+_Static_assert(sizeof(struct search) <= 0x1000, "voice-main has the memory from 0x2002e000 on, and the stack the 7 KB after that");
 
 static char meaning(unsigned code)
 {

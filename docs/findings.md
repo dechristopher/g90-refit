@@ -36,6 +36,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
 | Fast Dial, and the frequency in amber outside the segments of a US license (V1.101) | **emulated** only | `G90_DispUnit_v1.101.xgf`, the head only |
 | Digital NR and Auto Notch, on the Audio page and for the held buttons (V1.102) | **emulated** only | `G90_{Main,Disp}Unit_v1.102.xgf`, both units needed |
+| Four voice messages (V1.103) | **emulated** only | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -91,7 +92,13 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
+| `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
+| `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
+| `0x20003028` | blocks until the sound is let through after switching over, 80 at first |
+| `0x10000000` | 64 KB of RAM that only the processor can reach. Stock does not use them; `voice-main` records there |
+| `0x08080000` to `0x080fffff` | the upper half of the flash, sectors 8 to 11 of 128 KB each. No stock code refers to it (**static**); `voice-main` keeps a message in each. Erasing one stops the processor for 1 to 2 s, and stock has no watchdog that would mind. The link starts itself again (`0x0800709c`) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
@@ -110,7 +117,7 @@ Two builds had faults that only the radio showed:
 
 | Address | What |
 |---|---|
-| `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting |
+| `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting, and not because of the microphone's key. While it is set, stock's head neither reports that key nor its release |
 | `0x0800c228` | prints the voltage, white, once for each frame |
 | `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits |
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
@@ -164,6 +171,8 @@ Two builds had faults that only the radio showed:
 | `notch-head` | head | Its settings on the dial, and its place on the scope |
 | `noise-main` | main | Noise reduction, behind the AGC, and an automatic notch for whistles in SSB, ahead of it |
 | `noise-head` | head | Switches both, sets how much, and shows a sign for what is at work |
+| `voice-main` | main | Records, keeps and sends four voice messages |
+| `voice-head` | head | The keys and the page for them |
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
@@ -596,7 +605,7 @@ zoom resolution. So the picture while transmitting is no longer identical to sto
 **Transmit line.** Amber, at the frequency you would transmit on: the dial, or the other VFO with split on (no line if that is
 outside the view). Neither RIT nor the filter moves it.
 
-**CW messages.** Only in CW and CWR.
+**CW messages.** The keys send them in CW and CWR; in LSB, USB, AM and FM the same keys have voice messages, see below. In the data modes only the editor opens.
 
 | Keys | Effect |
 |---|---|
@@ -689,6 +698,31 @@ code sets (**static**), and without waiting for the flash: the audio interrupt t
 and 76 % (82 %) with the blanker, the notch, the peak filter and the smallest span on top. That is the least room there has been so far. If the sound crackles
 or the picture gets slow on the radio, this is the first suspect.
 
+**Voice messages.** Four, of up to 15 s each, in LSB, USB, AM and FM, with the keys of the CW messages: hold MODE or BAND to send one, FUNC and then the same key for its page.
+
+| On the page | |
+|---|---|
+| REC | Starts recording 0.3 s later. Any key stops it, and the last 0.14 s are cut off, so the keys are not heard. The meter shows the microphone in steps of 3 dB from -45, also before |
+| PLAY | Out of the loudspeaker, with the volume as it is. Any key stops it |
+| SAVE | Only now it is kept, and an older one overwritten. Takes 1 to 2 s |
+| DEL | Drops what is not saved; else it asks, and a second press erases the message |
+| Dial | The pause before it repeats, 0.5 to 30 s, or no repeat. SAVE keeps this, too |
+
+- While sending, the microphone's key, the key input or paddle, the accessory socket and any button stop it, as do changing mode, leaving the band and losing the link. The microphone's key and
+  the socket go straight on to live speech, without a gap (for the key, `keyer-head` reports it and `voice-main` clears bit 30 of the reply; stock would do neither). During the pause of a repeat VOX does so, too. While the message is on the air, VOX is deaf, or it would hear the
+  loudspeaker. The live microphone is never on the air before the message, or in the moment after it until the transmitter is off.
+- The recording takes the place of the microphone at the first step of stock's code. So everything after that is as when one speaks: filter, compressor, Clean TX, power. **Emulated**, the same words live
+  and as a message: within 2 dB in every 500 Hz, in all four modes, and the loudness over time within 1.5 dB. One hears the message at the level of the sidetone, with the CW volume.
+- 8 kHz and 4 bits a sample (IMA ADPCM), 0 to 3.3 kHz. The microphone gain is part of the recording.
+- While the page is open nothing can transmit: the head tells the main unit that it is outside the bands. The receiver is silent while one records or listens.
+- A message goes to the RAM first, and into the flash with SAVE. During an erase the processor stands still, and with it the picture; the converter would play its last block over and over, so the
+  loudspeaker is made silent before. Each message has a sector for itself, far behind the firmware. It counts only when all of it has been written and read back.
+  If something else is in that place, the page says "IN USE", and nothing is erased unless one presses DEL twice. If the chip is not the one we expect, it says "FAILED".
+- The pauses are in a spare byte of the head's store of CW messages. Editing one does not touch the other.
+- Not known: whether the bootloader erases the upper half of the flash when it gets a new main unit's firmware. Then the messages are gone, as the CW messages once were.
+- The protocol is in `patches/voice.h`. A head with V1.103 says "OLD MAIN" with an older main unit; nothing is sent then.
+- The audio interrupt takes 53 % of the time while sending a message, 47 % with live speech; 65 % when listening, and up to 82 % with all of the filters on, no more than the most so far (estimated, as below).
+
 **Break-in.** What stock does with QSK on and "QSK Time" at 0 ms, for a paddle at 20 WPM (**emulated**; times from the end of the last element):
 
 | | QSK Time 0 | 100 ms | 200 ms |
@@ -771,7 +805,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1786 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1865 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

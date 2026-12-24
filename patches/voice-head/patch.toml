@@ -1,0 +1,25 @@
+name = "voice-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Four voice messages. In LSB, USB, AM and FM, holding MODE or BAND sends one, and FUNC with the same key opens its page: record, listen, save, delete, repeat. Goes after keyer-head, and needs voice-main in the main unit."
+src = "hook.c"
+
+[[site]]                # keyer-head, a key is held in another mode than CW: movs r0,#0; bx lr
+addr = "send_voice"
+old = "00207047"
+b = "hold"
+
+[[site]]                # FUNC and the key: movs r0,#0; bx lr
+addr = "edit_voice"
+old = "00207047"
+b = "page"
+
+[[site]]                # the word for the main unit: movs r0,#0; bx lr
+addr = "voice_word"
+old = "00207047"
+b = "word_for_voice"
+
+[[site]]                # the main unit has answered: movs r0,#0; bx lr
+addr = "voice_trouble"
+old = "00207047"
+b = "trouble"

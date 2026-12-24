@@ -257,7 +257,7 @@ def test_it_follows_a_whistle_that_drifts():
 @pytest.mark.parametrize("mode,bits", [(USB, 0), (CW, 0), (AM, 0), (FM, 0), (USB_DATA, 0x70), (LSB_DATA, 0x70), (CW, WHISTLES), (AM, WHISTLES)])
 def test_otherwise_the_sound_is_the_same_to_the_last_bit(mode, bits):
     out = []
-    for names, sent in ((MAIN, bits), (tuple(n for n in MAIN if n != "noise-main"), 0)):
+    for names, sent in ((MAIN, bits), (tuple(n for n in MAIN if n not in ("noise-main", "voice-main")), 0)):
         r = air(names, mode=mode, edges=(4, 30))
         out.append(r.listen(0.4, sent, stations=[(1e-3, -100 if mode >= AM else 700), (1e-4, 1200)]))
     assert (out[0] == out[1]).all() and np.abs(out[0]).max() > 1e-4
@@ -366,7 +366,7 @@ def test_its_memory_is_its_own():
 def test_no_block_takes_too_long(bits, most):
     """In instructions, on top of the 43,000 or so of a block. There is time for about 80,000 (findings.md)."""
     cost = {}
-    for names, sent in ((MAIN, bits), (tuple(n for n in MAIN if n != "noise-main"), 0)):
+    for names, sent in ((MAIN, bits), (tuple(n for n in MAIN if n not in ("noise-main", "voice-main")), 0)):
         r, count = air(names, mode=USB, edges=WIDE), [0]
         r.listen(0.6, sent, stations=[(1e-4, 700), (1e-4, 1300), (1e-4, 2100)])
         hook = r.u.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1))
@@ -377,7 +377,7 @@ def test_no_block_takes_too_long(bits, most):
             r.block()
             cost[names].append(count[0])
         r.u.hook_del(hook), r.u.ctl_flush_tb()
-    assert max(np.array(cost[MAIN]) - min(cost[tuple(n for n in MAIN if n != "noise-main")])) < most + 2000
+    assert max(np.array(cost[MAIN]) - min(cost[tuple(n for n in MAIN if n not in ("noise-main", "voice-main"))])) < most + 2100
 
 
 # ---- the head ----

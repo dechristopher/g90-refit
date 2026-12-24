@@ -1,0 +1,30 @@
+name = "voice-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main."
+src = "hook.c"
+
+[[site]]                # audio interrupt, transmitting: bl arm_q31_to_float(microphone, 0x200057f8, 64)
+addr = 0x08008d6e
+old = "06f06dfa"
+bl = "instead_of_speech"
+
+[[site]]                # main loop, who wants to transmit: ldr.w r3,[r9]
+addr = 0x0800be9e
+old = "d9f80030"
+bl = "request_hook"
+
+[[site]]                # receive interrupt, behind noise-main: nop; bx lr
+addr = "last_in_block"
+old = "00bf7047"
+b = "after_reception"
+
+[[site]]                # keyer-main, every ms: movs r0,#0; bx lr
+addr = "voice_message"
+old = "00207047"
+b = "voice"
+
+[[site]]                # sidetone-main has made the sidetone of a block: nop; bx lr
+addr = "add_to_sidetone"
+old = "00bf7047"
+b = "monitor"

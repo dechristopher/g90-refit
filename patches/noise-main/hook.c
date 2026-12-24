@@ -409,7 +409,9 @@ void gained(void)                                             /* the block is be
     }
     s->mix = mix;
 }
+__attribute__((naked, weak)) void last_in_block(void) { __asm__("nop\n bx lr"); }        /* voice-main puts a branch to its own here */
+
 __attribute__((naked)) void gained_hook(void)                 /* replaces ldr r6,=0x20002f9c; str r6,[sp,#4] */
 {
-    __asm__("ldr r6, =0x20002f9c\n str r6, [sp, #4]\n push {r4, lr}\n bl gained\n pop {r4, pc}");
+    __asm__("ldr r6, =0x20002f9c\n str r6, [sp, #4]\n push {r4, lr}\n bl gained\n bl last_in_block\n pop {r4, pc}");
 }

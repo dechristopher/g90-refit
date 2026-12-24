@@ -231,7 +231,7 @@ def test_only_in_cw(mode):
 
 @pytest.mark.parametrize("case", ["older main unit", "link lost"])
 def test_without_an_answer_it_gives_up(case):
-    names = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main", "noise-main"))
+    names = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main", "noise-main", "voice-main"))
     b = Band([(14_025_100, keyed())], names=names if case == "older main unit" else MAIN)
     if case == "link lost":
         b.run = lambda ms: setattr(b, "now", b.now + ms)

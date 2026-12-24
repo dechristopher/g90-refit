@@ -15,7 +15,7 @@ from test_volume import EXIT, SAVE
 
 SOFT, WARM, STRAIGHT = range(3)
 STATE, ON, TOP = 0x2000DC18, 0x2000301C, 0.005                   # TOP: the level of stock's, of full scale
-BEFORE = tuple(name for name in MAIN if name != "sidetone-main")
+BEFORE = tuple(name for name in MAIN if name not in ("sidetone-main", "voice-main"))
 UNIT = 90 * 32                                                   # samples in a dit of the sample
 
 

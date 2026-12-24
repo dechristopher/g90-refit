@@ -6,6 +6,8 @@
 #include "../keyer.h"
 #include "../menu.h"
 #include "../extra.h"
+#include "../messages.h"
+#include "../voice.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define ZOOM (*(unsigned *)(SETTINGS + ZOOM_WORD))
@@ -49,11 +51,13 @@
 
 /* ---- storage ---- */
 
-struct message { unsigned char length, pause; char text[MAX_TEXT + 3]; };       /* pause: half seconds, 0 = no repeat */
+/* The pauses are in half seconds, 0 = no repeat. The last one belongs to the voice message with the same number: that byte was always 0. */
+struct message { unsigned char length, pause; char text[MAX_TEXT + 2]; unsigned char voice_pause; };
 struct store { unsigned magic; struct message message[4]; unsigned sum; };
 #define STORE ((const struct store *)0x0803f000)              /* the page that stock leaves free in between its settings */
 #define MAGIC 0x314d5743
 #define WORDS (sizeof(struct store) / 4)
+_Static_assert(sizeof(struct message) == MAX_TEXT + 5, "as it is in the flash of radios that have one");
 
 static unsigned sum_of(const struct store *s)
 {
@@ -75,53 +79,83 @@ static int save(struct store *s)
     return valid(STORE) && STORE->sum == s->sum;
 }
 
+static void load(struct store *s)
+{
+    int loaded = valid(STORE);
+    for (unsigned i = 0; i < WORDS; i++)
+        ((volatile unsigned *)s)[i] = loaded ? ((const unsigned *)STORE)[i] : 0;
+    s->magic = MAGIC;
+}
+
+int voice_pause(int n) { return valid(STORE) ? STORE->message[n - 1].voice_pause : 0; }
+int keep_voice_pause(int n, int pause)
+{
+    struct store s;
+    load(&s);
+    s.message[n - 1].voice_pause = (unsigned char)pause;
+    return save(&s);
+}
+
 /* ---- playing ---- */
 
-struct play { volatile unsigned char message, number, part, released, recording; };         /* message: 1 to 4, 0 = idle */
-#define PLAY ((struct play *)0x20008858)                      /* patch.toml moves the heap up, so start-up clears this too */
-
-static void show(int n, const char *text, int ms)
+void show(const char *what, int n, const char *text, int ms)
 {
-    char title[] = "MEM 1";
-    title[4] = (char)('0' + n);
+    char title[16];
+    format(title, "%s %d", what, n);
     popup(POPUP_CTX, title, text);
     DIAL_FUNCTION = 0;
     POPUP_SHOWN = 1;
     POPUP_MS = ms;
 }
 
+/* voice-head puts branches to its own here. Weak, so that the compiler does not reckon with the 0. */
+__attribute__((weak)) int send_voice(int n) { return (void)n, 0; }             /* the key is held, in another mode than CW */
+__attribute__((weak)) int edit_voice(int n) { return (void)n, 0; }             /* 1 = it had its page open */
+__attribute__((weak)) unsigned voice_word(void) { return 0; }                  /* what to tell the main unit, if this is about one */
+__attribute__((weak)) const char *voice_trouble(void) { return 0; }            /* why the main unit does not send it */
+
 int send_message(int n)                                       /* MODE or BAND held for the stock second */
 {
     const struct message *m = &STORE->message[n - 1];
     if ((MODE & ~1) != 4)
-        return 0;
+        return send_voice(n);
     if (!valid(STORE) || !m->length) {
-        show(n, "EMPTY", 2000);
+        show("MEM", n, "EMPTY", 2000);
         return 0;
     }
     PLAY->number = PLAY->number % 7 + 1;
     PLAY->part = 0;
     PLAY->released = 0;
     PLAY->message = (unsigned char)n;
-    show(n, m->pause ? "REPEAT" : "SEND", 1000);
+    show("MEM", n, m->pause ? "REPEAT" : "SEND", 1000);
     return 0;
 }
 
 unsigned before_keys(void)                                    /* start of every pass of the main loop: replaces mic_key() */
 {
     unsigned mic = mic_key(), keys = KEYS;
-    if (!PLAY->message)
+    int n = PLAY->message;
+    const char *trouble = 0;
+    if (!n)
         return mic;
     if (!keys)
         PLAY->released = 1;                                   /* the key that started it */
     if (mic || (keys && PLAY->released)) {                    /* any other key only stops the message */
+        /* Stock ignores the microphone's key while the main unit transmits by itself. After a voice message one wants to speak at once: tell
+         * the main unit what stock would, in the frame that ends the message. voice-main sees to it that stock notices the release. */
+        if (keys & MICROPHONE_KEY && PLAY->part == VOICE_PART && REPLY & 1u << 30)
+            *(volatile unsigned *)(SETTINGS + 0x24) |= 0x80;
         PLAY->message = 0;
         KEY_USED = keys != 0;
         mic = 0;
-    } else if ((REPLY & 15) == PLAY->number) {                /* the number, without RUNNING: finished, or stopped by the paddle */
-        PLAY->message = 0;
+    } else if ((REPLY & 7) == PLAY->number) {
+        trouble = voice_trouble();
+        if (trouble || !(REPLY & RUNNING))                    /* finished, or stopped by the paddle */
+            PLAY->message = 0;
     }
     POPUP_MS = PLAY->message ? 1000 : 0;
+    if (trouble)
+        show("VOICE", n, trouble, 2000);
     return mic;
 }
 
@@ -137,8 +171,10 @@ __attribute__((weak)) unsigned noise_code(void) { return 0; }
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
-    unsigned word = ZOOM & ZOOM_BITS, part = PLAY->part;
-    if (PLAY->message) {
+    unsigned word = ZOOM & ZOOM_BITS, part = PLAY->part, voice = voice_word();
+    if (voice) {
+        word |= voice | (unsigned)PLAY->number << 29;
+    } else if (PLAY->message) {
         const struct message *m = &STORE->message[PLAY->message - 1];
         unsigned payload = m->pause, following = 0;
         if (part != PAUSE_PART) {
@@ -150,7 +186,7 @@ void before_crc(void)                                         /* timer interrupt
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
     } else {
-        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
+        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->page ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code() | noise_code());
@@ -243,15 +279,25 @@ static void draw_status(const struct message *m, char selected)
     print(text, 35, 99);
 }
 
+int leave_page(void)
+{
+    while (KEYS)                                              /* or the release would switch between VFO and memory */
+        delay_ms(1);
+    clear_screen();
+    func_key(1);
+    main_screen();
+    return 0;
+}
+
 int edit_message(int n)                                       /* FUNC, then MODE or BAND */
 {
+    if (edit_voice(n))
+        return 0;
     struct store s;
     struct message *m = &s.message[n - 1];
-    int loaded = valid(STORE), cell = 0, caret, held = 0, saving = 0;
+    int cell = 0, caret, held = 0, saving = 0;
     unsigned last = KEYS, heard = REPLY >> HEARD;
-    for (unsigned i = 0; i < WORDS; i++)
-        ((volatile unsigned *)&s)[i] = loaded ? ((const unsigned *)STORE)[i] : 0;
-    s.magic = MAGIC;
+    load(&s);
     caret = m->length;
 
     clear_screen();
@@ -273,7 +319,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
     draw_text(m, caret);
     draw_status(m, grid[0]);
     turned(0), turned(1), turned(2);
-    PLAY->recording = 1;
+    PLAY->page = CW_PAGE;
 
     for (;;) {
         unsigned key = KEYS, act = 0, now = REPLY >> HEARD, keyed = ((now >> HEARD_COUNT) - (heard >> HEARD_COUNT)) & 31;
@@ -315,19 +361,14 @@ int edit_message(int n)                                       /* FUNC, then MODE
             draw_text(m, caret);
         draw_status(m, grid[cell]);
     }
-    PLAY->recording = 0;
+    PLAY->page = NO_PAGE;
     if (saving) {
         int saved = save(&s);
         set_colour(AMBER);
         print(saved ? "       SAVED       " : "    SAVE FAILED    ", 35, 99);
         delay_ms(saved ? 400 : 3000);
     }
-    while (KEYS)                                              /* or the release would switch between VFO and memory */
-        delay_ms(1);
-    clear_screen();
-    func_key(1);
-    main_screen();
-    return 0;
+    return leave_page();
 }
 
 /* ---- keys ---- */

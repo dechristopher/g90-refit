@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.102.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.102.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.103.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.103.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -281,10 +281,23 @@ Digital NR and Auto Notch (V1.102, both units):
 110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.5 kHz. Does the waterfall still run smoothly? Then transmit into a dummy load and come back.
 111. CW with QSK and Digital NR on: the noise comes back between words as before, only quieter.
 
+Voice messages (V1.103, both units). **Into a dummy load first**, and with Clean TX as you usually have it:
+
+112. In LSB or USB: FUNC, then MODE left. "VOICE MESSAGE 1", EMPTY. Speak: the meter should reach amber at times, and not red. The microphone gain is in stock's menu.
+113. REC, say a CQ, press any key. "NOT SAVED YET". PLAY: is it clear, and are the keys not in it?
+114. SAVE. "ONE MOMENT" for a second or two, in which the radio stands still, then "SAVED" and back to the main screen. Does everything run as before?
+115. FUNC, MODE left again: "SAVED" with its length. QUIT. Press the microphone's key while such a page is open: nothing may transmit.
+116. Into the dummy load: hold MODE left for a second. The message goes out and one hears it (the CW volume sets how loud). Listen on another receiver: is it like your live voice? Is its end complete?
+117. Send it again and press the microphone's key in the middle: you are live at once, and the radio receives again when you let go. Again, with the paddle, and with any button: it stops.
+118. On the page turn the dial: REPEAT AFTER 5.0s, SAVE. Send it: it comes again until you stop it.
+119. In CW the same keys still send and edit the CW messages, and their texts are still there.
+120. Switch off and on: the voice message is still there. **After the next flash of the main unit, please look whether it still is.**
+121. If you use VOX: it must not hang on after a message.
+
 Which firmware is it?
 
-112. At power-on the name under the logo, XIEGU or your callsign, is golden.
-113. System menu, "Version": V1.102. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+122. At power-on the name under the logo, XIEGU or your callsign, is golden.
+123. System menu, "Version": V1.103. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

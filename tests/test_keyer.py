@@ -7,11 +7,11 @@ import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
 from screen import page
 
-HEAD = ("zoom-head", "filter-head", "keyer-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head", "notch-head",
-        "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
+HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
+        "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
         "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
-    "sidetone-main", "power-main", "version-main"
+    "sidetone-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -25,12 +25,12 @@ FLASH, PLAY, REPLY, KEYER, FRAME = 0x0803F000, 0x20008858, 0x2000D7F8, 0x2000BCF
 OURS, DEBOUNCE = SETTINGS + 0x5C, SETTINGS + 0x5E               # our bytes in the settings; the debounce time, XOR 5
 
 
-def store(messages):
-    """What the editor saves: {slot: (text, pause in half seconds)}."""
+def store(messages, voice=(0, 0, 0, 0)):
+    """What the editor saves: {slot: (text, pause in half seconds)}, and the pauses of the voice messages."""
     body = b"CWM1"
     for n in range(1, 5):
         text, pause = messages.get(n, ("", 0))
-        body += struct.pack("<BB78s", len(text), pause, text.encode())
+        body += struct.pack("<BB77sB", len(text), pause, text.encode(), voice[n - 1])
     total = 0
     for w in struct.unpack("<81I", body):
         total = ((total << 5 | total >> 27) & 0xFFFFFFFF) ^ w
@@ -772,10 +772,10 @@ def typed(text):
         at = to
 
 
-def saved(h):
+def saved(h, voice=(0, 0, 0, 0)):
     data = h.read(FLASH, 328)
     out = {n: (data[4 + 80 * (n - 1) + 2:][:data[4 + 80 * (n - 1)]].decode(), data[5 + 80 * (n - 1)]) for n in range(1, 5)}
-    assert data == store(out)
+    assert data == store(out, voice)
     return out
 
 

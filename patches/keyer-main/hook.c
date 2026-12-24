@@ -12,6 +12,7 @@
 #include "../keyer.h"
 #include "../prosign.h"
 #include "../station.h"
+#include "../voice.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -254,12 +255,13 @@ static void record(struct keyer *k)
 }
 
 __attribute__((weak)) unsigned station(void) { return 0; }    /* decoder-main puts a branch to its own here */
+__attribute__((weak)) unsigned voice_message(unsigned word) { return (void)word, 0; }         /* voice-main, too. 0 = it is not about one */
 
 void keyer(struct keyer *k)                                   /* every ms, just after a new frame may have been taken */
 {
     struct play *p = PLAY;
     unsigned word = WORD(ZOOM_WORD), number = word >> 29, part = word >> 24 & 31;
-    unsigned mode = FRAME[(FRAME[0x36] & 1) * 16 + 9], state;
+    unsigned mode = FRAME[(FRAME[0x36] & 1) * 16 + 9], state, spoken = voice_message(word);
     int straight = k->mode == STRAIGHT, recording = 0;
 
     p->touched = p->running && k->paddle() ? p->touched + 1 : 0;
@@ -269,7 +271,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         p->running = 0;
         if (number != p->number) {
             p->number = (unsigned char)number;
-            p->running = number != 0;
+            p->running = number && part != VOICE_PART;
             p->got = p->pos = 0;
         }
     }
@@ -317,7 +319,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         p->ear.ms = 60000;
     }
     listen(&p->ear, k, straight);
-    state = p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? station() : p->ear.heard << HEARD);
+    state = spoken ? spoken : p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? station() : p->ear.heard << HEARD);
     if ((REPLY & 0xfffffff) != state)
         REPLY = (REPLY & ~0xfffffffu) | state;
 }

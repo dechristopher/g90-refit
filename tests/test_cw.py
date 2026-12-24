@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import test_keyer
 from emu import ROOT, UC_ARM_REG_S0, UC_HOOK_CODE
 from test_keyer import CODES, DECODER, FRAME, MAIN, Line
 from test_volume import Main
@@ -414,7 +415,7 @@ def test_recovers_when_the_main_loop_was_away():
 
 
 # The notch and the peak filter, which are off here, need the decoder's hook.
-WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main", "noise-main"))
+WITHOUT = tuple(n for n in MAIN if n not in ("decoder-main", "notch-main", "peak-main", "noise-main", "voice-main"))
 
 
 @pytest.mark.parametrize("mode", range(1, 8))
@@ -439,11 +440,13 @@ def test_the_rest_of_the_main_loop_is_undisturbed():
     assert with_us.chip == without.chip
 
 
-def test_leaves_the_ram_of_the_others_alone():
-    m = Receiver()
-    size = 0xD000
-    m.write(0x20018000, b"\x5a" * 0x9000), m.write(STATE + size, b"\x5a" * 0x100)
+@pytest.mark.parametrize("last,end", [("decoder-main", 0x2002E000), ("voice-main", 0x2002E400)])
+def test_leaves_the_ram_of_the_others_alone(monkeypatch, last, end):
+    """The stack comes from above, and needs under 2 KB."""
+    if last != "voice-main":
+        monkeypatch.setattr(test_keyer, "MAIN", tuple(n for n in MAIN if n != "voice-main"))
     a = Air()
-    a.m.write(0x20018000, b"\x5a" * 0x9000), a.m.write(STATE + size, b"\x5a" * 0x100)
+    a.m.write(0x20018000, b"\x5a" * 0x9000), a.m.write(end, b"\x5a" * 0x1000)
     a.run(1500)
-    assert set(a.m.read(0x20018000, 0x9000)) == set(a.m.read(STATE + size, 0x100)) == {0x5A}
+    assert ("voice" in a.m.syms) == (last == "voice-main")
+    assert set(a.m.read(0x20018000, 0x9000)) == set(a.m.read(end, 0x1000)) == {0x5A}

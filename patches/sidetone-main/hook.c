@@ -37,6 +37,8 @@ static int sample(struct state *s)                            /* is there a tone
     return unit != 1 && unit != 5;
 }
 
+__attribute__((naked, weak)) void add_to_sidetone(void) { __asm__("nop\n bx lr"); }      /* voice-main puts a branch to its own here */
+
 /* Replaces the call of copy() after both of stock's loops that make the sidetone, for receiving and for transmitting. */
 void sidetone(const float *from, float *to, int count)
 {
@@ -73,4 +75,5 @@ void sidetone(const float *from, float *to, int count)
         }
         TONE[i] = out;
     }
+    add_to_sidetone();
 }
