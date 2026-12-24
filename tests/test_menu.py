@@ -9,6 +9,7 @@ from test_about import VERSION, printed
 from test_define import power_on
 from test_volume import EXIT, SAVE, VOL
 from test_xit import DIAL, FUNC_KEY, Desk
+import g90fw
 
 NEXT, PREV, FILTER, MW, AB, PRE, CMP, NB = 0x22, 0x14, 0x102, 0x44, 0x42, 0x14, 0x12, 0x11
 STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
@@ -24,7 +25,7 @@ DEFINES = {"KNOB": (FILTER, "User define: KNOB", FUNCTIONS), "VOL": (VOL, "User 
 
 
 def number(version):
-    return f"V{version >> 8:X}.{version & 255:X}"
+    return "V" + g90fw.number(version)
 
 
 def dial(n):
@@ -157,7 +158,7 @@ def flash_after(name, *acts):
     ("Scope", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
     ("ON/OFF Beep", 3, {}, "Enable"), ("ON/OFF Beep", 1, {0x20008070: 0, OURS + 1: 0x80}, "dit dit"),
-    ("Power On", 1, {OURS: 1 << 6}, "Dish"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
+    ("Power On", 1, {OURS: 1 << 6}, "Dish"), ("Power On", 2, {OURS: 3 << 6}, "Noise"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
     ("Power Off", 1, {OURS: 1 << 4}, "Band fade"), ("Power Off", -1, {OURS: 2 << 4}, "Stock"),
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Up Down", 1, {0x20007FE0: 1}, "BAND+/-"), ("Up Down", 2, {0x20007FE0: 2}, "VOLUM+/-"),
@@ -301,10 +302,12 @@ def test_the_samples():
 
 # ---- the version ----
 
-@pytest.mark.parametrize("main,shown", [(VERSION, number(VERSION)), (0x192, number(VERSION) + "/1.92"), (0x181, number(VERSION) + "/1.81"),
-                                        (0, number(VERSION) + "/--")])
+@pytest.mark.parametrize("main,shown", [(VERSION, number(VERSION)), (0, number(VERSION) + "/--")] + [
+    (main, g90fw.number(VERSION) + shown) for main, shown in ((0x181, "/1.81"), (0x199, "/1.99"), (0x1199, "/1.199"), (0x505, "/5.5"))])
 def test_the_version_line_knows_both_units_at_once(main, shown):
+    """With two numbers there is no V: it would touch the name on the left."""
     d, asked = desk(), []
+    assert len("Version" + shown) <= 18                          # 19 letters fill the line
     d.h.write(MAIN_NUMBER, struct.pack("<H", main))
     d.h.on_delay = asked.append
     p = page(d.system(go("Version"), dial(3), EXIT)[1])
@@ -355,7 +358,7 @@ def test_the_list_of_a_user_define(name):
                                                                                                                        "Power Off", "ON/OFF Beep")])
 def test_a_press_lists_what_the_dial_goes_through(name):
     d = desk()
-    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3, "Power On": 3,
+    count = {"Battery": 4, "Scope": 10, "Decoder": 8, "Up Down": 3, "F1": 5, "F2": 5, "KNOB": 16, "VOL": 16, "Filter Mode": 3, "Power On": 4,
              "Power Off": 3, "ON/OFF Beep": 3}.get(name, 11)
     pages = [page(p) for p in d.system(go(name), *[dial(1)] * count, EXIT)]
     values = [p.lines[p.at][1] for p in pages]

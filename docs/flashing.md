@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.99.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.99.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.100.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.100.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch and the peak filter need both: with
@@ -64,7 +64,7 @@ pair that was found good on the radio.
 1. Hold the filter knob: "User define", choose "FFT Span", SAVE. The knob now sets the span. (If it was setting the filter, the first
    hold only ends that. Hold it again.)
 2. Tune a steady carrier in CW and zoom in slowly. It should stay on the same pixel. Repeat in CWR.
-3. Listen for clicks or dropouts at 16, 6 and 1.5 kHz, with NR and NB off and then on.
+3. Listen for clicks or dropouts at 16, 6 and 1.5 kHz, with NB off and then on.
 4. Compare the S-meter at 48 kHz and 1.5 kHz: same reading.
 5. Transmit into a dummy load at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
    extra peak left of the dial, and moves again within a third of a second. Repeat with XIT at -300, and at 48 kHz.
@@ -116,7 +116,7 @@ CW decoder on the air:
     your CW tone. Try a slow and a fast one. On an empty frequency nothing, or very little, is printed.
 28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
-29. Zoom to 1.5 kHz with the decoder on, NR and NB on: no clicks or dropouts, and the paddle feels the same.
+29. Zoom to 1.5 kHz with the decoder on, NB on: no clicks or dropouts, and the paddle feels the same.
 30. Send U and R run together, then BK the same way, into a dummy load: they show as underlined UR and BK.
 
 The knobs, in simple filter mode:
@@ -141,7 +141,7 @@ After transmitting and at power-on:
 
 39. In CW with the antenna on and a quiet frequency, send a few letters into a dummy load, or on the air. As soon as the sidetone and the
     hang time are over, the noise is as loud as before, with no burst and no gap. The S-meter does not jump. The same with AGC SLOW, and in
-    SSB. Then with NB and NR on.
+    SSB. Then with NB on.
 40. The same with a station on the frequency: it is as loud as before from the first moment.
 41. Volume at your usual setting, radio off and on: silence, then the sound fades in over about 3 seconds. Try it once on a frequency with
     a loud station.
@@ -251,12 +251,13 @@ Peak filter and CW Auto Tune (V1.98, both units; with an antenna, in CW):
 92. On a free frequency: NO SIG. With a weak station: how weak may it be before it says so, compared with what you can copy?
 93. Off and on: the peak filter is off, and its width is what it was. Both buttons still have what you chose.
 
-Power On, Power Off and "dit dit" (V1.99; the pictures only need the head):
+Power On, Power Off and "dit dit" (V1.99, "Noise" V1.100; the pictures only need the head):
 
 94. Switch off: the screen collapses to a line, then to a dot that fades, and the light goes out. Switch on: a line opens into the logo. The two technical lines above
     it are gone. Is it smooth? If it flickers or jerks, say which part.
 95. Switch off with the CW decoder on, with RIT on, and with a different palette: what collapses is the screen as it was.
-96. System menu, page Screen: Power Off "Band fade" and Power On "Dish", SAVE, off and on. Then "Stock": BYE and the logo, as before. Set what you like best.
+96. System menu, page Screen: Power Off "Band fade" and Power On "Dish", SAVE, off and on. The same with Power On "Noise": static clears, and
+    the logo is in it. Then "Stock": BYE and the logo, as before. Set what you like best.
 97. Switch on and press a key at once: the main screen comes early, as before.
 98. Page Audio, "ON/OFF Beep": "dit dit", SAVE. Switch off in CW and in SSB: two dits at your CW tone and speed, and nothing at power-on. "Enable" and "Disable" as before.
 99. After this the settings are what they were: frequency, filter mode, peak filter width, battery type, sidetone.
@@ -264,7 +265,7 @@ Power On, Power Off and "dit dit" (V1.99; the pictures only need the head):
 Which firmware is it?
 
 100. At power-on the name under the logo, XIEGU or your callsign, is golden.
-101. System menu, "Version": V1.99. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+101. System menu, "Version": V1.100. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

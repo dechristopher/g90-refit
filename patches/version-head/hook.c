@@ -6,5 +6,10 @@ const char version_number[] = "%X.%X";                        /* for both units;
 
 __attribute__((naked)) void app_version(void)                 /* replaces movs r3,#0x81 and movs r2,#1 */
 {
-    __asm__("movs r3, %0\n movs r2, %1\n bx lr" : : "i"(VERSION & 255), "i"(VERSION >> 8));
+    __asm__("movw r3, %0\n movs r2, %1\n bx lr" : : "i"(MINOR(VERSION)), "i"(MAJOR(VERSION)));
+}
+
+__attribute__((naked)) void main_version(void)                /* replaces ubfx r3,r2,#16,#8. Stock takes the 8 bits above for r2 after that */
+{
+    __asm__("lsrs r3, r2, #28\n itee eq\n ubfxeq r3, r2, #16, #8\n ubfxne r3, r2, #16, #12\n lsrne r2, r2, #4\n bx lr");
 }

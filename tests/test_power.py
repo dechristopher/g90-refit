@@ -15,7 +15,7 @@ from test_tone import pitch
 from test_xit import Desk
 from unicorn import UC_HOOK_BLOCK
 
-CRT, OTHER, STOCK = range(3)
+CRT, OTHER, STOCK, NOISE = range(4)                              # NOISE: when switching on only
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
 PIXELS, PICTURE, HIGH, COLOURS = 0x20008880, 0x20009780, 0x200098C0, 0x2000B440
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8
@@ -327,7 +327,7 @@ def test_frames_from_the_main_unit_do_not_bring_the_band_back():
 # ---- on ----
 
 @functools.cache
-def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1):
+def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0):
     """Stock's start-up routine from its first line until the screen is cleared for the main screen. key: (which, after so many ms)."""
     h = Head(*patches)
     h.lcd[:] = 0
@@ -343,15 +343,17 @@ def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1):
             h.write(Head.KEYS, key[0])
 
     c.then = press
+    if mark:
+        h.write(mark, b"\xA5" * (h.stack - mark))
     run(h, START_UP, CLEAR)
     return dict(frames=c.frames, end=c.ms, last=h.lcd.copy(), h=h)
 
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P", "N0CALL/QRP"])
-def test_all_three_end_with_the_logo_and_the_name(callsign):
+def test_all_of_them_end_with_the_logo_and_the_name(callsign):
     stock = started(STOCK, callsign)
     assert len(stock["frames"]) == 1 and (stock["last"] != 0).sum() > 600
-    for choice in (CRT, OTHER):
+    for choice in (CRT, OTHER, NOISE):
         r = started(choice, callsign)
         assert (r["last"] == stock["last"]).all() and len(r["frames"]) > 10
         assert not r["h"].read(KEEPING, 1)[0]
@@ -362,15 +364,15 @@ def test_all_three_end_with_the_logo_and_the_name(callsign):
 @pytest.mark.parametrize("callsign", ["", "N0CALL"])
 def test_starting_takes_as_long_as_in_stock(callsign):
     stock = started(STOCK, callsign, ("head",))["end"]
-    for choice in range(3):
+    for choice in range(4):
         assert started(choice, callsign)["end"] == pytest.approx(stock, abs=25)
 
 
-@pytest.mark.parametrize("choice", [CRT, OTHER])
+@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE])
 def test_it_also_ends_on_a_much_slower_processor(choice):
     """Then there is no time left to wait, and less than none must not become a wait without end."""
     r = started(choice, "N0CALL", slower=80)
-    assert 1500 < r["end"] < 9000 and (r["last"] == started(STOCK, "N0CALL")["last"]).all()
+    assert 1500 < r["end"] < 12000 and (r["last"] == started(STOCK, "N0CALL")["last"]).all()
 
 
 def test_a_line_opens():
@@ -401,7 +403,33 @@ def test_the_dish_sends_and_then_the_name_comes(callsign, left):
         assert (f[89:, :left + 8 * n + 8] == final[89:, :left + 8 * n + 8]).all() and not f[89:, left + 8 * n + 8:].any()
 
 
-@pytest.mark.parametrize("choice", [CRT, OTHER, STOCK])
+@pytest.mark.parametrize("callsign", ["", "N0CALL/QRP"])
+def test_the_noise_clears_and_the_logo_is_in_it(callsign):
+    r = started(NOISE, callsign)
+    times, frames = zip(*r["frames"][1:])                        # the first is still empty
+    final = r["last"]
+    assert not r["frames"][0][1].any() and len(frames) == 18 and np.ptp(np.diff(times)) < 2 and times[-1] < 600
+    back = final == 0
+    noisy = [float((f[back] != 0).mean()) for f in frames]       # the darkest grains are black
+    assert noisy[0] > 0.9 and all(a > b for a, b in zip(noisy, noisy[1:])) and noisy[-1] == 0
+    there = [float((f == final)[~back].mean()) for f in frames]
+    assert there[0] < 0.02 and there[-1] == 1 and there[8] > 0.3 and np.corrcoef(there, noisy)[0, 1] < -0.99
+    for f in frames[:12]:                                        # static has no pattern: not across, not down, and below not from one to the next
+        grains = f[:36:2, ::2].astype(int) >> 5 & 63             # above the logo, by their green
+        assert (f[:36:2, ::2] == f[1:36:2, 1::2]).all()
+        for a, b in ((grains[:, 1:], grains[:, :-1]), (grains[1:], grains[:-1]), (grains[:, 2:], grains[:, :-2])):
+            assert abs(np.corrcoef(a.ravel(), b.ravel())[0, 1]) < 0.12
+        red, blue = f[:36] & 31, f[:36] >> 11
+        assert red.max() <= blue.max() <= 24                     # a cold grey, and not glaring
+    greens = [(f[:36:2, ::2].astype(int) >> 5 & 63).ravel() for f in frames[:12]]
+    assert all(abs(np.corrcoef(a, b)[0, 1]) < 0.12 for a, b in zip(greens, greens[1:]))
+
+
+def test_a_choice_that_only_exists_for_switching_on_is_crt_when_switching_off():
+    assert all((a == b).all() for (_, a), (_, b) in zip(switched_off(NOISE)["frames"], switched_off(CRT)["frames"], strict=True))
+
+
+@pytest.mark.parametrize("choice", [CRT, OTHER, STOCK, NOISE])
 @pytest.mark.parametrize("after", [0, 150, 400, 700])
 def test_a_key_ends_it_but_power_does_not(choice, after):
     """Stock looks at the keys when 100 ms have passed. FUNC held then leads to its reset."""
@@ -413,13 +441,14 @@ def test_a_key_ends_it_but_power_does_not(choice, after):
 
 # ---- the choices, and the memory ----
 
-def test_a_choice_that_does_not_exist_is_the_first():
-    for on in (False, True):
-        for n, want in enumerate((0, 1, 2, 0)):
+def test_the_list_ends_with_stock():
+    """It is saved as 2 all the same, also where there are four. When switching off, 3 does not exist."""
+    for on, wanted in ((False, (0, 1, 2, 0)), (True, (0, 1, 3, 2))):
+        for n, want in enumerate(wanted):
             h = Head(*HEAD)
             choose(h, **{"on" if on else "off": n})
             _, last, now = struct.unpack("<3I", h.read(h.syms["power_on" if on else "power_off"], 12))
-            assert last == 2 and h.call(now & ~1, on) == want
+            assert last == 2 + on and h.call(now & ~1, on) == want
 
 
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
@@ -449,6 +478,14 @@ def test_there_is_room_for_the_stack(choice):
     h.call("switch_off")
     used = np.frombuffer(h.read(end, 0x2000C000 - end), "u1") != 0xA5
     assert np.flatnonzero(used)[0] > 600
+
+
+@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE])
+def test_there_is_room_for_the_stack_at_the_start(choice):
+    end = COLOURS + 0x200
+    h = started(choice, "N0CALL/QRP", mark=end)["h"]
+    used = np.frombuffer(h.read(end, h.stack - end), "u1") != 0xA5
+    assert used.any() and np.flatnonzero(used)[0] > 600
 
 
 # ---- dit dit ----

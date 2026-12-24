@@ -4,6 +4,7 @@
  *         Band fade  the stations sink into the noise, the noise and the S-meter follow, and the light goes out
  *   on    CRT        a line opens into the logo
  *         Dish       the logo sends its waves, then the name appears letter by letter
+ *         Noise      static that clears, and the logo is in it
  *
  * Both have the time that stock spends waiting: for the main unit, which takes a second to switch off, and with the logo for as long.
  * "Power On" and "Power Off" in the system menu choose, and Stock is what stock does. "ON/OFF Beep" has one more choice: "dit dit" is
@@ -46,29 +47,29 @@
 
 /* ---- settings ---- */
 
-enum { CRT, OTHER, STOCK, CHOICES };                          /* 0 is what a radio has that never saved it */
+enum { CRT, OTHER, STOCK, NOISE };                            /* as saved. 0 is what a radio has that never saved it. NOISE is for on only */
 enum { OFF, ON };
 #define SAVED ((struct filter_byte *)OUR_BYTES)
 #define DITS 0x80                                             /* in the byte of the battery */
 
-static int power_now(int which)
-{
-    int n = which ? SAVED->on : SAVED->off;
-    return n < CHOICES ? n : CRT;
-}
+static int chosen(int which) { return which ? SAVED->on : SAVED->off == NOISE ? CRT : SAVED->off; }
+static int other_way(int which, int n) { return which && n >= STOCK ? n ^ 1 : n; }             /* Stock is last in the list, but is saved as 2 */
+static int power_now(int which) { return other_way(which, chosen(which)); }
 static void choose_power(int which, int n)
 {
+    n = other_way(which, n) & 3;
     if (which)
-        SAVED->on = (unsigned char)(n & 3);
+        SAVED->on = (unsigned char)n;
     else
-        SAVED->off = (unsigned char)(n & 3);
+        SAVED->off = (unsigned char)n;
 }
 static const char *power_name(int which, int n, char *room)
 {
-    return (void)room, n == CRT ? "CRT" : n == STOCK ? "Stock" : which ? "Dish" : "Band fade";
+    static const char names[][4][10] = {{"CRT", "Band fade", "Stock"}, {"CRT", "Dish", "Noise", "Stock"}};
+    return (void)room, names[which][n];
 }
-const struct setting power_on = {ON, CHOICES - 1, power_now, choose_power, power_name, 0};
-const struct setting power_off = {OFF, CHOICES - 1, power_now, choose_power, power_name, 0};
+const struct setting power_on = {ON, 3, power_now, choose_power, power_name, 0};
+const struct setting power_off = {OFF, 2, power_now, choose_power, power_name, 0};
 
 static int beep_now(int which) { return (void)which, BEEP == 1 ? 1 : OUR_BYTES[1] & DITS ? 2 : 0; }
 static void choose_beep(int which, int n)
@@ -210,6 +211,8 @@ static void blank(int y0, int y1)
     repeat(&black, WIDTH * (y1 - y0 + 1));
 }
 
+static unsigned next(unsigned random) { return random * 1664525 + 1013904223; }                /* the upper bits are the good ones */
+
 static unsigned short pack(int red, int green, int blue) { return (unsigned short)(red | green << 5 | blue << 11); }           /* 5, 6, 5 bits */
 
 static void tint(int bright, int white)                       /* both of 256: first darker, then towards white */
@@ -315,7 +318,7 @@ static void band_fade(void)
         levels[x] = (unsigned char)LEVELS[x];
     for (int n = 1; n <= SINKING; n++) {
         for (int x = 0; x < WIDTH; x++) {
-            random = random * 1664525 + 1013904223;
+            random = next(random);
             int level = levels[x] * (SINKING - n) / SINKING;
             level += level ? (int)(random >> 30) - 1 : 0;     /* noise is never the same twice */
             LEVELS[x] = (unsigned short)(level > 0 ? level : 0);
@@ -336,7 +339,7 @@ static void band_fade(void)
 
 void switch_off(void)                                         /* replaces the call that draws BYE; the settings have just been saved */
 {
-    int choice = power_now(OFF);
+    int choice = chosen(OFF);
     if (choice == STOCK) {
         show_bye();
         return;                                               /* stock now waits for 0.1 s, tells the main unit, and waits for it */
@@ -356,7 +359,7 @@ enum { TIME = 1100 };                                         /* ms: as long as 
 
 void draw_logo(const void *bitmap, int x, int y)              /* replaces the call for the logo. boot-head draws the name after it */
 {
-    if (power_now(ON) != STOCK)
+    if (chosen(ON) != STOCK)
         keep(LOGO_TOP, 1, LOGO_ROWS);
     draw_bitmap(bitmap, x, y);
 }
@@ -420,6 +423,38 @@ static void dish(unsigned time)
     draw_part(0, WIDTH - 1, NAME_TOP, LOGO_TOP + LOGO_ROWS - 1, WAVES, 0);
 }
 
+static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, and each is there or gone by chance */
+{
+    enum { PICTURES = 18, EACH = 30 };                        /* ms */
+    unsigned random = time;
+    tint(256, 0);
+    for (int n = 0; n < PICTURES && !key_down(); n++) {
+        const int last = PICTURES - 1, clear = 256 * n * n * (3 * last - 2 * n) / (last * last * last);        /* of 256 grains: slow, fast, slow */
+        unsigned short grey[32], line[WIDTH];
+        for (int i = 0; i < 32; i++) {                        /* a little blue, and weaker as it clears: up to 3/4, and to 1/2 */
+            int bright = i * (192 - 67 * n / last) / 31;
+            grey[i] = pack(bright * 8 / 10 * 31 >> 8, bright * 9 / 10 * 63 >> 8, bright * 31 >> 8);
+        }
+        window(0, WIDTH - 1, 0, HEIGHT - 1);
+        begin();
+        for (int y = 0; y < HEIGHT; y++) {
+            int from = y - LOGO_TOP;
+            const unsigned char *logo = from >= 0 && from < LOGO_ROWS ? row(from) : 0;
+            unsigned grain = random;                          /* the same ones for both rows */
+            for (int x = 0; x < WIDTH; x += 2) {
+                grain = next(grain);
+                int gone = (int)(grain >> 24) < clear;
+                line[x] = gone ? TINTED[logo ? logo[x] : 0] : grey[grain >> 19 & 31];
+                line[x + 1] = gone ? TINTED[logo ? logo[x + 1] : 0] : line[x];
+            }
+            if (y & 1)
+                random = grain;
+            pixels(line, WIDTH);
+        }
+        time = pace(time, EACH);
+    }
+}
+
 int switch_on(int ms)                                         /* replaces a wait of 0.1 s with the logo. How often 10 ms are left to wait */
 {
     unsigned start = TICKS;
@@ -428,10 +463,11 @@ int switch_on(int ms)                                         /* replaces a wait
         return 100;
     }
     KEEPING = 0;
-    if (power_now(ON) == CRT)
-        crt_on(start);
-    else
-        dish(start);
+    switch (chosen(ON)) {
+    case CRT: crt_on(start); break;
+    case NOISE: noise_clears(start); break;
+    default: dish(start);
+    }
     int left = (TIME - (int)(TICKS - start)) / 10;
     return left > 1 ? left : 1;
 }

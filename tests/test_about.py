@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
+from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_R6, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
 from test_keyer import HEAD, MAIN
 import g90fw
 
@@ -72,7 +72,7 @@ def printed(h, lines):
 
 
 def test_the_file_is_named_after_the_version():
-    number = f"{VERSION >> 8:X}.{VERSION & 255:X}"
+    number = g90fw.number(VERSION)
     for names, unit in ((MAIN, "MainUnit"), (HEAD, "DispUnit")):
         dirs = [ROOT / "patches" / name for name in names]
         stock = g90fw.stock_for(dirs)[0]
@@ -80,8 +80,18 @@ def test_the_file_is_named_after_the_version():
         assert g90fw.file_name(stock, dirs[:-1]) == f"G90_{unit}_Fw_V1.81_{'+'.join(names[:-1])}.xgf"          # not all of it
 
 
+@pytest.mark.parametrize("version,shown", [(0x181, "1.81"), (0x182, "1.82"), (0x199, "1.99"), (0x1100, "1.100"), (0x1117, "1.117"), (0x1999, "1.999"),
+                                           (0x200, "2.0"), (0x201, "2.1"), (0x210, "2.10"), (0x2100, "2.100")])
+def test_a_number_can_have_three_digits_after_the_point(version, shown):
+    """For the names of the files, and what the head's Version page makes of the frame from the main unit."""
+    h = Head(*HEAD)
+    h.write(0x2000567C, version << 16 | 0x1234), h.u.reg_write(UC_ARM_REG_R6, 0x20005678)
+    h.u.reg_write(UC_ARM_REG_SP, h.stack), h.u.emu_start(0x08010732 | 1, 0x08010742)
+    assert g90fw.number(version) == shown == h.text(h.stack + 0x10)
+
+
 def test_the_version_page_shows_both_units():
-    number = f"{VERSION >> 8:X}.{VERSION & 255:X}"
+    number = g90fw.number(VERSION)
     new = {40: "BASE:V" + number, 48: "from V1.81, Aug 25 2025", 64: "APP :V" + number, 72: "from V1.81, Aug 22 2025"}
     link = Link(HEAD, MAIN)
     assert (link.page()[24:96] == printed(link.h, new)).all()

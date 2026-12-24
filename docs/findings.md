@@ -32,7 +32,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
 | Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **emulated** only | `G90_{Main,Disp}Unit_v1.97.xgf` |
 | Peak filter and CW Auto Tune for the held buttons (V1.98) | **emulated** only | `G90_{Main,Disp}Unit_v1.98.xgf`, both units needed |
-| Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | **emulated** only | `G90_{Main,Disp}Unit_v1.99.xgf`, the main unit only for the dits |
+| Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | pictures **radio**: "look great"; the dits **emulated** only | `on-radio-2026-12-24-v1.99`, the main unit only for the dits |
+| A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -124,6 +125,7 @@ Two builds had faults that only the radio showed:
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
 | `0x20008878` up | heap start as `keyer-head` sets it, 32 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
+| `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
@@ -398,6 +400,7 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 |---|---|---|---|
 | CRT | The screen as it is at that moment is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
 | Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter: 0.8 s |
+| | | Noise | Static, and piece by piece the logo and the name take its place: 0.55 s |
 | Stock | BYE | Stock | The logo |
 
 - Neither takes longer than stock (**emulated**: 1.15 s after the settings are saved, 1.1 s for the logo). Stock waits anyway: with the logo for 1.1 s, and when switching
@@ -411,6 +414,9 @@ every other row: 160 x 64 bytes, and the main screen has about 60 colours. While
 logo and the name are kept in full, so the last picture is exactly stock's.
 
 "Band fade" lets stock paint: it only gets a weaker spectrum in every frame, and frames from the main unit are not taken meanwhile.
+
+"Noise" is drawn afresh 18 times, 30 ms each, in grains of 2 x 2 pixels. Each has a brightness by chance, and by chance it is already gone or not. It is saved as 3, because
+V1.99 saved 2 for Stock. A head with V1.99 shows CRT instead.
 
 Both choices are saved in the byte of the filter mode, so a head with V1.97 or older starts with the Stock filter mode if one of them is not CRT.
 
@@ -488,9 +494,9 @@ underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`
 message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
-Version line of the system menu shows `V1.93`, or `V1.93/1.92` if the main unit has another version: that number comes with every
+Version line of the system menu shows `V1.93`, or `1.93/1.92` if the main unit has another version: that number comes with every
 frame. A press opens stock's page, with `from V1.81` and the date of stock's build for each unit (BASE is the main unit). Only this page has
-to ask the main unit for its text, a letter at a time, which is the wait that stock has when one gets to the line. The number is in `patches/version.h`; raise it with every build.
+to ask the main unit for its text, a letter at a time, which is the wait that stock has when one gets to the line. The number is in `patches/version.h`; raise it with every build. After 1.99 comes 1.100, which is `0x1100` there and in the frames; 1.99 is `0x199`, as stock's is `0x181`. 2.0 will be the first release.
 A build with all patches of a unit is named after it, `G90_MainUnit_v1.93.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
@@ -704,7 +710,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1640 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1652 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -713,7 +719,7 @@ with 40 % of the frames lost, and with no message playing the keyer behaves exac
 is read back correctly from paddles at 12 to 60 WPM and from an uneven straight key. The editor's screen and keys, the voltage and the
 volume bar are tested with the stock graphics library and main loop.
 
-The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NR and NB off), and `settle-main` 3,100
+The zoom adds about 15 % to the receive interrupt (31,900 to 36,700 instructions a block in CW with NB off), and `settle-main` 3,100
 instructions. The owner reports no trouble in use. RIT adds nothing to speak of. Transmitting costs far less to begin with (8,300), and
 zoom adds 5,000. Estimated from instruction timings, the receive interrupt takes about 53 % of the processor's time, 52 % in stock, and a zoomed picture
 takes the main loop about twice as long as a stock one.

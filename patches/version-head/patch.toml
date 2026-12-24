@@ -9,6 +9,11 @@ addr = 0x0801075e
 old = "81230122"
 bl = "app_version"
 
+[[site]]                # and those of the main unit, from the upper half of a word of its frame: ubfx r3,r2,#16,#8
+addr = 0x08010736
+old = "c2f30743"
+bl = "main_version"
+
 [[site]]                # its format for the numbers of both units
 addr = 0x08010870
 old = "a4080208"

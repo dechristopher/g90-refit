@@ -114,11 +114,11 @@ static const char *version_name(int which, int n, char *room)                 /*
 {
     unsigned other = MAIN_VERSION;
     (void)which, (void)n;
-    n = format(room, "V%X.%X", VERSION >> 8, VERSION & 255);
+    n = format(room, "V%X.%X", MAJOR(VERSION), MINOR(VERSION));
     if (!other)
         format(room + n, "/--");
-    else if (other != VERSION)
-        format(room + n, "/%X.%X", other >> 8, other & 255);
+    else if (other != VERSION)                                   /* there is no room for the V */
+        format(room, "%X.%X/%X.%X", MAJOR(VERSION), MINOR(VERSION), MAJOR(other), MINOR(other));
     return room;
 }
 

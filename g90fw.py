@@ -179,6 +179,12 @@ def stock_for(patch_dirs):
     die(f"no stock image with sha256 {specs[0]['base']} in {STOCK}")
 
 
+def number(version):
+    """0x199 is 1.99, and 0x1100 is 1.100."""
+    digits = 12 if version > 0xFFF else 8
+    return f"{version >> digits:X}.{version & (1 << digits) - 1:X}"
+
+
 def file_name(stock, patch_dirs):
     """All patches of a unit make a release, named after the version it shows. Anything less is named after the stock file and its patches."""
     names = [Path(d).resolve().name for d in patch_dirs]
@@ -186,7 +192,7 @@ def file_name(stock, patch_dirs):
     if set(names) != {name for name in unit if unit[name] == unit.get(names[0])}:
         return f"{stock.stem}_{'+'.join(names)}.xgf"
     version = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
-    return f"{stock.stem.split('_Fw_')[0]}_v{version >> 8:X}.{version & 255:X}.xgf"
+    return f"{stock.stem.split('_Fw_')[0]}_v{number(version)}.xgf"
 
 
 def write_new(path, data):
