@@ -307,7 +307,7 @@ def test_the_sidetone_is_as_loud_as_in_stock_at_any_volume(steps):
         for m in (stock, ours):
             m.set(steps[n]), m.key(0xFF, True)
             heard.append(m.samples())
-            m.key(0, False)
+            m.key(0, False), m.samples(30)                       # until the tone is gone
         assert (heard[0] == heard[1]).all() and np.ptp(heard[0][0]) > 0.009 and not heard[0][1].any()
 
 

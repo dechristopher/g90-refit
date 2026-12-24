@@ -29,6 +29,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | System menu with pages, lists of all choices for User define (V1.93) | **emulated**. The owner: "looks very very nice" | `G90_DispUnit_v1.93.xgf` |
 | No line on the scope when the tuner goes in or out (V1.94) | **radio**: "works great" | `on-radio-2026-12-23-v1.94`, with the head's V1.93 |
 | Filter mode "Edges", Filter Low and High for the knobs, softer CW edges (V1.95) | **radio**: "feels and sounds good" | `on-radio-2026-12-23-v1.95` |
+| Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -84,8 +85,9 @@ Two builds had faults that only the radio showed:
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Only bit 30 (transmitting) of its third word is used; the messages use bits 0 to 26 |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`; `keyer-main` moves the heap up by 256 bytes. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. The zoom patch uses `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main` and `notch-main` up to `0x2002c700`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
+| `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
 | `0x2000d754` | calibration, read from the EEPROM at start-up; *not* the settings, which are at `0x2000d968` (`r8` in the main loop) |
 | `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
@@ -153,6 +155,8 @@ Two builds had faults that only the radio showed:
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
+| `sidetone-main` | main | The sidetone starts and ends along a curve, and can have a warmer sound |
+| `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
@@ -536,13 +540,32 @@ list of tunes that also has those for power-on and off, and nothing for a new CW
 and amplifier. While the knob turns on, the tone goes on and follows it; stock starts it again for every step, which clicks. There is no
 test tone while you are sending. In stock its end switched the sidetone off until the next dit or dah (all **emulated**).
 
+**Sidetone.** Stock's sounded a bit harsh to the owner. As the converter gets it, it is a clean sine: its harmonics are 94 dB down, and it is far from
+clipping. But it goes up and down in a straight line, and the corners of that line are heard as a click with each dit. `sidetone-main` makes the tone
+anew from stock's switch and pitch. "Sidetone" on the Audio page of the system menu has three sounds:
+
+| | Rise and fall | Clicks 150 to 1000 Hz from the tone | Further away |
+|---|---|---|---|
+| Stock | straight, 5 and 5 ms | -38 dB | -70 dB |
+| Soft, the default | curve 3p² - 2p³, 8 and 12 ms | -47 dB | -92 dB |
+| Warm | the same, with the 2nd harmonic at -20 dB and the 3rd at -30 dB | -47 dB | -78 dB |
+
+- Emulated, dits at 600 Hz. "Stock" is the same as stock's to within 1 %. What is received and what is transmitted does not change by a bit.
+- Halfway up is 1.5 ms later than in stock and halfway down 3.5 ms later, so an element sounds 2 ms longer. Nothing cuts the end off, whatever
+  QSK and the hang time are.
+- A pure sine has no harmonics to take away. Warm adds two, as an amplifier with valves does; it is a matter of taste, and of the speaker. What the
+  radio's own amplifier and speaker add has not been measured. A lower CW tone and the CW volume matter as much.
+- Each new choice plays R in Morse code at the CW tone, but not while the oscillator is in use or the radio transmits.
+- The choice is in bits 4 and 5 of the battery's byte, and goes to the main unit in bits 24 and 25 of the zoom word while no message plays and the
+  editor is closed. A head with V1.95 or older takes the battery for LiFePO4 if Warm or Stock was saved, until it is chosen again.
+
 **System menu.** Hold FUNC. Stock shows one of its lines at a time; ours has five pages with everything on a page in sight (`menu-head`):
 
 | Page | Lines |
 |---|---|
 | Radio | Filter Mode, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
 | Screen | Backlight, Scope, Decoder, with a sample of the colours |
-| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep |
+| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone |
 | Mic | Up Down, F1, F2: the keys of the hand microphone |
 | User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
 
@@ -574,7 +597,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1346 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1397 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

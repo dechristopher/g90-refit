@@ -84,7 +84,7 @@ def test_all_pages():
     assert [p.lines for p in pages[:5]] == [
         [("Filter Mode", "Stock"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))],
         [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto")],
-        [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable")],
+        [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft")],
         [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "RIT/XIT"),
          ("NB", "Notch")]]
@@ -120,7 +120,7 @@ def test_the_system_menu_opens_where_it_was_left():
             d.menu(key, knob(1), last, func=func)
             assert line(d) == ("User", "PRE")
     first, end = 0x20008854 - 0x200057EC, d.h.read(0x08011864, 4)
-    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 19            # start-up clears it
+    assert first > 0 and int.from_bytes(end, "little") > 0x20008864 and d.h.word(0x20008864) == 20            # start-up clears it
 
 
 def test_a_line_looks_the_same_whichever_way_one_gets_there():
@@ -155,6 +155,7 @@ def flash_after(name, *acts):
     ("Backlight", -3, {0x2000800C: 50}, "50 %"),
     ("Scope", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
+    ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Up Down", 1, {0x20007FE0: 1}, "BAND+/-"), ("Up Down", 2, {0x20007FE0: 2}, "VOLUM+/-"),
     ("F1", 1, {0x20007FE4: 1}, "SPLT"), ("F1", 2, {0x20007FE4: 2}, "NB"), ("F1", -2, {0x20007FE4: 3}, "COMP"), ("F2", 3, {0x20007FE8: 4}, "AGC"),
     ("KNOB", 1, {0x20007FEC: 6}, "Freq 10 kHz"), ("VOL", -1, {0x20007FD8: 13}, "CW Volume"),

@@ -1,0 +1,10 @@
+name = "sidetone-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "The sidetone starts and ends softly instead of with a click, and has a warmer sound if sidetone-head says so. Needs keyer-main before it."
+src = "hook.c"
+
+[[site]]                # audio interrupt, after the loops that make the sidetone: bl 0x0800f400, which copies the I/Q
+addr = 0x08008d7a
+old = "06f041fb"
+bl = "sidetone"

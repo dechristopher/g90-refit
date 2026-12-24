@@ -31,11 +31,15 @@ static const struct battery {
 } batteries[] = {{"LiFePO4", {120, 115, 0}}, {"Li-ion 3S", {111, 108, 0}}, {"Lead-acid", {122, 118, 0}}, {"Off", {0, 0, 0}}};
 enum { BATTERIES = sizeof batteries / sizeof *batteries };
 
-static int battery_now(int which) { return (void)which, OUR_BYTES[1] < BATTERIES ? OUR_BYTES[1] : 0; }
+static int battery_now(int which)
+{
+    int n = OUR_BYTES[1] & BATTERY_BITS;
+    return (void)which, n < BATTERIES ? n : 0;
+}
 static void choose_battery(int which, int n)
 {
     (void)which;
-    OUR_BYTES[1] = (unsigned char)n;
+    OUR_BYTES[1] = (unsigned char)((OUR_BYTES[1] & ~BATTERY_BITS) | n);
     SUPPLY->level = 0;                                        /* start again from white */
     SUPPLY->votes = 0;
 }

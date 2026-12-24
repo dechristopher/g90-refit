@@ -61,7 +61,7 @@ struct play {
     struct paddles paddles;
 };
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
-_Static_assert(sizeof(struct play) <= 0x100, "patch.toml reserves this much");
+_Static_assert(sizeof(struct play) <= 0x100 - 24, "patch.toml reserves this much, and sidetone-main has the end of it");
 
 static unsigned message_key(void) { return PLAY->down; }
 

@@ -124,8 +124,9 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
-/* notch-head puts a branch to its own here. Weak, so that the compiler does not reckon with the 0. */
+/* notch-head and sidetone-head put branches to their own here. Weak, so that the compiler does not reckon with the 0. */
 __attribute__((weak)) unsigned notch_code(void) { return 0; }
+__attribute__((weak)) unsigned sidetone_code(void) { return 0; }
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
@@ -142,7 +143,7 @@ void before_crc(void)                                         /* timer interrupt
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
     } else {
-        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : 0) | notch_code();
+        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->recording ? RECORD_PART << 24 : sidetone_code()) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     crc_reset();

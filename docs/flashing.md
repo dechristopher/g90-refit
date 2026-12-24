@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.95.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.95.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.96.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.96.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch filter needs both: with
-only the head flashed it can be set and seen, but not heard. Otherwise either unit also works with the other one's older version.
+only the head flashed it can be set and seen, but not heard. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -219,10 +219,17 @@ Filter edges and CW edges (V1.95; the first need the head, the last the main uni
     1000 Hz beside your signal, first with the old main unit's firmware, then with this one: the clicks should be much weaker.
 75. The same with a short hang time and QSK on: the last dit is not cut off, and the receiver is back as fast as always.
 
+Sidetone (V1.96, both units):
+
+76. FUNC, then MODE left, and send with the paddle: each dit starts and ends softly, without a click. Nothing is transmitted there.
+77. System menu, page Audio, "Sidetone": each new choice plays an R (dit dah dit) at your CW tone. Compare Soft, Warm and Stock, in phones too. SAVE,
+    off and on: the choice is still there, and nothing is played at power-on. "Battery" on the page Radio is what it was.
+78. CW into a dummy load, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
+
 Which firmware is it?
 
-76. At power-on the name under the logo, XIEGU or your callsign, is golden.
-77. System menu, "Version": V1.95. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+79. At power-on the name under the logo, XIEGU or your callsign, is golden.
+80. System menu, "Version": V1.96. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
