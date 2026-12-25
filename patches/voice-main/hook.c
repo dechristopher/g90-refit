@@ -35,7 +35,7 @@
 
 enum { RATE = 8000, MOST = VOICE_SECONDS * RATE, BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
 enum { FULL_POWER = 4600 };                                  /* the loudest sample that this takes. From there on the meter is amber */
-enum { SETTLE = 300 };                                        /* ms, before recording */
+enum { SETTLE = 300, SETTLE_PTT = 60 };                       /* ms, before recording: the click of REC; until the loudspeaker is silent */
 enum { STEP = RATE / 125, STEPS = 18, KEY_NOISE = STEP * STEPS, SHORTEST = RATE / 4, FADE = RATE / 50 };          /* samples */
 enum { HALF_SECOND = 535 };                                   /* "ms": the timer gives 1071 a second */
 enum { TAIL = 60, TOLD = 150, TOUCHED = 3 };                  /* ms: silence at the end; until the head knows that we write; a real touch */
@@ -131,7 +131,7 @@ static void keep(struct voice *v)                             /* a block from th
         loudest = in > loudest ? in : loudest;
     }
     v->level = loudest > v->level ? loudest : 0.99f * v->level;
-    if (v->does != RECORDING || v->ms < SETTLE)
+    if (v->does != RECORDING || v->ms < (v->pause ? SETTLE_PTT : SETTLE))
         return;
     for (; v->phase < BLOCK; v->phase += BY) {
         const float *a = new + v->phase, *b = a - TAPS + 1;

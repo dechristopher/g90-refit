@@ -42,7 +42,7 @@ unsigned word_for_voice(void)                                 /* timer interrupt
     unsigned page = PLAY->page;
     if (page & VOICE_PAGE) {
         FLAGS_OUT &= ~MAY_TRANSMIT;                           /* whatever else may ask for it */
-        return command((int)(page & 3) + 1, page >> 2 & 7);
+        return command((int)(page & 3) + 1, page >> 2 & 15);
     }
     if (PLAY->message && PLAY->part == VOICE_PART)
         return command(PLAY->message, SEND) | (unsigned)voice_pause(PLAY->message) << VOICE_PAUSE;
@@ -81,9 +81,9 @@ const char *trouble(void)                                     /* the main unit h
 
 /* ---- the page ---- */
 
-enum { SURE = 8, OLDER, SILENT, KEPT, STATES };               /* more than the main unit has: asks before it deletes, ... */
+enum { SURE = 8, OLDER, SILENT, KEPT, TALKS, STATES };        /* more than the main unit has: asks before it deletes, ... */
 static const struct { char name[16]; unsigned colour; char hint[26]; } states[STATES] = {
-    [NOTHING] = {"EMPTY", GREY, "PRESS REC AND SPEAK"},
+    [NOTHING] = {"EMPTY", GREY, "HOLD PTT AND SPEAK"},
     [SAVED] = {"SAVED", WHITE, ""},
     [UNSAVED] = {"NOT SAVED YET", AMBER, ""},
     [RECORDS] = {"RECORDING", RED, "ANY KEY STOPS"},
@@ -95,6 +95,7 @@ static const struct { char name[16]; unsigned colour; char hint[26]; } states[ST
     [OLDER] = {"OLD MAIN UNIT", RED, "IT NEEDS V1.103, TOO"},
     [SILENT] = {"NO ANSWER", RED, "FROM THE MAIN UNIT"},
     [KEPT] = {"SAVED", GREEN, ""},
+    [TALKS] = {"RECORDING", RED, "LET GO TO STOP"},
 };
 enum { LEFT = 5, WIDTH = 10 * VOICE_SECONDS, STEP = 8, METER = 29 };           /* a pixel for a tenth of a second */
 enum { ANSWER_MS = 1000, WRITING_MS = 9000, SURE_MS = 4000 };                  /* an erase may take 4 s */
@@ -192,6 +193,7 @@ int page(int n)
 {
     int kept = voice_pause(n), pause = kept, sure = 0, silent = 0, saving = 0, length = 0, state = -1;
     int old_state = -1, old_pause = -1, old_time = -1, old_level = -1;
+    int fresh = 0, talking = 0, by_ptt = 0;                   /* the microphone's key: has been up; records now; the last recording was with it */
     unsigned last = KEYS & ~MICROPHONE_KEY;
     if (!VOICE_MODE(MODE))
         return 0;
@@ -199,7 +201,7 @@ int page(int n)
     ask(n, LOOK);
     turned(0), turned(1), turned(2);
     for (;;) {
-        unsigned key = KEYS & ~MICROPHONE_KEY, act = key != last ? key : 0, reply = REPLY;             /* one may well press that to speak */
+        unsigned keys = KEYS, key = keys & ~MICROPHONE_KEY, ptt = keys & MICROPHONE_KEY, act = key != last ? key : 0, reply = REPLY;
         int dial = turned(2) + turned(1), at = (int)(reply >> VOICE_TENTHS & 255), level = 0, shown;
         last = key;
         delay_ms(1);
@@ -219,7 +221,17 @@ int page(int n)
 
         pause += dial;
         pause = pause < 0 ? 0 : pause > 60 ? 60 : pause;
-        if (state == RECORDS || state == PLAYS) {
+        fresh |= !ptt;
+        if (talking && !silent && state != RECORDS)
+            talking = 0;                                      /* the 15 s are over */
+        if (talking) {
+            if (!ptt || act)
+                ask(n, STOP), talking = 0;
+        } else if (ptt && fresh && !silent && !saving && state != WRITES) {    /* pressed too early, it counts a moment later */
+            fresh = 0;
+            if (state != STRANGE && state != OLDER)
+                ask(n, RECORD | BY_PTT), talking = by_ptt = 1, sure = 0;
+        } else if (state == RECORDS || state == PLAYS) {
             if (act)
                 ask(n, STOP);
         } else if (state == WRITES) {
@@ -229,7 +241,7 @@ int page(int n)
         } else if (act && !silent) {
             int full = state == SAVED || state == UNSAVED || state == FAILED;
             if (act == 0x12 && (full || state == NOTHING))
-                ask(n, RECORD);
+                ask(n, RECORD), by_ptt = 0;
             if (act == 0x24 && full)
                 ask(n, HEAR);
             if (act == 0x11 && (sure || state == UNSAVED || state == FAILED))
@@ -256,7 +268,7 @@ int page(int n)
 
         if (state < 0)
             continue;                                         /* it takes a moment until the first answer */
-        shown = sure ? SURE : state;
+        shown = sure ? SURE : state == RECORDS && by_ptt ? TALKS : state;
         if (shown != old_state || pause != old_pause)
             draw_state(shown, pause);
         if (shown != old_state || at != old_time)

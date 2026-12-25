@@ -38,6 +38,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Digital NR and Auto Notch, on the Audio page and for the held buttons (V1.102) | **emulated** only | `G90_{Main,Disp}Unit_v1.102.xgf`, both units needed |
 | Four voice messages (V1.103) | **radio**: recording and PLAY work, but PLAY was "quite loud". The rest **emulated** only | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
 | PLAY as loud as a station, and quieter if the recording is (V1.104) | **emulated** only | `G90_MainUnit_v1.104.xgf`, only the main unit after V1.103 |
+| Voice messages recorded by holding the microphone's key (V1.105) | **emulated** only | `G90_{Main,Disp}Unit_v1.105.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -703,7 +704,8 @@ or the picture gets slow on the radio, this is the first suspect.
 
 | On the page | |
 |---|---|
-| REC | Starts recording 0.3 s later. Any key stops it, and the last 0.14 s are cut off, so the keys are not heard. The meter shows the microphone in steps of 3 dB from -45, also before |
+| PTT | Records while the microphone's key is held, from 0.1 to 0.2 s after it goes down. The last 0.14 s are cut off here, too, which is about as long as the main unit takes to hear of the release. It works while listening, too. Nothing is transmitted while the page is open, and the page only closes once the key is up |
+| REC | The same without holding anything: starts recording 0.3 s later. Any key stops it, and the last 0.14 s are cut off, so the keys are not heard. The meter shows the microphone in steps of 3 dB from -45, also before |
 | PLAY | Out of the loudspeaker, with the volume as it is: as loud as a station if the recording is strong enough for full power, else as much quieter as the transmitter will be. Any key stops it |
 | SAVE | Only now it is kept, and an older one overwritten. Takes 1 to 2 s |
 | DEL | Drops what is not saved; else it asks, and a second press erases the message |
@@ -808,7 +810,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1869 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1873 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

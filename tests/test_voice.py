@@ -16,6 +16,7 @@ from unicorn import UC_HOOK_MEM_READ
 
 LSB, L_D, U_D = 0, 1, 3
 LOOK, SEND, RECORD, STOP, HEAR, SAVE, DELETE = range(7)
+TALK = RECORD | 8                                                # with the microphone's key
 NOTHING, SAVED, UNSAVED, RECORDS, PLAYS, WRITES, FAILED, STRANGE = range(8)
 SECTORS, SIZE, ROOM, STATE = 0x08080000, 0x20000, 0x10000000, 0x2002E000
 CONTROLLER, REPLY = 0x40023C00, 0x2000D7F8
@@ -507,6 +508,15 @@ def test_a_recording_ends_by_itself_when_it_is_full():
     assert r.answer[:2] == (SAVED, 15.0) and r.flash.words == 15000 + 5
 
 
+def test_with_the_microphone_key_it_starts_at_once():
+    """REC clicks, and that shall not be in it. With PTT somebody speaks already."""
+    r = station()
+    for pause, least, most in ((0, 0.28, 0.33), (1, 0.04, 0.09)):
+        r.say(RECORD, pause=pause), r.passes(80)
+        assert r.answer[0] == RECORDS and least <= 0.8 - r.word(AT) / 8000 * 1.0 <= most, pause
+        r.say(STOP), r.passes(3)
+
+
 def test_the_keys_are_not_in_it():
     """One hears them being pressed, right at the start and right before the end. They would be louder than the voice."""
     r = station()
@@ -745,7 +755,7 @@ class Page:
     def frame(self):
         """What the timer puts into the frame: (number, part, message, action, pause)."""
         page, = self.h.read(PLAY + 4, 1)
-        return self.h.read(PLAY + 1, 1)[0], page >> 7, page & 3, page >> 2 & 7
+        return self.h.read(PLAY + 1, 1)[0], page >> 7, page & 3, page >> 2 & 15
 
     def answer(self):
         number, _, n, action = self.frame()
@@ -858,6 +868,104 @@ def test_the_page():
     p.open(3, script())
     assert h.read(PLAY + 4, 1) == b"\0" == h.read(FUNC, 1)
     assert h.read(FLASH, 328) == store({}, (0, 0, 5, 0))
+
+
+def holds(p, *commands):
+    """The commands since the last time."""
+    seen, p.seen = p.commands[getattr(p, "seen", 0):], len(p.commands)
+    assert [c[2] for c in seen] == list(commands)
+
+
+def test_holding_the_microphone_key_records():
+    p = Page()
+    h = p.h
+    h.write(FLASH, b"\xff" * 2048)
+
+    def ptt(down, wait=5):
+        h.write(Head.KEYS, MIC_KEY * down)
+        yield wait
+
+    def script():
+        yield 10
+        holds(p, LOOK)
+        assert p.shown()[2] == "HOLD PTT AND SPEAK"
+        p.next = RECORDS, 1, 9
+        yield from ptt(True, 200)
+        holds(p, TALK)                                           # once, however long
+        assert p.shown()[:3:2] == ("RECORDING", "LET GO TO STOP")
+        p.next = UNSAVED, 34, 0
+        yield from ptt(False)
+        holds(p, STOP)
+        p.next = PLAYS, 5, 0
+        yield from p.press(K_PLAY)
+        holds(p, HEAR)
+        p.next = RECORDS, 1, 0                                   # again, right out of listening
+        yield from ptt(True)
+        holds(p, TALK)
+        p.what = UNSAVED, 150, 0                                 # full. The key is still down
+        yield 50
+        yield from ptt(False)
+        holds(p)
+        p.next = RECORDS, 1, 0
+        yield from ptt(True)
+        p.next = UNSAVED, 20, 0
+        h.write(Head.KEYS, MIC_KEY | K_QUIT)                     # any key, as with REC
+        yield 5
+        holds(p, TALK, STOP)
+        yield from ptt(True, 50)
+        yield from ptt(False)
+        holds(p)
+        p.next = RECORDS, 1, 0
+        yield from p.press(K_REC)
+        assert p.shown()[2] == "ANY KEY STOPS"
+        p.next = UNSAVED, 20, 0
+        yield from p.press(K_REC)
+        holds(p, RECORD, STOP)
+        p.next = WRITES, 0, 0
+        yield from p.press(K_SAVE)
+        yield from ptt(True, 50)                                 # too late: the page closes, and waits until the key is up
+        p.what = SAVED, 20, 0
+        yield 600
+        assert h.read(PLAY + 4, 1) == b"\0" and not h.read(SETTINGS + 0x24, 1)[0] & 0x80
+        holds(p, SAVE)
+        yield from ptt(False)
+    p.open(3, script())
+    assert not h.read(SETTINGS + 0x24, 1)[0] & 0x80
+
+
+def test_a_short_press_and_an_early_one():
+    p = Page()
+    h = p.h
+    h.write(FLASH, b"\xff" * 2048)
+
+    def script():
+        yield 10
+        p.answers = False                                        # the frames take a while
+        h.write(Head.KEYS, MIC_KEY)
+        yield 20
+        h.write(Head.KEYS, 0)
+        yield 20
+        holds(p, LOOK, TALK, STOP)
+        h.write(Head.KEYS, MIC_KEY)
+        yield 20
+        holds(p)                                                 # the last answer is not in yet
+        p.answers, p.next = True, (RECORDS, 1, 0)
+        p.answer()
+        yield 5
+        holds(p, TALK)
+        p.next = NOTHING, 0, 0
+        h.write(Head.KEYS, 0)
+        yield 5
+        holds(p, STOP)
+        p.what = STRANGE, 0, 0                                   # there REC does nothing, either
+        yield 5
+        h.write(Head.KEYS, MIC_KEY)
+        yield 5
+        h.write(Head.KEYS, 0)
+        yield 5
+        holds(p)
+        yield from p.press(K_QUIT)
+    p.open(1, script())
 
 
 def visit(what, *script, voice=(0, 0, 0, 0), texts={}, slot=1):
@@ -1194,6 +1302,41 @@ def test_the_microphone_key_takes_over_from_a_message(held):
         assert not main.transmitting and not head.read(SETTINGS + 0x24, 1)[0] & 0x80
         b.run(500)
         assert not main.transmitting
+
+
+def test_recording_with_the_microphone_key():
+    """Hold it, speak, let go, save and send, with all of both units. Nothing is on the air before, whatever is down when the page closes."""
+    b = Both()
+    head, main = b.head, b.main
+    head.write(SETTINGS + 0x2C, b"\x14"), head.write(FLASH, b"\xff" * 2048)
+    b.run(300)
+    main.sent = []
+    head.write(FUNC, b"\1")
+    b.press(SLOT[1]), b.run(250)
+    head.write(Head.KEYS, MIC_KEY)
+    b.run(150)
+    main.speech, main.spoken = SPEECH[:33600], 0
+    b.run(700)
+    assert shown(head.lcd)[0] == "RECORDING" and shown(head.lcd)[2] == "LET GO TO STOP"
+    main.speech = None
+    b.run(150)
+    head.write(Head.KEYS, 0)
+    b.run(150)
+    assert shown(head.lcd)[0] == "NOT SAVED YET"
+    length = main.word(SAMPLES) / 8000
+    assert 0.75 < length < 0.9                                   # all of the 0.7 s of speech, and little else
+    b.press(K_SAVE)
+    head.write(Head.KEYS, MIC_KEY)                               # and it stays down
+    b.run(1500)
+    assert b.at is not None and not any(on for _, _, on in main.sent)
+    head.write(Head.KEYS, 0)
+    b.run(300)
+    assert b.at is None and head.read(PLAY + 4, 1) == b"\0" and not any(on for _, _, on in main.sent)
+    b.press(SLOT[1], 1150), b.run(1200)                          # the first after power-on starts softly
+    main.sent = []
+    b.press(SLOT[1], 1150), b.run(1200)
+    sent = main.on_air()
+    assert not main.transmitting and alike(sent, main.talks(SPEECH[:33600])) < 2 and np.abs(sent).max() > 0.03
 
 
 def test_the_microphone_key_only_stops_a_cw_message():
