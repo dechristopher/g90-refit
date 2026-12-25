@@ -36,7 +36,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
 | Fast Dial, and the frequency in amber outside the segments of a US license (V1.101) | **emulated** only | `G90_DispUnit_v1.101.xgf`, the head only |
 | Digital NR and Auto Notch, on the Audio page and for the held buttons (V1.102) | **emulated** only | `G90_{Main,Disp}Unit_v1.102.xgf`, both units needed |
-| Four voice messages (V1.103) | **emulated** only | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
+| Four voice messages (V1.103) | **radio**: recording and PLAY work, but PLAY was "quite loud". The rest **emulated** only | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
+| PLAY as loud as a station, and quieter if the recording is (V1.104) | **emulated** only | `G90_MainUnit_v1.104.xgf`, only the main unit after V1.103 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -703,7 +704,7 @@ or the picture gets slow on the radio, this is the first suspect.
 | On the page | |
 |---|---|
 | REC | Starts recording 0.3 s later. Any key stops it, and the last 0.14 s are cut off, so the keys are not heard. The meter shows the microphone in steps of 3 dB from -45, also before |
-| PLAY | Out of the loudspeaker, with the volume as it is. Any key stops it |
+| PLAY | Out of the loudspeaker, with the volume as it is: as loud as a station if the recording is strong enough for full power, else as much quieter as the transmitter will be. Any key stops it |
 | SAVE | Only now it is kept, and an older one overwritten. Takes 1 to 2 s |
 | DEL | Drops what is not saved; else it asks, and a second press erases the message |
 | Dial | The pause before it repeats, 0.5 to 30 s, or no repeat. SAVE keeps this, too |
@@ -714,6 +715,8 @@ or the picture gets slow on the radio, this is the first suspect.
 - The recording takes the place of the microphone at the first step of stock's code. So everything after that is as when one speaks: filter, compressor, Clean TX, power. **Emulated**, the same words live
   and as a message: within 2 dB in every 500 Hz, in all four modes, and the loudness over time within 1.5 dB. One hears the message at the level of the sidetone, with the CW volume.
 - 8 kHz and 4 bits a sample (IMA ADPCM), 0 to 3.3 kHz. The microphone gain is part of the recording.
+- Full power at 20 W takes peaks of 0.14 of full scale from the microphone, about where the meter turns amber; with 0.03 it is 1.5 W (**emulated**, with a model of the amplifier). Up to V1.103 PLAY
+  made every recording equally loud, 17 dB above a station, so one could not hear that it was too quiet.
 - While the page is open nothing can transmit: the head tells the main unit that it is outside the bands. The receiver is silent while one records or listens.
 - A message goes to the RAM first, and into the flash with SAVE. During an erase the processor stands still, and with it the picture; the converter would play its last block over and over, so the
   loudspeaker is made silent before. Each message has a sector for itself, far behind the firmware. It counts only when all of it has been written and read back.
@@ -805,7 +808,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1865 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1869 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

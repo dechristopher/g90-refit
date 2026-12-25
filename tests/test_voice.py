@@ -456,6 +456,43 @@ def test_listening_to_it():
     assert r.answer[0] == SAVED
 
 
+def loudness(x):
+    """dB, weighted like the ear (A), of the louder half of the 50 ms pieces."""
+    f = np.fft.rfftfreq(len(x), 1 / RATE) ** 2 + 1e-9
+    ear = 12194**2 * f**2 / ((f + 20.6**2) * np.sqrt((f + 107.7**2) * (f + 737.9**2)) * (f + 12194**2))
+    y = np.fft.irfft(np.fft.rfft(x - x.mean()) * ear, len(x))
+    power = np.sort((y[:len(y) // 2400 * 2400].reshape(-1, 2400) ** 2).mean(1))
+    return 10 * np.log10(power[len(power) // 2:].mean())
+
+
+@pytest.fixture(scope="module")
+def a_station():
+    """The loudness of the same words, received."""
+    r = station()
+    z, start, antenna = np.conj(voice(2, ((0.8, 1.1),))) * 1e-3, r.at + 4800, r.antenna
+
+    def receive(n):
+        k, noise = n - start, antenna(n) + 0j
+        said = (k >= 0) & (k < len(z))
+        noise[said] += z[k[said]]
+        return noise
+    r.antenna, r.out = receive, []
+    r.passes(210)
+    del r.antenna                                                # station() always gives the same one
+    return loudness(np.concatenate(r.out)[12000:, 1])
+
+
+@pytest.mark.parametrize("mic,quieter", [(3, 0), (1, 0), (0.25, 5.4), (0.05, 19.4)])
+def test_play_is_as_loud_as_a_station_or_as_much_quieter_as_the_transmitter(a_station, mic, quieter):
+    """SPEECH has 0.3 of full scale at its loudest, and 0.14 is enough for full power."""
+    r = station()
+    r.record(SPEECH * mic, save=False)
+    r.out = []
+    r.say(HEAR), r.passes(3)
+    r.until(lambda: not r.answer[3])
+    assert abs(a_station - quieter - loudness(np.concatenate(r.out)[:, 1])) < 1.5
+
+
 def test_a_recording_ends_by_itself_when_it_is_full():
     r = station()
     r.say(RECORD), r.passes(40)

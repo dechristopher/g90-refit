@@ -34,6 +34,7 @@
 #define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
 
 enum { RATE = 8000, MOST = VOICE_SECONDS * RATE, BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
+enum { FULL_POWER = 4600 };                                  /* the loudest sample that this takes. From there on the meter is amber */
 enum { SETTLE = 300 };                                        /* ms, before recording */
 enum { STEP = RATE / 125, STEPS = 18, KEY_NOISE = STEP * STEPS, SHORTEST = RATE / 4, FADE = RATE / 50 };          /* samples */
 enum { HALF_SECOND = 535 };                                   /* "ms": the timer gives 1071 a second */
@@ -245,7 +246,9 @@ static void rewind(struct voice *v)
     int in_ram = v->in_ram == v->message + 1, loudest = in_ram ? v->loudest : SECTOR(v->message)->loudest;
     v->from = in_ram ? ROOM : SECTOR(v->message)->sound;
     v->end = in_ram ? v->samples : stored(v->message);
-    v->gain = (v->action == SEND ? 0.5f : 0.12f) * 32768 / (float)limit(loudest, 500, 32768);         /* like the sidetone; like a station */
+    /* What is sent is as loud as the sidetone. PLAY is as loud as a station if the recording is enough for full power, and else as much
+     * quieter as the transmitter will be. */
+    v->gain = v->action == SEND ? 0.5f * 32768 / (float)limit(loudest, 500, 32768) : 0.017f * 32768 / (float)limit(loudest, FULL_POWER, 32768);
     v->at = v->phase = v->coder.value = v->coder.index = 0;
     for (int k = 0; k < TAPS / BY; k++)
         v->last[k] = 0;

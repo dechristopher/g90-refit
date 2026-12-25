@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.103.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.103.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.104.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.104.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -284,7 +284,7 @@ Digital NR and Auto Notch (V1.102, both units):
 Voice messages (V1.103, both units). **Into a dummy load first**, and with Clean TX as you usually have it:
 
 112. In LSB or USB: FUNC, then MODE left. "VOICE MESSAGE 1", EMPTY. Speak: the meter should reach amber at times, and not red. The microphone gain is in stock's menu.
-113. REC, say a CQ, press any key. "NOT SAVED YET". PLAY: is it clear, and are the keys not in it?
+113. REC, say a CQ, press any key. "NOT SAVED YET". PLAY: is it clear, about as loud as a station, and are the keys not in it? Say it again quietly: PLAY is quieter, and so is what goes out.
 114. SAVE. "ONE MOMENT" for a second or two, in which the radio stands still, then "SAVED" and back to the main screen. Does everything run as before?
 115. FUNC, MODE left again: "SAVED" with its length. QUIT. Press the microphone's key while such a page is open: nothing may transmit.
 116. Into the dummy load: hold MODE left for a second. The message goes out and one hears it (the CW volume sets how loud). Listen on another receiver: is it like your live voice? Is its end complete?
@@ -297,7 +297,7 @@ Voice messages (V1.103, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.103. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, "Version": V1.104. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
