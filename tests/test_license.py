@@ -8,6 +8,7 @@ import pytest
 from emu import SETTINGS, UC_HOOK_CODE, Head
 from test_keyer import HEAD
 from test_xit import Desk
+from test_zoom_main import SPANS
 
 OFF, TECHNICIAN, GENERAL, ADVANCED, EXTRA = range(5)
 LSB, L_D, USB, U_D, CW, CWR, AM, NFM = range(8)
@@ -187,3 +188,109 @@ def test_off_is_what_a_radio_has_and_stock_to_the_pixel():
         r = Radio(junk)
         r.tune(7_010_000, CW)
         assert r.look() == (WHITE, WHITE)
+
+
+# ---- where the segments end ----
+
+BOUNDARY, DECODER = 0x421F, 0x100000                             # #ff4040 as the screen has it
+SCOPE, WATERFALL = slice(76, 112), slice(113, 128)
+
+
+class Scope(Radio):
+    def __init__(self, license=GENERAL, code=0, **kw):
+        super().__init__(license, **kw)
+        self.h.write(SETTINGS + 0x58, bytes([code]))
+
+    def frame(self, n=1, transmit=False):
+        for _ in range(n):
+            self.h.spectrum([0] * 160, transmit)
+
+    def dashed(self, rows=SCOPE):
+        """The columns with a dashed line: three rows on, two off. In the waterfall it moves down by a row each time."""
+        red = self.h.lcd[rows] == BOUNDARY
+        seen = [x for x in range(160) if red[:, x].any()]
+        for x in seen:
+            wrong = min(int((red[:, x] != ((np.arange(len(red)) + shift) % 5 < 3)).sum()) for shift in range(5 if rows != SCOPE else 1))
+            assert wrong <= (0 if rows != SCOPE else 16), x      # in the scope the other lines, the labels and the trace are on top
+        return seen
+
+
+def expected(edges, dial, mode, code, pitch=700):
+    offset = {CW: pitch, CWR: -pitch, AM: -100, NFM: -100}.get(mode, 0)
+    places = {(80 * 300 + offset) * SPANS[code] + (e - dial) * 48000 for e in edges}
+    return sorted({x // (300 * SPANS[code]) for x in places if 0 <= x < 160 * 300 * SPANS[code]})
+
+
+@pytest.mark.parametrize("license", [TECHNICIAN, GENERAL, ADVANCED, EXTRA])
+def test_dashed_lines_where_the_segments_of_the_chart_end(license):
+    rng, r, some = random.Random(license), Scope(license), 0
+    every = sorted({e * 1000 for (who, _), s in CHART.items() if who == license for pair in s for e in pair})
+    for n in range(130):
+        mode, code = rng.randrange(8), rng.choice([0, 0, 8, 16, 26, 39])
+        hz = rng.choice(every) + rng.randrange(-SPANS[code] // 2, SPANS[code] // 2)
+        chart = [] if license == TECHNICIAN and mode in (AM, NFM) else CHART[license, KIND[mode]]
+        r.h.write(SETTINGS + 0x58, bytes([code]))
+        r.tune(hz, mode), r.frame()
+        want = expected([e * 1000 for pair in chart for e in pair], hz, mode, code)
+        amber = set(np.flatnonzero(np.count_nonzero(r.h.lcd[SCOPE] == 0x05FF, axis=0) > 8))
+        assert set(want) - amber == set(r.dashed()), (mode, hz, code)
+        some += len(want)
+    assert some > 25
+
+
+def test_dashed_lines_on_60_m():
+    r = Scope(EXTRA)
+    middles = (5_332_000, 5_348_000, 5_373_000, 5_405_000)
+    for mode, half in ((USB, 1400), (U_D, 1400), (CW, 125), (LSB, 0), (AM, None), (NFM, None)):
+        for dial in (5_340_000, 5_358_500, 5_390_000):
+            edges = [] if half is None else [5_351_500, 5_366_500, *(m + by for m in middles for by in (-half, half) if half)]
+            r.tune(dial, mode), r.frame()
+            amber = set(np.flatnonzero(np.count_nonzero(r.h.lcd[SCOPE] == 0x05FF, axis=0) > 8))
+            assert set(expected(edges, dial, mode, 0)) - amber == set(r.dashed()), (mode, dial)
+    r = Scope(TECHNICIAN)
+    r.tune(5_358_500, CW), r.frame()
+    assert r.dashed() == []
+
+
+@pytest.mark.parametrize("decoder", [0, DECODER])
+def test_the_waterfall_has_them_too_and_old_rows_keep_theirs(decoder):
+    r = Scope(code=20)
+    r.h.write(FLAGS, r.h.word(FLAGS) & ~DECODER | decoder)
+    rows, count = (slice(107, 118), 11) if decoder else (WATERFALL, 15)
+    r.tune(14_026_000, CW), r.frame(20)
+    first, = expected([14_025_000], 14_026_000, CW, 20)
+    assert r.dashed(rows) == [first]
+    for n in range(4):
+        before = r.h.lcd[rows] == BOUNDARY
+        r.frame()
+        assert ((r.h.lcd[rows] == BOUNDARY)[1:] == before[:-1]).all()      # it moves down with the rest
+    r.tune(14_024_000, CW), r.frame(5)
+    second, = expected([14_025_000], 14_024_000, CW, 20)
+    red = r.h.lcd[rows] == BOUNDARY
+    assert red[:5, second].sum() == 3 and not red[5:, second].any() and not red[:5, first].any() and red[5:count, first].sum() >= 3
+    r.frame(15)
+    assert r.dashed(rows) == [second]
+
+
+def test_split_and_transmitting():
+    """The lines are for the mode and the segments of the VFO that transmits, on the picture of the one that receives."""
+    r = Scope(code=14)
+    r.tune(14_222_000, CW), r.tune(14_230_000, USB, vfo=1)
+    r.frame()
+    assert r.dashed() == expected([14_225_000], 14_222_000, CW, 14)
+    r.tune(14_148_000, CW), r.tune(14_230_000, USB, vfo=1), r.frame()
+    assert r.dashed() == expected([14_150_000], 14_148_000, CW, 14)
+    r.h.write(FLAGS, r.h.word(FLAGS) | SPLIT), r.frame()
+    assert r.dashed() == []                                      # nothing ends there for a voice of a General
+    r.tune(14_222_000, CW), r.tune(14_227_000, USB, vfo=1), r.frame()
+    assert r.dashed() == expected([14_225_000], 14_222_000, CW, 14)
+    r.frame(transmit=True)
+    assert r.dashed() == expected([14_225_000], 14_227_000, CW, 14)
+
+
+def test_without_a_license_there_are_none():
+    for license in (OFF, 5, 6, 7):
+        r = Scope(license)
+        for hz, mode in ((14_026_000, CW), (5_358_500, USB)):
+            r.tune(hz, mode), r.frame(20)
+            assert not (r.h.lcd == BOUNDARY).any()

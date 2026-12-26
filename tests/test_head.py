@@ -558,54 +558,53 @@ def test_everything_but_the_line_is_stock():
     assert len(differs) and set(differs[:, 1]) == {80}
 
 
-# ---- the middle of the passband ----
+# ---- the receive line ----
 
-def lines_at(mode=4, code=0, rit=0, xit=0, split=None, transmit=False):
-    """What stock's painter fills for the passband (first and last column, 0 or 160 if it goes on), the middle of the real one, and
-    the columns of the light blue and of the amber line in the picture."""
-    h, bands = Head("zoom-head", mode=mode), []
+def lines_at(mode=4, code=0, rit=0, xit=0, split=None, transmit=False, pitch=700, cw=None):
+    """Where the receive frequency belongs, and the columns of the light blue and of the amber line in the picture."""
+    h = Head("zoom-head", mode=mode, pitch=pitch)
     h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, (2 * xit & 0xFFFF) << 16 | rit & 0xFFFF)
     if split is not None:
         h.write(SETTINGS + 0x14, 14_025_000 + split), h.write(SETTINGS + 0x24, h.word(SETTINGS + 0x24) | 2)
-
-    def fill(uc, *_):
-        x0, y0, x1, y1 = (uc.reg_read(r) for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3))
-        if (y0, y1) == (1, 35):
-            bands.append((x0, x1))
-
-    h.u.hook_add(UC_HOOK_CODE, fill, begin=0x080161EC, end=0x080161EC)
+    if cw:                                                       # both windows of the CW filter, Hz from the dial
+        h.write(h.word(0x20000014 + 8) + 12, struct.pack("<4i", *cw, *cw))
     h.lcd[:] = 0
     h.spectrum([5] * 160, transmit)
-    assert len(bands) <= 1
     blue, amber = (np.flatnonzero(np.count_nonzero(h.lcd == colour, axis=0) > 8).tolist() for colour in (0xFE4C, 0x05FF))   # labels cover part
-    edges = h.call(0x08008C6C, mode, 700) & 0xFFFFFFFF
-    dial, middle = main.dial(mode), 0 if mode > 5 else (h.word(edges) + h.word(edges + 4)) / 2
-    x = 80 + ((-middle if mode in (0, 1, 5) else middle) + rit - dial) * 160 / SPANS[code] + dial / 300
-    return bands[0] if bands else None, x, blue, amber
+    dial = {4: pitch, 5: -pitch, 6: -100, 7: -100}.get(mode, 0)
+    return ((24000 + dial) * SPANS[code] + rit * 48000) // (300 * SPANS[code]), blue, amber
 
 
 @pytest.mark.parametrize("code", [0, 12, 26, 39])
 @pytest.mark.parametrize("mode", range(8))
-def test_a_line_in_the_middle_of_the_passband_while_xit_is_on(mode, code):
+def test_a_line_at_the_receive_frequency_while_xit_is_on(mode, code):
     for rit, xit in ((0, 300), (0, -500), (400, -20), (-500, 10)):
-        band, x, blue, amber = lines_at(mode, code, rit, xit)
-        if band and 0 < band[0] and band[1] < 159 and mode != 7:           # all of it is on the screen; stock has FM a pixel to the left
-            assert blue == [(band[0] + band[1]) // 2] or blue == [] and amber == [(band[0] + band[1]) // 2]
-        if blue:
-            assert len(blue) == 1 and abs(blue[0] - x) <= 1.5
-        else:                                                              # the amber line is on it, or it is off the screen
-            assert amber and abs(amber[0] - x) <= 1.5 or not 0.5 <= x <= 158.5
+        x, blue, amber = lines_at(mode, code, rit, xit)
+        if 0 <= x < 160:
+            assert blue == [x] or blue == [] and amber == [x]              # the amber line is on top
+        else:
+            assert blue == []
 
 
-def test_the_middle_line_is_only_there_while_the_radio_transmits_somewhere_else():
+def test_it_stays_where_the_dial_was_whatever_the_filter_is():
+    """As the owner has it: CW tone 390, center 290, width 450. The middle of the passband is 75 Hz lower."""
+    for cw in ((-300, 150), (-50, 50), (0, 500), (-300, -100)):
+        for code in (20, 26, 32, 38):
+            before = lines_at(code=code, pitch=390, cw=cw)[2]
+            for xit in (60, -200, 500):
+                x, blue, amber = lines_at(code=code, xit=xit, pitch=390, cw=cw)
+                assert [x] == before and (blue == before or amber == before)
+
+
+def test_the_receive_line_is_only_there_while_the_radio_transmits_somewhere_else():
     for rit, xit in ((0, 0), (120, 120), (-500, -500)):
-        assert lines_at(code=26, rit=rit, xit=xit)[2] == []
-        assert lines_at(code=26, rit=rit, xit=xit, split=0)[2] == []
+        assert lines_at(code=26, rit=rit, xit=xit)[1] == []
+        assert lines_at(code=26, rit=rit, xit=xit, split=0)[1] == []
     for kw in (dict(xit=250), dict(rit=250), dict(rit=250, xit=-250), dict(split=1500), dict(split=-1500), dict(split=30_000), dict(split=250, rit=-250)):
-        band, _, blue, _ = lines_at(code=26, **kw)
-        assert blue == [(band[0] + band[1]) // 2]
-        assert lines_at(code=26, transmit=True, **kw)[2] == []             # the receiver is off
-    assert lines_at(code=26, split=250, rit=250)[2] == []                  # the other VFO is where the receiver is
+        x, blue, _ = lines_at(code=26, **kw)
+        assert blue == [x]
+        assert lines_at(code=26, transmit=True, **kw)[1] == []             # the receiver is off
+    assert lines_at(code=26, split=250, rit=250)[1] == []                  # the other VFO is where the receiver is
 
 
 def test_the_lines_change_nothing_else():
@@ -617,5 +616,5 @@ def test_the_lines_change_nothing_else():
         h.lcd[:] = 0
         h.spectrum([5] * 160)
         pictures.append(h.lcd.copy())
-    band, _, blue, amber = lines_at(code=26, xit=500)
-    assert set(np.argwhere(pictures[0] != pictures[1])[:, 1]) <= {*blue, *amber, *lines_at(code=26)[3]}
+    _, blue, amber = lines_at(code=26, xit=500)
+    assert set(np.argwhere(pictures[0] != pictures[1])[:, 1]) <= {*blue, *amber, *lines_at(code=26)[2]}

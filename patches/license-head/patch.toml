@@ -1,7 +1,7 @@
 name = "license-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The frequency turns amber where a US license may not transmit in this mode. Needs zoom-head and xit-head before it and menu-head after it."
+about = "The frequency turns amber where a US license may not transmit in this mode, and dashed lines show where that is. Needs zoom-head, xit-head and decoder-head before it and menu-head after it."
 src = "hook.c"
 
 [[site]]                # zoom-head, before anything is drawn: nop; bx lr
@@ -23,3 +23,18 @@ bl = "digit_paper"
 addr = 0x0800aefe
 old = "0af06ffa"
 bl = "digit_ink"
+
+[[site]]                # zoom-head, on the scope behind its own lines: nop; bx lr
+addr = "behind_lines"
+old = "00bf7047"
+b = "on_the_scope"
+
+[[site]]                # decoder-head, a row of the waterfall is made: nop; bx lr
+addr = "row_made"
+old = "00bf7047"
+b = "on_the_waterfall"
+
+[[site]]                # the same in stock's own: movs r6,#0; ldr r7,[pc,#0x68]
+addr = 0x0800a3ee
+old = "00261a4f"
+bl = "stock_row"

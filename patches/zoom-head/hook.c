@@ -1,7 +1,7 @@
 /* Fine frequency zoom, head unit V1.81: turns the dead "FFT Scale" control into SPAN and draws the passband to match.
  * The knob handler and the popup are the stock ones, so SPAN works wherever FFT Scale did.
  * The passband also moves with RIT, over a spectrum that zoom-main holds still. An amber line marks the transmit frequency, and while
- * that is not the receive frequency, a light blue one marks the middle of the passband. */
+ * that is not the receive frequency, a light blue one marks that. In CW a station there has the CW tone, wherever the filter is. */
 #include "../zoom.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)               /* saved to flash and sent to the main unit */
@@ -13,7 +13,6 @@
 #define set_colour ((void (*)(unsigned))0x080153e1)          /* 0xBBGGRR; the top byte is transparency */
 #define set_alpha ((void (*)(int))0x08015489)                 /* for everything drawn; the stock painter is at 0x80 here */
 #define vline ((void (*)(int, int, int))0x080164a5)
-#define passband ((const int *(*)(int, int))0x08008c6d)       /* mode, pitch -> lowest and highest audio, in CW from the dial */
 #define AMBER 0x00bfff
 #define LIGHT_BLUE 0xffcc66
 #define PASSBAND 0x80a6a600                                   /* stock */
@@ -82,6 +81,14 @@ int scope_x(int hz)                                           /* the column wher
     return 80 + placed(hz, dial, *(short *)(SETTINGS + RIT_WORD), mirrored(mode)) / 300;
 }
 __attribute__((weak)) int before_lines(void) { return 0; }    /* and it puts a branch here. Weak: the compiler must not leave the call out */
+__attribute__((naked, weak)) void behind_lines(void) { __asm__("nop\n bx lr"); }             /* and license-head here */
+
+int column(int away)                                          /* of what is so many Hz from the dial, on the screen or not; for license-head, too */
+{
+    int dial = dial_offset(vfo(0)[9], *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff), span = span_hz[zoom()] / 100;
+    int hz = (24000 + dial) * span + away * 480;              /* from the left edge, in units of span / 480 */
+    return hz < 0 ? -1 : hz / (300 * span);
+}
 
 static void line(int x, unsigned colour)
 {
@@ -93,23 +100,19 @@ static void line(int x, unsigned colour)
 
 void lines(const struct spectrum *s)                          /* both are off the screen if that is where they belong */
 {
-    int mode = vfo(0)[9], pitch = *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff, dial = dial_offset(mode, pitch);
-    int span = span_hz[zoom()] / 100, rit = *(short *)(SETTINGS + RIT_WORD), up = 0;          /* up: to the transmit frequency */
+    int rit = *(short *)(SETTINGS + RIT_WORD), up = 0;        /* up: to the transmit frequency */
     if (!s->transmit && *(unsigned *)(SETTINGS + 0x24) & 2) {                 /* split */
         up = *(const int *)(vfo(1) + 4) - *(const int *)(vfo(0) + 4);
         up = up < -48000 ? -48000 : up > 48000 ? 48000 : up;
     }
     up += xit_of(*(unsigned *)(SETTINGS + RIT_WORD));
     set_alpha(0);
+    behind_lines();
     if (!s->transmit)
         before_lines();
-    if (!s->transmit && up != rit) {
-        const int *edges = passband(mode, pitch);
-        int side = mirrored(mode), low = mode > 5 ? -edges[1] : edges[0];
-        line((160 + placed(low, dial, rit, side) / 300 + placed(edges[1], dial, rit, side) / 300) >> 1, LIGHT_BLUE);
-    }
-    int hz = (24000 + dial) * span + up * 480;                /* from the left edge, in units of span / 480 */
-    line(hz < 0 ? -1 : hz / (300 * span), AMBER);
+    if (!s->transmit && up != rit)
+        line(column(rit), LIGHT_BLUE);
+    line(column(up), AMBER);
     set_alpha(0x80);
     set_colour(PASSBAND);                                     /* the stock code goes on to use it for the leftmost column */
 }

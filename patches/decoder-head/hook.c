@@ -59,11 +59,14 @@ int trace_row(int level)                                      /* stock: 36 - lev
 /* Replaces "rsb r5,r5,#36; sxth r5,r5" in the stock painter, for the first column and for the others. */
 __attribute__((naked)) void trace(void) { __asm__("push {r4, lr}\n mov r0, r5\n bl trace_row\n sxth r5, r0\n pop {r4, pc}"); }
 
+__attribute__((naked, weak)) void row_made(int row) { __asm__("nop\n bx lr"); }              /* license-head puts a branch here */
+
 static void waterfall(void)                                   /* as stock does it, but draws fewer rows */
 {
     int row = NEWEST;
     for (int x = 0; x < 160; x++)
         HISTORY[row][x] = lcd_colour(waterfall_colour(LEVELS[x] * 10));
+    row_made(row);
     NEWEST = (unsigned char)(row ? row - 1 : 14);
     for (int i = 0; i < ROWS; i++, row = row == 14 ? 0 : row + 1) {
         lcd_window(0, 159, TOP + i, TOP + 1 + i);

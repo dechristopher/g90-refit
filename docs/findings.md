@@ -39,6 +39,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Four voice messages (V1.103) | **radio**: recording and PLAY work, but PLAY was "quite loud". The rest **emulated** only | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
 | PLAY as loud as a station, and quieter if the recording is (V1.104) | **emulated** only | `G90_MainUnit_v1.104.xgf`, only the main unit after V1.103 |
 | Voice messages recorded by holding the microphone's key (V1.105) | **emulated** only | `G90_{Main,Disp}Unit_v1.105.xgf`, both units needed |
+| Dashed lines where the segments of the license end; the light blue line at the receive frequency instead of the middle of the passband (V1.106) | **emulated** only | `G90_DispUnit_v1.106.xgf`, the head only after V1.105 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -157,7 +158,7 @@ Two builds had faults that only the radio showed:
 | Patch | Unit | Effect |
 |---|---|---|
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
-| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one in the middle of the passband |
+| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
@@ -361,9 +362,11 @@ applies to the other VFO. The amber line and the transmitted picture move with i
 frequency plus XIT. It is kept, doubled, in the high half of the RIT word: stock ignores that half but fills it with ones when RIT
 is negative, so odd means none. The built-in tuner still tunes up on the dial frequency.
 
-**Middle of the passband.** While the radio would transmit on another frequency than it receives on, because of XIT, RIT or split, a
-light blue line (#66ccff) marks the middle of the passband as it is drawn, and the amber one is on top where they meet. With RIT and
-XIT equal there is only the amber line, and also while transmitting. In SSB the middle is not the carrier but the middle of the audio.
+**Receive line.** While the radio would transmit on another frequency than it receives on, because of XIT, RIT or split, a light blue
+line (#66ccff) marks the receive frequency: the dial with RIT. The amber one is on top where they meet, and the two are as far apart as
+the two frequencies. In CW a station on that line has the CW tone, in SSB it is where a station's carrier belongs. With RIT and XIT equal there is only the
+amber line, and also while transmitting. Up to V1.105 it marked the middle of the passband. That is the same only while the filter is
+centered on the CW tone: with a tone of 390 Hz and a filter from 90 to 540 Hz it was 75 Hz off, and in SSB it was in the middle of the audio.
 
 **RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
@@ -801,6 +804,9 @@ transmit with this mode, and red while transmitting there. It only shows; nothin
   and data belong 1.5 kHz below the middle and CW in the middle. The limits for power there (9.15 W ERP in the new segment) are not checked.
 - It stays white where the radio would not transmit anyway, such as on the broadcast bands. A jumper in the main unit (bit 4 of the second word of its frame; pin PB0, **static**)
   lets the radio transmit everywhere. With it set, the frequency is amber there, too.
+- Dashed lines (#ff4040) on the scope and in the waterfall show where the segments end for the mode that is set, at their real frequency. All of the signal has to
+  stay between them, so in USB the shaded passband reaches the line when the digits turn amber, not the amber line. With split they are for the other VFO. On 60 m
+  each channel has two: 2.8 kHz apart, or 250 Hz in CW. In the waterfall they are part of the row, so they move down with it, and rows from before tuning keep theirs.
 - Both settings are in the word of the zoom, which has room (`patches/menu.h`). A head with V1.100 or older starts with a span of 48 kHz after that and forgets them.
 
 **What stock's system menu did to User define 2 to 4.** It starts with the line whose number is in a saved word that stock never sets. We keep User
@@ -810,7 +816,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1873 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1883 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

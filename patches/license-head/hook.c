@@ -5,7 +5,10 @@
  * February 2026. The whole signal has to fit in, not only the frequency on the dial: USB at 14.349 MHz is amber.
  *
  * What counts is where the radio transmits: with XIT, and with split the frequency of the other VFO, so then that one changes colour. Where
- * the radio refuses to transmit by itself, outside the bands, the digits stay white. */
+ * the radio refuses to transmit by itself, outside the bands, the digits stay white.
+ *
+ * On the scope and the waterfall dashed lines show where the segments end, for the mode that is set. The signal has to stay between them. */
+#include "../colours.h"
 #include "../menu.h"
 #include "../zoom.h"
 
@@ -23,6 +26,10 @@ int may_transmit(int hz);                                     /* xit-head: the r
 
 #define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
 #define set_background ((void (*)(unsigned))0x080153dd)
+#define vline ((void (*)(int, int, int))0x080164a5)
+#define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* the waterfall: stock's 15 rows, a ring */
+#define NEWEST (*(const unsigned char *)0x200001f8)           /* the one that has just been made */
+int column(int away);                                         /* zoom-head: where that is on the scope, so many Hz from the dial */
 
 enum { OFF, TECHNICIAN, GENERAL, ADVANCED, EXTRA };
 enum { T = 1, G = 2, A = 4, E = 8, HIGHER = G | A | E };
@@ -68,10 +75,11 @@ static int inside(const struct segment *s, unsigned count, unsigned who, int fro
     return 0;
 }
 
+static const unsigned short channels[] = {5332, 5348, 5373, 5405};            /* 60 m: the middle of the signal */
+enum { NEAR = 50 };
+
 static int on_60_m(int hz, const struct signal *s)            /* 97.303 (h), without the limits for the power */
 {
-    static const unsigned short channels[] = {5332, 5348, 5373, 5405};        /* the middle of the signal */
-    enum { NEAR = 50 };
     if (s->kind == AM_FM)                                     /* wider than 2.8 kHz */
         return 0;
     if (hz - s->below >= 5351500 && hz + s->above <= 5366500)
@@ -84,16 +92,82 @@ static int on_60_m(int hz, const struct signal *s)            /* 97.303 (h), wit
     return 0;
 }
 
+#define COUNT(table) (sizeof table / sizeof *table)
+
+static int covered(int class, unsigned kind, int from, int to)                /* 60 m is not in the tables */
+{
+    if (class == TECHNICIAN && (from < 28000000 ? kind != CW : kind == AM_FM))                 /* 97.307 (f) (9) and (10) */
+        return 0;
+    return inside(bands, COUNT(bands), 1u << (class - 1), from, to) && (kind == CW || inside(emissions, COUNT(emissions), kind, from, to));
+}
+
 int licensed(int class, int mode, int hz)
 {
     const struct signal *s = &signals[mode & 7];
-    int from = hz - s->below, to = hz + s->above;
-    if (class == TECHNICIAN && (hz < 28000000 ? s->kind != CW : s->kind == AM_FM))             /* 97.307 (f) (9) and (10) */
-        return 0;
     if (hz > 5250000 && hz < 5450000)
         return class > TECHNICIAN && on_60_m(hz, s);
-    return inside(bands, sizeof bands / sizeof *bands, 1u << (class - 1), from, to)
-           && (s->kind == CW || inside(emissions, sizeof emissions / sizeof *emissions, s->kind, from, to));
+    return covered(class, s->kind, hz - s->below, hz + s->above);
+}
+
+/* ---- where they end ---- */
+
+enum { DASH = 3, GAP = 2 };                                   /* rows. The waterfall has 15, so the dashes go round without a seam */
+#define BOUNDARY 0x4040ff
+
+static void mark(int away, int row)                           /* row of the ring; -1 = on the scope */
+{
+    int x = away < -30000 || away > 30000 ? -1 : column(away);
+    if (x < 0 || x > 159)
+        return;
+    if (row >= 0)
+        HISTORY[row][x] = lcd_colour(BOUNDARY);
+    for (int y = 0; row < 0 && y < 36; y += DASH + GAP)
+        vline(x, y, y + DASH - 1);
+}
+
+static void boundaries(int row)
+{
+    int class = license_now(0);
+    const struct vfo *v = VFO(VFO_IN_USE ^ (SPLIT ? 1 : 0));  /* the one that transmits */
+    const struct signal *s = &signals[v->mode & 7];
+    int dial = TRANSMITTING ? v->hz : VFO(VFO_IN_USE)->hz;
+    if (!class)
+        return;
+    for (unsigned i = 0; i < 2 * (COUNT(bands) + COUNT(emissions)); i++) {
+        const struct segment *e = i / 2 < COUNT(bands) ? &bands[i / 2] : &emissions[i / 2 - COUNT(bands)];
+        int hz = (i & 1 ? e->to : e->from) * 1000;
+        if (covered(class, s->kind, hz - 1, hz - 1) != covered(class, s->kind, hz + 1, hz + 1))
+            mark(hz - dial, row);
+    }
+    if (class == TECHNICIAN || s->kind == AM_FM)
+        return;
+    mark(5351500 - dial, row);
+    mark(5366500 - dial, row);
+    for (unsigned i = 0; i < COUNT(channels) && (s->above || s->kind == CW); i++) {
+        int half = s->kind == CW ? NEAR + s->above : 1400;
+        mark(channels[i] * 1000 - half - dial, row);
+        mark(channels[i] * 1000 + half - dial, row);
+    }
+}
+
+void on_the_scope(void)                                       /* zoom-head: the grid and the passband are drawn, the other lines not yet */
+{
+    set_colour(BOUNDARY);
+    boundaries(-1);
+}
+
+void on_the_waterfall(int row)                                /* decoder-head has made this row */
+{
+    if (row % (DASH + GAP) < DASH)
+        boundaries(row);
+}
+
+void newest_row(void) { on_the_waterfall(NEWEST); }
+
+/* Without the decoder it is stock that makes the row. Replaces "movs r6,#0; ldr r7,=0x88888889", before it shows them all. */
+__attribute__((naked)) void stock_row(void)
+{
+    __asm__("push {r3, lr}\n bl newest_row\n movs r6, #0\n ldr r7, =0x88888889\n pop {r3, pc}\n .ltorg");
 }
 
 /* ---- the digits ---- */

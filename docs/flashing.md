@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.105.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.105.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.106.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.106.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -134,7 +134,7 @@ The buttons:
 36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
     Then "Span Wide": 48 kHz, and back to your span.
 37. A short press of MW, A/B, PRE, CMP and NB, with and without FUNC: as before.
-38. Zoom to about 3 kHz and set XIT to +300: a light blue line in the middle of the passband, amber line to its right. XIT back to 0:
+38. Zoom to about 3 kHz and set XIT to +300: a light blue line where the amber one was, and the amber line to its right. Move the filter's center: the light blue line stays. XIT back to 0:
     only the amber line.
 
 After transmitting and at power-on:
@@ -268,7 +268,7 @@ Fast Dial and License (V1.101, the head only):
      The digits below the step stay what they were. Which one feels right?
 101. Spin past a station and turn back: the first click the other way is one step.
 102. Hold the dial for RIT, or select a memory: nothing is faster there.
-103. System menu, page Mic: License, choose yours. In CW go from 14.024 to 14.026 MHz as a General: amber, then white. The same at the upper end of the band.
+103. System menu, page Mic: License, choose yours. In CW go from 14.024 to 14.026 MHz as a General: amber, then white. A dashed red line is at 14.025, on the scope and in the waterfall. The same at the upper end of the band. License Off: no dashed line.
 104. SPLT on, with the other VFO outside your segment: the small frequency is amber. With XIT on, the edge moves by as much.
 105. On a broadcast band the frequency should stay white. If it is amber, the radio is set to transmit everywhere (a jumper inside); please say so.
 
@@ -297,7 +297,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.105. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, "Version": V1.106. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
