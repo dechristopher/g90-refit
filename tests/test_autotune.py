@@ -3,7 +3,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import SETTINGS, STOP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_S0, UC_ARM_REG_SP, UC_HOOK_MEM_WRITE
+from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_S0, UC_ARM_REG_SP, UC_HOOK_MEM_WRITE
 from test_button import AUTO_TUNE, FLAGS, MW, Desk
 from test_cw import FS, OPEN, RECEIVER, TONE, add, host, keying, message, sent, with_noise
 from test_keyer import FRAME, MAIN, REPLY, main_unit, tick
@@ -113,11 +113,7 @@ class Band:
 
     def timer(self):
         """The head's interrupt that sends the frames, every ms, also in the middle of something."""
-        u = self.h.u
-        was, stack = u.context_save(), u.reg_read(UC_ARM_REG_SP)
-        u.reg_write(UC_ARM_REG_SP, (stack or self.h.stack) - 0x100 & ~7), u.reg_write(UC_ARM_REG_LR, STOP | 1)
-        u.emu_start(0x0800F914 | 1, STOP)
-        u.context_restore(was)
+        self.h.interrupt(0x0800F914, stack=(self.h.u.reg_read(UC_ARM_REG_SP) or self.h.stack) - 0x100 & ~7)
 
     def pitch(self, hz):
         """Of a frequency on the air, with the settings that the main unit has now."""

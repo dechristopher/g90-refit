@@ -78,7 +78,7 @@ class Radio(Desk):
         self.h.write(FLAGS, self.h.word(FLAGS) & ~SPLIT)
         self.h.write(SETTINGS + 0x36, b"\0")
         self.drawn, self.jumper = [], 0
-        self.h.u.hook_add(UC_HOOK_CODE, lambda *_: self.drawn.append(1), begin=0x0800AE74, end=0x0800AE74), self.h.u.ctl_flush_tb()
+        self.h.u.hook_add(UC_HOOK_CODE, lambda *_: self.drawn.append(1), begin=0x0800AE74, end=0x0800AE74)
         for vfo in range(2):
             self.tune(7_030_000, CW, vfo)
 

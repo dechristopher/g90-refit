@@ -176,7 +176,6 @@ def test_the_decoder_and_the_speaker_get_the_same():
     r.u.hook_add(UC_HOOK_CODE, lambda uc, *_: decoder.append(uc.reg_read(UC_ARM_REG_S0)), begin=r.syms["heard"] & ~1, end=r.syms["heard"] & ~1)
     r.u.hook_add(UC_HOOK_CODE, lambda uc, *_: speaker.append(r.word(uc.reg_read(UC_ARM_REG_SP) + 0x30 + uc.reg_read(UC_ARM_REG_R1)) & 0xFFFFFFFF),
                  begin=0x080098FE, end=0x080098FE)
-    r.u.ctl_flush_tb()
     r.passes(5)
     assert len(decoder) > 500 and decoder == speaker
 
@@ -424,7 +423,7 @@ def test_what_is_saved():
     assert ours[:2] == others[:2] and ours[2] & 15 == 7 and ours[3] & 127 == 0x21
     d.h.call(0x0800FD6C), d.h.call(0x0800FF44)                   # saved, reset, power on
     d.h.write(SETTINGS, bytes(0x60))
-    d.h.u.reg_write(UC_ARM_REG_SP, d.h.stack), d.h.u.emu_start(0x08011818 | 1, 0x08011842)
+    d.h.run_code(0x08011818, 0x08011842, d.h.stack)
     power_on(d.h)
     assert d.h.read(OURS, 4) == ours and d.h.read(STATE, 16) == bytes(16) and sent(d) is None
 

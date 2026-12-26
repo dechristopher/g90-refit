@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_R6, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
+from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_R6, Head, Machine
 from test_keyer import HEAD, MAIN
 import g90fw
 
@@ -20,9 +20,7 @@ def started(names, callsign="", power_on=0):
     h.write(SETTINGS + 0x5C, bytes([power_on << 6]))
     if callsign:
         h.write(0x2000587C, struct.pack("<2I", 0xAA, len(callsign)) + callsign.encode() + b"\0")
-    h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=0x0800A5E0, end=0x0800A5E0)
-    h.u.reg_write(UC_ARM_REG_SP, h.stack)
-    h.u.emu_start(0x0800A494 | 1, 0)
+    h.run_code(0x0800A494, 0x0800A5E0, h.stack)
     return h.rgb().astype(int) @ [0x10000, 0x100, 1]
 
 
@@ -45,8 +43,8 @@ class Link:
         self.h, self.m = Head(*head), Machine(*main)
         m = self.m
         m.stub(0x08012504, 0x08012504, lambda *_: 0)
-        m.u.reg_write(UC_ARM_REG_R4, 0x08017C58), m.u.reg_write(UC_ARM_REG_SP, m.stack)
-        m.u.emu_start(0x0800B470 | 1, 0x0800B492)                # start-up: the text and the number for the serial port
+        m.u.reg_write(UC_ARM_REG_R4, 0x08017C58)
+        m.run_code(0x0800B470, 0x0800B492, m.stack)                # start-up: the text and the number for the serial port
         self.h.on_delay = self.exchange
         self.h.write(0x2000813C, b"\0" * 4)
 
@@ -108,7 +106,7 @@ def test_a_number_can_have_three_digits_after_the_point(version, shown):
     """For the names of the files, and what the head's Version page makes of the frame from the main unit."""
     h = Head(*HEAD)
     h.write(0x2000567C, version << 16 | 0x1234), h.u.reg_write(UC_ARM_REG_R6, 0x20005678)
-    h.u.reg_write(UC_ARM_REG_SP, h.stack), h.u.emu_start(0x08010732 | 1, 0x08010742)
+    h.run_code(0x08010732, 0x08010742, h.stack)
     assert g90fw.number(version) == shown == h.text(h.stack + 0x10)
 
 

@@ -62,7 +62,6 @@ class Supply:
         self.h, self.colour = Head(*HEAD), None
         self.h.write(OURS + 1, bytes([battery]))
         self.h.stub(0x080153E0, 0x080153E0, lambda colour, *_: setattr(self, "colour", colour))
-        self.h.u.ctl_flush_tb()                                  # it may have run already
 
     def run(self, volts, seconds, transmitting=False):
         """`volts` is a number or a function. Returns the colours, without repeats."""
@@ -136,7 +135,7 @@ def test_our_ram_is_free_and_cleared():
         h.call("voltage_colour")
     assert h.read(0x20008858, 6) == before and h.read(0x2000885E, 2) != b"\0\0"
     h.write(0x20008850, b"\xaa" * 0x38)
-    h.u.emu_start(0x08011818 | 1, 0x08011842)                    # from reset until main
+    h.run_code(0x08011818, 0x08011842)                           # from reset until main
     assert h.read(0x20008850, 0x38) == bytes(0x30) + b"\xaa" * 8
 
 

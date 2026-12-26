@@ -1,7 +1,7 @@
 """User define 3 to 7: what holding the MW, A/B, PRE, CMP and NB buttons does."""
 import numpy as np
 import pytest
-from emu import ROOT, SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, Head, build, g90fw
+from emu import ROOT, SETTINGS, UC_HOOK_CODE, Head, build, g90fw
 from screen import choices
 from test_define import FILTER, OUR_CHOICE, STOCK_CHOICE, Two, power_on
 from test_keyer import HEAD
@@ -29,7 +29,6 @@ class Desk(Two):
         for name, at in (("A/B", 0x0800A9F8), ("FUNC A/B", 0x0800AA34), ("PRE", 0x0800A804), ("CMP", 0x0800A89C), ("FUNC CMP", 0x0800B0D0),
                          ("NB", 0x0800B73C), ("FUNC NB", 0x0800B090)):
             self.h.u.hook_add(UC_HOOK_CODE, lambda *_, name=name: self.stock.append(name), begin=at, end=at)
-        self.h.u.ctl_flush_tb()
 
     @property
     def screen(self):
@@ -215,7 +214,7 @@ def test_what_is_left_after_switching_off_while_both_are_off():
     ours = d.h.read(SETTINGS + 0x54, 12)
     d.h.call(0x0800FD6C), d.h.call(0x0800FF44)
     d.h.write(SETTINGS, bytes(0x60))
-    d.h.u.reg_write(UC_ARM_REG_SP, d.h.stack), d.h.u.emu_start(0x08011818 | 1, 0x08011842)
+    d.h.run_code(0x08011818, 0x08011842, d.h.stack)
     power_on(d.h)
     assert d.h.read(SETTINGS + 0x54, 12) == ours and d.h.word(0x20008860) == 0
     zoom = d.h.read(LAST_ZOOM, 1)[0]
@@ -282,7 +281,6 @@ def test_every_key_does_once_what_it_does_in_stock(part):
             d, calls = Plain(*(names or ("head",))), []
             for at in {handler & ~1 for *_, handler in table}:
                 d.h.stub(at, at, lambda r0, *_, at=at: calls.append((at, r0)))
-            d.h.u.ctl_flush_tb()
             d.h.write(0x200071A9, bytes([keys >> 31]))
             (d.hold if keys >> 30 & 1 else d.press)(keys & 0xFFF)
             seen.append(sorted(calls))

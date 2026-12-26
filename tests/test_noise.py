@@ -280,9 +280,8 @@ def test_the_decoder_hears_the_noise_as_it_is():
         r = air(mode=CW, edges=NARROW)
         got = seen[bits] = []
         hook = r.u.hook_add(UC_HOOK_CODE, lambda uc, *_: got.append(uc.reg_read(UC_ARM_REG_S0)), begin=r.syms["heard"] & ~1, end=r.syms["heard"] & ~1)
-        r.u.ctl_flush_tb()
         r.listen(0.3, bits, stations=[(1e-4, 700)])
-        r.u.hook_del(hook), r.u.ctl_flush_tb()
+        r.u.hook_del(hook)
     assert seen[0] == seen[reduction(3)] and len(seen[0]) > 3000
 
 
@@ -356,7 +355,6 @@ def test_its_memory_is_its_own():
     start = min(r.syms[s] & ~1 for s in ("filtered", "gained", "without_whistles"))
     r.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, *_: who.add(uc.reg_read(UC_ARM_REG_PC)), begin=STATE, end=STATE + SIZE - 1)
     r.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, kind, at, *_: code.append(at), begin=0x20018000, end=0x2002FFFF)
-    r.u.ctl_flush_tb()
     r.listen(0.5, 0x70, stations=[(1e-4, 700)])
     assert who and all(start - 0x800 < pc < start + 0x2000 or 0x0800FE00 < pc < 0x08010300 for pc in who)     # and stock's interpolator
     del ready[(MAIN, (("edges", WIDE), ("mode", USB)))]
@@ -370,13 +368,12 @@ def test_no_block_takes_too_long(bits, most):
         r, count = air(names, mode=USB, edges=WIDE), [0]
         r.listen(0.6, sent, stations=[(1e-4, 700), (1e-4, 1300), (1e-4, 2100)])
         hook = r.u.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1))
-        r.u.ctl_flush_tb()
         cost[names] = []
         for _ in range(48):
             count[0] = 0
             r.block()
             cost[names].append(count[0])
-        r.u.hook_del(hook), r.u.ctl_flush_tb()
+        r.u.hook_del(hook)
     assert max(np.array(cost[MAIN]) - min(cost[tuple(n for n in MAIN if n not in ("noise-main", "voice-main"))])) < most + 2100
 
 

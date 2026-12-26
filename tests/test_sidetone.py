@@ -152,7 +152,7 @@ def test_the_scope_gets_every_sample():
     """Our code is in the place of a copy that only the scope needs."""
     r, same = ear(SOFT), []
     look = lambda *_: same.append(r.read(0x200058FC, 256) == r.read(0x200057F8, 256) != bytes(256))
-    r.u.hook_add(UC_HOOK_CODE, look, begin=0x08008D7E, end=0x08008D7E), r.u.ctl_flush_tb()
+    r.u.hook_add(UC_HOOK_CODE, look, begin=0x08008D7E, end=0x08008D7E)
     r.passes(5)
     assert len(same) > 50 and all(same)
 
@@ -164,7 +164,6 @@ def test_the_time_that_it_takes():
         at = r.syms["sidetone"] & ~1
         r.u.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=at, end=at + 0x400)
         r.u.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + 1), begin=0x08010EE0, end=0x08010F67)
-        r.u.ctl_flush_tb()
         r.paddle = 0xFF
         for _ in range(6):
             count[0] = 0
@@ -313,7 +312,7 @@ def test_the_list_plays_every_choice_and_exit_goes_back():
     d, press = desk(), 0x101
     word = lambda: d.h.call(d.h.syms["sidetone_word"]) >> 24
     said = []
-    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: said.append(d.h.read(OURS + 1, 1)[0] >> 4), begin=0x080153C4, end=0x080153C4), d.h.u.ctl_flush_tb()
+    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: said.append(d.h.read(OURS + 1, 1)[0] >> 4), begin=0x080153C4, end=0x080153C4)
     shown = d.system(go("Sidetone"), press, dial(1), dial(1), EXIT, EXIT)
     a = choices(shown[1])
     assert (a.title, a.names, a.was, a.at, a.keys) == ("Sidetone", [["Soft", "Warm", "Stock"]], "Soft", "Soft", "- OK BACK -")

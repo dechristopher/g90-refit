@@ -1,7 +1,7 @@
 """What the filter knob ("User define") and the volume knob ("User define 2") can set."""
 import numpy as np
 import pytest
-from emu import SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, Head
+from emu import SETTINGS, Head
 from screen import choices
 from test_keyer import HEAD
 from test_volume import EXIT, HALF, SAVE, VOL, WHITE, WITHOUT, Knob, changes, choose
@@ -17,10 +17,7 @@ def power_on(h):
     """Stock's own start-up routine, up to where it has read the settings from flash, checked them and used them."""
     h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x08013130)               # hardware
     h.write(0x20007FD8, bytes(39 * 4))
-    done = h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=0x0800A518, end=0x0800A518)
-    h.u.reg_write(UC_ARM_REG_SP, h.stack)
-    h.u.emu_start(0x0800A494 | 1, 0)
-    h.u.hook_del(done)
+    h.run_code(0x0800A494, 0x0800A518, h.stack)
 
 
 def words(on_filter, on_volume):

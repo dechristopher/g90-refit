@@ -1,11 +1,10 @@
 """Volume: even steps down to a whisper, the bar, and the second user-defined function on the volume knob."""
 import math
 import struct
-import time
 
 import numpy as np
 import pytest
-from emu import RUNNING, SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, Head, Machine
+from emu import FAST, SETTINGS, UC_ARM_REG_SP, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, Head, Machine, Stop
 from screen import choices
 from test_keyer import HEAD, MAIN
 from test_xit import DIAL, FUNC_KEY, Desk
@@ -61,12 +60,14 @@ class Main(Machine):
     FRAME, TOP, AUDIO = 0x2000D968, 0x0800B87E, 0x200001CC       # settings from the head; top of the loop; gain of received audio
     PLACES = {"changed": 0x0800BC52, "started": 0x0800B730, "received": 0x0800C368, "tuned": 0x0800C1C8}       # calls of the amplifier
     BUFFERS = 0x20014000, 0x20014200, 0x20014400, 0x20014600     # audio out, in, out, in
+    watched = True                                               # self.level and self.loudest; it takes twice as long with them
 
     def __init__(self, *names, word=6, mode=4):
         super().__init__(*(names or MAIN))
         self.settings = bytearray(Head(*HEAD).read(SETTINGS, 0x60))
         self.settings[0x33] = 1                                  # shortest QSK time
         self.settings[0x2B] &= ~8                                # no beep at start-up: it waits for the timer
+        self.top = Stop(self.TOP)
         self.chip, self.page, self.audio, self.loudest, self.writes, self.paddle, self.been = {}, 0, 1.0, -math.inf, 0, 0, set()
         self.returns(0, 0x0800DFAC, 0x0800DF84, 0x0801418C)      # delays, printf
         self.returns(0, 0x0800AEC8, 0x08006F24, 0x080065DC, 0x0800ACCC, 0x0800E5B8, 0x08005CA0, 0x08005BE8, 0x0800EAE4, 0x08006FC4,
@@ -75,9 +76,12 @@ class Main(Machine):
         self.returns(1, 0x0801356C), self.returns(0, 0x080135C0, 0x0800E65C, 0x0800E31C)                            # timers, link
         self.write(0x2000BC68, struct.pack("<2I", 0x080057A9, 0x080057A9))
         self.write(0x2000D754, np.random.default_rng(3).bytes(0x9C))              # calibration: anything, as on a real radio
-        self.stub(0x08012504, 0x08012504, lambda port, pin, *_: 0 if self.paddle & pin >> 8 else 1)
+        self.contacts(), self.add(FAST.stop_on, self.top)
         self.stub(0x0800667C, 0x0800667C, self._codec)
-        self.u.hook_add(UC_HOOK_MEM_WRITE, self._gain, begin=self.AUDIO, end=self.AUDIO + 3)
+        if self.watched:
+            self.u.hook_add(UC_HOOK_MEM_WRITE, self._gain, begin=self.AUDIO, end=self.AUDIO + 3)
+        else:
+            self.audio = math.nan
         for site in self.PLACES.values():
             self.u.hook_add(UC_HOOK_CODE, lambda uc, at, *_: self.been.add(at), begin=site, end=site)
         self.set(word, mode)
@@ -115,16 +119,8 @@ class Main(Machine):
         return self.read(0x20005AE8, 1) == b"\1"
 
     def _go(self, start):
-        RUNNING[self.u] = time.monotonic() - 50                  # the watchdog waits 60 s
-        self.u.emu_start(start | 1, self.TOP)
-        del RUNNING[self.u]
-        at = self.u.reg_read(UC_ARM_REG_PC)
+        at = self.go(start, self.top)
         assert at == self.TOP, f"the main loop hangs at {at:#x}"
-
-    def interrupt(self, where):
-        loop = self.u.context_save()
-        self.call(where)
-        self.u.context_restore(loop)
 
     def passes(self, n=1, ms=10):
         """The main loop, with a frame from the head for every pass, and its 1 ms timer."""
@@ -132,8 +128,7 @@ class Main(Machine):
             for _ in range(ms):
                 self.interrupt(0x0800ADD8)
             self.write(self.FRAME, bytes(self.settings)), self.write(0x2000D751, b"\1")
-            self.u.emu_start(self.TOP | 1, 0, count=1)
-            self._go(self.u.reg_read(UC_ARM_REG_PC))
+            self._go(self.TOP)
 
     def key(self, paddle, transmitting):
         self.paddle = paddle

@@ -451,7 +451,6 @@ def test_the_time_that_it_takes_and_who_writes_its_memory(core):
         whole()
         seen.append((count[0], r.transmitting))
     r.block = block
-    r.u.ctl_flush_tb()
     r.talk(WORDS[:9600])
     count[1:] = sorted((n for n, on in seen if on), reverse=True)[:2]
     assert 15000 < count[1] < 50000                              # the first block. Stock's receiver takes 40,000, and there are 112,000 cycles

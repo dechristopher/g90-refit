@@ -268,6 +268,7 @@ def test_runs_for_days(at):
 
 class Receiver(Main):
     """The main unit from start-up on. It is fed with samples from its own codec, 48 kHz I/Q."""
+    watched = False
 
     def __init__(self, *names, tone=TONE, edges=(450, 950), mode=4):
         super().__init__(*names, mode=mode)

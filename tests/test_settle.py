@@ -1,11 +1,10 @@
 """The receiver just after transmitting, after the tuner's relays and at power-on: main loop, timer and audio interrupt of the main unit, all
 in step."""
 import struct
-import time
 
 import numpy as np
 import pytest
-from emu import DATA, RUNNING, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, g90fw
+from emu import DATA, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, g90fw
 from test_keyer import MAIN
 from test_volume import Main
 
@@ -18,6 +17,7 @@ MUTED, DELAY, MAKES_A_PICTURE = 0x20003028, 0x0800DFAC, 0x2000BC5C
 class Radio(Main):
     """What the antenna gets while receiving: noise, stations (level, Hz from the dial) and a jolt, which starts when the receiver is
     switched on and fades: ("dc", I, Q, ms) or ("burst", level, 0, ms). Every block of audio leaves a row in self.log."""
+    watched = False
 
     def __init__(self, stock=False, mode=CW, edges=(9, 19), agc=AUTO, ave=1, unequal=(0, 1)):
         self.at, self.half, self.wait, self.running, self.live, self.log = 0, 0, None, False, False, []
@@ -37,11 +37,9 @@ class Radio(Main):
         if not self.live:
             return super()._go(start)
         while True:
-            RUNNING[self.u] = time.monotonic()
-            self.u.emu_start(start | 1, self.TOP)
-            del RUNNING[self.u]
+            at = self.go(start, self.top)
             if self.wait is None:
-                assert self.u.reg_read(UC_ARM_REG_PC) == self.TOP
+                assert at == self.TOP
                 return
             ms, self.wait = self.wait, None
             start = self.u.reg_read(UC_ARM_REG_LR) & ~1
@@ -91,8 +89,7 @@ class Radio(Main):
             if settings:
                 self.write(self.FRAME, bytes(self.settings))
             self.write(0x2000D751, bytes([settings]))
-            self.u.emu_start(self.TOP | 1, 0, count=1)
-            self._go(self.u.reg_read(UC_ARM_REG_PC))
+            self._go(self.TOP)
 
     def power_on(self, late=0):
         """From reset. The first settings are there in time, or only come some ms after the main loop has started."""
@@ -105,7 +102,7 @@ class Radio(Main):
         if late:
             self.settings = bytearray(0x60)
         self.run("started")
-        self.settings = settings
+        self.settings, self.begun = settings, len(self.log)      # the main loop goes round now
         self.passes(late // 10, settings=False)
 
     def ready(self):
@@ -349,7 +346,7 @@ def test_the_meter_starts_low(late):
     r.power_on(late)
     r.passes(70)
     meter = [row[4] for row in r.log]
-    assert meter[-1] > -110 and max(meter[600:]) <= meter[-1] + 1                                     # 0 dB is a very strong signal
+    assert meter[-1] > -110 and max(meter[r.begun + 600:]) <= meter[-1] + 1                              # 0 dB is a very strong signal
 
 
 def test_no_sound_without_settings():

@@ -854,7 +854,13 @@ takes the main loop about twice as long as a stock one.
 
 Run the tests with
 
-    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 8 tests
+    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 9 --dist worksteal tests
+
+They need Apple's `clang`, as the build does, and take about 7 minutes on a Mac with 6 cores. Up to V1.107 they took 25. What the tests do most often in
+the emulator (calling a routine, the head's screen, the paddle, the clock) is now in C, in `tests/fast.c`, and each image is only compiled once. That
+was checked with the 1981 tests of V1.107: with either way they read the same bytes from the units and leave the same memory behind, except for the
+address where the emulator is to stop. The one that did not showed an error of the old way, where watching the memory could upset the emulator.
+Compiled files are in the folder `g90-tests-...` in the system's folder for temporary files, and can be deleted.
 
 ## Open
 

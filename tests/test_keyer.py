@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import SETTINGS, UC_ARM_REG_R10, UC_ARM_REG_SP, Head, Machine, build
+from emu import SETTINGS, UC_ARM_REG_R10, Head, Machine, build
 from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
@@ -46,7 +46,7 @@ def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1, debounce=5):
     struct.pack_into("<I", f, 0x58, (debounce ^ 5) << 6)         # 0 is the default, 5 ms
     m.write(FRAME, bytes(f))
     m.paddle = 0
-    m.stub(0x08012504, 0x08012504, lambda port, pin, *_: 0 if m.paddle & pin >> 8 else 1)
+    m.contacts()
     m.returns(1, 0x0801356C)                                     # the timer has fired
     m.returns(0, 0x080135C0, 0x0800E65C, 0x0800E31C, 0x0800F14C, 0x0800F0DC)     # its flag, the link, other timers, beeps, sidetone
     return m
@@ -899,9 +899,7 @@ class Line(Ear):
         for _ in range(ms):
             self.log.append(tick(self.m))
             if len(self.log) % 20 == 0:                          # a turn of the main loop that asks for a character
-                u = self.m.u
-                u.reg_write(UC_ARM_REG_R10, 0x2000D7F0), u.reg_write(UC_ARM_REG_SP, self.m.stack - 0x100)
-                u.emu_start(0x0800C422 | 1, 0x0800C450)
+                self.m.u.reg_write(UC_ARM_REG_R10, 0x2000D7F0), self.m.run_code(0x0800C422, 0x0800C450, self.m.stack - 0x100)
 
     @property
     def line(self):

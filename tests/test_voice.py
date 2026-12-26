@@ -2,12 +2,11 @@
 import functools
 import itertools
 import struct
-import time
 
 import numpy as np
 import pytest
 import test_settle
-from emu import RUNNING, SETTINGS, STOP as END, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_HOOK_MEM_WRITE, Head
+from emu import SETTINGS, STOP as END, UC_ARM_REG_LR, UC_ARM_REG_SP, UC_HOOK_MEM_WRITE, Head
 from screen import LARGE, SMALL, text
 from test_keyer import FLASH, HEAD, MAIN, edit, saved, store
 from test_limiter import Sender, voice
@@ -681,7 +680,7 @@ def test_the_loudspeaker_is_silent_while_the_processor_waits(recorded):
     def registers(uc, access, at, size, value, _):
         if at == CONTROLLER + 0x10 and value & 1 << 16:
             seen.append((r.read(0x20001AA8, 0x200), told, r.transmitting))
-    r.u.hook_add(UC_HOOK_MEM_WRITE, registers, begin=CONTROLLER, end=CONTROLLER + 0x17), r.u.ctl_flush_tb()
+    r.u.hook_add(UC_HOOK_MEM_WRITE, registers, begin=CONTROLLER, end=CONTROLLER + 0x17)
     told = 0
     r.say(DELETE), r.passes(1)
     r.passes(1)
@@ -1192,14 +1191,7 @@ class Both:
         self.head.u.emu_stop()
 
     def interrupt(self, where):
-        u = self.head.u
-        before, stack = u.context_save(), u.reg_read(UC_ARM_REG_SP)
-        u.reg_write(UC_ARM_REG_SP, (stack if self.at else self.head.stack) - 0x80), u.reg_write(UC_ARM_REG_LR, END | 1)
-        RUNNING[u] = time.monotonic()
-        u.emu_start(where | 1, END)
-        del RUNNING[u]
-        assert u.reg_read(UC_ARM_REG_PC) == END
-        u.context_restore(before)
+        self.head.interrupt(where, stack=(self.head.u.reg_read(UC_ARM_REG_SP) if self.at else self.head.stack) - 0x80)
 
     def main_loop(self):
         """The head goes on, until it waits or has gone round once."""
@@ -1208,9 +1200,7 @@ class Both:
             u.reg_write(UC_ARM_REG_SP, self.head.stack), u.reg_write(UC_ARM_REG_LR, END | 1)
             self.at = 0x0800D2B8
         self.waits = False
-        RUNNING[u] = time.monotonic()
-        u.emu_start(self.at | 1, END)
-        del RUNNING[u]
+        self.head.go(self.at, self.head.end)
         self.at = u.reg_read(UC_ARM_REG_LR) & ~1 if self.waits else None
 
     def run(self, ms):

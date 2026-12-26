@@ -14,7 +14,7 @@ from test_settle import AUTO, Radio
 from test_xit import DIAL
 from test_xit import Desk as Plain
 from unicorn import UC_HOOK_MEM_READ
-from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_S0, UC_ARM_REG_SP
+from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_S0
 
 EXTRA, WIDTHS, DEFAULT = 0x37, (40, 80, 150), 80
 STATE, SWITCH, MODE = 0x2002CC40, 0x20008874, SETTINGS + 0x5C
@@ -242,7 +242,7 @@ def test_the_width_is_saved_and_it_starts_switched_off():
     d.hold(CMP), d.press(CMP)
     d.h.call(0x0800FD6C), d.h.call(0x0800FF44)                   # saved, reset, power on
     d.h.write(SETTINGS, bytes(0x60))
-    d.h.u.reg_write(UC_ARM_REG_SP, d.h.stack), d.h.u.emu_start(0x08011818 | 1, 0x08011842)
+    d.h.run_code(0x08011818, 0x08011842, d.h.stack)
     power_on(d.h)
     assert state(d) is None and d.h.read(MODE, 1) == bytes([1 | (2 ^ 1) << 2])
     kept, d = d.settings, Desk()
@@ -282,7 +282,6 @@ def test_the_knob_still_sees_stocks_filter_mode():
 def test_stocks_main_unit_never_reads_the_byte_in_the_frame(mode):
     r, read = Radio(stock=True, mode=mode), set()
     r.u.hook_add(UC_HOOK_MEM_READ, lambda uc, kind, at, size, *_: read.update(range(at, at + size)), begin=r.FRAME, end=r.FRAME + 0x5F)
-    r.u.ctl_flush_tb()
     r.ready(), r.passes(2), r.key(0xFF, mode in (CW, CWR)), r.passes(2)
     assert r.FRAME + 9 in read and r.FRAME + EXTRA not in read
 

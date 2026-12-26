@@ -194,7 +194,7 @@ def test_stocks_settings_have_stocks_ranges_and_words(name):
         acts = [dial(5000), dial(1), dial(-9000), dial(-1)]
     else:
         acts = [dial(1)] * (high - low + 3) + [dial(-1)] * (2 * (high - low) + 3)
-    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: seen.add(d.h.word(where)), begin=0x08012EA4, end=0x08012EA4), d.h.u.ctl_flush_tb()
+    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: seen.add(d.h.word(where)), begin=0x08012EA4, end=0x08012EA4)
     d.system(go(name), *acts, EXIT)
     assert (min(seen), max(seen)) == (low, high) and (high - low > 20 or len(seen) == high - low + 1)
 
@@ -234,7 +234,7 @@ def test_a_press_flips_a_switch_and_leaves_plain_numbers_alone(press):
 
 def test_the_light_follows_at_once():
     d, lights = desk(), []
-    d.h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: lights.append(uc.reg_read(UC_ARM_REG_R0)), begin=0x08013130, end=0x08013130), d.h.u.ctl_flush_tb()
+    d.h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: lights.append(uc.reg_read(UC_ARM_REG_R0)), begin=0x08013130, end=0x08013130)
     d.system(go("Backlight"), dial(-1), dial(-2), EXIT)
     assert lights == [70, 50, 80] and d.h.word(0x2000800C) == 80
     lights.clear()
@@ -246,7 +246,7 @@ def test_the_light_follows_at_once():
 def test_a_new_filter_mode_is_put_to_use_when_it_is_saved(last, simple, clicks):
     d, calls = desk(), []
     at = d.h.syms["mode_chosen"] & ~1
-    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: calls.append(d.h.read(OURS, 1)[0]), begin=at, end=at), d.h.u.ctl_flush_tb()
+    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: calls.append(d.h.read(OURS, 1)[0]), begin=at, end=at)
     d.system(dial(clicks), last)
     assert d.h.read(OURS, 1)[0] == simple and calls == ([simple] if simple else [])
     d.system(last)
@@ -279,7 +279,6 @@ def test_nothing_is_left_over_when_it_closes():
 def test_clicks_from_before_it_opens_do_not_count():
     d = desk()
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: [d.h.turn(k, 3) for k in Head.KNOBS], begin=d.h.syms["system_menu"] & ~1, end=d.h.syms["system_menu"] & ~1)
-    d.h.u.ctl_flush_tb()
     p = page(d.system(knob(0), EXIT)[0])
     assert p.at == 0 and p.lines[0] == ("Filter Mode", "Stock")
 
@@ -419,7 +418,6 @@ def long_list(count, at=0):
 
     for f, does in ((now, lambda *_: state[0]), (choose, lambda _, n, *__: state.__setitem__(0, n)), (name, write)):
         h.stub(f & ~1, f & ~1, does)
-    h.u.ctl_flush_tb()
     return d, state
 
 

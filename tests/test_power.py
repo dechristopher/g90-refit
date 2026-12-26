@@ -1,11 +1,11 @@
 """Switching on and off: the moving pictures, the choices for them, and "dit dit"."""
+import ctypes
 import functools
 import struct
-import time
 
 import numpy as np
 import pytest
-from emu import RUNNING, SETTINGS, STOP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R3, UC_ARM_REG_SP, UC_HOOK_CODE, \
+from emu import FAST, SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R3, UC_ARM_REG_SP, UC_HOOK_CODE, \
     UC_HOOK_MEM_WRITE, Head
 from test_colour import head as painted
 from test_keyer import HEAD
@@ -13,7 +13,6 @@ from test_menu import CMP, desk
 from test_sidetone import CW, MAIN, USB, dits, ear, parts
 from test_tone import pitch
 from test_xit import Desk
-from unicorn import UC_HOOK_BLOCK
 
 CRT, OTHER, STOCK, NOISE = range(4)                              # NOISE: when switching on only
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
@@ -33,23 +32,17 @@ class Clock:
     instruction, of 2.6 bytes. Keeps the screen as it is whenever the code waits, or begins a new picture around the middle."""
 
     def __init__(self, h, slower=1):
-        self.h, self.us, self.frames, self.at, self.then = h, 0.0, [], None, lambda ms: None
-        h.u.hook_add(UC_HOOK_BLOCK, lambda uc, a, size, _: self.add(size / 2.6 * 1.8 / 64 * slower))
+        self.h, self.frames, self.then = h, [], lambda ms: None
+        self.clock = h.clock(lambda ms: self.then(ms), TICKS, slower)
         h.u.hook_add(UC_HOOK_CODE, self.window, begin=0x080118A4, end=0x080118A4)
-        h.on_delay, send = self.wait, h._pixels
-        h._pixels = lambda data: (send(data), self.add(len(data) / 2))
-        h.u.ctl_flush_tb()
+        h.on_delay = self.wait
 
     @property
     def ms(self):
-        return self.us / 1000
+        return self.clock.us / 1000
 
     def add(self, us):
-        self.us += us
-        if int(self.ms) != self.at:
-            self.at = int(self.ms)
-            self.h.write(TICKS, self.at)
-            self.then(self.at)
+        FAST.clock_add(self.h.u._uch, ctypes.byref(self.clock), us)
 
     def window(self, uc, *_):
         x0, x1, y0, y1 = (uc.reg_read(UC_ARM_REG_R0 + i) for i in range(4))
@@ -67,11 +60,7 @@ class Clock:
 
 def run(h, start, stop):
     """Code that does not come back."""
-    h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=stop, end=stop), h.u.ctl_flush_tb()
-    h.u.reg_write(UC_ARM_REG_SP, h.stack)
-    RUNNING[h.u] = time.monotonic()                              # not for ever
-    h.u.emu_start(start | 1, 0)
-    del RUNNING[h.u]
+    h.run_code(start, stop, h.stack)
     assert h.u.reg_read(UC_ARM_REG_PC) == stop
 
 
@@ -79,7 +68,6 @@ def calls(h, *where):
     seen = []
     for at in where:
         h.u.hook_add(UC_HOOK_CODE, lambda uc, a, *_: seen.append(a), begin=at, end=at)
-    h.u.ctl_flush_tb()
     return seen
 
 
@@ -120,7 +108,7 @@ def keep_only(h):
             untouched.append(bool((h.lcd == before).all()))
             uc.emu_stop()
 
-    h.u.hook_add(UC_HOOK_MEM_WRITE, stop, begin=KEEPING, end=KEEPING), h.u.ctl_flush_tb()
+    h.u.hook_add(UC_HOOK_MEM_WRITE, stop, begin=KEEPING, end=KEEPING)
     with pytest.raises(AssertionError):                          # it has not come back
         h.call("switch_off")
     return untouched
@@ -173,7 +161,7 @@ def test_what_goes_to_the_screen_goes_there_as_in_stock(at):
             registers = [uc.reg_read(r) for r in range(UC_ARM_REG_R0, UC_ARM_REG_R0 + 13)]
             seen.append(registers + [sp, h.read(sp - 4, 4)])     # the emulated screen has taken r4 back already
 
-        h.u.hook_add(UC_HOOK_CODE, look, begin=at + 4, end=at + 4), h.u.ctl_flush_tb()
+        h.u.hook_add(UC_HOOK_CODE, look, begin=at + 4, end=at + 4)
         for r in range(UC_ARM_REG_R0, UC_ARM_REG_R0 + 13):
             h.u.reg_write(r, 0x1111 * (r - UC_ARM_REG_R0))
         h.call(at, 0x20003000, 2)
@@ -305,10 +293,7 @@ def test_frames_from_the_main_unit_do_not_bring_the_band_back():
     strongest, taking = [], []
 
     def interrupt(ms):
-        was = h.u.context_save()
-        h.u.reg_write(UC_ARM_REG_SP, h.u.reg_read(UC_ARM_REG_SP) - 0x100 & ~7), h.u.reg_write(UC_ARM_REG_LR, STOP | 1)
-        h.u.emu_start(0x0800F914 | 1, STOP)
-        h.u.context_restore(was)
+        h.interrupt(0x0800F914, stack=h.u.reg_read(UC_ARM_REG_SP) - 0x100 & ~7)
         taking.append(max(np.frombuffer(h.read(0x200056A8, 2 * WIDTH), "<u2")))
 
     h.write(0x200075F4, 1)
@@ -316,7 +301,6 @@ def test_frames_from_the_main_unit_do_not_bring_the_band_back():
     assert taking == [30]                                        # as usual
     h.on_delay = interrupt
     h.u.hook_add(UC_HOOK_CODE, lambda *_: strongest.append(max(np.frombuffer(h.read(0x200056A8, 2 * WIDTH), "<u2"))), begin=PAINT, end=PAINT)
-    h.u.ctl_flush_tb()
     h.call("switch_off")                                         # the clock stands still here, so it waits in full
     assert len(taking) > 800 and len(strongest) == 20 and h.read(0x20005678, 1)[0] == 120
     assert all(a + 1 >= b for a, b in zip(strongest, strongest[1:])) and strongest[0] > 26 and strongest[-1] <= 2 and taking[-1] <= 2
@@ -544,7 +528,7 @@ def farewell(wpm=20, hz=700, extra=DIT_DIT, tune=False, patches=MAIN, mode=CW, v
 
     r.run_for = wait
     r.u.hook_add(UC_HOOK_CODE, lambda *_: when.update(saved=when["saved"] + 1), begin=0x0800EA84, end=0x0800EA84)
-    r.u.hook_add(UC_HOOK_CODE, playing, begin=0x0800F1E8, end=0x0800F1E8), r.u.ctl_flush_tb()
+    r.u.hook_add(UC_HOOK_CODE, playing, begin=0x0800F1E8, end=0x0800F1E8)
     r.take()
     r.passes(60)
     side, speaker, *_ = r.take()

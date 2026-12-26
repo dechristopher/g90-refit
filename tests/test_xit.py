@@ -3,7 +3,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_ARM_REG_SP, UC_HOOK_CODE, Head, Machine
+from emu import SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R5, UC_HOOK_CODE, Head, Machine
 from test_head import line_at
 from test_keyer import HEAD, MAIN
 import test_zoom_main as zoom
@@ -47,7 +47,6 @@ class Desk:
                 at = self.h.syms[name] & ~1
                 u.hook_add(UC_HOOK_CODE, self._opened, begin=at, end=at)
             u.hook_add(UC_HOOK_CODE, self._closed, begin=0x0800BCC0, end=0x0800BCC0)          # the main screen again
-            u.ctl_flush_tb()
         self.acts, self.seen, self.polls = acts, [], 0
         if func:
             self.press(FUNC_KEY)
@@ -162,8 +161,7 @@ def test_the_band_limit_applies_to_the_transmitted_frequency(dial, xit, allowed)
 
 def tuned_to(m, dial):
     """Run the stock instructions that turn the frequency into what the synthesizer gets."""
-    m.u.reg_write(UC_ARM_REG_R5, dial), m.u.reg_write(UC_ARM_REG_SP, m.stack - 0x100)
-    m.u.emu_start(0x0800BFAC | 1, 0x0800BFB2)
+    m.u.reg_write(UC_ARM_REG_R5, dial), m.run_code(0x0800BFAC, 0x0800BFB2, m.stack - 0x100)
     return struct.unpack("<d", struct.pack("<II", m.u.reg_read(UC_ARM_REG_R0), m.u.reg_read(UC_ARM_REG_R1)))[0]
 
 
