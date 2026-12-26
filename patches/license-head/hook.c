@@ -65,7 +65,7 @@ static const struct segment emissions[] = {                   /* 97.305 (c): wha
     {DATA, 24890, 24930}, {PHONE, 24930, 24990}, {DATA, 28000, 28300}, {PHONE, 28300, 29700}};
 
 static const struct signal { unsigned char kind; short below, above; } signals[] = {         /* by mode; Hz from the carrier */
-    {SSB, 2800, 0}, {DATA, 2800, 0}, {SSB, 0, 2800}, {DATA, 0, 2800}, {CW, 75, 75}, {CW, 75, 75}, {AM_FM, 3000, 3000}, {AM_FM, 5500, 5500}};
+    {SSB, 2800, 0}, {DATA, 2800, 0}, {SSB, 0, 2800}, {DATA, 0, 2800}, {CW, 75, 75}, {CW, 75, 75}, {AM_FM, 5500, 5500}, {AM_FM, 3000, 3000}};
 
 static int inside(const struct segment *s, unsigned count, unsigned who, int from, int to)
 {

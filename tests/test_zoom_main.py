@@ -10,7 +10,7 @@ from emu import ROOT, UC_ARM_REG_S0, Machine
 TABLE = [int(n) for n in re.search(r"span_hz\[\] = \{.*?\n(.*?)\}", (ROOT / "patches/zoom.h").read_text(), re.S)[1].split(",")]
 SPANS = {40 + i if i else 0: span for i, span in enumerate(TABLE)}                   # by code; 1 to 39 were other spans before V1.107
 FRAME, PIXELS, FLAG = 0x2000D968, 0x20005B0C, 0x2000BC5C
-SSB, CW, CWR, AM, FM = 2, 4, 5, 6, 7
+SSB, CW, CWR, FM, AM = 2, 4, 5, 6, 7
 
 
 def tone(hz, level=1e-2):                                       # on the display, +hz is right of centre

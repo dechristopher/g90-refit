@@ -11,6 +11,11 @@
 #include "../menu.h"
 #include "../saved.h"
 #include "../version.h"
+#include "../zoom.h"
+#include "../filter.h"
+#include "../messages.h"
+#include "../keyer.h"
+#include "stock.h"
 
 /* ---- stock ---- */
 
@@ -26,11 +31,9 @@
 #define WORDS_NOW ((const unsigned *)0x20007fd8)
 #define WORDS_SAVED ((const volatile unsigned *)0x0803e800)
 enum { WORDS_COUNT = 39 };
-#define backlight ((void (*)(int))0x08013131)
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
 #define main_screen ((void (*)(void))0x0800bcc1)
 #define version_page ((void (*)(const char *))0x080106b1)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
 
 #define clear_screen ((void (*)(void))0x0801720d)
 #define set_font ((void (*)(const void *))0x080153c5)
@@ -41,7 +44,7 @@ enum { WORDS_COUNT = 39 };
 struct font { const void *address; int width, height; };
 static const struct font small = {(const void *)0x08022e34, 6, 8}, large = {(const void *)0x080210ac, 8, 14};
 enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050, LIGHT = 0xd0d0d0, AMBER = 0x46bcf6, BROWN = 0x0070c0 };
-enum { KEY_ROW = 112 };                                       /* what the keys below the screen do */
+enum { KEY_ROW = 112, HELP_LETTERS = 26 };                    /* what the keys below the screen do; a line of small letters */
 
 static int length(const char *s)
 {
@@ -71,43 +74,7 @@ static void show_sample(const struct setting *s, int y)
         s->sample(y);
 }
 
-/* ---- stock's settings ---- */
-
-static const char *const bands[] = {"HAM", "Full"}, *const up_and_down[] = {"Frequency", "Band", "Volume"};          /* shorter than stock's */
-static const struct word {
-    int *value;
-    short low;
-    signed char every;                                        /* in stock's tables a name is followed by two other words */
-    const char *const *names;                                 /* 0 = a number */
-    const char *unit;
-    void (*apply)(int);
-} words[] = {
-    {(int *)0x20007fe0, 0, 1, up_and_down, 0, 0},
-    {(int *)0x20007fe4, 0, 3, (const char *const *)0x08020490, 0, 0},
-    {(int *)0x20007fe8, 0, 3, (const char *const *)0x08020454, 0, 0},
-    {(int *)0x2000800c, 10, 0, 0, " %", backlight},
-    {(int *)0x20008014, 0, 0, 0, "", 0},
-    {(int *)0x20008010, 0, 0, 0, "", 0},
-    {(int *)0x20008068, -1000, 0, 0, " Hz", 0},
-    {(int *)0x2000806c, 0, 1, bands, 0, 0},
-};
-enum { UP_DOWN, F1, F2, LIGHT_LEVEL, AUX_IN_LEVEL, AUX_OUT_LEVEL, RCLK, BANDS };
-
-static int word_now(int which) { return *words[which].value - words[which].low; }
-static void choose_word(int which, int n)
-{
-    *words[which].value = n + words[which].low;
-    if (words[which].apply)
-        words[which].apply(*words[which].value);
-}
-static const char *word_name(int which, int n, char *room)
-{
-    const struct word *w = &words[which];
-    if (w->names)
-        return w->names[n * w->every];
-    format(room, "%d%s", n + w->low, w->unit);
-    return room;
-}
+/* ---- the version ---- */
 
 static int version_now(int which) { return (void)which, 0; }
 static void choose_version(int which, int n) { (void)which, (void)n; }
@@ -123,20 +90,77 @@ static const char *version_name(int which, int n, char *room)                 /*
     return room;
 }
 
+/* ---- keys ---- */
+
+enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS };       /* LEFT and RIGHT: the two in the middle */
+#define OPENED_WITH 0x80000000u                               /* still down since the menu was opened with it: not for the menu */
+
+static void no_steps(void)                                    /* forget what the knobs have done so far */
+{
+    for (int knob = 0; knob < 3; knob++)
+        turned(knob);
+}
+static unsigned keys_at_start(void)
+{
+    no_steps();
+    return KEYS ? KEYS | OPENED_WITH : 0;
+}
+
+static enum action key(unsigned *before)                      /* when it is let go, as in stock's menus, and with the same keys */
+{
+    static const struct { unsigned short key; unsigned char action; } actions[] = {
+        {0x14, PREVIOUS}, {0x48, PREVIOUS}, {0x22, NEXT}, {0x88, NEXT}, {0x12, LEFT}, {0x24, RIGHT}, {0x21, CLOSE},           /* BAND, FUNC */
+        {0x200, CLOSE}, {0x101, PRESS}, {0x102, PRESS}, {0x104, PRESS}};
+    unsigned was = *before, now = KEYS;
+    *before = now ? now | (was & OPENED_WITH) : 0;
+    if (!now && was && !(was & OPENED_WITH))
+        for (unsigned i = 0; i < sizeof actions / sizeof *actions; i++)
+            if ((was & actions[i].key) == actions[i].key)
+                return actions[i].action;
+    return NOTHING;
+}
+
+static int show_version(int which)                            /* stock's page. Asks the main unit for its text, letter by letter, once */
+{
+    (void)which;
+    static const char regions[][6] = {"CHN", "JP", "ASIA", "EU", "NA", "OTHER"};
+    clear_screen();
+    write("BACK", 86, KEY_ROW, &large, WHITE, BLACK);
+    version_page("Version:");
+    if (REGION < sizeof regions / sizeof *regions)
+        write(regions[REGION], 0, 100, &small, WHITE, BLACK);
+    for (unsigned keys = keys_at_start(); key(&keys) == NOTHING;)
+        no_steps();
+    return 1;
+}
+
 /* ---- topics ---- */
 
-#define WORD(which, last) [which] = {which, last, word_now, choose_word, word_name, 0}
-static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(LIGHT_LEVEL, 90), WORD(AUX_IN_LEVEL, 15),
-                                       WORD(AUX_OUT_LEVEL, 15), WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off,
-    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, notch_settings[4], peak_settings[2];
+    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, notch_settings[4], peak_settings[2],
+    filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
-#include "topics.h"
 
 static struct place {                                         /* what the menu shows. 0 after power-on; keyer-head makes room here */
-    unsigned char topic, inside, line[TOPICS];                /* inside: 0 = the page of all topics. Each topic opens where it was left */
+    unsigned char topic, inside, line[10];                    /* inside: 0 = the page of all topics. Each topic opens where it was left */
+    unsigned char message[2];                                 /* the CW and the voice message that is marked */
 } *const PLACE = (struct place *)0x20008920;
+
+/* ---- the messages ---- */
+
+enum { IN_CW, BY_VOICE };
+static int message_now(int which) { return PLACE->message[which] & 3; }
+static void choose_message(int which, int n) { PLACE->message[which] = (unsigned char)n; }
+static const char *message_name(int which, int n, char *room) { return (void)which, format(room, "%d", n + 1), room; }
+static const struct setting messages[2] = {{IN_CW, 3, message_now, choose_message, message_name, 0},
+                                           {BY_VOICE, 3, message_now, choose_message, message_name, 0}};
+static int its_mode(int which) { return which == BY_VOICE ? VOICE_MODE(MODE) : (MODE & ~1) == 4; }
+static int open_message(int which) { return its_mode(which) && (edit_message(message_now(which) + 1), 1); }
+
+#include "topics.h"
+
+_Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
 _Static_assert(0x20008920 + sizeof(struct place) <= 0x20008948, "power-head has the memory after it");
 _Static_assert(LINES - 1 <= sizeof ((struct saved *)0)->favorites, "room for all of them");
 
@@ -179,35 +203,7 @@ static void pin(int line)                                     /* behind the othe
         SAVED->favorites[to++] = NONE;
 }
 
-/* ---- keys ---- */
-
-enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS };       /* LEFT and RIGHT: the two in the middle */
-#define OPENED_WITH 0x80000000u                               /* still down since the menu was opened with it: not for the menu */
-
-static void no_steps(void)                                    /* forget what the knobs have done so far */
-{
-    for (int knob = 0; knob < 3; knob++)
-        turned(knob);
-}
-static unsigned keys_at_start(void)
-{
-    no_steps();
-    return KEYS ? KEYS | OPENED_WITH : 0;
-}
-
-static enum action key(unsigned *before)                      /* when it is let go, as in stock's menus, and with the same keys */
-{
-    static const struct { unsigned short key; unsigned char action; } actions[] = {
-        {0x14, PREVIOUS}, {0x48, PREVIOUS}, {0x22, NEXT}, {0x88, NEXT}, {0x12, LEFT}, {0x24, RIGHT}, {0x21, CLOSE},           /* BAND, FUNC */
-        {0x200, CLOSE}, {0x101, PRESS}, {0x102, PRESS}, {0x104, PRESS}};
-    unsigned was = *before, now = KEYS;
-    *before = now ? now | (was & OPENED_WITH) : 0;
-    if (!now && was && !(was & OPENED_WITH))
-        for (unsigned i = 0; i < sizeof actions / sizeof *actions; i++)
-            if ((was & actions[i].key) == actions[i].key)
-                return actions[i].action;
-    return NOTHING;
-}
+/* ---- the page of a topic ---- */
 
 static void name_keys(int turning, const char *left, const char *right)
 {
@@ -222,7 +218,7 @@ static void name_keys(int turning, const char *left, const char *right)
 
 /* ---- help ---- */
 
-enum { HELP = 84, HELP_PITCH = 9, HELP_LETTERS = 26, SAMPLE = 98 };           /* three lines from here to the keys, or one and a sample */
+enum { HELP = 84, HELP_PITCH = 9, SAMPLE = 98 };              /* three lines from here to the keys, or one and a sample */
 
 static int help_text(const char *s, int y, unsigned ink)      /* the next line is at ... */
 {
@@ -249,7 +245,16 @@ static const char *button_for(const struct line *line, char *room)            /*
             format(room, "Button: hold %s", lines[MW + i].name);
             return room;
         }
-    return line->button;
+    for (int i = 0; line->knob && i < 2; i++)
+        if (knob_settings[i].now(i + 1) + 1 == line->knob)
+            return i ? "Knob: hold VOL, turn it" : "Knob: hold KNOB, turn it";
+    return line->buttons ? line->buttons[line->setting->now(line->setting->which)] : line->button;
+}
+static const char *about(const struct line *line, char *room)                 /* the present choice */
+{
+    const struct setting *s = line->setting;
+    int n = s->now(s->which);
+    return line->each ? line->each[n] : line->tell ? line->tell(s->which, n, room) : 0;
 }
 
 static void draw_help(const struct line *line, int fresh)     /* fresh: another line's is still there */
@@ -259,10 +264,10 @@ static void draw_help(const struct line *line, int fresh)     /* fresh: another 
     if (fresh)
         box(0, HELP - 1, 159, KEY_ROW - 1, BLACK);
     int y = help_text(line->help, HELP, LIGHT);
-    if (line->each)
-        y = help_text(line->each[s->now(s->which)], y, GREEN);
-    y = help_text(button_for(line, room), y, AMBER);
-    while (line->each && y < KEY_ROW - HELP_PITCH)
+    y = help_text(about(line, room), y, GREEN);
+    if (y < KEY_ROW - HELP_PITCH)
+        y = help_text(button_for(line, room), y, AMBER);
+    while ((line->each || line->tell) && y < KEY_ROW - HELP_PITCH)
         y = help_text(" ", y, BLACK);                         /* another choice may have had more */
     show_sample(s, SAMPLE);                                   /* a little away from the text, and from the keys */
 }
@@ -368,9 +373,17 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
 enum { ROW = 14, SEEN = 5, RIGHT_END = 154 };                 /* lines of settings, from y = 12 on */
 struct menu {
     int topic, inside, line, count, digit;                    /* digit: that the dial changes, 1 = the last one. 0 = none */
+    unsigned filter_mode;                                     /* that the filters are made for, see menu.h */
 };
 
 static const struct line *marked_line(const struct menu *m) { return &lines[line_at(m->topic, m->line)]; }
+
+static void use_filter_mode(struct menu *m)                   /* not on the way to it: past Stock the filters would lose what was set */
+{
+    if ((OUR_BYTES[0] ^ m->filter_mode) & 3)
+        mode_chosen(0);
+    m->filter_mode = OUR_BYTES[0];
+}
 
 static void arrive(struct menu *m, int line)
 {
@@ -379,6 +392,7 @@ static void arrive(struct menu *m, int line)
     PLACE->topic = (unsigned char)m->topic;
     PLACE->inside = (unsigned char)m->inside;
     PLACE->line[m->topic] = (unsigned char)m->line;
+    use_filter_mode(m);
 }
 static void open_topic(struct menu *m, int topic, int inside)                 /* where it was left */
 {
@@ -520,20 +534,6 @@ static void draw_topics(const struct menu *m)
     name_keys(0, "OPEN", "EXIT");
 }
 
-static void show_version(void)                                /* stock's page. Asks the main unit for its text, letter by letter, once */
-{
-    static const char regions[][6] = {"CHN", "JP", "ASIA", "EU", "NA", "OTHER"};
-    clear_screen();
-    write("BACK", 86, KEY_ROW, &large, WHITE, BLACK);
-    version_page("Version:");
-    if (REGION < sizeof regions / sizeof *regions)
-        write(regions[REGION], 0, 100, &small, WHITE, BLACK);
-    for (unsigned keys = keys_at_start(); key(&keys) == NOTHING;)
-        no_steps();
-}
-
-static int limited(int n, int last) { return n < 0 ? 0 : n > last ? last : n; }
-
 static void change(const struct menu *m, int clicks)
 {
     const struct setting *s = marked_line(m)->setting;
@@ -555,10 +555,8 @@ static int press(struct menu *m)                              /* 1 = the whole s
     const struct line *line = marked_line(m);
     const struct setting *s = line->setting;
     char room[16];
-    if (!s->last) {
-        show_version();
-        return 1;
-    }
+    if (line->open)
+        return line->open(s->which);
     if (line->digits)
         m->digit = m->digit % line->digits + 1;
     else if (s->last == 1)
@@ -637,7 +635,7 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
     }
     if (!m->count)                                            /* no favorites: there is nothing to change */
         return 0;
-    if (first != first_seen(m)) {
+    if (first != first_seen(m) || (line == m->line && marked_line(m)->group)) {
         draw_lines(m);
     } else {
         if (line != m->line)
@@ -652,10 +650,11 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
 
 void system_menu(void)                                        /* replaces stock's. Its caller draws the main screen */
 {
-    unsigned ours = *(unsigned *)OUR_BYTES, keys = keys_at_start();
+    unsigned keys = keys_at_start();
     struct menu m;
     reload();
     check();
+    m.filter_mode = OUR_BYTES[0];
     open_topic(&m, PLACE->topic, PLACE->inside);
     clear_screen();
     if (m.inside)
@@ -670,8 +669,7 @@ void system_menu(void)                                        /* replaces stock'
         else
             done = choose_topic(&m, action, steps + clicks);
     }
-    if ((OUR_BYTES[0] ^ ours) & 3)                            /* the filter mode, see menu.h */
-        mode_chosen(0);
+    use_filter_mode(&m);
     save_words();
     BUILD_KNOWN = 0;
     clear_screen();

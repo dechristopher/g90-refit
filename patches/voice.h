@@ -22,4 +22,3 @@ enum { NOTHING, SAVED, UNSAVED, RECORDS, PLAYS, WRITES, FAILED, STRANGE };    /*
 #define VOICE_LEVEL 15
 #define VOICE_ANSWER (1u << 27)
 #define VOICE_SECONDS 15
-#define VOICE_MODE(mode) ((mode) == 0 || (mode) == 2 || (mode) > 5)           /* LSB, USB, AM and FM; not the data modes */

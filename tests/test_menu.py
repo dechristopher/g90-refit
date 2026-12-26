@@ -114,11 +114,17 @@ def test_all_settings():
         assert len(seen) == max(len(names), 1) and all(len(p.lines) == min(len(names), 5) and p.pinned == [] and p.help for p in seen)
         pages.append(dict(sum((p.lines for p in seen), [])))
     assert [list(p.items()) for p in pages] == [
-        [], [("Filter Mode", "Stock")],
-        [("Digital NR", "Off"), ("Auto Notch", "Off"), ("Notch", "Off"), ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"),
-         ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
-        [("Sidetone", "Soft"), ("Key Debounce", "5 ms")], [("Clean TX", "On")], [("License", "Off")], [("Fast Dial", "Off"), ("Band Stack", "HAM")],
-        [("Backlight", "80 %"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto")],
+        [], [("AGC", "Auto"), ("PRE/ATT", "Preamp"), ("RF Gain", "50 %"), ("Squelch", "Off"), ("Filter Mode", "Stock"), ("Filter Width", "---"),
+             ("Filter Center", "---"), ("Filter Low", "---"), ("Filter High", "---")],
+        [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
+         ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
+        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
+         ("QSK Time", "200 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "10"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Message", "1")],
+        [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
+         ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
+        [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
+        [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
+        [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Backlight", "80 %")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
         [("Battery", "LiFePO4"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
@@ -193,7 +199,8 @@ def test_every_line_of_the_help_fits():
 
 CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3,
-           "Battery": 4}
+           "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
+TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
 
 
 @pytest.mark.parametrize("name", [name for _, name in LINES])
@@ -213,7 +220,7 @@ def test_the_help_of(name):
     if name in CHOICES:
         assert len({tuple(part(p, GREEN)) for p in pages}) == count and all(part(p, GREEN) for p in pages)
     else:
-        assert not part(pages[0], GREEN)
+        assert bool(part(pages[0], GREEN)) == (name in TELLS)
 
 
 def test_what_the_knobs_and_buttons_do_is_told_in_the_right_order():
@@ -275,7 +282,7 @@ def test_nothing_is_pinned_at_first():
     for press in (DIAL, FILTER, VOL):
         assert (d.system(knob(0), press, CLOSE)[1] == empty).all()
     after, before = d.system(knob(1), CLOSE)[0], d.system(knob(-1), CLOSE)[0]
-    assert (marked(after)[0], marked(before)[0]) == ("Filter Mode", "Version")
+    assert (marked(after)[0], marked(before)[0]) == (LINES[0][1], "Version")
 
 
 def test_pinning():
@@ -290,7 +297,7 @@ def test_pinning():
     assert [l[0] for l in p.lines] == names[:5] and p.keys == "PREV UNPIN BACK NEXT" and p.pinned == [] and p.at == 0
     assert p.lines == [("Backlight", "80 %"), ("Notch Pitch", "1000 Hz"), ("Filter Mode", "Stock"), ("NB", "Notch"), ("Digital NR", "Off")]
     walk = [marked(q)[0] for q in d.system(*[knob(1)] * 7, CLOSE)]
-    assert walk == names[1:] + ["Filter Mode", "Digital NR"]     # and on into the topics
+    assert walk == names[1:] + ["AGC", "PRE/ATT"]                # and on into the topics
     pin(d, "NB")                                                 # that is, not any more
     assert favorites(d).lines[3][0] == "Digital NR"
     d.system(go("Favorites"), knob(-4), knob(1), PIN, CLOSE)     # on the page itself
@@ -323,13 +330,13 @@ def test_all_of_them_can_be_pinned():
     d, names = desk(), [name for _, name in LINES][::-1]
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[knob(1)] * len(names), CLOSE)]
-    assert seen == names + ["Filter Mode"]
+    assert seen == names + [LINES[0][1]]
     assert sorted(d.h.read(FAVORITES, len(names))) == list(range(1, len(names) + 1)) and not any(d.h.read(FAVORITES + len(names), 80 - len(names)))
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Version"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Averaging"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -479,13 +486,14 @@ def test_the_light_follows_at_once():
     assert lights == [70, 50]                                    # what LOCK has dimmed stays so
 
 
+@pytest.mark.parametrize("leave", [(BACK, BACK), (CLOSE,)])
 @pytest.mark.parametrize("simple", [0, 1, 2])
-def test_a_new_filter_mode_is_put_to_use_when_the_menu_closes(simple):
+def test_a_new_filter_mode_is_put_to_use_when_the_menu_closes(simple, leave):
     """Not before: on the way past Stock the filters would lose what was set."""
     d, calls = desk(), []
     at = d.h.syms["mode_chosen"] & ~1
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: calls.append(d.h.read(OURS, 1)[0]), begin=at, end=at)
-    d.system(go("Filter Mode"), *[dial(1)] * (3 + simple), BACK, BACK)
+    d.system(go("Filter Mode"), *[dial(1)] * (3 + simple), *leave)
     assert d.h.read(OURS, 1)[0] == simple and calls == ([simple] if simple else [])
     d.system(knob(0), CLOSE)
     d.system(go("Power Off"), dial(1), CLOSE)                    # which is in the same byte
@@ -518,8 +526,8 @@ def test_clicks_from_before_it_opens_do_not_count():
     at = d.h.syms["system_menu"] & ~1
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: [d.h.turn(k, 3) for k in Head.KNOBS], begin=at, end=at)
     assert topics(d.system(knob(0), CLOSE)[0]).at == "Favorites"
-    d.system(go("Filter Mode"), CLOSE)
-    assert marked(d.system(knob(0), CLOSE)[0]) == ("Filter Mode", "Stock")
+    d.system(go("Speed"), CLOSE)
+    assert marked(d.system(knob(0), CLOSE)[0]) == ("Speed", "15 WPM")
 
 
 def test_a_click_that_comes_with_a_key_counts_first():

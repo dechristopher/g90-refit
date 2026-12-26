@@ -8,7 +8,7 @@ from emu import DATA, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WR
 from test_keyer import MAIN
 from test_volume import Main
 
-USB, CW, AM, FM = 2, 4, 6, 7
+USB, CW, FM, AM = 2, 4, 6, 7
 OFF, SLOW, AUTO = 0, 1, 3                                        # AGC
 NOISE = 3e-6                                                     # of full scale, a quiet band
 MUTED, DELAY, MAKES_A_PICTURE = 0x20003028, 0x0800DFAC, 0x2000BC5C

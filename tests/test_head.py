@@ -10,9 +10,9 @@ import test_zoom_main as main
 from test_zoom_main import SPANS, TABLE, column, middle
 
 SETTINGS, ZOOM, SIMPLE = 0x200057EC, 0x200057EC + 0x58, 0x200057EC + 0x5C
-SSB, DIGITAL, CW, NFM, AM = range(5)
-MODES = {SSB: 2, DIGITAL: 3, CW: 4, NFM: 7, AM: 6}               # one mode byte per filter class
-STOCK_WIDTH = {SSB: 2700, DIGITAL: 3000, CW: 500, NFM: 6000, AM: 9000}
+SSB, DIGITAL, CW, AM, NFM = range(5)
+MODES = {SSB: 2, DIGITAL: 3, CW: 4, NFM: 6, AM: 7}               # one mode byte per filter class
+STOCK_WIDTH = {SSB: 2700, DIGITAL: 3000, CW: 500, NFM: 9000, AM: 6000}
 POPUP, SPRINTF, FILTER_KNOB, SPAN_KNOB = 0x08009A54, 0x0801BAEC, 0x0800ABA8, 0x0800AD94
 
 
@@ -123,7 +123,7 @@ def test_passband_follows_rit(mode):
         m.write(SETTINGS + 0x54, 0xFFFF0000 | rit & 0xFFFF)      # the high half is what stock leaves there
         return painted_band(m, mode, 700, low, high, transmit)
 
-    for code in (0, 45, 55):                                    # stock draws the FM band a pixel further left
+    for code in (0, 45, 55):                                    # stock draws the AM band a pixel further left
         still = band(code, 0)
         for rit in (-500, -200, 60, 500):
             moved, shift = band(code, rit), rit * 160 / SPANS[code]

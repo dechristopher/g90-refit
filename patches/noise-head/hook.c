@@ -8,7 +8,7 @@
 #include "../menu.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
-#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
+#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
 #define POPUP_SHOWN (*(unsigned char *)0x200071c6)
 #define POPUP_TEXT ((const char *)0x20000270)

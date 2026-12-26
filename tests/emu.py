@@ -305,10 +305,15 @@ class Head(Machine):
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
 
-    TOPICS = {"Favorites": [], "Receive": ["Filter Mode"],
-              "Noise": ["Digital NR", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow", "Peak Filter", "Peak Width"],
-              "CW": ["Sidetone", "Key Debounce"], "Voice": ["Clean TX"], "Transmit": ["License"], "Tuning": ["Fast Dial", "Band Stack"],
-              "Display": ["Backlight", "VFO Scroll", "Palette", "Decoder"],
+    TOPICS = {"Favorites": [],
+              "Receive": ["AGC", "PRE/ATT", "RF Gain", "Squelch", "Filter Mode", "Filter Width", "Filter Center", "Filter Low", "Filter High"],
+              "Noise": ["Digital NR", "Noise Blanker", "NB Level", "NB Width", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow",
+                        "Peak Filter", "Peak Width"],
+              "CW": ["Speed", "Key Type", "Iambic Mode", "Dah Ratio", "Key Debounce", "QSK", "QSK Time", "CW Tone", "CW Volume", "Sidetone",
+                     "CW Decoder", "CW Message"],
+              "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
+              "Transmit": ["Power", "SWR Limit", "Tuner", "Split", "License"], "Tuning": ["RIT", "XIT", "Fast Dial", "Band Stack"],
+              "Display": ["Span", "Averaging", "VFO Scroll", "Palette", "Decoder", "Backlight"],
               "Buttons": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"],
               "System": ["Battery", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Version"]}
     PLACE = 0x20008920                                           # where the menu is: topic, inside, the line of each topic

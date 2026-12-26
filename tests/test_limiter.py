@@ -9,9 +9,8 @@ import numpy as np
 import pytest
 import test_settle
 from emu import SETTINGS, UC_ARM_REG_PC, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-from screen import page
 from test_keyer import MAIN, PLAY, Radio as Link
-from test_menu import CLOSE, LINES, OURS, desk, dial, go, knob
+from test_menu import CLOSE, LINES, OURS, desk, dial, go, knob, marked
 from test_settle import AM, CW, FM, USB, Radio
 
 LSB, U_D = 0, 3
@@ -316,9 +315,9 @@ def test_the_radio_does_what_the_core_does(mode):
     assert beside(ours[24000:], 6000, 12000) < beside(stock[24000:], 6000, 12000) - 6
 
 
-@pytest.mark.parametrize("mode,close", [(CW, -45), (AM, -45), (FM, -32)])
+@pytest.mark.parametrize("mode,close", [(CW, -45), (FM, -45), (AM, -32)])
 def test_the_other_modes_keep_stocks_control(mode, close):
-    """Only the steps of the gain from block to block are slopes now. FM has the largest, while its power comes up."""
+    """Only the steps of the gain from block to block are slopes now. AM has the largest, while its power comes up."""
     def sent(names, off):
         r = sender(names, mode, off)
         if mode != CW:
@@ -464,8 +463,8 @@ def test_the_time_that_it_takes_and_who_writes_its_memory(core):
 
 def test_the_menu_line():
     d = desk()
-    shown = [page(p).lines[0] for p in d.system(go("Clean TX"), dial(-1), dial(-1), dial(1), 0x101, CLOSE)]
-    assert shown == [("Clean TX", v) for v in ("On", "Off", "Off", "On", "Off")] 
+    shown = [marked(p) for p in d.system(go("Clean TX"), dial(-1), dial(-1), dial(1), 0x101, CLOSE)]
+    assert shown == [("Clean TX", v) for v in ("On", "Off", "Off", "On", "Off")]
     assert d.h.read(OURS + 1, 1) == b"\x40"
 
 

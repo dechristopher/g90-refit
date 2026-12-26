@@ -22,7 +22,7 @@ struct balance { int count, samples; float stock[7], mix, scale; };             
 #define BALANCE ((volatile struct balance *)0x2000014c)
 #define RECEIVED ((float *)0x200057f8)                        /* the same as numbers up to 1, after the correction and the noise blanker */
 #define MODE (*(volatile unsigned char *)0x200001ca)
-#define AM 6                                                  /* and 7: FM. Their carrier is 100 Hz from the centre, and is needed */
+#define FM 6                                                  /* and 7: AM. Their carrier is 100 Hz from the centre, and is needed */
 #define HZ_300 0.96f                                          /* corner of no_dc() */
 #define HZ_38 0.995f
 #define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
@@ -122,7 +122,7 @@ void clean(void)                                              /* what the demodu
 {
     struct state *s = S;
     int muted = MUTED, unheard = muted >= LOOK_AHEAD && muted < AFTER_TRANSMITTING;
-    if (MODE >= AM)
+    if (MODE >= FM)
         return;
     for (int n = 0; n < 64; n++) {
         struct channel *c = &s->audio[n & 1];

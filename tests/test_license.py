@@ -11,7 +11,7 @@ from test_xit import Desk
 from test_zoom_main import SPANS, column
 
 OFF, TECHNICIAN, GENERAL, ADVANCED, EXTRA = range(5)
-LSB, L_D, USB, U_D, CW, CWR, AM, NFM = range(8)
+LSB, L_D, USB, U_D, CW, CWR, NFM, AM = range(8)
 MORE, FLAGS, SPLIT, REDRAW = SETTINGS + 0x59, SETTINGS + 0x24, 2, 0x200071A4
 AMBER, RED, WHITE = 0x00BFFF, 0x4040FF, 0xFFFFFF
 TOP, BELOW = (slice(12, 36), slice(23, 97)), (slice(38, 52), slice(23, 97))                  # where the two frequencies are

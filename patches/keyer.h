@@ -21,6 +21,7 @@
 #define RECORD_PART 30
 #define HEARD 4
 #define HEARD_COUNT 18                         /* bit above HEARD */
+#define VOICE_MODE(mode) ((mode) == 0 || (mode) == 2 || (mode) > 5)           /* LSB, USB, AM and FM: a voice message. Not the data modes */
 #define END 63
 #define RUNNING 8
 #define DEBOUNCE 5                             /* ms, the default */

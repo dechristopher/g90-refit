@@ -14,7 +14,7 @@ QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH, PE
 ALL = *range(1, 8), *range(9, 12)                                         # that show something for 3 s; test_notch.py has the other one
 FLAGS, TYPE, MODE, SIMPLE = SETTINGS + 0x24, SETTINGS + 0x3D, SETTINGS + 9, SETTINGS + 0x5C
 ZOOM, LAST_ZOOM = SETTINGS + 0x58, SETTINGS + 0x5F
-MODES = "LSB L-D USB U-D CW CWR AM NFM".split()
+MODES = "LSB L-D USB U-D CW CWR NFM AM".split()
 
 
 class Desk(Two):

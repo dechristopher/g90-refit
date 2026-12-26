@@ -9,7 +9,7 @@
 #define NOISE_BLANKER 0x10u
 #define QSK 0x10000u
 #define KEYS (*(unsigned *)(SETTINGS + 0x3c))                 /* bits 8 and 9: straight key, paddle, paddle the other way round */
-#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
+#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
 #define MODE_SEEN (*(unsigned char *)0x20000284)              /* by the main loop, which then draws it, and the filter icon, once more */
 #define OFFSETS (*(unsigned *)(SETTINGS + RIT_WORD))
 #define LAST_OFFSETS (*(unsigned *)0x20008860)                /* 0 after power-on; keyer-head makes room here */
@@ -61,7 +61,7 @@ static int filter(void)
 
 static int sideband(void)                                     /* AM and FM have none */
 {
-    static const char names[][4] = {"LSB", "L-D", "USB", "U-D", "CW", "CWR", "AM", "NFM"};
+    static const char names[][4] = {"LSB", "L-D", "USB", "U-D", "CW", "CWR", "NFM", "AM"};
     if (MODE < 6)
         MODE ^= MODE < 4 ? 2 : 1;
     MODE_SEEN = MODE;                                         /* its other work is for a change to or from a data mode */

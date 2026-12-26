@@ -533,7 +533,8 @@ def test_the_debounce_time_is_chosen_in_the_system_menu():
     h.write(OURS, bytes([1, 2, 0, 0]))
     seen = h.system_menu("Key Debounce", "look", ("turn", 3), "look", *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look", ("turn", 3), "look", 0x21)
     assert h.read(OURS, 4) == bytes([1, 2, 3 ^ 5, 0])
-    assert [page(p).lines[1] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
+    pages = [page(p) for p in seen]
+    assert [p.lines[p.at] for p in pages] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
 
 
 def test_damaged_storage_counts_as_empty():

@@ -8,7 +8,10 @@
 enum setting_number {
     NONE, FILTER_MODE, DIGITAL_NR, AUTO_NOTCH, NOTCH, NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH, KEY_DEBOUNCE, SIDETONE,
     CLEAN_TX, LICENSE, FAST_DIAL, BAND_STACK, BACKLIGHT, VFO_SCROLL, PALETTE, DECODER, KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2,
-    POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE, LINES
+    POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
+    AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
+    IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -26,32 +29,84 @@ static const char *const what_a_button_does[HELD_END - 1] = {
     [HELD_DIGITAL_NR - 1] = "less hiss behind signals",
     [HELD_AUTO_NOTCH - 1] = "removes whistles in SSB",
 };
-static const char *const what_a_knob_does[LAST_FUNCTION + 1] = {              /* in the order of its list, see define-head */
-    "tunes 100 kHz a click", "tunes 10 kHz a click", "tunes 1 kHz a click", "moves only your receiver", "moves only your signal",
-    "how wide the filter is", "where the filter sits", "the lowest pitch you hear", "the highest pitch you hear", "silence below this signal",
-    "how much power you send", "how sensitive it receives", "how much the scope shows", "speed of the CW keyer", "pitch of the CW you hear",
-    "loudness of your keying",
+static const char *const what_a_knob_does[TURN_END - 1] = {
+    [TURN_100_KHZ - 1] = "tunes 100 kHz a click",
+    [TURN_10_KHZ - 1] = "tunes 10 kHz a click",
+    [TURN_1_KHZ - 1] = "tunes 1 kHz a click",
+    [TURN_RIT - 1] = "moves only your receiver",
+    [TURN_XIT - 1] = "moves only your signal",
+    [TURN_WIDTH - 1] = "how wide the filter is",
+    [TURN_CENTER - 1] = "where the filter sits",
+    [TURN_LOW - 1] = "the lowest pitch you hear",
+    [TURN_HIGH - 1] = "the highest pitch you hear",
+    [TURN_SQUELCH - 1] = "silence below this signal",
+    [TURN_POWER - 1] = "how much power you send",
+    [TURN_RF_GAIN - 1] = "how sensitive it receives",
+    [TURN_SPAN - 1] = "how much the scope shows",
+    [TURN_SPEED - 1] = "speed of the CW keyer",
+    [TURN_TONE - 1] = "pitch of the CW you hear",
+    [TURN_CW_VOLUME - 1] = "loudness of your keying",
 };
 static const char *const what_f1_and_f2_do[] = {
     "preamp, attenuator or none", "send on the other VFO", "removes ticking noise", "makes your voice stronger", "how fast volume adapts",
 };
+
+static const char *const holds_for_a_message[] = {
+    "Send it: hold MODE left", "Send it: hold MODE right", "Send it: hold BAND left", "Send it: hold BAND right",
+};
+
+/* What cannot be said beforehand, as the green line; 0 = nothing. */
+static const char *why_no_filter(int which, int n, char *room) { return (void)n, (void)room, no_filter(which); }
+static const char *about_message(int which, int n, char *room)
+{
+    if (which == BY_VOICE)
+        return its_mode(which) ? 0 : "Only in LSB, USB, AM, FM";
+    message_text(n + 1, room, HELP_LETTERS + 1);
+    return !its_mode(which) ? "Only in CW and CWR" : *room ? room : "(empty)";
+}
 
 static const struct line {
     const char *name;                                         /* with the longest value 18 letters */
     const struct setting *setting;
     const char *help;
     const char *const *each;                                  /* what the present choice does, for each of them */
+    const char *(*tell)(int which, int n, char *room);        /* or this one finds the words */
     const char *button;                                       /* that does the same */
-    unsigned char held;                                       /* or its number as something that a held button can do, see define.h */
+    const char *const *buttons;                               /* or one for each choice */
+    unsigned char held, knob;                                 /* or its number as something that a held button or knob can do, see define.h */
     unsigned char digits, first, zeros;                       /* of a number: how many a press goes through, the one to begin with, those behind */
+    unsigned char group;                                      /* others beside it change with it */
     const char *title;                                        /* of its list, if it is not the name */
+    int (*open)(int which);                                   /* what a press of a knob does, if it is something special: 1 = the screen is used */
 } lines[LINES] = {
 #define EACH(...) .each = (const char *const[]){__VA_ARGS__}
+    [AGC] = {"AGC", &stock[AGC_SPEED], .help = "Evens out loud and weak:", .button = "Button: AGC",
+        EACH("not at all, use RF Gain", "slowly, restful for voice", "quickly, best for CW", "fast in CW, medium in SSB")},
+    [PREAMP] = {"PRE/ATT", &stock[PRE_ATT], .help = "Signals from the antenna:", .button = "Button: PRE",
+        EACH("as they come in", "stronger, for quiet bands", "weaker, if they overload")},
+    [RF_GAIN] = {"RF Gain", &stock[RF_LEVEL], .help = "Turn it down until noise\nfades and stations stay.",
+        .button = "Button: hold AGC", .knob = TURN_RF_GAIN, .digits = 2, .first = 1},
+    [SQUELCH] = {"Squelch", &stock[SQL_LEVEL], .help = "Silent until the S-meter\nshows about this much.", .knob = TURN_SQUELCH},
     [FILTER_MODE] = {"Filter Mode", &filter_mode, .help = "The filter knob sets the",
-        EACH("center. Press it: width", "width. Press it: center", "low end. Press: high end"), .held = HELD_FILTER_MODE},
+        EACH("overlap of two filters", "width. Press it: center", "low end. Press: high end"), .held = HELD_FILTER_MODE,
+        .group = 1},
+    [FILTER_WIDTH] = {"Filter Width", &filter_settings[WIDTH], .help = "In Hz. Narrow keeps others\nout. Voice 2400, CW 500",
+        .tell = why_no_filter, .knob = TURN_WIDTH, .group = 1},
+    [FILTER_CENTER] = {"Filter Center", &filter_settings[CENTRE], .help = "The middle in Hz. Move it\naway from other stations.",
+        .tell = why_no_filter, .knob = TURN_CENTER, .group = 1},
+    [FILTER_LOW] = {"Filter Low", &filter_settings[LOW], .help = "The lowest pitch in Hz.\nRaise it against hum.",
+        .tell = why_no_filter, .knob = TURN_LOW, .group = 1},
+    [FILTER_HIGH] = {"Filter High", &filter_settings[HIGH], .help = "The highest pitch in Hz.\nLower it against hiss.",
+        .tell = why_no_filter, .knob = TURN_HIGH, .group = 1},
 
     [DIGITAL_NR] = {"Digital NR", &noise_reduction, .help = "Less hiss behind signals.",
         EACH("Everything as it comes in", "A little less hiss", "Much less hiss", "Least hiss, weak ones fade"), .held = HELD_DIGITAL_NR},
+    [BLANKER] = {"Noise Blanker", &stock[NB_ON], .help = "Cuts out ticking, as from\na fence. Not in AM or FM.", .button = "Button: NB",
+        .held = HELD_NOISE_BLANKER},
+    [BLANKER_LEVEL] = {"NB Level", &stock[NB_LEVEL], .help = "Higher removes more ticks.\nToo high distorts voices.",
+        .button = "Button: NB 2 times"},
+    [BLANKER_WIDTH] = {"NB Width", &stock[NB_WIDTH], .help = "Higher for longer ticks.\nToo high distorts voices.",
+        .button = "Button: NB 3 times"},
     [AUTO_NOTCH] = {"Auto Notch", &automatic_notch, .help = "Finds steady whistles and\nremoves them. SSB only.", .held = HELD_AUTO_NOTCH},
     [NOTCH] = {"Notch", &notch_settings[0], .help = "Cuts out one whistle or\nstation that you choose.", .held = HELD_NOTCH},
     [NOTCH_PITCH] = {"Notch Pitch", &notch_settings[1], .help = "Turn on Notch, then change\nthis until it is gone.",
@@ -62,19 +117,57 @@ static const struct line {
     [PEAK_FILTER] = {"Peak Filter", &peak_settings[0], .help = "CW only: the station you\ntuned to stands out.", .held = HELD_PEAK},
     [PEAK_WIDTH] = {"Peak Width", &peak_settings[1], .help = "Narrow is quieter, but\nneeds careful tuning.", .held = HELD_PEAK},
 
+    [SPEED] = {"Speed", &stock[WPM], .help = "Words a minute, for your\npaddle and the messages.", .button = "Button: KEY", .knob = TURN_SPEED},
+    [KEY_TYPE] = {"Key Type", &stock[KEY], .help = "What you send with:", .button = "Button: KEY 2 times", .held = HELD_KEY_TYPE,
+        EACH("straight key or bug", "paddle", "paddle, sides swapped")},
+    [IAMBIC] = {"Iambic Mode", &stock[MODE_A_B], .help = "You squeeze and let go:", .button = "Button: KEY 3 times",
+        EACH("it finishes what it sends", "it adds one dit or dah")},
+    [DAH_RATIO] = {"Dah Ratio", &stock[RATIO], .help = "A dah is as long as this\nmany dits. Usual: 3.0", .button = "Button: KEY 6 times"},
+    [QSK] = {"QSK", &stock[QSK_ON], .help = "When you use the key:", .button = "Button: KEY 4 times", .held = HELD_QSK,
+        EACH("practice, nothing is sent", "you transmit")},
+    [QSK_TIME] = {"QSK Time", &stock[HANG_TIME], .help = "How long it waits after\nyour last dit to receive.", .button = "Button: KEY 5 times"},
+    [CW_TONE] = {"CW Tone", &stock[TONE_HZ], .help = "Pitch of your keying, and\nof a station tuned right.", .button = "Button: FUNC, KEY 2 times",
+        .knob = TURN_TONE},
+    [CW_VOLUME] = {"CW Volume", &stock[TONE_LEVEL], .help = "How loud you hear your\nown keying.", .button = "Button: FUNC, KEY",
+        .knob = TURN_CW_VOLUME},
+    [CW_DECODER] = {"CW Decoder", &stock[DECODER_ON], .help = "Shows CW as text, what you\nhear and what you send.", .button = "Button: hold KEY"},
+    [CW_MESSAGE] = {"CW Message", &messages[IN_CW], .help = "Press to write or change:", .tell = about_message, .buttons = holds_for_a_message,
+        .open = open_message},
     [KEY_DEBOUNCE] = {"Key Debounce", &key_debounce, .help = "For a straight key or bug.\nRaise it if your dits are\nbroken up. Not for paddles"},
     [SIDETONE] = {"Sidetone", &sidetone_sound, .help = "How your own keying sounds\nto you. Not on the air.",
         EACH("Smooth, without clicks", "Smooth and fuller", "Xiegu's, a bit harsher")},
 
+    [MIC_GAIN] = {"Mic Gain", &stock[MIC_LEVEL], .help = "How strongly the mic picks\nyou up. Too high distorts.", .button = "Button: FUNC, POW"},
+    [MIC_INPUT] = {"Mic Input", &stock[LINE_IN], .help = "What you transmit:", .button = "Button: FUNC, POW 2 times",
+        EACH("the microphone", "sound from the ACC socket")},
+    [COMPRESSOR] = {"Compressor", &stock[CMP_ON], .help = "Makes your voice carry\nbetter when you are weak.", .button = "Button: CMP"},
+    [VOX] = {"VOX", &stock[VOX_ON], .help = "Transmits when you speak,\nwithout pressing PTT.", .button = "Button: FUNC, VOL"},
+    [VOX_GAIN] = {"VOX Gain", &stock[VOX_LEVEL], .help = "Raise it until it starts\nat your normal voice.", .button = "Button: FUNC, VOL 2 times",
+        .digits = 2, .first = 1},
+    [ANTI_VOX] = {"Anti-VOX", &stock[VOX_ANTI], .help = "Raise it if the speaker\nmakes it transmit.", .button = "Button: FUNC, VOL 3 times",
+        .digits = 2, .first = 1},
+    [VOX_DELAY] = {"VOX Delay", &stock[VOX_TIME], .help = "How long it still sends\nwhen you stop speaking.", .button = "Button: FUNC, VOL 4 times"},
+    [VOICE_MESSAGE] = {"Voice Message", &messages[BY_VOICE], .help = "Press to record or play.", .tell = about_message,
+        .buttons = holds_for_a_message, .open = open_message},
     [CLEAN_TX] = {"Clean TX", &clean_tx, .help = "Keeps loud words from\nspreading onto stations\nnext to you."},
 
+    [POWER] = {"Power", &stock[WATTS], .help = "20 W need 13.8 V or more.\nAM sends a quarter of it.", .button = "Button: POW", .knob = TURN_POWER},
+    [SWR_LIMIT] = {"SWR Limit", &stock[SWR_THR], .help = "It warns you above this:\nthe antenna does not match", .button = "Button: POW 2 times"},
+    [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC"},
+    [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
     [LICENSE] = {"License", &license, .help = "The frequency turns amber\nwhere this US class may\nnot send. It only warns."},
 
+    [RIT] = {"RIT", &offsets[0], .help = "Moves what you hear. You\nstill send on the dial.", .button = "Button: hold DIAL", .knob = TURN_RIT,
+        .digits = 3, .first = 2},
+    [XIT] = {"XIT", &offsets[1], .help = "Moves what you send. You\nstill hear on the dial.", .button = "Button: FUNC, hold DIAL", .knob = TURN_XIT,
+        .digits = 3, .first = 2},
     [FAST_DIAL] = {"Fast Dial", &fast_dial, .help = "Spin the dial quickly and\neach click tunes further.",
         EACH("Every click the same", "Up to 4 times as far", "Up to 8 times as far", "Up to 16 times as far")},
     [BAND_STACK] = {"Band Stack", &stock[BANDS], .help = "Where the BAND keys stop:",
         EACH("on the ham bands", "also in between, where you\nhave listened before")},
 
+    [SPAN] = {"Span", &span, .help = "How much of the band the\nscope shows.", .button = "Button: FUNC, LOCK", .knob = TURN_SPAN},
+    [AVERAGING] = {"Averaging", &stock[AVE], .help = "Higher: a calmer scope and\na slower waterfall.", .button = "Button: FUNC, LOCK 2 times"},
     [BACKLIGHT] = {"Backlight", &stock[LIGHT_LEVEL], .help = "The brightest step of the\nLOCK key, which dims the\nscreen. Less saves power.",
         .digits = 2, .first = 2},
     [VFO_SCROLL] = {"VFO Scroll", &vfo_scroll, .help = "When you turn the dial,",
@@ -110,7 +203,8 @@ static const struct line {
     [AUX_OUT] = {"AUX OUT Volume", &stock[AUX_OUT_LEVEL], .help = "For digital modes: what\nthe computer hears from\nthe radio. Socket: ACC"},
     [CLOCK] = {"RCLK Tune", &stock[RCLK], .help = "Corrects the radio's clock\nif every station is off by\na few Hz. Normally 0.",
         .digits = 3, .first = 1},
-    [FIRMWARE] = {"Version", &version, .help = "Firmware of the display\nunit, and of the main unit\nif it differs. Press: more"},
+    [FIRMWARE] = {"Version", &version, .help = "Firmware of the display\nunit, and of the main unit\nif it differs. Press: more",
+        .open = show_version},
 };
 
 #define TOPIC(name, help, ...) {name, help, (const unsigned char[]){__VA_ARGS__, NONE}}
@@ -119,14 +213,17 @@ static const struct topic {
     const unsigned char *lines;                               /* NONE is behind the last one */
 } topics[] = {
     {"Favorites", "Settings you use most. To\nadd one, go to it in its\ntopic and press PIN.", 0},
-    TOPIC("Receive", "How the filter knob shapes\nwhat you hear.", FILTER_MODE),
-    TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, AUTO_NOTCH, NOTCH, NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW,
-          PEAK_FILTER, PEAK_WIDTH),
-    TOPIC("CW", "Morse code: your key, and\nhow it sounds to you.", SIDETONE, KEY_DEBOUNCE),
-    TOPIC("Voice", "How your voice goes out.", CLEAN_TX),
-    TOPIC("Transmit", "Where you may transmit.", LICENSE),
-    TOPIC("Tuning", "The dial and the BAND\nkeys.", FAST_DIAL, BAND_STACK),
-    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", BACKLIGHT, VFO_SCROLL, PALETTE, DECODER),
+    TOPIC("Receive", "How loud and how wide you\nhear a station.", AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_MODE, FILTER_WIDTH, FILTER_CENTER,
+          FILTER_LOW, FILTER_HIGH),
+    TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
+          NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
+    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, IAMBIC, DAH_RATIO, KEY_DEBOUNCE, QSK, QSK_TIME,
+          CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
+    TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
+          VOX_DELAY, VOICE_MESSAGE),
+    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),
+    TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, FAST_DIAL, BAND_STACK),
+    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, BACKLIGHT),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK, FIRMWARE),
 };

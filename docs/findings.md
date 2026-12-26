@@ -44,6 +44,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | VFO Scroll: how the scope and the waterfall go along with the dial (V1.108) | **emulated**; the owner: "the new modes look good" | `G90_{Main,Disp}Unit_v1.108.xgf`, both units needed |
 | Notch up to 1500 Hz wide, and one for each kind of mode (V1.109) | **emulated** only | `G90_{Main,Disp}Unit_v1.109.xgf`, both units needed |
 | System menu with ten topics, an explanation for every setting, favorites, and no SAVE (V1.110) | **emulated** only | `G90_DispUnit_v1.110.xgf`, the head only after V1.109 |
+| Everything that was only on buttons is in the menu as well, with the button in its help; AM and FM are no longer mixed up (V1.111) | **emulated** only | `G90_DispUnit_v1.111.xgf`, the head only after V1.109 or V1.110 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -90,7 +91,7 @@ Two builds had faults that only the radio showed:
 | `0x08008034` | spectrum: window, 1024-point complex FFT, averaging, 160 pixels out at `0x20005b0c`. S-meter and squelch use the same FFT |
 | `0x080082a4` | pixel loop: `bin = ceilf(6.4 * pixel)`, then sums 6 bins (46.9 Hz each) |
 | `0x2000014c` | I/Q correction, in the receive interrupt before everything else: Q += I * `+0x24`, then I *= `+0x28`. Stock works both out after every block from the mean levels of the raw samples, DC included, over about 220 ms |
-| `0x0800a05e` | AGC, on blocks of 32 samples at 48 kHz: a delay of 10 ms, a peak detector and a gain in dB (`0x20002f64`: peak, gain, attack, decay, target -20 dB; `+0x18` hang left, `+0x1c` hang time in samples). It gets louder with a time constant of 10 ms (fast, and auto in CW), 50 ms (auto in SSB) or 0.5 s (slow, after 0.4 s of hang), quieter always with 0.35 ms (**emulated**; up to V1.100 these notes had all times four times too long). AM does without it. So nothing gets past it, however strong. Gain stops at -10 dB, where it also starts |
+| `0x0800a05e` | AGC, on blocks of 32 samples at 48 kHz: a delay of 10 ms, a peak detector and a gain in dB (`0x20002f64`: peak, gain, attack, decay, target -20 dB; `+0x18` hang left, `+0x1c` hang time in samples). It gets louder with a time constant of 10 ms (fast, and auto in CW), 50 ms (auto in SSB) or 0.5 s (slow, after 0.4 s of hang), quieter always with 0.35 ms (**emulated**; up to V1.100 these notes had all times four times too long). FM does without it. So nothing gets past it, however strong. Gain stops at -10 dB, where it also starts |
 | `0x20003028` | blocks until received audio is let through: 80 after every change between receive and transmit, 750 when the main loop starts. The volume (`0x20000180`) then rises in 10 blocks |
 | `0x2000d751` | 1 when a frame from the head has come in. Start-up waits up to 1.2 s for the first one, then goes on without |
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
@@ -150,7 +151,7 @@ Two builds had faults that only the radio showed:
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
-| `0x20000014` | pointers to 5 filters (SSB, digital, CW, NFM, AM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
+| `0x20000014` | pointers to 5 filters (SSB, digital, CW, AM, NFM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
@@ -239,7 +240,7 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
 - What has to stay in view with Push and Page: the dial, the passband with RIT, and the transmit frequency with XIT. In split the other VFO's
   frequency may be out of view. After a new band, span or choice the passband starts in the middle.
 - If the passband has no room between the margins (128 pixels), Push and Page do as Straight does. That is from 3.2 kHz span down in SSB with 300 to
-  3000 Hz, and from 20 kHz down in AM. So does Page at 48 and 40 kHz: after a jump half the scope would be out of the receiver's reach.
+  3000 Hz, from 12.8 kHz down in AM and from 20 kHz down in FM. So does Page at 48 and 40 kHz: after a jump half the scope would be out of the receiver's reach.
 - The receiver hears 25.2 kHz to either side of where it is tuned. With Push at 48 and 40 kHz the part of the scope beyond that is left empty. So is, after a
   jump, what the receiver has not heard long enough yet: 40 ms at 32 kHz, a quarter of a second at 1.6 kHz.
 - With Push and Page the grid stands still too, at frequencies in round numbers. The other two keep the dial on its middle line.
@@ -716,6 +717,9 @@ is sent goes in at the cursor. It is stored as text, so it plays back at the spe
 roughly to your own first. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway
 (`patches/keyer.h`).
 
+**Stock filter.** Stock has two filters of one fixed width (2700 Hz in SSB, 500 Hz in CW) in a row. The knob moves one of them and a press selects the
+other. What is heard is where both overlap, as with the twin passband tuning of other radios (**emulated**).
+
 **Simple filter.** Press the filter knob to swap between width (`W500`) and centre (`C700`, in audio Hz). Width moves in 50 Hz
 steps up to 1 kHz, then 100 Hz. Centre moves in 50 Hz steps. The centre stops when the passband reaches the edge of the range. A
 growing width pushes the centre along instead, and it goes back when there is room again. Limits: in CW from 50 Hz audio (or 700
@@ -842,13 +846,13 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
 | Topic | Settings |
 |---|---|
 | Favorites | what you have pinned |
-| Receive | Filter Mode |
-| Noise | Digital NR, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Sidetone, Key Debounce |
-| Voice | Clean TX |
-| Transmit | License |
-| Tuning | Fast Dial, Band Stack |
-| Display | Backlight, VFO Scroll, Palette, Decoder, with a sample of the colours |
+| Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
+| Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
+| CW | Speed, Key Type, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
+| Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
+| Transmit | Power, SWR Limit, Tuner, Split, License |
+| Tuning | RIT, XIT, Fast Dial, Band Stack |
+| Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Backlight |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
@@ -858,21 +862,38 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
   names are at the top. BACK leads to the page of all topics, and EXIT from there to the radio. FUNC closes the menu from anywhere.
 - The dial changes the marked setting, and that counts at once and stays. There is no SAVE.
 - PIN puts a setting on the page Favorites as well, with a star on its line, and UNPIN takes it off again. It is the same setting in both places.
-- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In Backlight,
-  Notch Pitch and RCLK Tune it goes on to the next digit, which is marked as in stock's menu. On Version it opens the Version page.
+- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In long numbers
+  like Notch Pitch, RIT or Backlight it goes on to the next digit, which is marked as in stock's menu. On Version, CW Message and Voice Message it
+  opens their page.
 - Numbers and switches stop at their ends. Names go round.
 - Below the settings it says what the marked one is for, in green what the present choice does, and in amber which button does the same without
-  the menu. That last line follows the choices for the held buttons. The texts are in `topics.h`, 26 letters a line and three lines at most.
-- The notch and the peak filter are the ones on the buttons: same values, and the notch's for the kind of mode that is set.
+  the menu. That last line follows the choices for the held buttons and the knobs. The texts are in `topics.h`, 26 letters a line and three lines at most.
+- What a button sets, too, is the same value, with the same range (`stock.h` has the bits; the tests press what the help says and compare settings and
+  main screen). AGC and PRE/ATT are those of the VFO in use, the notch those of the kind of mode. The one difference: a click to the right switches on
+  and one to the left off, where stock's small windows change over with any click.
+- Filter Width, Center, Low and High are the passband itself, in steps of 50 Hz, whatever the filter knob has selected. They change with each other, so
+  all of them are drawn anew. In CW the CW tone is added, as in the filter icon. With Filter Mode Stock they show "---" and the help says why, and so do
+  the last three in AM and FM.
+- CW Message and Voice Message: the dial chooses one of the four, the help shows how the CW message begins and which button sends it, and a press opens the
+  page that FUNC and that button open. QUIT and SAVE there lead back to the menu. The page only opens in a mode that can send the message.
 - Stock's lines keep their words in flash and their ranges, so nothing has to be set again. "LCD BL" is "Backlight", "Scope" of V1.91 is "Palette", "Band
   Stack Mode" says HAM or Full, "Handle Up Down" is "Mic Up/Dn" and says Frequency, Band or Volume, and the region is on the Version page.
 - When it is written into the flash: stock's words as the menu closes, and only if one of them is another, because the flash wears out. Ours when the
   radio is switched off with POWER. So if the supply is pulled while the menu is open, what was changed on that visit is lost (**emulated**).
-- A new filter mode is put to use when the menu closes, not while the dial goes past it: Stock resets the filters.
+- A new filter mode is put to use when another line is marked or the menu closes, not while the dial goes past it: Stock resets the filters.
 
 **What stock's settings mean** (**static** or **emulated**). Band Stack: with HAM the BAND keys stop on the ham bands only, with Full also in a range between them
 if one has listened there before. RCLK Tune: the number is added to the 26 MHz of the reference clock, so 1 Hz of it is about half a Hz at 14 MHz.
-Backlight: LOCK goes through five steps, and this is the brightest of them.
+Backlight: LOCK goes through five steps, and this is the brightest of them. NB Level: the blanker cuts what is 6.75 - level / 2 times as strong as
+the average, so a higher level cuts more; one of the manuals on the web has it the other way round. NB Width: how slowly that average follows, 0.8 +
+0.019 * width of it is kept from sample to sample, so with more of it longer noises are cut. It does nothing in AM and FM. Squelch n opens at 6 n - 123 dBm, about
+S n, in all modes. RF Gain starts at 1 %.
+
+**AM and FM.** Mode 6 is NFM and mode 7 is AM, as the main screen says and as stock's transmitter shows: with a tone in the microphone mode 6 keeps its level and swings
+by 3.4 kHz, mode 7 has a carrier that goes up and down (**emulated**). Up to V1.110 our sources had them the other way round. What came of it: "License"
+took 3 kHz to each side for FM and 5.5 kHz for AM, so its amber and the dashed lines were off by 2.5 kHz near the end of a segment (V1.101 to V1.110). The marks of the notch
+were on the scope in FM, where they mean nothing, and missing in AM (V1.92 to V1.110). And "Sideband" on a held button said AM in FM (V1.86 to V1.110). The receiver was not
+affected: there the number was right and only its name was wrong.
 
 **Lists.** FUNC, then hold VOL, MW, A/B, PRE, CMP or NB, or hold the filter knob while it is user-defined: all choices for it, in two
 columns. The one so far is green, the marked one has a bar, and the bar is green while both are the same. Any knob

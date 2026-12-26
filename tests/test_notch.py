@@ -13,7 +13,7 @@ from test_settle import AUTO, SLOW, Radio
 from test_xit import DIAL, FUNC_KEY
 from unicorn.arm_const import UC_ARM_REG_S0
 
-LSB, L_D, USB, U_D, CW, CWR, AM, FM = range(8)
+LSB, L_D, USB, U_D, CW, CWR, FM, AM = range(8)
 STATE, SAVED, OURS, ZOOM, WORD = 0x20008900, 0x20008880, 0x20005848, SETTINGS + 0x58, 0x58
 NARROW, WIDE = (50, 100, 200, 300), (500, 700, 1000, 1500)
 WIDTHS = NARROW + WIDE
@@ -406,7 +406,8 @@ def test_it_can_be_switched_by_one_button():
         assert (d.filter_icon == d.popup("NOTCH", want)).all() and (sent(d) == (1000, 200)) == (want == "ON")
 
 
-@pytest.mark.parametrize("mode,low,high", [(CW, 450, 950), (CWR, 450, 950), (USB, 300, 3000), (LSB, 300, 3000), (U_D, 100, 3100), (AM, 50, 4500)])
+@pytest.mark.parametrize("mode,low,high", [(CW, 450, 950), (CWR, 450, 950), (USB, 300, 3000), (LSB, 300, 3000), (U_D, 100, 3100), (AM, 50, 3000),
+                                           (FM, 50, 4500)])
 def test_the_pitch_stays_where_something_is_heard(mode, low, high):
     d = Desk(mode=mode, simple=0)
     d.hold(NB_KEY), d.turn(1)

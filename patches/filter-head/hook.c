@@ -11,7 +11,7 @@
 #define FILTER_MODE (((struct filter_byte *)OUR_BYTES)->mode)
 enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define PITCH ((int)(*(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff))
-#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 AM 7 NFM */
+#define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
 #define SELECTED (*(unsigned char *)0x200071a8)               /* filter knob is active */
 #define POPUP (*(int *)0x200071b0)
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
@@ -19,8 +19,9 @@ enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define ICON_CTX ((void *)0x20000224)
 
 struct filter { int second, middle, range, low1, high1, low2, high2; };   /* second: the knob sets BPF2; in our modes CENTRE or HIGH */
-#define CLASSES ((struct filter **)0x20000014)                /* SSB, digital, CW, NFM, AM */
-enum { SSB, DIGITAL, CW, NFM, AM, NCLASS };
+#define CLASSES ((struct filter **)0x20000014)                /* SSB, digital, CW, AM, NFM */
+enum { SSB, DIGITAL, CW, AM, NFM, NCLASS };
+enum { EDGES_FROM = 120, EDGES_LAST = 300 };                  /* steps of 50 Hz in the menu: -6000 to 9000 Hz */
 
 #define filter_for ((struct filter *(*)(int))0x08008c05)
 #define draw_icon ((void (*)(void *, struct filter *, int))0x08009b31)
@@ -38,7 +39,7 @@ static int lowest(struct filter *f)                          /* the limits are w
     return max(f->middle - f->range / 2 + 50, 50 - (f == CLASSES[CW] ? PITCH / 50 * 50 : 0));
 }
 static int highest(struct filter *f) { return f->middle + f->range / 2 - 50; }
-static int widest_half(struct filter *f) { return f == CLASSES[AM] ? 4500 : 3000; }     /* AM and FM: never wider than stock */
+static int widest_half(struct filter *f) { return f == CLASSES[NFM] ? 4500 : 3000; }     /* AM and FM: never wider than stock */
 
 static int place(struct filter *f, int low, int high)
 {
@@ -56,11 +57,8 @@ static int set(struct filter *f, int low, int high)          /* refuses anything
 
 /* Edges sit on a 50 Hz grid, so an odd number of steps cannot be symmetrical. Then the passband sits 25 Hz high, and the next
  * step in either direction puts the centre back, so turning the knob back and forth never moves it. */
-static int centre_of(struct filter *f)
-{
-    int twice = f->low1 + f->high1, odd = ((f->high1 - f->low1) / 50) & 1;
-    return (twice - (odd ? 50 : 0)) / 2;
-}
+static int middle_of(int low, int high) { return (low + high - ((high - low) / 50 & 1 ? 50 : 0)) / 2; }
+static int centre_of(struct filter *f) { return middle_of(f->low1, f->high1); }
 
 /* The centre stops when the passband reaches the edge of the range. A growing width pushes the centre along instead, up to the
  * whole range. What was wanted is kept here, so the centre goes back when there is room again. It is only believed while the
@@ -92,11 +90,17 @@ static int selected(const struct filter *f)                   /* what the knob s
     return fixed_centre(f) ? WIDTH : (FILTER_MODE == EDGES ? LOW : WIDTH) + (f->second != 0);
 }
 
-static void merge(struct filter *f)                          /* keep the passband that the two windows gave, as far as possible */
+static int passes(const struct filter *f, int what)          /* what the two windows leave open: its LOW, HIGH or WIDTH */
 {
     int low = max(f->low1, f->low2), high = min(f->high1, f->high2);
     if (high - low < 50)
         low = f->low1, high = f->high1;
+    return what == LOW ? low : what == HIGH ? high : high - low;
+}
+
+static void merge(struct filter *f)                          /* keep that passband, as far as possible */
+{
+    int low = passes(f, LOW), high = passes(f, HIGH);
     if (fixed_centre(f)) {
         high = clamp(high, 50, widest_half(f));
         place(f, -high, high);
@@ -244,6 +248,56 @@ static const char *mode_name(int which, int n, char *room)
     return (void)which, (void)room, names[n];
 }
 const struct setting filter_mode = {0, LAST_MODE, mode_now, choose_mode, mode_name, 0};
+
+/* ---- the passband itself in the system menu, in steps of 50 Hz ---- */
+
+const char *no_filter(int what)                               /* 26 letters at most */
+{
+    if (FILTER_MODE == STOCK)
+        return "Not with Filter Mode Stock";
+    return what != WIDTH && fixed_centre(filter_for(MODE)) ? "AM, FM: only Filter Width" : 0;
+}
+
+static int hz_of(struct filter *f, int what)                  /* from the carrier, but what is heard is higher by the pitch in CW */
+{
+    return what == CENTRE ? middle_of(passes(f, LOW), passes(f, HIGH)) : passes(f, what);     /* the windows of Stock may not be merged yet */
+}
+static int passband_now(int what) { return clamp(hz_of(filter_for(MODE), what) / 50 + EDGES_FROM, 0, EDGES_LAST); }
+static void choose_passband(int what, int n)
+{
+    struct filter *f = filter_for(MODE);
+    int hz = 50 * (n - EDGES_FROM), was = hz_of(f, what), width = f->high1 - f->low1, low;
+    if (no_filter(what) || hz == was)
+        return;
+    if (fixed_centre(f)) {
+        int half = clamp((hz + (hz > was ? 50 : 0)) / 100 * 50, 50, widest_half(f));
+        place(f, -half, half);
+    } else if (what == WIDTH) {
+        struct wish *w = wish_for(f);
+        w->width = clamp(hz, 50, highest(f) - lowest(f));
+        grant(w);
+    } else if (what == CENTRE) {
+        low = clamp(f->low1 + hz - was, lowest(f), highest(f) - width);
+        place(f, low, low + width);
+    } else {
+        WISH->f = 0;                                          /* this is what is wanted now */
+        if (what == LOW)
+            place(f, clamp(hz, lowest(f), f->high1 - 50), f->high1);
+        else
+            place(f, f->low1, clamp(hz, f->low1 + 50, highest(f)));
+    }
+}
+static const char *passband_name(int what, int n, char *room)                  /* Hz, but there is no room for that beside the name */
+{
+    struct filter *f = filter_for(MODE);
+    if (no_filter(what))
+        format(room, "---");
+    else
+        format(room, "%d", 50 * (n - EDGES_FROM) + (what != WIDTH && f == CLASSES[CW] ? PITCH : 0));
+    return room;
+}
+#define PASSBAND(what) {what, EDGES_LAST, passband_now, choose_passband, passband_name, 0}
+const struct setting filter_settings[4] = {PASSBAND(WIDTH), PASSBAND(CENTRE), PASSBAND(LOW), PASSBAND(HIGH)};
 
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */
 __attribute__((naked)) int filter_knob(int delta)

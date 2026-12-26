@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.110.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.110.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.111.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.111.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, System, "Version": V1.110. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.111. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -345,6 +345,20 @@ The menu with topics (V1.110, the head only):
      values. The other way round, too. The amber line in the menu names the button. Give NB something else (Buttons), and the line is gone.
 151. Peak Filter in CW: On and off in the menu, and the golden spike in the filter icon comes and goes when the menu is closed.
 152. The usual things once more, because the head's memory is laid out anew: CW messages, voice messages, all pictures at power-on and off.
+
+Everything in the menu (V1.111, the head only):
+
+153. Go through Receive, Noise, CW, Voice, Transmit, Tuning and Display. Is there a setting of a button or knob that you miss? For some of them, press the
+     button that the amber line names: it has the same value. Change it there, and look in the menu.
+154. While you listen, change AGC, PRE/ATT, RF Gain, Squelch and Digital NR in the menu: you hear it at once. CW Tone and CW Volume sound their test tone.
+155. Filter Mode Simple: with the knob go on to Filter Width, Center, Low and High and change each: the others follow, and you hear it. In CW they are
+     the pitch that you hear. Filter Mode Stock: "---".
+156. RIT and XIT: three digits, a press goes from one to the next. The lines on the scope are where they belong when the menu is closed.
+157. CW, CW Message: turn to each of the four, press, change something, SAVE: back in the menu it shows the new text. QUIT does not change it. The same with
+     Voice Message in SSB, with PTT and PLAY. Close the menu and send one with the button that the amber line names.
+158. PIN the settings you use most, for instance Speed, Filter Width, Power and CW Message. Is Favorites now quicker than the buttons?
+159. Into the dummy load: Power and VOX in the menu do what they say. Tuner On and Off as with the button.
+160. AM and FM: "Notch On" has a mark on each side of the carrier in AM, none in FM. With "License" on, near the end of a segment, FM turns amber earlier than AM.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -269,10 +269,10 @@ static void draw(int hz, int half)
 int notch_lines(void)                                          /* the passband is drawn, the trace is next: a gap in the one, a line in it */
 {
     int m = mode(SETTINGS), hz = pitch(SETTINGS), half = is_on(m) && possible(hz) ? notch_hz[width(m)] / 2 : 0;
-    if (m == 7 || !NOTCH->pitch[group(m)] || !(is_on(m) || DIAL_FUNCTION == NOTCH_DIAL))                    /* a pitch in FM is not a place there */
+    if (m == 6 || !NOTCH->pitch[group(m)] || !(is_on(m) || DIAL_FUNCTION == NOTCH_DIAL))                    /* a pitch in FM is not a place there */
         return 0;
     draw(hz, half);
-    if (m == 6)
+    if (m == 7)
         draw(-hz, half);
     return 0;
 }

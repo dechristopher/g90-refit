@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 import test_settle
 from emu import SETTINGS, UC_ARM_REG_PC, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-from screen import choices, page
+from screen import choices
 from test_keyer import MAIN, PLAY, Radio as Link
-from test_menu import BACK, CLOSE, LINES, OK, OURS, desk, dial, go, knob
+from test_menu import BACK, CLOSE, LINES, OK, OURS, desk, dial, go, knob, marked
 from test_settle import AM, CW, USB, Radio
 from test_tone import pitch
 
@@ -312,7 +312,7 @@ def test_nothing_else_writes_where_it_keeps_its_state():
 def test_the_menu_has_it_and_saves_it():
     d = desk()
     pictures = d.system(go("Sidetone"), dial(1), dial(1), dial(1), dial(-1), dial(1), CLOSE)
-    assert [page(p).lines[0] for p in pictures] == [("Sidetone", name) for name in ("Soft", "Warm", "Stock", "Soft", "Stock", "Soft")]
+    assert [marked(p) for p in pictures] == [("Sidetone", name) for name in ("Soft", "Warm", "Stock", "Soft", "Stock", "Soft")]
     assert d.h.read(OURS + 1, 1) == b"\0"
 
 
@@ -335,8 +335,8 @@ def test_the_battery_and_the_sidetone_share_a_byte():
     d.system(go("Sidetone"), dial(2), CLOSE)
     d.system(knob(-way), dial(-1), CLOSE)                         # the menu opens where it was left
     assert d.h.read(OURS + 1, 1)[0] == 3 | STRAIGHT << 4
-    battery, sidetone = (page(p) for p in d.system(knob(0), knob(way), CLOSE))
-    assert battery.lines[0] == ("Battery", "Off") and sidetone.lines[0] == ("Sidetone", "Stock")
+    battery, sidetone = (marked(p) for p in d.system(knob(0), knob(way), CLOSE))
+    assert battery == ("Battery", "Off") and sidetone == ("Sidetone", "Stock")
     d.system(dial(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 3 | SOFT << 4
 

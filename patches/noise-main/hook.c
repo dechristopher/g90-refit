@@ -16,7 +16,7 @@
 #define FRAME ((const volatile unsigned char *)0x2000d968)    /* last good frame from the head */
 #define VFO (FRAME + 4 + (FRAME[0x36] & 1) * 16)              /* Hz; preamplifier, mode, AGC; high and low edge */
 #define MODE (*(const volatile unsigned char *)0x200001ca)
-enum { LSB, LSB_DATA, USB, USB_DATA, CW, CWR, AM, FM };
+enum { LSB, LSB_DATA, USB, USB_DATA, CW, CWR, FM, AM };
 #define MUTED (*(const volatile int *)0x20003028)             /* blocks until received audio is let through, after transmitting */
 #define SQUELCHED (*(const volatile unsigned char *)0x20004125)
 #define AGC_ON (*(const volatile unsigned char *)0x20002f84)
@@ -387,7 +387,7 @@ void gained(void)                                             /* the block is be
     struct state *s = S;
     if (!s->reduce && s->mix == 0)
         return;
-    float gain = MODE == AM ? 1 : AGC_ON ? 0.1f * exponential(0.11512925f * AGC_GAIN) : FIXED_GAIN;
+    float gain = MODE == FM ? 1 : AGC_ON ? 0.1f * exponential(0.11512925f * AGC_GAIN) : FIXED_GAIN;
     unsigned block = s->time / BLOCK_12K;
     s->level[block % 64] = gain;
     float sound[BLOCK_12K], out[4 * BLOCK_12K];

@@ -172,7 +172,7 @@ def page(picture):
 
 
 LARGE_LISTS = {"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "VFO Scroll": 4, "Mic Up/Dn": 3,
-               "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3}
+               "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3, "AGC": 4, "PRE/ATT": 3, "Key Type": 3}
 SILENT = ("License", "Mic Up/Dn")                                # what their choices mean needs no more words
 
 

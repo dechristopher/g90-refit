@@ -28,6 +28,7 @@
 #define turned ((int (*)(int))0x08012ea5)                     /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
 #define delay_ms ((void (*)(int))0x0800a465)
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
+#define FUNC (*(volatile unsigned char *)0x200071a9)          /* it has been pressed */
 #define main_screen ((void (*)(void))0x0800bcc1)
 #define flash_unlock ((void (*)(void))0x08005405)
 #define flash_erase ((int (*)(const void *))0x0800542d)
@@ -286,9 +287,20 @@ int leave_page(void)
     while (KEYS)                                              /* or the release would switch between VFO and memory */
         delay_ms(1);
     clear_screen();
-    func_key(1);
-    main_screen();
+    if (FUNC) {                                               /* or it was opened in the system menu, which draws itself */
+        func_key(1);
+        main_screen();
+    }
     return 0;
+}
+
+void message_text(int n, char *text, int size)
+{
+    const struct message *m = &STORE->message[n - 1];
+    int length = valid(STORE) ? m->length : 0, i = 0;
+    for (; i < length && i < size - 1; i++)
+        text[i] = m->text[i];
+    text[i] = 0;
 }
 
 int edit_message(int n)                                       /* FUNC, then MODE or BAND */
