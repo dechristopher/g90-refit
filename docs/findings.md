@@ -6,7 +6,7 @@ the patches came about is in the git history.
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-24
+## Status on 2026-12-26
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -41,6 +41,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Voice messages recorded by holding the microphone's key (V1.105) | **emulated** only | `G90_{Main,Disp}Unit_v1.105.xgf`, both units needed |
 | Dashed lines where the segments of the license end; the light blue line at the receive frequency instead of the middle of the passband (V1.106) | **emulated** only | `G90_DispUnit_v1.106.xgf`, the head only after V1.105 |
 | 16 spans, each with a grid in round numbers and the dial on its middle line (V1.107) | **emulated** only | `G90_{Main,Disp}Unit_v1.107.xgf`, both units needed |
+| VFO Scroll: how the scope and the waterfall go along with the dial (V1.108) | **emulated** only | `G90_{Main,Disp}Unit_v1.108.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -98,7 +99,8 @@ Two builds had faults that only the radio showed:
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
-| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27 |
+| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27. Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
+| `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
@@ -126,7 +128,7 @@ Two builds had faults that only the radio showed:
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting, and not because of the microphone's key. While it is set, stock's head neither reports that key nor its release |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have the notch's widths and its "follow" in their upper bits. The bytes `0x40` to `0x47` and `0x35` look unused, but are not: stock's head keeps something for each band, and the memory channel, there. The main unit never looks at byte `0x02`, which is always 0; `keyer-head` sends in it where the scope is |
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
 | `0x0800b73c` | NB button: a press opens the first of three settings, the dial changes it, more presses go on to NB LEVEL and NB WIDTH, and then it closes. So does 30 s without a turn |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
@@ -140,7 +142,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008880` up | heap start as `keyer-head` sets it, 40 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
+| `0x20008880` up | heap start as `keyer-head` sets it, 40 bytes after stock's; nothing seems to use the heap. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008880` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -162,6 +164,7 @@ Two builds had faults that only the radio showed:
 | Patch | Unit | Effect |
 |---|---|---|
 | `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 16 spans, 48 kHz to 1.6 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
+| `scroll-head` | head | VFO Scroll: moves the scope, and the waterfall with it |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the grid in round numbers; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
@@ -200,7 +203,7 @@ Two builds had faults that only the radio showed:
 | `license-head` | head | The frequency turns amber outside the segments of a US license |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
-**Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span. One setting
+**Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
 covers both VFOs and all bands, and it survives power-off.
 
 **Grid.** Up to V1.106 there were 40 spans, and as stock has a line every 20 pixels, most lines were an odd number of Hz apart: 937.5 at 7.5 kHz.
@@ -220,6 +223,38 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
   one pixel further than the time before, but it never drifts.
 - What is saved is 0 for 48 kHz and 41 to 55 for the others, because 1 to 39 were the old spans. After an update from V1.106 or before the span is 48 kHz once,
   also when "Span Wide" goes back to the last one: then it is 5 kHz.
+
+**VFO Scroll.** In the system menu, on the page Screen: what the scope and the waterfall do when the dial turns. Kept with the other settings.
+
+| Choice | The dial | Older rows of the waterfall |
+|---|---|---|
+| Center | stays in the middle, stations move. This is stock, and what a radio starts with | stay as they are, so a station leaves a slanted trail |
+| Straight | the same | move with the stations, so every trail is upright |
+| Push | the scope stands still and the passband moves. 16 pixels from the edge it pushes the scope along | as with Straight, but mostly they need not move |
+| Page | like Push, but at the edge the scope jumps, and the passband is in the middle again | the same |
+
+- What has to stay in view with Push and Page: the dial, the passband with RIT, and the transmit frequency with XIT. In split the other VFO's
+  frequency may be out of view. After a new band, span or choice the passband starts in the middle.
+- If the passband has no room between the margins (128 pixels), Push and Page do as Straight does. That is from 3.2 kHz span down in SSB with 300 to
+  3000 Hz, and from 20 kHz down in AM. So does Page at 48 and 40 kHz: after a jump half the scope would be out of the receiver's reach.
+- The receiver hears 25.2 kHz to either side of where it is tuned. With Push at 48 and 40 kHz the part of the scope beyond that is left empty. So is, after a
+  jump, what the receiver has not heard long enough yet: 40 ms at 32 kHz, a quarter of a second at 1.6 kHz.
+- With Push and Page the grid stands still too, at frequencies in round numbers. The other two keep the dial on its middle line.
+- While the radio transmits on a frequency that is on the scope, the carrier is drawn where it belongs, and the scope stays. Otherwise, as in split to somewhere else,
+  the scope shows the carrier in the middle for that time, as with Center, and nothing in the waterfall moves.
+
+How it works: the head decides which frequency is in the middle of the scope, and counts it in whole pixels from 0 Hz (`patches/scroll.h`). It sends the main unit how
+many pixels that is from the dial. The main unit labels each picture with the place that it was made for, as the dial may have turned meanwhile, and the head moves the picture
+by the difference. So all that was ever drawn moves by whole pixels, and a station stays on its column.
+
+The main unit turns every sample by the frequency that the receiver is tuned to, and has them all as if the receiver had never moved. Its ring of 1024
+samples, and the average, then survive tuning. A picture made while the dial turns is as sharp as any other. With Center it is smeared over as many pixels as the
+dial moved in up to 0.2 s, which is stock's way, and that is unchanged, bit for bit.
+
+- The columns of stations are exact at all 16 spans, in all modes, with RIT, and their levels stay within 1 dB while the dial goes by 60 pixels in 0.7 s.
+- A very strong station leaves a short mark at the moment the receiver passes right over it. That comes from stock's filter for DC, and Center has it as well.
+- The receive interrupt takes 3,100 instructions more than with Center at the same span, at most 8,600 for the zoom in all. A picture takes as long as before.
+- All of this needs both units. With a main unit older than V1.108 only Center shows stations where they are. A new main unit works with an older head.
 
 **Volume.** Stock has 28 steps: 1 dB apart at the quiet end, 2 dB at the loud end. The quietest is the least the amplifier can do,
 and the next one is off, so it goes from clearly audible to nothing. Now there are 39 steps of 1.5 dB. The loudest is stock's, and
@@ -775,8 +810,8 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
 | Page | Lines |
 |---|---|
 | Radio | Filter Mode, Fast Dial, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
-| Screen | Backlight, Scope, Decoder, with a sample of the colours |
-| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone |
+| Screen | Backlight, VFO Scroll, Scope, Decoder, Power On, Power Off, with a sample of the colours |
+| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone, Digital NR, Auto Notch |
 | Mic | Up Down, F1, F2: the keys of the hand microphone; Clean TX, License |
 | User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
 
@@ -838,7 +873,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1981 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (2260 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

@@ -9,7 +9,7 @@ from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
         "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
-        "menu-head", "version-head")
+        "scroll-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
@@ -871,7 +871,8 @@ def test_stack_stays_clear_of_our_ram():
     edit(h, 1, [*typed("CQ"), SAVE])
     h.spectrum([5] * 160)
     free = h.read(0x20008900, 0x3600)
-    deepest = next(i for i, b in enumerate(free) if b != 0xA5)
+    assert free[0xFA0:0xFAC] != b"\xa5" * 12                     # where the scope is, for VFO Scroll
+    deepest = next(i for i, b in enumerate(free) if b != 0xA5 and not 0xFA0 <= i < 0xFAC)
     assert deepest > 0x2000, hex(0x20008900 + deepest)
 
 

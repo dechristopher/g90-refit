@@ -44,13 +44,13 @@ def column(away, code, offset):
 
 
 def setup(code, mode=SSB, pitch=700, ave=1, patch="zoom-main", rit=0, xit=0):
-    m = Machine(patch)
+    m = Machine(*([patch] if isinstance(patch, str) else patch))
     m.write(0x20009C5C, np.repeat(0.5 - 0.5 * np.cos(2 * np.pi * np.arange(1024) / 1024), 2).astype("<f4").tobytes())
     frame(m, code, mode, pitch, ave, rit, xit)
     return m
 
 
-Z, TAP = 0x20018000, 16 + 3 * (58 + 32) * 8 + 8192 + 4096       # struct zoom and struct tap in the hook
+Z, TAP = 0x20018000, 16 + 3 * (58 + 32) * 8 + 8192 + 4096 + 296  # struct zoom and struct tap in the hook
 RX, TX = Z + 24, Z + 24 + TAP
 
 
@@ -121,7 +121,7 @@ def test_strong_signals_outside_the_view_do_not_fold_in(code, rate):
 
 
 def max_bin(m, code):
-    m_avg = np.frombuffer(m.read(RX + TAP - 4096, 4096), "<f4")
+    m_avg = np.frombuffer(m.read(RX + TAP - 4096 - 296, 4096), "<f4")
     hz = (np.arange(1024) + 512) % 1024 - 512
     return m_avg[abs(hz) * 48000 / m.word(RX + 4) / 1024 <= SPANS[code] / 2].max()
 

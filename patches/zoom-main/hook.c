@@ -15,7 +15,16 @@
  * as if it had been transmitting, and the picture waits a little longer, until nothing is left of it even at the narrowest span.
  *
  * Received samples have been through a filter that removes DC, y = x - x' + 0.995 y', and with it 38 Hz to either side: a hole
- * in the picture where the receiver is tuned, one pitch from the dial in CW. pixel() divides that out again. */
+ * in the picture where the receiver is tuned, one pitch from the dial in CW. pixel() divides that out again.
+ *
+ * With "VFO Scroll" (zoom.h) the scope stays at its place while the receiver moves. So what the receiver hears is turned, before the filters
+ * by its distance from the scope's middle, and after them by the frequency of that middle. Together that is the frequency the receiver is tuned
+ * to: in the ring a station has its own frequency, whatever the receiver and the scope have done since. The ring and the average never have
+ * to start again when the dial turns, and stations stay sharp meanwhile. A ring at 12 kHz cannot tell a frequency from those that are 12 kHz
+ * from it, but only one of them is ever on the scope.
+ *
+ * What the filters let through goes along with the scope. A station that has just come in is in the ring for a moment only, which looks like
+ * a wide one, so that part of the scope stays empty until all of the ring has heard it. */
 #include "../zoom.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
@@ -36,6 +45,7 @@
 #define DC_FILTER ((volatile float *)0x20005c4c)              /* x', y' of I, then of Q */
 #define cfft ((void (*)(const void *, float *, int, int))0x0800fd91)
 #define cfft_1024 ((const void *)0x08029504)
+#define PLACE (*(volatile unsigned *)(0x2000d7f0 + PLACE_WORD))               /* in the frame to the head */
 #define cmplx_mag ((void (*)(const float *, float *, unsigned))0x08010d11)
 
 /* Half-band low-pass filters: Kaiser window, every other tap 0, 4 * pairs - 1 taps. The view uses at most 0.4 of the final
@@ -50,6 +60,9 @@ static const float sharp[SHARP] = {
 static const float soft[SOFT] = {
     0.30296215f, -0.067273618f, 0.016725266f, -0.0024655712f, 5.1770887e-05f};
 
+#define PART 64
+#define PARTS 32                           /* a ring has 16 */
+
 struct tap {
     unsigned pos;
     int rate, avg_rate;                    /* decimation of the ring, and of avg[]: 1, 2, 4 or 8; avg_rate 0: not worth keeping */
@@ -57,6 +70,12 @@ struct tap {
     float line[3][HISTORY + 32][2];
     float ring[1024][2];
     float avg[1024];
+    int placed;                            /* made for a scope at a place. The rest is only for that. Frequencies are in 1/8 Hz: */
+    int middle, tuned;                     /* of the scope that the filters are for, and of the receiver */
+    unsigned turn_middle, turn_tuned;      /* how far they have turned; 2^32 is once around */
+    int filled, still;                     /* samples in the ring, and those since the receiver moved */
+    unsigned count;                        /* samples there have been */
+    struct band { int from, to; } heard[PARTS], good;         /* what every PART of them had all the time, and what avg[] is good for */
 };
 struct zoom {
     unsigned magic;
@@ -68,18 +87,55 @@ struct zoom {
     float mag[1024];
     unsigned relays;                       /* what they were told last */
     int jolted;                            /* muted because of them */
+    int tuned;                             /* the receiver or the transmitter, in 1/8 Hz */
+    int placed;                            /* this picture is for a scope at a place, */
+    unsigned base;                         /* and bin 0 of first is this one, counted from 0 Hz */
+    struct sent { unsigned place; int left, right; } making, made;            /* PLACE of a picture, and the pixels that it has something for */
 };
 #define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
-#define MAGIC 0x5a4f4f50                   /* change it with the layout: RAM can survive flashing */
+#define MAGIC 0x5a4f4f51                   /* change it with the layout: RAM can survive flashing */
 _Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
-struct view { int span; float centre; };   /* centre: the left edge of pixel 80, in Hz from the receiver's */
+static struct zoom *ours(void)
+{
+    struct zoom *z = Z;
+    if (z->magic != MAGIC) {
+        for (unsigned *p = (unsigned *)z; p < (unsigned *)(z + 1); p++)
+            *p = 0;
+        z->magic = MAGIC;
+    }
+    return z;
+}
+
+void tuned(unsigned low, unsigned high)    /* a double, in Hz */
+{
+    int exponent = (int)(high >> 20 & 0x7ff) - 1023;
+    ours()->tuned = exponent < 0 || exponent > 27 ? 0 : (int)(((high & 0xfffff) << 11 | 1u << 31 | low >> 21) >> (28 - exponent));
+}
+
+/* Replaces "ldr r3,[r3,#4]; blx r3" where stock tunes the radio, to receive and to transmit. It has the new frequency when that returns. */
+__attribute__((naked)) void tune_hook(void)
+{
+    __asm__("push {r4, r5, r6, lr}\n vmov r4, r5, d0\n ldr r3, [r3, #4]\n blx r3\n mov r0, r4\n mov r1, r5\n bl tuned\n pop {r4, r5, r6, pc}");
+}
+
+struct view { int span; float centre; int middle, place; };                   /* centre: the left edge of pixel 80, in Hz from the receiver's */
 
 static struct view view(int transmit)      /* zoom.h explains where the dial is */
 {
-    int zoom = zoom_of(WORD(ZOOM_WORD) & ZOOM_BITS), dial = dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
+    const volatile unsigned char *vfo = FRAME + (FRAME[0x36] & 1) * 16;
+    int zoom = zoom_of(WORD(ZOOM_WORD) & ZOOM_BITS), step = step_of(zoom), code = FRAME[SCROLL_BYTE], receiver = Z->tuned;
+    struct view v = {span_hz[zoom], 0, 0, 0};
+    if (code && receiver) {
+        int place = place_of(*(const volatile int *)(vfo + 4), step) + code - SCROLLED, away = receiver - place * step;
+        if (place > 0 && (!transmit || (away > -80 * step && away < 80 * step))) {
+            v.middle = place * step;       /* never 0, which is Center */
+            v.place = place;
+            return v;
+        }
+    }
+    int dial = dial_offset(vfo[9], WORD(0x50) >> 4 & 0xfff);
     int seen = transmit ? -xit_of(WORD(RIT_WORD)) : dial - (short)WORD(RIT_WORD);            /* the dial, from the receiver's centre */
-    struct view v = {span_hz[zoom], 0};
     v.centre = (float)seen - (zoom ? (float)v.span / 320 : (float)dial);
     return v;
 }
@@ -113,23 +169,97 @@ static void halve(float (*line)[2], const float (*in)[2], float (*out)[2], int n
     }
 }
 
+/* ---- turning, for a scope at a place ---- */
+
+static unsigned turns(int eighths)         /* a frequency, as what it turns by from one sample to the next */
+{
+    return (unsigned)((float)(eighths % (8 * 48000)) * (4294967296.0f / (8 * 48000)));
+}
+
+struct point { float x, y; };
+static struct point circle(unsigned angle)                    /* cosine and sine, to 1e-7. Stock's have 2e-5, which adds up here */
+{
+    unsigned quarter = (angle + (1u << 29)) >> 30;
+    float a = (float)(int)(angle - (quarter << 30)) * (3.14159265f / 2147483648.0f), q = a * a;            /* 1/8 of a turn at most */
+    float c = 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56))), s = a * (1 - q / 6 * (1 - q / 20 * (1 - q / 42)));
+    struct point p = quarter & 1 ? (struct point){-s, c} : (struct point){c, s};
+    return quarter & 2 ? (struct point){-p.x, -p.y} : p;
+}
+
+/* The spectrum that stock gets is mirrored, so to move it up is to turn this way, too. */
+static void turn(float (*out)[2], const float (*in)[2], int n, unsigned from, unsigned by)
+{
+    struct point p = circle(from), d = circle(by);
+    float c = p.x, s = p.y, dc = d.x, ds = d.y;
+    for (int i = 0; i < n; i++) {
+        float re = in[i][0], im = in[i][1], next = c * dc - s * ds;
+        out[i][0] = re * c + im * s;
+        out[i][1] = im * c - re * s;
+        s = s * dc + c * ds;
+        c = next;
+    }
+}
+
+enum { REACH = 8 * 25200, PASSED = 8 * 19200 };               /* of the receiver to both sides, a little more than half of 48 kHz; of the filters */
+#define SOFT_DELAY (2 * SOFT - 1)          /* of the filters, in samples of their input */
+#define SHARP_DELAY (2 * SHARP - 1)
+
+static void new_middle(struct tap *t, unsigned by)            /* for what is in the filters already */
+{
+    for (int s = 0, each = 1; 2 * each <= t->rate; s++, each *= 2) {          /* each: samples of the receiver to one of this filter */
+        int history = 4 * (2 * each == t->rate ? SHARP : SOFT) - 2;
+        turn(t->line[s], (const float (*)[2])t->line[s], history, (unsigned)(-history * each - SOFT_DELAY * (each - 1)) * by, (unsigned)each * by);
+    }
+}
+
+static struct band both(struct band a, struct band b)
+{
+    return (struct band){a.from > b.from ? a.from : b.from, a.to < b.to ? a.to : b.to};
+}
+
+static void start_again(struct tap *t)
+{
+    for (float *p = &t->line[0][0][0]; p < &t->avg[0]; p++)
+        *p = 0;
+    t->pos = 0;
+    t->filled = t->still = 0;
+    for (int i = 0; i < PARTS; i++)        /* until it is full there is nothing better */
+        t->heard[i] = (struct band){0, 0x7fffffff};
+}
+
+/* The scope or the receiver may have moved. The filters follow the scope in less than 40 ms: a strong station that came in all at once would
+ * be seen everywhere on it. */
+static void follow(struct tap *t, int transmit, int middle, int now)
+{
+    int away = middle - t->middle, reach = PASSED / t->rate, most = reach / 64;
+    if (away > reach || away < -reach || (transmit && now != t->tuned)) {     /* what is there is far away, or was sent somewhere else */
+        start_again(t);
+        t->avg_rate = 0;
+    } else if (t->rate > 1) {
+        middle = away > most ? t->middle + most : away < -most ? t->middle - most : middle;
+        if (away)
+            new_middle(t, turns(t->middle) - turns(middle));
+    }
+    t->middle = middle;
+    if (t->tuned != now)
+        t->still = 0;
+    t->tuned = now;
+}
+
 static void feed(int transmit)             /* I/Q interrupt, every 667 us */
 {
-    struct zoom *z = Z;
-    if (z->magic != MAGIC) {
-        for (unsigned *p = (unsigned *)z; p < (unsigned *)(z + 1); p++)
-            *p = 0;
-        z->magic = MAGIC;
-    }
+    struct zoom *z = ours();
     struct tap *t = &z->tap[transmit];
-    int rate = rate_for(view(transmit)), n = 32;
+    struct view v = view(transmit);
+    int rate = rate_for(v), n = 32, placed = v.middle != 0;
     z->transmit = transmit;
-    if (t->rate != rate) {
-        for (float *p = &t->line[0][0][0]; p < &t->avg[0]; p++)
-            *p = 0;
-        t->pos = 0;
+    if (t->rate != rate || t->placed != placed) {
+        start_again(t);
         t->fresh = 0;
         t->rate = rate;
+        if (t->placed != placed)
+            t->avg_rate = 0;               /* its bins are others */
+        t->placed = placed;
     }
     if (!transmit && MUTED) {
         if (MUTED > 40)                    /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
@@ -140,12 +270,37 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
     z->jolted = 0;
     if (t->fresh < 4096)
         t->fresh += 32 / rate;
-    if (rate == 1 && !transmit)            /* the stock FFT will do */
+    if (rate == 1 && !transmit && !placed)                    /* the stock FFT will do */
         return;
-    float block[16][2];
-    const float (*in)[2] = (const float (*)[2])(transmit ? TX_BLOCK : RX_BLOCK), (*from)[2] = rate == 1 ? in : (const float (*)[2])block;
-    for (int s = 0; rate > 1; s++, rate /= 2, n /= 2, in = (const float (*)[2])block)
-        halve(t->line[s], in, block, n, rate == 2 ? sharp : soft, rate == 2 ? SHARP : SOFT);
+    float block[32][2];
+    const float (*in)[2] = (const float (*)[2])(transmit ? TX_BLOCK : RX_BLOCK), (*from)[2] = in;
+    unsigned of_middle = 0, of_tuned = 0;
+    if (placed) {
+        int now = z->tuned;
+        follow(t, transmit, v.middle, now);
+        of_middle = rate == 1 ? 0 : turns(t->middle);
+        of_tuned = turns(now);
+        turn(block, in, 32, t->turn_tuned - t->turn_middle, of_tuned - of_middle);
+        in = from = (const float (*)[2])block;
+    }
+    if (rate > 1)
+        from = (const float (*)[2])block;
+    for (int s = 0, r = rate; r > 1; s++, r /= 2, n /= 2, in = (const float (*)[2])block)
+        halve(t->line[s], in, block, n, r == 2 ? sharp : soft, r == 2 ? SHARP : SOFT);
+    if (placed) {
+        unsigned late = (unsigned)(rate / 2 * SHARP_DELAY + (rate / 2 - 1) * SOFT_DELAY);                  /* by the filters */
+        if (rate > 1)
+            turn(block, from, n, t->turn_middle - late * of_middle, (unsigned)rate * of_middle);
+        t->turn_middle += 32 * of_middle;
+        t->turn_tuned += 32 * of_tuned;
+        t->filled = t->filled + n < 1024 ? t->filled + n : 1024;
+        t->still = t->still + n < 1024 ? t->still + n : 1024;
+        struct band here = {t->tuned - REACH, t->tuned + REACH}, *part = &t->heard[t->count / PART % PARTS];
+        if (rate > 1)
+            here = both(here, (struct band){t->middle - PASSED / rate, t->middle + PASSED / rate});
+        *part = t->count % PART ? both(*part, here) : here;
+        t->count += (unsigned)n;
+    }
     for (int i = 0; i < n; i++, t->pos = (t->pos + 1) & 1023) {
         t->ring[t->pos][0] = from[i][0];
         t->ring[t->pos][1] = from[i][1];
@@ -166,34 +321,101 @@ unsigned long long relays(unsigned word)   /* main loop, before a word goes to t
     return (unsigned long long)(word >> 16 & 0xff) << 32;
 }
 
-static void spectrum(struct tap *t, float scale)
+/* How much the DC filter took from the noise in a bin, k bins from DC, as a factor. The window (Hann) gives a bin a quarter of the
+ * power of each neighbour, which is also why there is something left to restore at DC itself. part: of the samples, if the hole was
+ * somewhere else before. */
+static float restore(int rate, float k, float part)
 {
-    float *buf = FFT_BUF, *mag = Z->mag;
+    float power = 0;
+    if (k < -64 || k > 64)                                    /* less than 0.05 dB from here on */
+        return 1;
+    for (int j = -1; j <= 1; j++) {
+        float w = (k + (float)j) * (6.2831853f / 1024) / (float)rate;
+        power += (j ? 0.25f : 1) * w * w / (w * w + 0.005f * 0.005f);
+    }
+    float gain = 1.5f / (part * power + (1 - part) * 1.5f);
+    __asm__("vsqrt.f32 %0, %0" : "+t"(gain));
+    return gain;
+}
+
+/* Bins of a scope at a place are counted from 0 Hz. bins(): how many there are between a frequency and one nearby, in 1/8 Hz. */
+#define BIN 375                                               /* in 1/8 Hz at a rate of 1 */
+static float bins(int away, int rate) { return (float)away * (float)rate / BIN; }
+static unsigned bin_at(int eighths, int rate) { return (unsigned)eighths * (unsigned)rate / BIN; }             /* up to 67 MHz */
+
+static void spectrum(struct tap *t, float scale, int transmit, int middle, struct band whole)
+{
+    float *buf = FFT_BUF, *mag = Z->mag, before = 0, all = 0;
     unsigned at = t->pos, ave = (WORD(0x30) >> 20 & 15) - 1;  /* the AVE setting, applied the way stock does */
     float a = t->avg_rate == t->rate ? (float)(10 - (int)(ave > 9 ? 9 : ave)) * 0.1f : 1;
+    /* A ring that is not full yet gets a narrower window. A carrier that starts in the middle of a wide one would be seen everywhere. */
+    int rate = t->rate, first = t->placed && t->filled >= 32 ? 1024 - t->filled : 0, length = 1024 - first, wide = first ? 1024 * 256 / length : 256;
+    scale *= (float)wide / 256;
     for (int i = 0; i < 1024; i++, at = (at + 1) & 1023) {
-        buf[2 * i] = t->ring[at][0] * WINDOW[2 * i] * scale;
-        buf[2 * i + 1] = t->ring[at][1] * WINDOW[2 * i] * scale;
+        float w = i < first ? 0 : WINDOW[2 * ((i - first) * wide / 256)];
+        buf[2 * i] = t->ring[at][0] * w * scale;
+        buf[2 * i + 1] = t->ring[at][1] * w * scale;
+        all += w * w;
+        if (i < 1024 - t->still)
+            before += w * w;
     }
     cfft(cfft_1024, buf, 0, 1);
     cmplx_mag(buf, mag, 1024);
-    for (int i = 0; i < 1024; i++)
-        t->avg[i] = a == 1 ? mag[i] : t->avg[i] + a * (mag[i] - t->avg[i]);
+    if (!t->placed) {
+        for (int i = 0; i < 1024; i++)
+            t->avg[i] = a == 1 ? mag[i] : t->avg[i] + a * (mag[i] - t->avg[i]);
+        return;
+    }
+    unsigned base = bin_at(middle, rate);
+    float over = bins((int)((unsigned)middle * (unsigned)rate % BIN), 1), hole = bins(t->tuned - middle, rate) + over;
+    float from = bins(t->good.from - middle, rate) + over - 1, to = bins(t->good.to - middle, rate) + over + 1;      /* are in avg[] */
+    for (int i = -512; i < 512; i++) {
+        unsigned bin = -(base + (unsigned)i) & 1023;
+        float now = transmit ? mag[bin] : mag[bin] * restore(rate, (float)i - hole, all > 0 ? 1 - before / all : 1);
+        t->avg[bin] = (float)i < from || (float)i > to ? now : t->avg[bin] + a * (now - t->avg[bin]);
+    }
+    t->good = whole;
+}
+
+static void picture_at_a_place(struct zoom *z, struct tap *t, struct view v, int full)
+{
+    int rate = t->rate, step = v.span / 20;
+    if (full || t->avg_rate != rate) {
+        struct band whole = {v.middle - 81 * step, v.middle + 80 * step};
+        for (unsigned i = 0, part = (t->count - 1) / PART; i < 1024 / PART + 2; i++)           /* and what the filters have to settle */
+            whole = both(whole, t->heard[(part - i) % PARTS]);
+        spectrum(t, z->drawn ? TX_SCALE : 1, z->drawn, v.middle, whole);
+        t->avg_rate = full ? rate : 0;
+    }
+    unsigned base = bin_at(v.middle, rate);
+    z->step = bins(step, rate);
+    z->first = 1024.5f + bins((int)((unsigned)v.middle * (unsigned)rate % BIN), 1) - 80.5f * z->step;      /* bin k covers k .. k+1 here, too */
+    z->base = base - 1024;
+    z->shown = rate;
+    int first = 80 - (v.middle - t->good.from) / step, last = 80 + (t->good.to - v.middle) / step;
+    z->making = (struct sent){place_word(zoom_of(WORD(ZOOM_WORD) & ZOOM_BITS), v.place), first, last};
 }
 
 static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
 {
-    z->shown = 0;
-    if (z->magic != MAGIC)
-        return;
-    int transmit = z->drawn = z->transmit;
+    int transmit = z->transmit;
     struct view v = view(transmit);
     struct tap *t = &z->tap[transmit];
     int rate = t->rate, stock = v.span == span_hz[0] && v.centre == 0;
     int full = transmit || t->fresh >= 1024 + 64;             /* a whole buffer, and what is left in the half-band filters */
+    if (t->placed != (v.middle != 0))                         /* it has changed this moment: once more what there was */
+        return;
+    z->shown = 0;
+    z->drawn = transmit;
+    z->placed = t->placed;
+    if (z->placed) {
+        picture_at_a_place(z, t, v, full);
+        return;
+    }
+    z->making = (struct sent){0, 0, 160};
     if (full || t->avg_rate != rate) {
         if (rate > 1 || (transmit && !stock))
-            spectrum(t, transmit ? TX_SCALE : 1);
+            spectrum(t, transmit ? TX_SCALE : 1, transmit, 0, t->good);
         else
             for (int i = 0; i < 1024; i++)
                 t->avg[i] = STOCK_AVG[i];
@@ -213,36 +435,41 @@ static void picture(struct zoom *z)        /* once per spectrum, after the stock
     z->shown = rate;
 }
 
-/* How much the DC filter took from the noise in a bin, k bins from DC, as a factor. The window (Hann) gives a bin a quarter of the
- * power of each neighbour, which is also why there is something left to restore at DC itself. */
-static float restore(int rate, int k)
-{
-    float power = 0;
-    if (k < -64 || k > 64)                                    /* less than 0.05 dB from here on */
-        return 1;
-    for (int j = -1; j <= 1; j++) {
-        float w = (float)(k + j) * (6.2831853f / 1024) / (float)rate;
-        power += (j ? 0.25f : 1) * w * w / (w * w + 0.005f * 0.005f);
-    }
-    float gain = 1.5f / power;
-    __asm__("vsqrt.f32 %0, %0" : "+t"(gain));
-    return gain;
-}
-
 float pixel(int i)                         /* level of pixel i on the stock scale, or -1 for "use the stock code" */
 {
     struct zoom *z = Z;
+    if (z->magic != MAGIC)
+        return -1;
     if (i == 0)
         picture(z);
-    if (z->magic != MAGIC || !z->shown)
+    if (i == 159)                          /* stock has yet to store this one, and only then the levels go to the head */
+        z->made = z->making;
+    if (!z->shown)
         return -1;
+    const struct tap *t = &z->tap[z->drawn];
     float from = z->first + (float)i * z->step, to = from + z->step, sum = 0;
     for (int k = (int)from; (float)k < to; k++) {
-        int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
         float lo = (float)k > from ? (float)k : from, hi = (float)(k + 1) < to ? (float)(k + 1) : to;
-        sum += (hi - lo) * z->tap[z->drawn].avg[(512 - bin) & 1023] * (z->drawn ? 1 : restore(z->shown, bin - 512));
+        if (z->placed) {
+            sum += (hi - lo) * t->avg[-(z->base + (unsigned)k) & 1023];
+            continue;
+        }
+        int bin = k < 0 ? 0 : k > 1023 ? 1023 : k;            /* RIT can move a wide view past the end of the FFT */
+        sum += (hi - lo) * t->avg[(512 - bin) & 1023] * (z->drawn ? 1 : restore(z->shown, (float)(bin - 512), 1));
     }
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
+}
+
+/* Replaces the call at 0x0800e808 that copies the levels into the frame for the head. It is empty where the receiver does not reach. Not
+ * before now, because stock takes the mean of all levels for the noise. */
+void send_levels(const unsigned short *from, unsigned short *to, int n)
+{
+    struct sent s = {0, 0, 160};
+    if (Z->magic == MAGIC)
+        s = Z->made;
+    for (int i = 0; i < n; i++)
+        to[i] = i >= s.left && i <= s.right ? from[i] : 0;
+    PLACE = s.place;
 }
 
 /* Replaces "ldrb r6,[r5]; cmp r6,#0" at 0x0800941e. The code there rejoins after a call, so nothing caller-saved is live. */

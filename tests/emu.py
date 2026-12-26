@@ -296,16 +296,16 @@ class Head(Machine):
     def turn(self, knob, steps):
         self.write(self.KNOBS[knob], self.word(self.KNOBS[knob]) + steps)
 
-    def spectrum(self, levels, transmit=False):
+    def spectrum(self, levels, transmit=False, place=0):
         """One frame from the main unit, then the stock screen update."""
-        self.write(0x200056A8, np.asarray(levels, "<u2").tobytes())
+        self.write(0x200056A8, np.asarray(levels, "<u2").tobytes()), self.write(0x20005688, place)
         self.write(0x20005678, struct.pack("<III", 0x3000A0C8, 0x01810010, 0x40000000 if transmit else 0))
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
 
-    LINES = ("Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "Scope", "Decoder", "Power On", "Power Off",
-             "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch", "Up Down", "F1", "F2", "Clean TX", "License", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP",
-             "NB")
+    LINES = ("Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "VFO Scroll", "Scope", "Decoder",
+             "Power On", "Power Off", "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch", "Up Down", "F1", "F2",
+             "Clean TX", "License", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
 
     def system_menu(self, line, *script):
         """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""

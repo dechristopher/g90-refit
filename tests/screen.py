@@ -7,7 +7,7 @@ from emu import Head
 
 WHITE, BLACK, GREEN, GRAY = 0xFFFF, 0, 0x07E0, 0x9492
 SMALL, LARGE = (0x08022E34, 6, 8), (0x080210AC, 8, 14)
-TABS = {"Radio": 7, "Screen": 5, "Audio": 6, "Mic": 5, "User": 7}                              # and the number of lines
+TABS = {"Radio": 7, "Screen": 6, "Audio": 6, "Mic": 5, "User": 7}                              # and the number of lines
 Page = namedtuple("Page", "tab lines at digit keys")             # lines: (name, value); digit: which letter of the value is marked
 List = namedtuple("List", "title names was at keys bar")         # names: columns of names; was, at: the green one, the marked one
 
@@ -67,7 +67,7 @@ def page(picture):
         x += 6 * len(name) + gaps
     assert (picture[11] == GRAY).all()
     count = TABS[here]
-    top, pitch = (12, 14) if count == 7 else (16, 15)
+    top, pitch = (12, 14) if count == 7 or here == "Screen" else (16, 15)                  # there is a sample of the colours below
     lines, at, digit = [], None, None
     for n in range(count):
         y = top + n * pitch
@@ -94,7 +94,7 @@ def page(picture):
 
 
 NAMES = {"Radio": ["Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version"],
-         "Screen": ["Backlight", "Scope", "Decoder", "Power On", "Power Off"],
+         "Screen": ["Backlight", "VFO Scroll", "Scope", "Decoder", "Power On", "Power Off"],
          "Audio": ["AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch"],
          "Mic": ["Up Down", "F1", "F2", "Clean TX", "License"],
          "User": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB"]}

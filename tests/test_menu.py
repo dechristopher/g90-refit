@@ -87,7 +87,7 @@ def test_all_pages():
     assert [p.lines for p in pages[:5]] == [
         [("Filter Mode", "Stock"), ("Fast Dial", "Off"), ("Key Debounce", "5 ms"), ("Battery", "LiFePO4"), ("Band Stack", "HAM"), ("RCLK Tune", "0 Hz"),
          ("Version", number(VERSION))],
-        [("Backlight", "80 %"), ("Scope", "Classic"), ("Decoder", "Auto"), ("Power On", "CRT"), ("Power Off", "CRT")],
+        [("Backlight", "80 %"), ("VFO Scroll", "Center"), ("Scope", "Classic"), ("Decoder", "Auto"), ("Power On", "CRT"), ("Power Off", "CRT")],
         [("AUX IN Volume", "8"), ("AUX OUT Volume", "15"), ("ON/OFF Beep", "Enable"), ("Sidetone", "Soft"), ("Digital NR", "Off"),
          ("Auto Notch", "Off")],
         [("Up Down", "FREQ CH+/-"), ("F1", "PRE/ATT"), ("F2", "SPLT"), ("Clean TX", "On"), ("License", "Off")],
@@ -158,6 +158,7 @@ def flash_after(name, *acts):
     ("Band Stack", 1, {0x2000806C: 1}, "Full"),
     ("RCLK Tune", 7, {0x20008068: 7}, "7 Hz"), ("RCLK Tune", -7, {0x20008068: 249, 0x20008069: 255, 0x2000806A: 255, 0x2000806B: 255}, "-7 Hz"),
     ("Backlight", -3, {0x2000800C: 50}, "50 %"),
+    ("VFO Scroll", 1, {MORE + 1: 2}, "Straight"), ("VFO Scroll", 2, {MORE + 1: 4}, "Push"), ("VFO Scroll", -1, {MORE + 1: 6}, "Page"),
     ("Scope", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
     ("ON/OFF Beep", 3, {}, "Enable"), ("ON/OFF Beep", 1, {0x20008070: 0, OURS + 1: 0x80}, "dit dit"),
@@ -296,13 +297,13 @@ def test_a_click_that_comes_with_a_key_counts_first():
 
 def test_the_samples():
     """The page shows what the colours look like on its line, and only there."""
-    plain, scope, fire, decoder, white, back = desk().system(go("Backlight"), knob(1), dial(3), knob(1), dial(2), knob(-2), EXIT)
-    assert not plain[91:111].any() and (plain == back)[91:111].all()
+    plain, scope, fire, decoder, white, back = desk().system(go("Backlight"), knob(2), dial(3), knob(1), dial(2), knob(-3), EXIT)
+    assert not plain[96:112].any() and (plain == back)[96:112].all()
     for p in (scope, fire, decoder, white):
-        assert p[96:110].any() and not p[91:96].any() and not p[110:111].any() and not p[96:110, :16].any() and not p[96:110, 144:].any()
-    assert (scope != fire)[96:110].any()
-    assert text(decoder, 16, 99, 8, SMALL)[0] == "CQ CQ DE" == text(white, 16, 99, 8, SMALL)[0]
-    assert text(white, 16, 99, 8, SMALL)[1] == {0xFFFF} != text(decoder, 16, 99, 8, SMALL)[1]
+        assert p[98:110].any() and not p[96:98].any() and not p[110:112].any() and not p[98:110, :16].any() and not p[98:110, 144:].any()
+    assert (scope != fire)[98:110].any()
+    assert text(decoder, 16, 101, 8, SMALL)[0] == "CQ CQ DE" == text(white, 16, 101, 8, SMALL)[0]
+    assert text(white, 16, 101, 8, SMALL)[1] == {0xFFFF} != text(decoder, 16, 101, 8, SMALL)[1]
 
 
 # ---- the version ----
@@ -396,8 +397,8 @@ def test_any_knob_moves_in_a_list(which):
 def test_the_sample_in_a_list_follows_and_comes_back():
     seen = desk().system(go("Scope"), DIAL, dial(3), EXIT, EXIT)
     page_, first, fire, again = seen
-    assert (page_[96:110] == first[90:104]).all() and (first != fire)[90:104].any() and (again == page_).all()
-    assert not first[104:112].any() and not first[85:90].any()
+    assert (page_[98:110] == first[90:102]).all() and (first != fire)[90:102].any() and (again == page_).all()
+    assert not first[102:112].any() and not first[85:90].any()
     seen = desk().system(go("Decoder"), DIAL, dial(3), EXIT, EXIT)
     assert [text(p, 16, 80, 8, SMALL)[0] for p in seen[1:3]] == ["CQ CQ DE"] * 2
     assert text(seen[1], 16, 80, 8, SMALL)[1] == {0x07E0} and text(seen[2], 16, 80, 8, SMALL)[1] == {0x07FF}

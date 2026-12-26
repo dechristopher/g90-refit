@@ -90,7 +90,7 @@ static void show_palette(int y)
     fill(LEFT, y, LEFT + WIDTH - 1, y + 1);
     for (int level = 0; level <= LEVELS; level++) {
         set_colour(waterfall_colour(10 * level));
-        fill(LEFT + level * WIDTH / (LEVELS + 1), y + 4, LEFT + (level + 1) * WIDTH / (LEVELS + 1) - 1, y + 13);
+        fill(LEFT + level * WIDTH / (LEVELS + 1), y + 4, LEFT + (level + 1) * WIDTH / (LEVELS + 1) - 1, y + 11);
     }
 }
 static void show_text(int y)

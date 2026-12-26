@@ -35,3 +35,18 @@ static inline int dial_offset(int mode, int pitch)
 {
     return mode == 4 ? pitch : mode == 5 ? -pitch : mode == 6 || mode == 7 ? -100 : 0;
 }
+
+/* "VFO Scroll" (scroll-head). Unless that is Center, the scope does not go along with the dial. The middle of its pixel 80 is at a place, which
+ * is a whole number of pixels from 0 Hz, so that what is on the screen can be moved by whole pixels when the scope moves. In 1/8 Hz, a pixel
+ * of every span is a whole number, too.
+ *
+ * The head decides on the place, and says so in a byte of its frame that is part of stock's 0x0000aa55: the main unit never reads it, and an
+ * older head sends 0, for Center. Else it is SCROLLED + the pixels from the place nearest to the dial. The main unit answers with the place
+ * that the levels in its frame are for, in a word that no stock unit uses: bit 31, the span from bit 16 on, the lowest 16 bits of the place.
+ * It is 0 for Center, and also when the radio transmits where the scope does not reach: that is shown as in Center. */
+#define SCROLL_BYTE 2
+#define SCROLLED 128
+#define PLACE_WORD 0x10
+static inline int step_of(int zoom) { return span_hz[zoom] / 20; }                           /* a pixel, in 1/8 Hz */
+static inline int place_of(int hz, int step) { return (8 * hz + step / 2) / step; }          /* nearest to a frequency */
+static inline unsigned place_word(int zoom, int place) { return 1u << 31 | (unsigned)zoom << 16 | (place & 0xffff); }

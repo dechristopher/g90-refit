@@ -1,0 +1,15 @@
+name = "scroll-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "VFO Scroll: what scope and waterfall do when the dial turns. Center, Straight, Push or Page. Needs zoom-head and keyer-head before it, menu-head after it, and zoom-main."
+src = "hook.c"
+
+[[site]]                # new levels from the main unit, before anything is drawn: bl memcpy16
+addr = 0x0800c1e6
+old = "07f0d1fb"
+bl = "new_levels"
+
+[[site]]                # keyer-head builds a frame for the main unit: movs r0,#0; bx lr
+addr = "scroll_code"
+old = "00207047"
+b = "place_code"

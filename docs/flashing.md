@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.107.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.107.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.108.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.108.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -297,17 +297,31 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.107. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, "Version": V1.108. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
 
-124. The span is 48 kHz after this update, once. Turn it: 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2 and 1.6 kHz. Off and on: it is kept.
+124. Coming from V1.106 or before, the span is 48 kHz once. Turn it: 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2 and 1.6 kHz. Off and on: it is kept.
 125. From 40 kHz on the amber line is on a line of the grid, in the middle, in every mode. At 8 kHz the lines are 1 kHz apart, at 4 kHz 500 Hz. Put a station on the
      amber line and turn the dial by that much: it is on the next line.
 126. At 1.6 kHz turn RIT slowly: the light blue line and the passband move together, a pixel every 10 Hz, and the station stands still.
 127. In CW with the filter in the middle the passband is as wide on the left of the line as on the right, at every span.
-128. "Span Wide" (hold PRE, if you left it there): 48 kHz and back. The first time after this update it goes to 5 kHz.
+128. "Span Wide" (hold PRE, if you left it there): 48 kHz and back. The first time after an update from V1.106 or before it goes to 5 kHz.
+
+VFO Scroll (system menu, page Screen), with an antenna, at 10 or 8 kHz span in CW:
+
+129. It says Center. Turn the dial: all is as before, with slanted trails in the waterfall.
+130. Straight: the dial stays in the middle, and the trails are upright while you tune, also the parts from before.
+131. Push: turn the dial slowly over 50 kHz or so. The scope stands still with its grid, the passband with its lines moves, and 16 pixels from the edge it takes the scope along.
+     The stations stay sharp while you turn, and what you hear is always under the passband. Turn quickly, too, and back.
+132. Page: at the edge the scope jumps, the passband is in the middle again, and the new part fills within a tenth of a second. No bright row in the waterfall.
+133. Push at 48 kHz: near the edge the outer part of the scope stays empty. That is what the receiver cannot hear from there.
+134. With Push off the middle, transmit into a dummy load: the carrier is on the amber line, the scope does not move, and afterwards the picture is there again.
+     Again with XIT at +300, and in split, with the other VFO on the scope and far away.
+135. Change the band, the span, VFO A/B and the mode: the passband is in the middle or at least on the scope, and nothing old is left in the wrong place.
+136. Push in SSB at 10 kHz and in AM at 32 kHz: the whole passband stays on the scope. SSB at 3.2 kHz or less has no room for that, so it works as Straight.
+137. With NB and Digital NR on, at 1.6 kHz with Push: no clicks or dropouts while you turn, and the paddle feels the same.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

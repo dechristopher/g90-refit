@@ -107,8 +107,8 @@ def test_choosing_them_in_the_system_menu():
     d = desk()
     d.h.write(STORED, bytes([5, 2, 3, 0])), d.h.call(0x0800FD6C)               # the user defines are beside them
     seen = d.system(go("Scope"), *[dial(1)] * PALETTES, EXIT)
-    assert len({p[101].tobytes() for p in seen[:PALETTES]}) == PALETTES and (seen[PALETTES] == seen[0]).all()          # and round again
-    assert all(not p[97:111, :16].any() and not p[97:111, 144:].any() for p in seen)
+    assert len({p[105].tobytes() for p in seen[:PALETTES]}) == PALETTES and (seen[PALETTES] == seen[0]).all()          # and round again
+    assert all(not p[98:110, :16].any() and not p[98:110, 144:].any() for p in seen)
     d.system(dial(-1), SAVE)
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, PALETTES - 1]) == d.h.read(FLASH, 4)
     d.system(("filter", 1), *[dial(1)] * 3, SAVE)

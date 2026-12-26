@@ -1,0 +1,101 @@
+/* "VFO Scroll" in the system menu, head unit V1.81: what the scope and the waterfall do when the dial turns.
+ *
+ * Center is stock, and what a radio has that never saved it: the dial stays in the middle, so stations move, and leave slanted trails in the
+ * waterfall. Straight is the same, but what is in the waterfall moves with them, so their trails stay upright. With Push the scope stands
+ * still and the passband moves; near the edge it pushes the scope along. With Page the scope then jumps, so that the passband is in the
+ * middle again.
+ *
+ * Push and Page need room for the passband and some more to both sides. Where a narrow span has none, they do as Straight does. So does
+ * Page at 48 and 40 kHz, where half of a scope after a jump would be out of the receiver's reach. */
+#include "../colours.h"
+#include "../menu.h"
+#include "../scroll.h"
+
+#define SETTINGS ((const unsigned char *)0x200057ec)
+#define SPLIT (*(const unsigned *)(SETTINGS + 0x24) & 2)
+#define LEVELS ((unsigned short *)0x20006f08)                 /* on the scope now; stock lets them fall slowly to the new ones */
+#define HISTORY ((unsigned short (*)[COLUMNS])0x20005a5c)     /* the waterfall: 15 rows, a ring */
+#define passband ((const int *(*)(int, int))0x08008c6d)       /* its low and high end in Hz, for a mode and a CW tone */
+enum { COLUMNS = 160, ROWS = 15, MIDDLE = 80, MARGIN = 16 };  /* MARGIN: columns between the passband and the edge */
+
+static int scroll_now(int which) { return (void)which, MORE->scroll; }
+static void choose_scroll(int which, int n) { (void)which, MORE->scroll = (unsigned char)(n & 3); }
+static const char *scroll_name(int which, int n, char *room)
+{
+    static const char names[][9] = {"Center", "Straight", "Push", "Page"};
+    return (void)which, (void)room, names[n];
+}
+const struct setting vfo_scroll = {0, SCROLLS - 1, scroll_now, choose_scroll, scroll_name, 0};
+
+static const unsigned char *vfo(void) { return SETTINGS + (SETTINGS[0x36] & 1) * 16; }
+static int dial(void) { return *(const int *)(vfo() + 4); }
+static int columns(int hz, int step) { return (hz * 8 + (hz < 0 ? -step : step) / 2) / step; }
+static int least(int a, int b) { return a < b ? a : b; }
+static int most(int a, int b) { return a > b ? a : b; }
+
+static void move(unsigned short *row, int by, unsigned short empty)           /* to the left */
+{
+    for (int i = 0; i < COLUMNS; i++) {
+        int x = by > 0 ? i : COLUMNS - 1 - i, from = x + by;
+        row[x] = from >= 0 && from < COLUMNS ? row[from] : empty;
+    }
+}
+
+/* The scope for the dial and the passband as they are now. What is on it goes along, unless the span has changed. */
+static void follow(void)
+{
+    volatile struct scope *s = SCOPE;
+    int way = MORE->scroll, zoom = zoom_of(SETTINGS[ZOOM_WORD]), step = step_of(zoom), was = s->place, middle = place_of(dial(), step);
+    int known = s->magic == SCOPE_MAGIC && s->way == way && s->zoom == zoom, stands = 0, place = middle;
+    if (way == PUSH || (way == PAGE && span_hz[zoom] <= 32000)) {
+        /* All that is drawn has to stay in view: the dial, the passband, and where the radio transmits, unless that is the other VFO's. */
+        int mode = vfo()[9], pitch = *(const unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff, to_dial = dial_offset(mode, pitch);
+        int rit = *(const short *)(SETTINGS + RIT_WORD), xit = SPLIT ? 0 : xit_of(*(const unsigned *)(SETTINGS + RIT_WORD));
+        const int *edge = passband(mode, pitch);
+        int high = edge[1], low = mode > 5 ? -high : edge[0], mirrored = mode < 2 || mode == 5;
+        int a = (mirrored ? -high : low) - to_dial, b = (mirrored ? -low : high) - to_dial;
+        int left = middle + columns(least(a, 0) + least(least(rit, xit), 0), step);
+        int right = middle + columns(most(b, 0) + most(most(rit, xit), 0), step);
+        if (right - left < COLUMNS - 2 * MARGIN) {
+            int first = was - MIDDLE + MARGIN, last = was + COLUMNS - 1 - MIDDLE - MARGIN;
+            stands = 1;
+            if (!known || right < first - MARGIN || left > last + MARGIN || (way == PAGE && (left < first || right > last)))
+                place = (left + right + 1) / 2;
+            else
+                place = left < first ? was - (first - left) : right > last ? was + (right - last) : was;
+        }
+    }
+    if (way != CENTER && known && place != was) {
+        unsigned short empty = lcd_colour(waterfall_colour(0));
+        move(LEVELS, place - was, 0);
+        for (int i = 0; i < ROWS; i++)
+            move(HISTORY[i], place - was, empty);
+    }
+    s->place = place;
+    s->zoom = (unsigned char)zoom;
+    s->way = (unsigned char)way;
+    s->stands = (unsigned char)stands;
+    s->magic = SCOPE_MAGIC;
+}
+
+/* Instead of stock's copy from the main unit's frame. The levels may be for a place where the scope was a moment ago. */
+void new_levels(const unsigned short *from, unsigned short *to)
+{
+    follow();
+    unsigned made_for = PLACE;
+    int by = at_a_place() && made_for >> 16 == (1u << 15 | SCOPE->zoom) ? (short)(SCOPE->place - (int)made_for) : 0;
+    for (int x = 0; x < COLUMNS; x++)
+        to[x] = x + by >= 0 && x + by < COLUMNS ? from[x + by] : 0;
+}
+
+unsigned place_code(void)                                     /* SCROLL_BYTE of the frame for the main unit; timer interrupt */
+{
+    const volatile struct scope *s = SCOPE;
+    int zoom = zoom_of(SETTINGS[ZOOM_WORD]);
+    if (MORE->scroll == CENTER)
+        return 0;
+    if (s->magic != SCOPE_MAGIC || s->way != MORE->scroll || s->zoom != zoom || !s->stands)
+        return SCROLLED;                                      /* the dial is in the middle, also if it has just moved */
+    int away = s->place - place_of(dial(), step_of(zoom));
+    return (unsigned)(SCROLLED + (away < 1 - SCROLLED ? 1 - SCROLLED : away > SCROLLED - 1 ? SCROLLED - 1 : away));
+}

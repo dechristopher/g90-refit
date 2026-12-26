@@ -2,7 +2,7 @@
  * The knob handler and the popup are the stock ones, so SPAN works wherever FFT Scale did.
  * The passband also moves with RIT, over a spectrum that zoom-main holds still. An amber line marks the transmit frequency, and while
  * that is not the receive frequency, a light blue one marks that. In CW a station there has the CW tone, wherever the filter is. */
-#include "../zoom.h"
+#include "../scroll.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)               /* saved to flash and sent to the main unit */
 #define ZOOM (*(SETTINGS + ZOOM_WORD))                        /* the rest of the word: MORE in menu.h */
@@ -25,6 +25,7 @@ struct spectrum {                                             /* the fields used
 _Static_assert(__builtin_offsetof(struct spectrum, pitch) == 0x10 && __builtin_offsetof(struct spectrum, low) == 0x28, "layout");
 
 static int zoom(void) { return zoom_of(ZOOM); }
+static int to_scale(void) { return zoom() || at_a_place(); }  /* not stock's view */
 static int rit_now(void) { return *(short *)(SETTINGS + RIT_WORD); }
 static int xit_now(void) { return xit_of(*(unsigned *)(SETTINGS + RIT_WORD)); }
 
@@ -41,12 +42,17 @@ int span_knob(int delta)                                      /* clockwise zooms
 /* ---- where things are ---- */
 
 static const unsigned char *vfo(int other) { return SETTINGS + ((SETTINGS[0x36] ^ other) & 1) * 16; }
+static int dial_hz(void) { return *(const int *)(vfo(ON_AIR && *(unsigned *)(SETTINGS + 0x24) & 2) + 4); }                /* split */
 static int dial_now(void) { return dial_offset(vfo(0)[9], *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff); }
 static int mirrored(int mode) { return mode < 2 || mode == 5 ? -1 : 1; }                     /* LSB, LSB data and CWR */
 
 int column(int away)                                          /* of what is so many Hz from the dial, on the screen or not; for license-head, too */
 {
-    int n = zoom(), pixel = 2 * span_hz[n], x = 320 * away + (n ? 161 * span_hz[n] : 320 * (24000 + dial_now()));
+    int n = zoom(), pixel = 2 * span_hz[n], x = 320 * away + (n ? 161 * span_hz[n] : 320 * (24000 + dial_now())), step = step_of(n);
+    if (at_a_place()) {
+        pixel = 2 * step;
+        x = 16 * away + 2 * (8 * dial_hz() - SCOPE->place * step) + 161 * step;
+    }
     return (x < 0 ? x - pixel + 1 : x) / pixel;
 }
 
@@ -59,19 +65,22 @@ int pixels(int hz)                                            /* a distance: to 
 int scope_x(int hz)                                           /* the column where a pitch is now; for notch-head */
 {
     hz = mirrored(vfo(0)[9]) * hz + rit_now();
-    return zoom() ? column(hz - dial_now()) : 80 + hz / 300;  /* stock's rounding, as it has the passband */
+    return to_scale() ? column(hz - dial_now()) : 80 + hz / 300;              /* stock's rounding, as it has the passband */
 }
 
 /* ---- what is drawn ---- */
 
-/* The grid. Stock has a line every 20 pixels, 6 kHz apart, and moves them with the dial. */
+/* The grid. Stock has a line every 20 pixels, 6 kHz apart, and moves them with the dial. Here one is at the dial, but if the scope stands still,
+ * the lines do as well, at frequencies in round numbers. */
 static const unsigned char between_lines[] = {20, 20, 25, 32, 16, 20, 25, 16, 20, 25, 16, 20, 25, 32, 16, 20};             /* pixels */
 _Static_assert(sizeof between_lines == ZOOMS, "one for every span");
 
 void upright_lines(const struct spectrum *s)
 {
-    int n = zoom(), apart = between_lines[n], shift = n ? 0 : s->shift;
-    for (int x = 80 % apart ? 80 % apart : apart; x < 160; x += apart)
+    int n = zoom(), apart = between_lines[n], shift = to_scale() ? 0 : s->shift, first = 80 % apart;
+    if (at_a_place() && SCOPE->stands)
+        first = (80 + apart - SCOPE->place % apart) % apart;
+    for (int x = first ? first : apart; x < 160; x += apart)
         vline(x + shift, 0, 35);
 }
 
@@ -87,14 +96,14 @@ void paint(struct spectrum *s)
 {
     int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low, side = mirrored(mode);
     int rit = s->transmit ? xit_now() : rit_now();
-    if (zoom() || rit) {
+    if (to_scale() || rit) {
         int dial = dial_offset(mode, pitch), bottom = low;
         if (mode > 5) {                                       /* AM and FM: drawn as +-high, which cannot move, so ask for CW */
             bottom = -high;
             s->mode = 4;
             s->pitch = dial;
         }
-        if (zoom()) {
+        if (to_scale()) {
             int here = column(rit), a = here + pixels(side * bottom - dial), b = here + pixels(side * high - dial);
             int gone = (a < 0 && b < 0) || (a > 159 && b > 159);
             s->low = side * 300 * ((gone ? NOWHERE : a < 0 ? 0 : a > 159 ? 159 : a) - 80);

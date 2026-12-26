@@ -1,7 +1,7 @@
 name = "zoom-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting."
+about = "Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns."
 src = "hook.c"
 
 [[site]]                # receive interrupt: ldrb r6,[r5]; cmp r6,#0
@@ -28,3 +28,33 @@ bl = "pixel_hook"
 addr = 0x080073d8
 old = "c4f30741"
 bl = "relays"
+
+[[site]]                # copies the 160 levels into the frame for the head: bl memcpy16
+addr = 0x0800e808
+old = "00f0b8fd"
+bl = "send_levels"
+
+[[site]]                # tunes the radio, because the dial or RIT has moved: ldr r3,[r3,#4]; blx r3
+addr = 0x0800ba5e
+old = "5b689847"
+bl = "tune_hook"
+
+[[site]]                # the same to transmit
+addr = 0x0800bfb8
+old = "5b689847"
+bl = "tune_hook"
+
+[[site]]                # the same after a tune-up
+addr = 0x0800c14c
+old = "5b689847"
+bl = "tune_hook"
+
+[[site]]                # the same after transmitting
+addr = 0x0800c2f0
+old = "5b689847"
+bl = "tune_hook"
+
+[[site]]                # the same for a tune-up
+addr = 0x0800c76a
+old = "5b689847"
+bl = "tune_hook"

@@ -129,11 +129,11 @@ static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4
                                        WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep, fast_dial, license,
-    noise_reduction, automatic_notch;
+    noise_reduction, automatic_notch, vfo_scroll;
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
 
 static const struct line {
-    const char *name;                                         /* with the longest value 18 letters, 7 lines a page, or 5 with a sample to see */
+    const char *name;                                         /* with the longest value 18 letters, 7 lines a page, or 6 with colours to see */
     const struct setting *setting;
     unsigned char digits, first;                              /* of a number: how many a press goes through, and the one to begin with */
     const char *title;                                        /* of its list, if it is not the name */
@@ -145,6 +145,7 @@ static const struct line {
              {"RCLK Tune", &stock[RCLK], 3, 1, 0},
              {"Version", &version, 0, 0, 0}},
   screen[] = {{"Backlight", &stock[BACKLIGHT], 2, 2, 0},
+              {"VFO Scroll", &vfo_scroll, 0, 0, 0},
               {"Scope", &scope_colours, 0, 0, 0},
               {"Decoder", &text_colour, 0, 0, 0},
               {"Power On", &power_on, 0, 0, 0},
@@ -165,9 +166,13 @@ static const struct line {
             {"CMP", &button_settings[3], 0, 0, "User define 6: CMP"},
             {"NB", &button_settings[4], 0, 0, "User define 7: NB"}};
 
-#define PAGE_OF(name, lines) {name, lines, sizeof lines / sizeof *lines}
-static const struct page { const char *name; const struct line *lines; int count; } pages[] = {
-    PAGE_OF("Radio", radio), PAGE_OF("Screen", screen), PAGE_OF("Audio", audio), PAGE_OF("Mic", handle), PAGE_OF("User", user)};
+#define PAGE_OF(name, lines, colours) {name, lines, sizeof lines / sizeof *lines, colours}
+static const struct page {
+    const char *name;
+    const struct line *lines;
+    int count, colours;                                       /* 1: with a sample of them below the lines, which are closer together then */
+} pages[] = {PAGE_OF("Radio", radio, 0), PAGE_OF("Screen", screen, 1), PAGE_OF("Audio", audio, 0), PAGE_OF("Mic", handle, 0),
+             PAGE_OF("User", user, 0)};
 enum { PAGES = sizeof pages / sizeof *pages };
 
 /* ---- keys ---- */
@@ -332,7 +337,7 @@ static void draw_line(const struct menu *m, int n)
 {
     const struct line *line = &m->page->lines[n];
     const struct setting *s = line->setting;
-    int full = m->page->count > 6, pitch = full ? 14 : 15, y = (full ? 12 : 16) + n * pitch, marked = n == m->line;
+    int full = m->page->count > 6 || m->page->colours, pitch = full ? 14 : 15, y = (full ? 12 : 16) + n * pitch, marked = n == m->line;
     int digit = marked ? m->digit : 0;
     char room[16];
     const char *value = digit ? number(s->which, s->now(s->which), digit, room) : s->name(s->which, s->now(s->which), room);
@@ -353,9 +358,9 @@ static void draw_line(const struct menu *m, int n)
 static void draw_sample(const struct menu *m, int new_line)
 {
     const struct setting *s = m->page->lines[m->line].setting;
-    if (new_line && m->page->count < 6)
-        box(0, 91, 159, KEY_ROW - 1, BLACK);
-    show_sample(s, 96);
+    if (new_line && m->page->colours)
+        box(0, 12 + 14 * m->page->count, 159, KEY_ROW - 1, BLACK);
+    show_sample(s, 98);                                       /* a little away from the lines, and from the keys */
 }
 
 static void draw_page(const struct menu *m)
