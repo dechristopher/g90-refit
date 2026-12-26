@@ -8,7 +8,7 @@ import test_settle
 from emu import SETTINGS, UC_ARM_REG_PC, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from screen import choices
 from test_keyer import MAIN, PLAY, Radio as Link
-from test_menu import BACK, CLOSE, LINES, OK, OURS, desk, dial, go, knob, marked
+from test_menu import CLOSE, EXIT, OK, OURS, desk, go, knob, marked
 from test_settle import AM, CW, USB, Radio
 from test_tone import pitch
 
@@ -311,7 +311,7 @@ def test_nothing_else_writes_where_it_keeps_its_state():
 
 def test_the_menu_has_it_and_saves_it():
     d = desk()
-    pictures = d.system(go("Sidetone"), dial(1), dial(1), dial(1), dial(-1), dial(1), CLOSE)
+    pictures = d.system(go("Sidetone"), knob(1), knob(1), knob(1), knob(-1), knob(1), CLOSE)
     assert [marked(p) for p in pictures] == [("Sidetone", name) for name in ("Soft", "Warm", "Stock", "Soft", "Stock", "Soft")]
     assert d.h.read(OURS + 1, 1) == b"\0"
 
@@ -321,23 +321,22 @@ def test_the_list_plays_every_choice_and_exit_goes_back():
     word = lambda: d.h.call(d.h.syms["sidetone_word"]) >> 24
     said = []
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: said.append(d.h.read(OURS + 1, 1)[0] >> 4), begin=0x080153C4, end=0x080153C4)
-    shown = d.system(go("Sidetone"), press, dial(1), dial(1), BACK, CLOSE)
+    shown = d.system(go("Sidetone"), press, knob(1), knob(1), EXIT, CLOSE)
     a = choices(shown[1])
-    assert (a.title, a.names, a.was, a.at, a.keys) == ("Sidetone", [["Soft", "Warm", "Stock"]], "Soft", "Soft", "- OK BACK -")
+    assert (a.title, a.names, a.was, a.at, a.keys) == ("Sidetone", [["Soft", "Warm", "Stock"]], "Soft", "Soft", "- OK EXIT -")
     assert choices(shown[3]).at == "Stock" and {0, 1, 2} <= set(said) and word() == SOFT
-    d.system(press, dial(1), OK, CLOSE)
+    d.system(press, knob(1), OK, CLOSE)
     assert word() == WARM == d.h.read(OURS + 1, 1)[0] >> 4
 
 
 def test_the_battery_and_the_sidetone_share_a_byte():
-    d, names = desk(), [name for _, name in LINES]
-    way = names.index("Sidetone") - names.index("Battery")
-    d.system(go("Sidetone"), dial(2), CLOSE)
-    d.system(knob(-way), dial(-1), CLOSE)                         # the menu opens where it was left
+    d = desk()
+    d.system(go("Sidetone"), knob(2), CLOSE)
+    d.system(go("Battery"), knob(-1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 3 | STRAIGHT << 4
-    battery, sidetone = (marked(p) for p in d.system(knob(0), knob(way), CLOSE))
+    battery, sidetone = (marked(d.system(go(name), CLOSE)[0]) for name in ("Battery", "Sidetone"))
     assert battery == ("Battery", "Off") and sidetone == ("Sidetone", "Stock")
-    d.system(dial(1), CLOSE)
+    d.system(knob(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 3 | SOFT << 4
 
 

@@ -68,13 +68,13 @@ IN_ORDER = [name for name in NAMES if name in BY_BUTTON]
 
 def start(name):
     """The way to a line, by single hertz: with RIT and XIT the menu starts with the tens."""
-    return [go(name)] + [DIAL, DIAL] * (name in ("RIT", "XIT"))
+    return [go(name)] + [VOL, VOL] * (name in ("RIT", "XIT"))
 
 
 def same(a, b):
     """Two radios with the same settings and the same main screen, with a frame from the main unit in it."""
     for d in (a, b):
-        d.system(knob(0), CLOSE), d.passes(5), d.h.spectrum(np.arange(160) % 50)
+        d.system(dial(0), CLOSE), d.passes(5), d.h.spectrum(np.arange(160) % 50)
     return settings(a) == settings(b) and filters(a) == filters(b) and bool((a.h.lcd == b.h.lcd).all())
 
 
@@ -97,7 +97,7 @@ def test_the_menu_does_what_the_button_does(name):
         by_button(a, name, *[1] * (name in SWITCHES))
         _, value = marked(a.system(go(name), CLOSE)[0])
         for click in [1] * round_ if round_ > 2 else [1, -1]:
-            if marked(b.system(go(name), dial(click), CLOSE)[1])[1] == value:
+            if marked(b.system(go(name), knob(click), CLOSE)[1])[1] == value:
                 break
         assert same(a, b)
         values.append(value)
@@ -106,7 +106,7 @@ def test_the_menu_does_what_the_button_does(name):
         return
     for turns in ((1,), (1, -1), (2, -1), (1, 1, -1)):
         seen = by_button(a, name, *turns)
-        shown = b.system(*start(name), *map(dial, turns), CLOSE)
+        shown = b.system(*start(name), *map(knob, turns), CLOSE)
         assert same(a, b) and marked(a.system(*start(name), CLOSE)[-1]) == marked(shown[-1])
         values += seen
     assert len(set(values)) > 1
@@ -117,7 +117,7 @@ def test_both_ends_are_those_of_the_button(name):
     a, b = desk(), desk()
     for clicks, end in ((-9999, 0), (9999, 1)):
         *_, wanted = by_button(a, name, clicks)
-        last = b.system(*start(name), dial(clicks), CLOSE)[-1]
+        last = b.system(*start(name), knob(clicks), CLOSE)[-1]
         assert marked(last) == (name, ENDS[name][end]) and settings(b) == wanted
 
 
@@ -133,12 +133,12 @@ def test_the_menu_does_what_the_knob_does(name):
     a, b = desk(), desk()
     for d in (a, b):
         d.h.write(SETTINGS + MODE, bytes([CW]))
-        d.system(go("Filter Mode"), dial(1), CLOSE), d.system(go("VOL"), dial(3 + ON_A_KNOB.index(name)), CLOSE)
+        d.system(go("Filter Mode"), knob(1), CLOSE), d.system(go("VOL"), knob(3 + ON_A_KNOB.index(name)), CLOSE)
         assert told(d, name) == "Knob: hold VOL, turn it"
     before, moved = (settings(a), filters(a)), 0
     for clicks in (3, -1, 2, -5, 1):
         a.hold(VOL), a.h.turn("volume", clicks), a.passes(2), a.press(VOL), close_popup(a)
-        b.system(go(name), dial(clicks), CLOSE)
+        b.system(go(name), knob(clicks), CLOSE)
         assert same(a, b)
         moved += (settings(a), filters(a)) != before
     assert moved > 2
@@ -147,17 +147,17 @@ def test_the_menu_does_what_the_knob_does(name):
 def test_the_filter_knob_comes_first():
     d = desk()
     for name in ("KNOB", "VOL"):
-        d.system(go(name), dial(6 + 3), CLOSE)
+        d.system(go(name), knob(6 + 3), CLOSE)
     assert told(d, "Squelch") == "Knob: hold KNOB, turn it"
-    d.system(go("KNOB"), dial(1), CLOSE)
+    d.system(go("KNOB"), knob(1), CLOSE)
     assert told(d, "Squelch") == "Knob: hold VOL, turn it" and told(d, "Power") == "Knob: hold KNOB, turn it"
 
 
 def test_squelch():
     d = desk()
-    shown = [marked(p)[1] for p in d.system(go("Squelch"), *[dial(1)] * 10, dial(-99), CLOSE)]
+    shown = [marked(p)[1] for p in d.system(go("Squelch"), *[knob(1)] * 10, knob(-99), CLOSE)]
     assert shown == ["Off", *"123456789", "9", "Off"]
-    d.system(go("Squelch"), dial(4), CLOSE)
+    d.system(go("Squelch"), knob(4), CLOSE)
     assert settings(d)[0x2D] == 4
 
 
@@ -169,7 +169,7 @@ def test_each_vfo_has_its_own_agc_and_preamp(vfo):
     d.h.write(VFO_B, bytes([d.h.read(VFO_B, 1)[0] & ~1 | vfo]))
     d.h.write(SETTINGS + 0x10 * vfo + 8, b"\2"), d.h.write(SETTINGS + 0x10 * vfo + 10, b"\1")
     before = settings(d)
-    seen = d.system(go("AGC"), dial(1), knob(1), dial(1), CLOSE)
+    seen = d.system(go("AGC"), knob(1), dial(1), knob(1), CLOSE)
     assert [marked(p) for p in seen] == [("AGC", "Slow"), ("AGC", "Fast"), ("PRE/ATT", "Attenuator"), ("PRE/ATT", "Off")]
     after = settings(d)
     assert {i: b for i, (a, b) in enumerate(zip(before, after)) if a != b} == {16 * vfo + 8: 0, 16 * vfo + 10: 2}
@@ -179,12 +179,12 @@ def test_agc_and_preamp_have_the_names_that_the_main_screen_has():
     """There it says AGC-A, AGC-S, AGC-F or AGC--, and has a P or an A in a box."""
     d, agc, boxes = desk(), {}, {}
     for _ in range(4):
-        name = marked(d.system(go("AGC"), dial(1), CLOSE)[1])[1]
+        name = marked(d.system(go("AGC"), knob(1), CLOSE)[1])[1]
         d.passes(5)
         agc[name] = "".join(cell(d.h.lcd, 83 + 6 * i, 2, SMALL)[0] for i in range(5))
     assert agc == {"Auto": "AGC-A", "Slow": "AGC-S", "Fast": "AGC-F", "Off": agc["Off"]} and agc["Off"][:4] != "AGC-" or agc["Off"] not in agc
     for _ in range(3):
-        name = marked(d.system(go("PRE/ATT"), dial(1), CLOSE)[1])[1]
+        name = marked(d.system(go("PRE/ATT"), knob(1), CLOSE)[1])[1]
         d.passes(5)
         boxes[name] = d.h.lcd[:11, :12].copy()
     assert not boxes["Off"].any() and (boxes["Preamp"] != boxes["Attenuator"]).any()
@@ -194,22 +194,22 @@ def test_xit_from_the_menu_counts_for_the_edge_of_the_band():
     d = desk()
     d.h.write(SETTINGS + 4, struct.pack("<I", 14_349_900)), d.passes(5)
     assert d.may_transmit
-    d.system(go("XIT"), dial(9), CLOSE), d.passes(5)
+    d.system(go("XIT"), knob(9), CLOSE), d.passes(5)
     assert d.xit == 90 and d.may_transmit
-    d.system(go("XIT"), dial(2), CLOSE), d.passes(5)
+    d.system(go("XIT"), knob(2), CLOSE), d.passes(5)
     assert d.xit == 110 and not d.may_transmit
-    d.system(go("XIT"), dial(-20), CLOSE), d.passes(5)
+    d.system(go("XIT"), knob(-20), CLOSE), d.passes(5)
     assert (d.xit, d.rit) == (-90, 0) and d.may_transmit
 
 
 def test_rit_and_xit_leave_each_other_alone():
     d = desk()
-    seen = d.system(go("RIT"), dial(-3), DIAL, dial(-4), DIAL, dial(1), knob(1), dial(2), knob(-1), CLOSE)
+    seen = d.system(go("RIT"), knob(-3), VOL, knob(-4), VOL, knob(1), dial(1), knob(2), dial(-1), CLOSE)
     assert [marked(p)[1] for p in seen] == ["00 Hz", "-30 Hz", "-030 Hz", "-430 Hz", "-430 Hz", "-429 Hz", "00 Hz", "20 Hz", "-429 Hz"]
     assert (d.rit, d.xit) == (-429, 20)
     d.h.write(SETTINGS + 0x54, struct.pack("<i", -30))           # stock leaves ones where we keep XIT
     assert marked(d.system(go("XIT"), CLOSE)[0])[1] == "00 Hz"
-    d.system(go("RIT"), dial(4), CLOSE)
+    d.system(go("RIT"), knob(4), CLOSE)
     assert d.h.word(SETTINGS + 0x54) == 10
 
 
@@ -217,10 +217,10 @@ def test_rit_and_xit_leave_each_other_alone():
 def test_nothing_on_the_page_is_out_of_date(name):
     """Whatever a click changes, also on the lines around, looks as if the menu had been opened just now."""
     d = desk()
-    d.h.write(SETTINGS + MODE, bytes([CW])), d.system(go("Filter Mode"), dial(1), CLOSE)
+    d.h.write(SETTINGS + MODE, bytes([CW])), d.system(go("Filter Mode"), knob(1), CLOSE)
     for click in (1, 1, -1):
-        *_, picture = d.system(go(name), dial(click), CLOSE)
-        assert (picture == d.system(knob(0), CLOSE)[0]).all()
+        *_, picture = d.system(go(name), knob(click), CLOSE)
+        assert (picture == d.system(dial(0), CLOSE)[0]).all()
 
 
 # ---- the filters ----
@@ -229,7 +229,7 @@ def with_mode(mode, filter_mode=1):
     d = desk()
     d.h.write(SETTINGS + MODE, bytes([mode]))
     if filter_mode:
-        d.system(go("Filter Mode"), dial(filter_mode), CLOSE)
+        d.system(go("Filter Mode"), knob(filter_mode), CLOSE)
     return d
 
 
@@ -253,7 +253,7 @@ def test_the_four_lines_of_a_filter(mode, tone, filter_mode):
     low, high = edges(d)
     for name, clicks in (("Width", -3), ("Center", 2), ("Low", 1), ("High", -2), ("Width", 4), ("Center", -1), ("Low", -1), ("High", 3)):
         old_low, old_high = low, high
-        picture = d.system(go("Filter " + name), dial(clicks), knob(10), CLOSE)[1]
+        picture = d.system(go("Filter " + name), knob(clicks), dial(10), CLOSE)[1]
         low, high = edges(d)
         lines = filter_lines(d.system(go("Filter Low"), CLOSE)[0])
         assert lines == {"Mode": ("Simple", "Edges")[filter_mode - 1], "Width": str(high - low), "Low": str(low + tone), "High": str(high + tone),
@@ -267,29 +267,29 @@ def test_the_four_lines_of_a_filter(mode, tone, filter_mode):
 
 @pytest.mark.parametrize("mode,lowest,highest", [(USB, 50, 4600), (LSB, 50, 4600), (UD, 50, 4600), (CW, 100, 1500), (CWR, 100, 1500)])
 def test_the_ends_of_the_filter_lines(mode, lowest, highest):
-    ends = lambda name, *clicks: [marked(p)[1] for p in with_mode(mode).system(go("Filter " + name), *map(dial, clicks), CLOSE)[1:]]
+    ends = lambda name, *clicks: [marked(p)[1] for p in with_mode(mode).system(go("Filter " + name), *map(knob, clicks), CLOSE)[1:]]
     assert ends("Width", -999, 999) == ["50", str(highest - lowest)]
     assert ends("Low", -999) == [str(lowest)] and ends("High", 999) == [str(highest)]
     d = with_mode(mode)
-    d.system(go("Filter Low"), dial(999), CLOSE)
+    d.system(go("Filter Low"), knob(999), CLOSE)
     low, high = edges(d)
     assert high - low == 50
-    d.system(go("Filter High"), dial(-999), CLOSE)
+    d.system(go("Filter High"), knob(-999), CLOSE)
     assert edges(d) == (low, high)                               # the ends never meet
-    d.system(go("Filter Center"), dial(999), CLOSE)
+    d.system(go("Filter Center"), knob(999), CLOSE)
     assert marked(d.system(go("Filter High"), CLOSE)[0])[1] == str(highest) and np.diff(edges(d)) == [50]
-    d.system(go("Filter Center"), dial(-999), CLOSE)
+    d.system(go("Filter Center"), knob(-999), CLOSE)
     assert marked(d.system(go("Filter Low"), CLOSE)[0])[1] == str(lowest) and np.diff(edges(d)) == [50]
 
 
 def test_a_wide_filter_gives_the_center_back():
     d = with_mode(USB)
     before = edges(d)
-    d.system(go("Filter Width"), dial(30), CLOSE)
+    d.system(go("Filter Width"), knob(30), CLOSE)
     assert edges(d) == (50, 4250)                                # it has pushed the center
-    d.system(go("Filter Width"), dial(-30), CLOSE)
+    d.system(go("Filter Width"), knob(-30), CLOSE)
     assert edges(d) == before == (300, 3000)
-    d.system(go("Filter Width"), dial(30), knob(2), dial(1), dial(-1), knob(-2), dial(-30), CLOSE)
+    d.system(go("Filter Width"), knob(30), dial(2), knob(1), knob(-1), dial(-2), knob(-30), CLOSE)
     assert edges(d) == (800, 3500)                               # not after one of the ends has been set, even if it is back again
 
 
@@ -297,11 +297,11 @@ def test_a_wide_filter_gives_the_center_back():
 def test_am_and_fm_only_have_a_width(mode, width):
     d = with_mode(mode)
     assert filter_lines(d.system(go("Filter Low"), CLOSE)[0]) == {"Mode": "Simple", "Width": str(width), "Center": "---", "Low": "---", "High": "---"}
-    values = [marked(p)[1] for p in d.system(go("Filter Width"), dial(1), dial(-1), dial(-2), dial(1), dial(-999), dial(1), CLOSE)]
+    values = [marked(p)[1] for p in d.system(go("Filter Width"), knob(1), knob(-1), knob(-2), knob(1), knob(-999), knob(1), CLOSE)]
     assert values == [str(w) for w in (width, width, width - 100, width - 200, width - 100, 100, 200)]           # the same on both sides
     assert edges(d) == (-100, 100)
     for name in ("Filter Center", "Filter Low", "Filter High"):
-        d.system(go(name), dial(5), dial(-7), CLOSE)
+        d.system(go(name), knob(5), knob(-7), CLOSE)
         assert edges(d) == (-100, 100) and told(d, name, GREEN) == "AM, FM: only Filter Width"
     assert told(d, "Filter Width", GREEN) == ""
 
@@ -333,8 +333,9 @@ def test_stocks_filter_windows_are_left_alone():
     d = desk()
     before = filters(d)
     for name in ("Filter Width", "Filter Center", "Filter Low", "Filter High"):
-        seen = d.system(go(name), dial(5), dial(-7), CLOSE)
+        seen = d.system(go(name), knob(5), knob(-7), CLOSE)
         assert [marked(p)[1] for p in seen] == ["---"] * 3 and told(d, name, GREEN) == "Not with Filter Mode Stock"
+        assert not page(d.system(go(name), DIAL, CLOSE)[1]).editing                             # there is nothing to go into
     assert filters(d) == before
 
 
@@ -349,23 +350,23 @@ def test_the_width_can_be_set_right_after_the_filter_mode():
     at_once, twice = ready
     f = at_once.h.word(0x20000014)
     windows = at_once.h.read(f, 28)
-    seen = at_once.system(go("Filter Mode"), dial(1), dial(1), dial(1), dial(1), dial(0), knob(1), dial(-3), CLOSE)
+    seen = at_once.system(go("Filter Mode"), knob(1), knob(1), knob(1), knob(1), knob(0), dial(1), knob(-3), CLOSE)
     assert [filter_lines(p)["Width"] for p in seen] == ["---", "2300", "2300", "---", "2300", "2300", "2300", "2150"]
-    twice.system(go("Filter Mode"), dial(1), CLOSE)
+    twice.system(go("Filter Mode"), knob(1), CLOSE)
     assert twice.h.read(f + 12, 16) == struct.pack("<4i", 700, 3000, 700, 3000)
-    twice.system(go("Filter Width"), dial(-3), CLOSE)
+    twice.system(go("Filter Width"), knob(-3), CLOSE)
     assert same(at_once, twice)
     past, seen = desk(), []
     past.h.write(f, windows)
-    past.system(go("Filter Mode"), *[dial(1)] * 3, knob(1), CLOSE)
+    past.system(go("Filter Mode"), *[knob(1)] * 3, dial(1), CLOSE)
     assert past.h.read(f, 28) == windows                         # Stock again
 
 
 def test_the_cw_tone_takes_the_filter_along_as_its_button_does():
     a, b = with_mode(CW), with_mode(CW)
     for d in (a, b):
-        d.system(go("Filter Low"), dial(-99), CLOSE)
-    by_button(a, "CW Tone", -40), b.system(go("CW Tone"), dial(-40), CLOSE)
+        d.system(go("Filter Low"), knob(-99), CLOSE)
+    by_button(a, "CW Tone", -40), b.system(go("CW Tone"), knob(-40), CLOSE)
     assert same(a, b) and edges(b)[0] >= -400 + 50 and marked(b.system(go("Filter Low"), CLOSE)[0])[1] == str(edges(b)[0] + 400)
 
 
@@ -388,29 +389,34 @@ def lets_go(d):
 
 @pytest.mark.parametrize("mode", range(8))
 def test_messages(mode):
-    """The dial chooses one, a press opens its page, and QUIT comes back to the menu. Not in a mode that cannot send it."""
+    """A knob chooses one, a press opens its page, and QUIT comes back to the menu. Not in a mode that cannot send it. The dial needs a press more:
+    the first one goes in."""
     d = lets_go(with_mode(mode, 0))
     for cw, able in ((True, mode in (CW, CWR)), (False, mode in (LSB, USB, AM, NFM))):
         name = "CW Message" if cw else "Voice Message"
         title, why = EDITOR[cw]
-        for press in (DIAL, 0x102, VOL):
-            first, third, inside, back, fourth = d.system(go(name), dial(2), press, 0x22, dial(5), CLOSE) if able else \
-                (*d.system(go(name), dial(2), press, dial(0), CLOSE), None)
+        for turn, press in ((knob(2), 0x102), (("volume", 2), VOL), (knob(2), DIAL), (dial(2), DIAL)):
+            go_in = [DIAL] if press == DIAL else []
+            choose = [*go_in, turn] if turn == dial(2) else [turn, *go_in]
+            first, *on_the_way, inside, back, fourth = d.system(go(name), *choose, press, 0x22, knob(5), CLOSE) if able else \
+                (*d.system(go(name), *choose, press, knob(0), CLOSE), None)
+            third = d.system(knob(-9), knob(2), CLOSE)[1]
+            assert [page(p).editing for p in on_the_way] == ([False] if not go_in else [True] * 2 if turn == dial(2) else [False, True])
             assert [marked(p)[1] for p in (first, third, back)] == ["1", "3", "3"] and (back == third).all()
             if able:
                 assert text(inside, 5, 2, len(title) + 2, SMALL)[0] == title + " 3" and marked(fourth)[1] == "4"
             else:
                 assert (inside == third).all() and told(d, name, GREEN) == why
             assert d.h.read(FUNC_ON, 1) == b"\0"
-            d.system(go(name), dial(-9), CLOSE)
+            d.system(go(name), knob(-9), CLOSE)
 
 
 def test_the_menu_shows_how_a_message_begins():
     d = lets_go(with_mode(CW, 0))
     d.h.write(STORE, store({1: ("CQ CQ DE N0CALL N0CALL PSE K", 4), 3: ("TU 73", 0)}))
-    green = [" ".join(words for words, ink in page(p).help if ink == GREEN) for p in d.system(go("CW Message"), *[dial(1)] * 3, CLOSE)]
+    green = [" ".join(words for words, ink in page(p).help if ink == GREEN) for p in d.system(go("CW Message"), *[knob(1)] * 3, CLOSE)]
     assert green == ["CQ CQ DE N0CALL N0CALL PSE", "(empty)", "TU 73", "(empty)"]
-    *_, after = d.system(go("CW Message"), dial(-9), dial(1), DIAL, *[act if act[0] == "dial" else act[0] for act in typed("K")], PRE, CLOSE)
+    *_, after = d.system(go("CW Message"), knob(-9), knob(1), VOL, *[act if act[0] == "dial" else act[0] for act in typed("K")], PRE, CLOSE)
     assert " ".join(words for words, ink in page(after).help if ink == GREEN) == "K"             # it was saved, and the menu knows
 
 
@@ -419,7 +425,7 @@ def test_the_help_knows_how_a_message_is_sent(n):
     """Hold MODE or BAND, left or right."""
     d = with_mode(CW, 0)
     d.h.write(STORE, store({i: ("EEE", 0) for i in range(1, 5)}))
-    d.system(go("CW Message"), dial(-9), dial(n - 1), CLOSE), d.system(go("Voice Message"), dial(-9), dial(n - 1), CLOSE)
+    d.system(go("CW Message"), knob(-9), knob(n - 1), CLOSE), d.system(go("Voice Message"), knob(-9), knob(n - 1), CLOSE)
     names = {"MODE left": 0x18, "MODE right": 0x28, "BAND left": 0x48, "BAND right": 0x88}
     said = told(d, "CW Message")
     assert said == told(d, "Voice Message") and said.startswith("Send it: hold ")

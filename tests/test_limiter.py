@@ -10,7 +10,7 @@ import pytest
 import test_settle
 from emu import SETTINGS, UC_ARM_REG_PC, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from test_keyer import MAIN, PLAY, Radio as Link
-from test_menu import CLOSE, LINES, OURS, desk, dial, go, knob, marked
+from test_menu import CLOSE, OURS, desk, go, knob, marked
 from test_settle import AM, CW, FM, USB, Radio
 
 LSB, U_D = 0, 3
@@ -463,19 +463,18 @@ def test_the_time_that_it_takes_and_who_writes_its_memory(core):
 
 def test_the_menu_line():
     d = desk()
-    shown = [marked(p) for p in d.system(go("Clean TX"), dial(-1), dial(-1), dial(1), 0x101, CLOSE)]
+    shown = [marked(p) for p in d.system(go("Clean TX"), knob(-1), knob(-1), knob(1), 0x101, CLOSE)]
     assert shown == [("Clean TX", v) for v in ("On", "Off", "Off", "On", "Off")]
     assert d.h.read(OURS + 1, 1) == b"\x40"
 
 
 def test_battery_sidetone_and_this_share_a_byte():
-    d, names = desk(), [name for _, name in LINES]
-    at = lambda name: names.index(name)
-    d.system(go("Clean TX"), dial(-1), CLOSE)
-    d.system(knob(at("Battery") - at("Clean TX")), dial(-1), CLOSE)
-    d.system(knob(at("Sidetone") - at("Battery")), dial(1), CLOSE)
+    d = desk()
+    d.system(go("Clean TX"), knob(-1), CLOSE)
+    d.system(go("Battery"), knob(-1), CLOSE)
+    d.system(go("Sidetone"), knob(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 0x40 | 1 << 4 | 3
-    d.system(knob(at("Clean TX") - at("Sidetone")), dial(1), CLOSE)
+    d.system(go("Clean TX"), knob(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 1 << 4 | 3
 
 

@@ -319,7 +319,7 @@ class Head(Machine):
     PLACE = 0x20008920                                           # where the menu is: topic, inside, the line of each topic
 
     def system_menu(self, line, *script):
-        """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""
+        """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the filter knob, or "look". Returns the pictures."""
         topic, = (n for n, names in enumerate(Head.TOPICS.values()) if line in names)
         at = list(Head.TOPICS.values())[topic].index(line)
         self.write(self.PLACE, bytes([topic, 1])), self.write(self.PLACE + 2 + topic, bytes([at]))   # test_menu.py goes there with the knobs
@@ -329,7 +329,7 @@ class Head(Machine):
             todo += [act, 0, None] if isinstance(act, int) else [act, None]
 
         def knob(which, *_):
-            if which != 2:
+            if which != 1:
                 return 0
             polls.append(1)
             assert len(polls) < 100 + 20 * len(script), "the menu stays open"

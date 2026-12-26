@@ -5,7 +5,7 @@ from emu import SETTINGS, Head
 from test_decoder import BAR, FRAMES, LINE, SCOPE, STOCK_TOP, TOP, switch
 from screen import choices, page
 from test_keyer import HEAD
-from test_menu import BACK, CLOSE, FLASH, STORED, desk, dial, go
+from test_menu import CLOSE, EXIT, FLASH, STORED, desk, dial, go, knob
 from test_xit import DIAL
 
 COLOURS = 0x20007FDB                                             # bits 0 to 3 the palette, 4 to 7 the text
@@ -106,12 +106,12 @@ def test_the_text_has_its_own_colour_or_that_of_the_trace(n, text):
 def test_choosing_them_in_the_system_menu():
     d = desk()
     d.h.write(STORED, bytes([5, 2, 3, 0])), d.h.call(0x0800FD6C)               # the user defines are beside them
-    seen = d.system(go("Palette"), *[dial(1)] * PALETTES, CLOSE)
+    seen = d.system(go("Palette"), *[knob(1)] * PALETTES, CLOSE)
     assert len({p[105].tobytes() for p in seen[:PALETTES]}) == PALETTES and (seen[PALETTES] == seen[0]).all()          # and round again
     assert all(not p[98:110, :16].any() and not p[98:110, 144:].any() for p in seen)
-    d.system(dial(-1), CLOSE)
+    d.system(knob(-1), CLOSE)
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, PALETTES - 1]) == d.h.read(FLASH, 4)
-    d.system(("filter", 1), *[dial(1)] * 3, CLOSE)
+    d.system(dial(1), *[knob(1)] * 3, CLOSE)
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
     d.h.write(STORED, bytes(4)), d.h.call(0x0800FD58), d.h.call(0x08010D40)               # as at power-on
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
@@ -121,13 +121,13 @@ def test_a_choice_that_was_never_saved():
     for line, clicks, want in (("Palette", 1, b"\1"), ("Decoder", 2, b"\x20")):
         d = desk()
         d.h.write(COLOURS, b"\xff"), d.h.call(0x0800FD6C)
-        d.system(go(line), dial(clicks), CLOSE)
+        d.system(go(line), knob(clicks), CLOSE)
         assert d.h.read(COLOURS, 1) == want
 
 
 def test_the_samples_are_what_the_scope_and_the_decoder_look_like():
     d, h = desk(), Head(*HEAD)
-    seen = d.system(go("Palette"), DIAL, *[dial(1)] * PALETTES, BACK, CLOSE)[1:-1]
+    seen = d.system(go("Palette"), DIAL, *[dial(1)] * PALETTES, EXIT, CLOSE)[1:-1]
     names = sum(choices(seen[0]).names, [])
     assert len(names) == PALETTES
     for n, picture in enumerate(seen[:PALETTES]):
@@ -135,7 +135,7 @@ def test_the_samples_are_what_the_scope_and_the_decoder_look_like():
         h.lcd[:] = picture
         shown = h.rgb()[100, 16:144][[level * 128 // 37 for level in range(37)]].astype(int)
         assert np.abs(shown - ramp(n)[:37]).max() <= 9           # the library rounds in its way
-    seen = d.system(("filter", 1), DIAL, *[dial(1)] * TEXTS, BACK, CLOSE)[1:-1]
+    seen = d.system(dial(1), DIAL, *[dial(1)] * TEXTS, EXIT, CLOSE)[1:-1]
     for n, picture in enumerate(seen[:TEXTS]):
         h.lcd[:] = picture
         colour, = {tuple(int(v) for v in c) for c in h.rgb()[78:90].reshape(-1, 3)} - {(0, 0, 0)}

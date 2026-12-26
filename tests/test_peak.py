@@ -360,12 +360,12 @@ def test_in_the_menu_as_with_its_button(mode):
     """And the menu can set it for later while the mode is not CW."""
     for width in (40, 150, 80):
         d, clicks = Desk(mode=mode), WIDTHS.index(width) - WIDTHS.index(DEFAULT)
-        first, *_, last = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("dial", 1), ("filter", 1), ("dial", clicks), 0x21, func=False)
+        first, *_, last = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("filter", 1), ("dial", 1), ("filter", clicks), 0x21, func=False)
         lines = dict(page(first).lines), dict(page(last).lines)
         assert [(l["Peak Filter"], l["Peak Width"]) for l in lines] == [("Off", "80 Hz"), ("On", f"{width} Hz")]
         assert state(d) == width                                 # the main unit leaves it out in the other modes
         d.h.write(SETTINGS + 9, bytes([CW]))
         d.hold(CMP)
         assert state(d) is None and shows(d, "OFF")              # the button goes on from there
-        off, on, again = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("dial", 1), ("dial", -1), 0x21, func=False)
+        off, on, again = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("filter", 1), ("filter", -1), 0x21, func=False)
         assert [dict(page(p).lines)["Peak Filter"] for p in (off, on, again)] == ["Off", "On", "Off"] and state(d) is None

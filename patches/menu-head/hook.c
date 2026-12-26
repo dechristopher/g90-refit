@@ -1,9 +1,10 @@
 /* The menus, head unit V1.81. They replace stock's, which show one setting at a time.
  *
- * The system menu (hold FUNC) has ten topics, on a page of their own, and a list of settings for each. The filter knob and the volume
- * knob choose a line, on through all topics, and PREV and NEXT go to the next topic. The dial changes the line. A press of any knob goes on to
- * the next digit of a number, flips a switch, or lists all choices that there are. Below the settings it says what the marked one is for.
- * Changes count at once and stay. PIN puts a setting on the page Favorites, too. topics.h has all settings and texts.
+ * The system menu (hold FUNC) has ten topics, on a page of their own, and a list of settings for each. The dial goes through the settings of the
+ * topic, and PREV and NEXT go to the next topic. The volume knob and the filter knob change the marked setting. So does the dial after a press, till
+ * the next one. A press flips a switch, lists all choices if they have names, and goes on to the next digit of a long number. EXIT goes one
+ * level up. Below the settings it says what the marked one is for. Changes count at once and stay. PIN puts a setting on the page Favorites, too.
+ * topics.h has all settings and texts.
  *
  * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
 #pragma clang attribute push(__attribute__((noinline)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
@@ -92,7 +93,7 @@ static const char *version_name(int which, int n, char *room)                 /*
 
 /* ---- keys ---- */
 
-enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS };       /* LEFT and RIGHT: the two in the middle */
+enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS, PRESS_DIAL };                /* LEFT and RIGHT: the two in the middle */
 #define OPENED_WITH 0x80000000u                               /* still down since the menu was opened with it: not for the menu */
 
 static void no_steps(void)                                    /* forget what the knobs have done so far */
@@ -110,7 +111,7 @@ static enum action key(unsigned *before)                      /* when it is let 
 {
     static const struct { unsigned short key; unsigned char action; } actions[] = {
         {0x14, PREVIOUS}, {0x48, PREVIOUS}, {0x22, NEXT}, {0x88, NEXT}, {0x12, LEFT}, {0x24, RIGHT}, {0x21, CLOSE},           /* BAND, FUNC */
-        {0x200, CLOSE}, {0x101, PRESS}, {0x102, PRESS}, {0x104, PRESS}};
+        {0x200, CLOSE}, {0x101, PRESS_DIAL}, {0x102, PRESS}, {0x104, PRESS}};
     unsigned was = *before, now = KEYS;
     *before = now ? now | (was & OPENED_WITH) : 0;
     if (!now && was && !(was & OPENED_WITH))
@@ -125,7 +126,7 @@ static int show_version(int which)                            /* stock's page. A
     (void)which;
     static const char regions[][6] = {"CHN", "JP", "ASIA", "EU", "NA", "OTHER"};
     clear_screen();
-    write("BACK", 86, KEY_ROW, &large, WHITE, BLACK);
+    write("EXIT", 86, KEY_ROW, &large, WHITE, BLACK);
     version_page("Version:");
     if (REGION < sizeof regions / sizeof *regions)
         write(regions[REGION], 0, 100, &small, WHITE, BLACK);
@@ -339,7 +340,7 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
     }
     clear_screen();
     write(line->title ? line->title : line->name, 3, 0, &large, WHITE, BLACK);
-    name_keys(0, "OK", "BACK");
+    name_keys(0, "OK", "EXIT");
     for (int drawn = -1;;) {
         int column = l.at / l.rows, left = l.left;
         if (column < left)
@@ -360,7 +361,7 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
         l.at = (l.at + turned(0) + turned(1) + turned(2)) % count;
         if (l.at < 0)
             l.at += count;
-        int back = action == RIGHT || action == CLOSE, done = back || action == LEFT || action == PRESS, to = back ? l.was : l.at;
+        int back = action == RIGHT || action == CLOSE, done = back || action == LEFT || action >= PRESS, to = back ? l.was : l.at;
         if ((done || (l.at != drawn && s->sample)) && to != s->now(s->which))
             s->choose(s->which, to);                          /* one with a sample already when it is marked, to hear or see it */
         if (done)
@@ -372,7 +373,8 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
 
 enum { ROW = 14, SEEN = 5, RIGHT_END = 154 };                 /* lines of settings, from y = 12 on */
 struct menu {
-    int topic, inside, line, count, digit;                    /* digit: that the dial changes, 1 = the last one. 0 = none */
+    int topic, inside, line, count, digit;                    /* digit: that the knobs change, 1 = the last one. 0 = none */
+    int editing;                                              /* the dial changes the marked setting. Else it goes from one to the next */
     unsigned filter_mode;                                     /* that the filters are made for, see menu.h */
 };
 
@@ -389,6 +391,7 @@ static void arrive(struct menu *m, int line)
 {
     m->line = line < m->count ? line : m->count ? m->count - 1 : 0;
     m->digit = marked_line(m)->first;
+    m->editing = 0;
     PLACE->topic = (unsigned char)m->topic;
     PLACE->inside = (unsigned char)m->inside;
     PLACE->line[m->topic] = (unsigned char)m->line;
@@ -401,19 +404,11 @@ static void open_topic(struct menu *m, int topic, int inside)                 /*
     m->count = count_of(m->topic);
     arrive(m, PLACE->line[m->topic]);
 }
-static void move(struct menu *m, int by)                      /* on through all topics */
+static void move(struct menu *m, int by)                      /* not beyond the ends of the topic: PREV and NEXT do that */
 {
-    int line = m->line + by - (!m->count && by > 0);           /* Favorites may be empty */
-    while (line < 0 || line >= m->count) {
-        if (line >= m->count)
-            line -= m->count;
-        m->topic += by < 0 ? TOPICS - 1 : 1;
-        m->topic %= TOPICS;
-        m->count = count_of(m->topic);
-        if (by < 0)
-            line += m->count;
-    }
-    arrive(m, line);
+    int line = limited(m->line + by, m->count - 1);
+    if (line != m->line)
+        arrive(m, line);
 }
 
 /* At least so many digits, with zeros in front. Returns where the first one is. */
@@ -455,18 +450,20 @@ static void draw_line(const struct menu *m, int n)
     const char *value = s->name(s->which, s->now(s->which), room);
     if (digit && value == room)
         at = pad(room, digit + line->zeros) - digit - line->zeros;
-    int end = 3 + 8 * length(line->name), start = RIGHT_END - 8 * length(value);
-    unsigned paper = marked ? WHITE : BLACK;
+    int end = 3 + 8 * length(line->name), start = RIGHT_END - 8 * length(value), editing = marked && m->editing;
+    unsigned paper = marked && !editing ? WHITE : BLACK;
     box(0, y, 2, y + ROW - 1, paper);
-    write(line->name, 3, y, &large, marked ? BLACK : WHITE, paper);
+    write(line->name, 3, y, &large, WHITE ^ paper, paper);
     box(end, y, start - 1, y + ROW - 1, paper);
-    write(value, start, y, &large, marked ? BLACK : GREEN, paper);
-    box(RIGHT_END, y, RIGHT_END + 1, y + ROW - 1, paper);
     if (m->topic != FAVORITES && pinned(id))
-        star(end + 1, y + 4, marked ? BROWN : AMBER);
+        star(end + 1, y + 4, paper ? BROWN : AMBER);
+    if (editing)                                              /* then the bar is only on the value, and in its colour */
+        paper = GREEN, box(start - 1, y, start - 1, y + ROW - 1, paper);
+    write(value, start, y, &large, paper ? BLACK : GREEN, paper);
+    box(RIGHT_END, y, RIGHT_END + 1, y + ROW - 1, paper);
     if (digit && value == room) {                             /* stock's cursor: the digit is the other way round */
         char one[2] = {value[at], 0};
-        write(one, start + 8 * at, y, &large, WHITE, BLACK);
+        write(one, start + 8 * at, y, &large, editing ? GREEN : WHITE, BLACK);
     }
 }
 
@@ -483,7 +480,7 @@ static void draw_lines(const struct menu *m)
 
 static void draw_pin(const struct menu *m)
 {
-    name_keys(1, !m->count ? "" : pinned(line_at(m->topic, m->line)) ? "UNPIN" : "PIN", "BACK");
+    name_keys(1, !m->count ? "" : pinned(line_at(m->topic, m->line)) ? "UNPIN" : "PIN", "EXIT");
 }
 
 static void draw_topic(const struct menu *m)
@@ -550,18 +547,29 @@ static void change(const struct menu *m, int clicks)
     s->choose(s->which, n);
 }
 
-static int press(struct menu *m)                              /* 1 = the whole screen is something else now */
+/* The two small knobs are always at the marked setting. The dial goes from one to the next, so its first press only gets it there, where there
+ * is something to turn, and the last one lets go again. 1 = the whole screen is something else now. */
+static int press(struct menu *m, int dial)
 {
     const struct line *line = marked_line(m);
     const struct setting *s = line->setting;
-    char room[16];
-    if (line->open)
-        return line->open(s->which);
+    char room[HELP_LETTERS + 1];
+    int number = s->last > 1 && s->name(s->which, s->last, room) == room, was_editing = m->editing;
+    if (!line->open && line->tell && line->tell(s->which, s->now(s->which), room))
+        return 0;                                             /* it says why there is nothing to set */
+    if (dial && number && !was_editing) {
+        m->editing = 1;
+        m->digit = line->first;
+        return 0;
+    }
     if (line->digits)
         m->digit = m->digit % line->digits + 1;
-    else if (s->last == 1)
+    m->editing = was_editing && line->digits && m->digit != line->first;
+    if (line->open)
+        return line->open(s->which);
+    if (s->last == 1)
         s->choose(s->which, !s->now(s->which));
-    else if (s->name(s->which, s->last, room) != room)
+    else if (!number)
         return choose_from_list(line), 1;
     return 0;
 }
@@ -583,7 +591,7 @@ static int choose_topic(struct menu *m, enum action action, int clicks)
         open_topic(m, ((was + clicks) % TOPICS + TOPICS) % TOPICS, 0);
     if (action == RIGHT || action == CLOSE)
         return 1;
-    if (action == LEFT || action == PRESS) {
+    if (action == LEFT || action >= PRESS) {
         open_topic(m, m->topic, 1);
         draw_topic(m);
     } else if (was != m->topic) {
@@ -597,19 +605,25 @@ static int choose_topic(struct menu *m, enum action action, int clicks)
 /* One topic. 1 = close the menu. */
 static int use_topic(struct menu *m, enum action action, int steps, int clicks, unsigned *keys)
 {
-    int topic = m->topic, line = m->line, first = first_seen(m), redraw = 0;
-    if (steps)
-        move(m, steps);
-    else if (clicks && m->count)
-        change(m, clicks);
+    int topic = m->topic, line = m->line, first = first_seen(m), redraw = 0, others;
+    if (m->editing)
+        steps += clicks, clicks = 0;
+    others = steps && marked_line(m)->group;
+    if (steps && m->count)
+        change(m, steps);
+    if (clicks && m->count)
+        move(m, clicks);
     if (action == CLOSE)
         return 1;
-    if (action == RIGHT) {
+    if (action == RIGHT && !m->editing) {
         open_topic(m, m->topic, 0);
         draw_topics(m);
         return 0;
     }
-    if (action == PREVIOUS || action == NEXT) {
+    if (action == RIGHT) {                                    /* one level up is the line here */
+        m->editing = 0;
+        m->digit = marked_line(m)->first;
+    } else if (action == PREVIOUS || action == NEXT) {
         open_topic(m, m->topic + (action == NEXT ? 1 : -1), 1);
         redraw = 1;
     } else if (action == LEFT && m->count) {
@@ -620,8 +634,8 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
         } else {
             draw_pin(m);
         }
-    } else if (action == PRESS && m->count) {
-        redraw = press(m);
+    } else if (action >= PRESS && m->count) {
+        redraw = press(m, action == PRESS_DIAL);
         if (redraw) {
             clear_screen();
             *keys = keys_at_start();
@@ -635,7 +649,7 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
     }
     if (!m->count)                                            /* no favorites: there is nothing to change */
         return 0;
-    if (first != first_seen(m) || (line == m->line && marked_line(m)->group)) {
+    if (first != first_seen(m) || others) {
         draw_lines(m);
     } else {
         if (line != m->line)

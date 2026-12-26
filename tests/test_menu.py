@@ -15,7 +15,7 @@ import g90fw
 
 NEXT, PREV, FILTER, MW, AB, PRE, CMP, NB = 0x22, 0x14, 0x102, 0x44, 0x42, 0x14, 0x12, 0x11
 PIN = OPEN = OK = 0x12                                           # the second key below the screen
-BACK, CLOSE = 0x24, FUNC_KEY                                     # the third one; and FUNC closes the menu from anywhere
+EXIT, CLOSE = 0x24, FUNC_KEY                                     # the third one; and FUNC closes the menu from anywhere
 SAVED, FAVORITES = 0x20008880, 0x20008888
 STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
 MORE = SETTINGS + 0x59
@@ -78,7 +78,7 @@ def go(name):
 
 def line(d):
     """The line that the system menu opens with."""
-    p = page(d.system(knob(0), CLOSE)[0])
+    p = page(d.system(dial(0), CLOSE)[0])
     return p.tab, p.lines[p.at][0]
 
 
@@ -90,27 +90,27 @@ def marked(picture):
 # ---- the topics ----
 
 def test_the_page_of_all_topics():
-    """It is what the menu starts with. Any knob goes on, OPEN and a press of a knob open a topic, BACK comes back, EXIT closes."""
+    """It is what the menu starts with. Any knob goes on, OPEN and a press of a knob open a topic, EXIT there comes back, and here it closes."""
     names = list(TOPICS)
     for which in ("volume", "filter", "dial"):
-        seen = [topics(p) for p in desk().system(knob(0), *[(which, 1)] * 10, *[(which, -1)] * 10, BACK)]
+        seen = [topics(p) for p in desk().system(dial(0), *[(which, 1)] * 10, *[(which, -1)] * 10, EXIT)]
         assert [t.at for t in seen] == [names[i % 10] for i in [*range(11), *range(9, -1, -1)]]
         assert all(t.names == names and t.version == number(VERSION) and t.keys == "- OPEN EXIT -" for t in seen)
         assert all(t.help == seen[names.index(t.at)].help for t in seen)
         assert all({colour for _, colour in t.help} == {LIGHT} for t in seen) and len({str(t.help) for t in seen}) == 10
     for key in (OPEN, DIAL, FILTER, VOL):
-        _, inside, back, again = desk().system(knob(2), key, BACK, key, CLOSE)
+        _, inside, back, again = desk().system(dial(2), key, EXIT, key, CLOSE)
         assert (page(inside).tab, page(inside).at, topics(back).at) == ("Noise", 0, "Noise") and (again == inside).all()
-    assert topics(desk().system(knob(-3), CLOSE)[0]).at == "Display"             # FUNC closes it, too
+    assert topics(desk().system(dial(-3), CLOSE)[0]).at == "Display"             # FUNC closes it, too
 
 
 def test_all_settings():
     """Every line with what stock starts with, and ours."""
     pages = []
     for n, names in enumerate(TOPICS.values()):
-        seen = [page(p) for p in desk().system(knob(n), OPEN, *[knob(1)] * (len(names) - 1), CLOSE)[1:]]
+        seen = [page(p) for p in desk().system(dial(n), OPEN, *[dial(1)] * (len(names) - 1), CLOSE)[1:]]
         assert [p.lines[p.at][0] for p in seen if p.lines] == names and {p.tab for p in seen} == {list(TOPICS)[n]}
-        assert {p.keys for p in seen} == {"PREV PIN BACK NEXT" if names else "PREV - BACK NEXT"}
+        assert {p.keys for p in seen} == {"PREV PIN EXIT NEXT" if names else "PREV - EXIT NEXT"}
         assert len(seen) == max(len(names), 1) and all(len(p.lines) == min(len(names), 5) and p.pinned == [] and p.help for p in seen)
         pages.append(dict(sum((p.lines for p in seen), [])))
     assert [list(p.items()) for p in pages] == [
@@ -131,13 +131,70 @@ def test_all_settings():
          ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))]]
 
 
-def test_the_knobs_go_through_all_lines():
-    for which in ("filter", "volume"):
-        for click in (1, -1):
-            pages = [page(p) for p in desk().system(go(LINES[0][1]), *[(which, click)] * len(LINES), CLOSE)][1:]
-            assert [(p.tab, p.lines[p.at][0]) for p in pages] == [LINES[click * (i + 1) % len(LINES)] for i in range(len(LINES))]
-    far = [page(p) for p in desk().system(go(LINES[0][1]), knob(9), ("volume", -2), knob(20), knob(-60), CLOSE)]
-    assert [(p.tab, p.lines[p.at][0]) for p in far] == [LINES[i % len(LINES)] for i in (0, 9, 7, 27, -33)]
+@pytest.mark.parametrize("tab", [tab for tab, names in TOPICS.items() if names])
+def test_the_dial_goes_through_the_lines_of_a_topic(tab):
+    """And no further, however far it is turned: the next topic is for PREV and NEXT. It changes nothing."""
+    d, names = desk(), TOPICS[tab]
+    before = stored(d)
+    pages = [page(p) for p in d.system(go(names[0]), *[dial(1)] * (len(names) + 2), *[dial(-1)] * (len(names) + 2), dial(300), dial(-300), CLOSE)]
+    last = len(names) - 1
+    want = [min(i, last) for i in range(len(names) + 3)] + [max(last - i - 1, 0) for i in range(len(names) + 2)] + [last, 0]
+    assert [p.lines[p.at][0] for p in pages] == [names[i] for i in want]
+    assert {(p.tab, p.editing) for p in pages} == {(tab, False)} and stored(d) == before
+
+
+NUMBERS = {"RF Gain": 2, "Squelch": 1, "NB Level": 1, "NB Width": 1, "Notch Width": 1, "Peak Width": 1, "Speed": 1, "Dah Ratio": 1, "Key Debounce": 1,
+           "QSK Time": 1, "CW Tone": 1, "CW Volume": 1, "Mic Gain": 1, "VOX Gain": 2, "Anti-VOX": 2, "VOX Delay": 1, "Power": 1, "SWR Limit": 1,
+           "Span": 1, "Averaging": 1, "AUX IN Volume": 1, "AUX OUT Volume": 1, "Notch Pitch": 2, "RIT": 3, "XIT": 3, "Backlight": 2, "RCLK Tune": 3,
+           "Filter Width": 1, "Filter Center": 1, "Filter Low": 1, "Filter High": 1}                    # how many digits a press goes through
+
+
+@pytest.mark.parametrize("name", NUMBERS)
+def test_a_press_of_the_dial_goes_into_a_number_and_out_again(name):
+    """In it the dial does what the other knobs do. Then it goes through the lines again. EXIT is a way out, too, and gets no further than that."""
+    d, other = desk(), desk()
+    for each in (d, other):
+        each.system(go("Filter Mode"), knob(1), CLOSE)
+    digits, by = NUMBERS[name], 1 if name not in ("AUX OUT Volume",) else -1
+    before, inside, turned, *more, out, away = d.system(go(name), DIAL, dial(by), *[DIAL] * digits, dial(1 if name not in ENDS else -1), CLOSE)
+    changed_, *_ = other.system(go(name), knob(by), CLOSE)[1:]
+    a, b, c = page(before), page(inside), page(turned)
+    assert (a.editing, b.editing, c.editing) == (False, True, True) and a._replace(editing=True) == b and c._replace(editing=False) == page(changed_)
+    assert marked(turned) != marked(before) and stored(d) == stored(other)
+    assert [page(p).editing for p in (*more, out)] == [True] * (digits - 1) + [False] and (out == changed_).all()
+    assert marked(away)[0] != name
+    before, inside, out, topics_ = d.system(go(name), DIAL, EXIT, EXIT, CLOSE)
+    assert page(inside).editing and (out == before).all() and topics(topics_).at == a.tab
+
+
+ENDS = [names[-1] for names in TOPICS.values() if names]
+
+
+@pytest.mark.parametrize("which", ["volume", "filter"])
+def test_the_small_knobs_change_what_is_marked(which):
+    """At once, and whether the dial is in it or not. The dial then goes on from line to line."""
+    d = desk()
+    seen = d.system(go("Speed"), (which, 5), dial(1), (which, 1), dial(1), (which, 1), dial(-2), DIAL, (which, 2), dial(-1), (which, -1), DIAL,
+                    dial(1), CLOSE)
+    assert [marked(p) for p in seen] == [("Speed", "15 WPM"), ("Speed", "20 WPM"), ("Key Type", "Straight"), ("Key Type", "Paddle L"),
+                                         ("Iambic Mode", "A"), ("Iambic Mode", "B"), ("Speed", "20 WPM"), ("Speed", "20 WPM"), ("Speed", "22 WPM"),
+                                         ("Speed", "21 WPM"), ("Speed", "20 WPM"), ("Speed", "20 WPM"), ("Key Type", "Paddle L")]
+    assert [page(p).editing for p in seen] == [False] * 7 + [True] * 4 + [False] * 2
+    seen = d.system(go("Speed"), [(which, 3), dial(1)], dial(-1), DIAL, [(which, 1), dial(1)], CLOSE)              # both in the same pass
+    assert [marked(p) for p in seen] == [("Speed", "20 WPM"), ("Key Type", "Paddle L"), ("Speed", "23 WPM"), ("Speed", "23 WPM"), ("Speed", "25 WPM")]
+    assert page(seen[1]).lines[0] == ("Speed", "23 WPM")
+
+
+def test_what_ends_a_visit_to_a_setting():
+    """PREV, NEXT and UNPIN on Favorites go somewhere else. PIN does not, and the menu opens again with a line, not in it."""
+    d = desk()
+    for act, still in ((NEXT, False), (PREV, False), (PIN, True)):
+        inside, after = d.system(go("Speed"), DIAL, act, CLOSE)[1:]
+        assert page(inside).editing and page(after).editing == still
+        assert not page(d.system(dial(0), CLOSE)[0]).editing
+    d.system(go("Power"), PIN, CLOSE)
+    seen = [page(p) for p in d.system(go("Favorites"), DIAL, PIN, CLOSE)]
+    assert [(p.lines[p.at][0], p.editing) for p in seen] == [("Speed", False), ("Speed", True), ("Power", False)]
 
 
 def test_a_long_topic_keeps_the_neighbours_in_sight():
@@ -147,7 +204,7 @@ def test_a_long_topic_keeps_the_neighbours_in_sight():
             continue
         for click in (1, -1):
             order = names[::click]
-            for n, picture in enumerate(desk().system(go(order[0]), *[knob(click)] * (len(names) - 1), CLOSE)):
+            for n, picture in enumerate(desk().system(go(order[0]), *[dial(click)] * (len(names) - 1), CLOSE)):
                 p, first = page(picture), min(max(names.index(order[n]) - 2, 0), len(names) - 5)
                 assert [l[0] for l in p.lines] == names[first:first + 5] and p.bar == (70 * first // len(names), 70 * (first + 5) // len(names))
 
@@ -166,23 +223,28 @@ def test_the_system_menu_opens_where_it_was_left():
     for name in ("Notch", "Mic F1", "Filter Mode", "Version"):
         d.system(go(name), CLOSE)
         assert line(d)[1] == name == line(d)[1]
-    d.system(BACK, BACK)
-    assert topics(d.system(knob(0), CLOSE)[0]).at == "System"
+    d.system(EXIT, EXIT)
+    assert topics(d.system(dial(0), CLOSE)[0]).at == "System"
     first, there = d.system(OPEN, PREV, CLOSE)
     assert marked(first)[0] == "Version" and marked(there)[0] == "Mic F1"
     for key, func in ((FILTER, False), (VOL, True), (MW, True), (AB, True), (NB, True)):       # other menus do not change it
-        for last in (BACK, OK):
-            d.menu(key, knob(1), last, func=func)
+        for last in (EXIT, OK):
+            d.menu(key, dial(1), last, func=func)
             assert line(d) == ("Buttons", "Mic F1")
     end = int.from_bytes(d.h.read(0x08011864, 4), "little")
     assert end == 0x20008948 >= Head.PLACE + 2 + len(TOPICS)     # start-up clears it
 
 
+WALK = sum(([dial(1)] * (len(names) - 1) + [NEXT] for names in list(TOPICS.values())[1:]), [])[:-1]             # through all of them
+
+
 def test_a_line_looks_the_same_whichever_way_one_gets_there():
     d = desk()
-    for n, picture in enumerate(d.system(go(LINES[0][1]), *[knob(1)] * (len(LINES) - 1), CLOSE)):
-        assert (desk().system(go(LINES[n][1]), CLOSE)[0] == picture).all()
-        back = desk().system(go(LINES[n][1]), knob(1), knob(-1), CLOSE)[2]
+    for n, picture in enumerate(d.system(go(LINES[0][1]), *WALK, CLOSE)):
+        name = LINES[n][1]
+        assert (desk().system(go(name), CLOSE)[0] == picture).all()
+        there = -1 if name in ENDS else 1
+        back = desk().system(go(name), dial(there), dial(-there), CLOSE)[2]
         assert (back == picture).all()
 
 
@@ -208,8 +270,8 @@ def test_the_help_of(name):
     """First what it is for, then in green what this choice does, then in amber the button. And the same lines however one gets there."""
     d, count = desk(), CHOICES.get(name, 1)
     if count == 2:                                               # it stops at its ends
-        d.system(go(name), dial(-1), CLOSE)
-    pictures = d.system(go(name), *[dial(1)] * (count - 1), dial(1 - count), CLOSE)
+        d.system(go(name), knob(-1), CLOSE)
+    pictures = d.system(go(name), *[knob(1)] * (count - 1), knob(1 - count), CLOSE)
     assert (pictures[0] == pictures[-1]).all()                   # nothing is left of what another choice has had to say
     pages = [page(p) for p in pictures[:-1]]
     part = lambda p, colour: [text for text, ink in p.help if ink == colour]
@@ -234,7 +296,7 @@ def test_what_the_knobs_and_buttons_do_is_told_in_the_right_order():
                                 "RIT/XIT": "both to 0", "Span Wide": "scope", "Notch": "four settings", "Notch On/Off": "cuts out",
                                 "Peak Filter": "stands out", "CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB"}),
                         ("Mic F1", {"PRE/ATT": "preamp", "SPLT": "other VFO", "NB": "ticking", "COMP": "voice", "AGC": "volume"})):
-        pages = [page(p) for p in d.system(go(name), *[dial(1)] * (len(words) - 1), CLOSE)]
+        pages = [page(p) for p in d.system(go(name), *[knob(1)] * (len(words) - 1), CLOSE)]
         got = {p.lines[p.at][1]: next(text for text, ink in p.help if ink == GREEN) for p in pages}
         assert got.keys() == words.keys() and all(word in got[choice] for choice, word in words.items())
 
@@ -242,7 +304,7 @@ def test_what_the_knobs_and_buttons_do_is_told_in_the_right_order():
 def test_the_battery_help_has_the_limits_that_count():
     source = (Path(__file__).parent.parent / "patches/voltage-head/hook.c").read_text()
     limits = {name: (int(a), int(b)) for name, a, b in re.findall(r'\{"([^"]+)", \{(\d+), (\d+), 0\}\}', source) if int(a)}
-    pages = [page(p) for p in desk().system(go("Battery"), dial(1), dial(1), CLOSE)]
+    pages = [page(p) for p in desk().system(go("Battery"), knob(1), knob(1), CLOSE)]
     assert len(limits) == 3
     for p in pages:
         amber, red = limits[p.lines[p.at][1]]
@@ -254,10 +316,10 @@ def test_the_help_knows_which_button_does_it_now():
     told = lambda name: [text for text, ink in page(d.system(go(name), CLOSE)[0]).help if ink == AMBER]
     assert [told(name) for name in ("Notch", "Notch Pitch", "Notch Width", "Notch Follow")] == [["Button: hold NB"]] * 4
     assert [told(name) for name in ("Peak Filter", "Filter Mode", "Digital NR", "Auto Notch")] == [["Button: hold CMP"], ["Button: hold MW"], [], []]
-    d.system(go("NB"), dial(-3), CLOSE)
-    assert marked(d.system(knob(0), CLOSE)[0]) == ("NB", "Key Type") and told("Notch") == []
-    d.system(go("A/B"), dial(-1), CLOSE)
-    assert marked(d.system(knob(0), CLOSE)[0]) == ("A/B", "Auto Notch")
+    d.system(go("NB"), knob(-3), CLOSE)
+    assert marked(d.system(dial(0), CLOSE)[0]) == ("NB", "Key Type") and told("Notch") == []
+    d.system(go("A/B"), knob(-1), CLOSE)
+    assert marked(d.system(dial(0), CLOSE)[0]) == ("A/B", "Auto Notch")
     assert told("Auto Notch") == ["Button: hold A/B"] and told("PRE") == ["Shortcut: FUNC, hold PRE"]
 
 
@@ -275,14 +337,14 @@ def pin(d, *names):
 
 def test_nothing_is_pinned_at_first():
     d = desk()
-    empty, further, back, turned, pressed = d.system(knob(0), OPEN, NEXT, PREV, dial(5), PIN, CLOSE)[1:]
+    empty, further, back, turned, pressed = d.system(dial(0), OPEN, NEXT, PREV, knob(5), PIN, CLOSE)[1:]
     assert (empty == back).all() and (empty == turned).all() and (empty == pressed).all() and page(further).tab == "Receive"
     p = page(empty)
-    assert p.lines == [] and "PIN" in p.help[-1][0] and p.keys == "PREV - BACK NEXT"
+    assert p.lines == [] and "PIN" in p.help[-1][0] and p.keys == "PREV - EXIT NEXT"
     for press in (DIAL, FILTER, VOL):
-        assert (d.system(knob(0), press, CLOSE)[1] == empty).all()
-    after, before = d.system(knob(1), CLOSE)[0], d.system(knob(-1), CLOSE)[0]
-    assert (marked(after)[0], marked(before)[0]) == (LINES[0][1], "Version")
+        assert (d.system(dial(0), press, CLOSE)[1] == empty).all()
+    for turn in (dial(1), dial(-1), knob(1), ("volume", -1)):
+        assert (d.system(turn, CLOSE)[0] == empty).all() and d.h.read(Head.PLACE, 3) == b"\0\1\0"
 
 
 def test_pinning():
@@ -290,17 +352,17 @@ def test_pinning():
     d, names = desk(), ["Backlight", "Notch Pitch", "Filter Mode", "NB", "Digital NR", "Version"]
     for name, (before, after) in zip(names, pin(d, *names)):
         a, b = page(before), page(after)
-        assert (a.keys, b.keys) == ("PREV PIN BACK NEXT", "PREV UNPIN BACK NEXT") and name in b.pinned and name not in a.pinned
+        assert (a.keys, b.keys) == ("PREV PIN EXIT NEXT", "PREV UNPIN EXIT NEXT") and name in b.pinned and name not in a.pinned
         assert b._replace(keys="", pinned=[]) == a._replace(keys="", pinned=[])
     assert d.h.read(FAVORITES, 7)[6] == 0 and len(set(d.h.read(FAVORITES, 6))) == 6
     p = favorites(d)
-    assert [l[0] for l in p.lines] == names[:5] and p.keys == "PREV UNPIN BACK NEXT" and p.pinned == [] and p.at == 0
+    assert [l[0] for l in p.lines] == names[:5] and p.keys == "PREV UNPIN EXIT NEXT" and p.pinned == [] and p.at == 0
     assert p.lines == [("Backlight", "80 %"), ("Notch Pitch", "1000 Hz"), ("Filter Mode", "Stock"), ("NB", "Notch"), ("Digital NR", "Off")]
-    walk = [marked(q)[0] for q in d.system(*[knob(1)] * 7, CLOSE)]
-    assert walk == names[1:] + ["AGC", "PRE/ATT"]                # and on into the topics
+    walk = [marked(q)[0] for q in d.system(*[dial(1)] * 7, CLOSE)]
+    assert walk == names[1:] + ["Version"] * 2
     pin(d, "NB")                                                 # that is, not any more
     assert favorites(d).lines[3][0] == "Digital NR"
-    d.system(go("Favorites"), knob(-4), knob(1), PIN, CLOSE)     # on the page itself
+    d.system(go("Favorites"), dial(-4), dial(1), PIN, CLOSE)     # on the page itself
     p = favorites(d)
     assert [l[0] for l in p.lines] == ["Backlight", "Filter Mode", "Digital NR", "Version"] and p.lines[p.at][0] == "Filter Mode"
     seen = d.system(PIN, PIN, PIN, PIN, CLOSE)
@@ -311,7 +373,7 @@ def test_pinning():
 def test_a_favorite_is_the_same_setting():
     d = desk()
     pin(d, "Key Debounce", "Power Off", "RCLK Tune")
-    seen = d.system(go("Favorites"), dial(2), knob(1), dial(1), knob(1), DIAL, dial(-1), CLOSE)
+    seen = d.system(go("Favorites"), knob(2), dial(1), knob(1), dial(1), FILTER, knob(-1), CLOSE)
     assert [marked(p) for p in (seen[1], seen[3], seen[6])] == [("Key Debounce", "7 ms"), ("Power Off", "Band fade"), ("RCLK Tune", "-10 Hz")]
     assert page(seen[6]).digit == 1 and page(seen[1]).help == page(d.system(go("Key Debounce"), CLOSE)[0]).help
     assert marked(d.system(go("Key Debounce"), CLOSE)[0]) == ("Key Debounce", "7 ms")
@@ -329,8 +391,8 @@ def test_favorites_survive_a_power_cycle():
 def test_all_of_them_can_be_pinned():
     d, names = desk(), [name for _, name in LINES][::-1]
     pin(d, *names)
-    seen = [marked(p)[0] for p in d.system(go("Favorites"), *[knob(1)] * len(names), CLOSE)]
-    assert seen == names + [LINES[0][1]]
+    seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
+    assert seen == names + names[-1:]
     assert sorted(d.h.read(FAVORITES, len(names))) == list(range(1, len(names) + 1)) and not any(d.h.read(FAVORITES + len(names), 80 - len(names)))
 
 
@@ -340,7 +402,7 @@ def test_all_of_them_can_be_pinned():
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
-    _, inside = d.system(knob(0), OPEN, CLOSE)
+    _, inside = d.system(dial(0), OPEN, CLOSE)
     assert [l[0] for l in page(inside).lines] == want
     pin(d, "License")
     assert [l[0] for l in favorites(d).lines] == want + ["License"] and d.h.read(FAVORITES + len(want) + 1, 79 - len(want)) == bytes(79 - len(want))
@@ -365,13 +427,13 @@ def test_nothing_is_written_if_nothing_changed():
     d, erased = desk(), []
     for at in (0x0800542C, 0x0800FD6C):                          # erase a page; save the words of the menus
         d.h.u.hook_add(UC_HOOK_CODE, lambda *_, at=at: erased.append(at), begin=at, end=at)
-    d.system(go("Backlight"), knob(5), NEXT, PIN, BACK, BACK), d.system(knob(3), BACK), d.system(knob(0), CLOSE)
-    d.system(go("Backlight"), dial(1), dial(-1), CLOSE), d.system(go("VFO Scroll"), dial(1), CLOSE)     # that one is not stock's
-    d.menu(VOL, dial(3), BACK), d.menu(VOL, OK)
+    d.system(go("Backlight"), dial(5), NEXT, PIN, EXIT, EXIT), d.system(dial(3), EXIT), d.system(dial(0), CLOSE)
+    d.system(go("Backlight"), knob(1), knob(-1), CLOSE), d.system(go("VFO Scroll"), knob(1), CLOSE)     # that one is not stock's
+    d.menu(VOL, knob(3), EXIT), d.menu(VOL, OK)
     assert erased == []
-    d.system(go("Backlight"), dial(1), dial(-2), knob(-1), dial(1), knob(9), dial(1), BACK, BACK)
+    d.system(go("Backlight"), knob(1), knob(-2), dial(-1), knob(1), dial(9), knob(1), EXIT, EXIT)
     assert sorted(erased) == [0x0800542C, 0x0800FD6C]
-    d.menu(VOL, dial(3), OK)
+    d.menu(VOL, knob(3), OK)
     assert len(erased) == 4 and stored(d)
 
 
@@ -403,9 +465,9 @@ def test_nothing_is_written_if_nothing_changed():
     ("Notch Width", 4, {SAVED + 2: 0, SAVED + 3: 6 << 4}, "1000 Hz"), ("Notch Width", -5, {SAVED + 2: 0, SAVED + 3: 0}, "50 Hz"),
     ("Notch Pitch", 10, {SAVED + 2: 0x26, SAVED + 3: 0x22}, "1100 Hz")])
 def test_every_line_changes_its_own_setting_and_nothing_else(name, clicks, change, value):
-    got, p = flash_after(name, dial(clicks))
+    got, p = flash_after(name, knob(clicks))
     assert got == change and p.lines[p.at] == (name, value)
-    got, p = flash_after(name, *[dial(1 if clicks > 0 else -1)] * abs(clicks))
+    got, p = flash_after(name, *[knob(1 if clicks > 0 else -1)] * abs(clicks))
     assert got == change and p.lines[p.at] == (name, value)
 
 
@@ -421,9 +483,9 @@ def test_stocks_settings_have_stocks_ranges_and_words(name):
     assert h.text(h.word(at)) == WORDS_OF_STOCK[name]
     d, seen = desk(), set()
     if high - low > 20:
-        acts = [dial(5000), dial(1), dial(-9000), dial(-1)]
+        acts = [knob(5000), knob(1), knob(-9000), knob(-1)]
     else:
-        acts = [dial(1)] * (high - low + 3) + [dial(-1)] * (2 * (high - low) + 3)
+        acts = [knob(1)] * (high - low + 3) + [knob(-1)] * (2 * (high - low) + 3)
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: seen.add(d.h.word(where)), begin=0x08012EA4, end=0x08012EA4)
     d.system(go(name), *acts, CLOSE)
     assert (min(seen), max(seen)) == (low, high) and (high - low > 20 or len(seen) == high - low + 1)
@@ -436,23 +498,41 @@ def test_numbers_and_switches_have_two_ends_and_names_go_round():
                                 ("Mic Up/Dn", 3, "Frequency"), ("KNOB", 17, "Freq 10 kHz"), ("NB", -14, "Span Wide"), ("Peak Filter", 3, "On"),
                                 ("Peak Width", -9, "40 Hz"),
                                 ("Notch Width", 20, "1500 Hz"), ("Notch", -1, "Off"), ("Notch Follow", 1, "On")):
-        assert marked(desk().system(go(name), dial(clicks), CLOSE)[1]) == (name, value)
+        assert marked(desk().system(go(name), knob(clicks), CLOSE)[1]) == (name, value)
 
 
-@pytest.mark.parametrize("press", [DIAL, FILTER, VOL])
+def test_the_dial_goes_through_the_digits():
+    """In with the first press, out with the last one, back at the digit that it began with."""
+    d = desk()
+    seen = d.system(go("RCLK Tune"), knob(-3), DIAL, dial(-2), DIAL, dial(-3), DIAL, dial(-1), knob(-1), DIAL, dial(-1), knob(1), CLOSE)
+    assert [(*marked(p), page(p).digit, page(p).editing) for p in seen] == [
+        ("RCLK Tune", "0 Hz", 0, False), ("RCLK Tune", "-3 Hz", 1, False), ("RCLK Tune", "-3 Hz", 1, True), ("RCLK Tune", "-5 Hz", 1, True),
+        ("RCLK Tune", "-05 Hz", 1, True), ("RCLK Tune", "-35 Hz", 1, True), ("RCLK Tune", "-035 Hz", 1, True), ("RCLK Tune", "-135 Hz", 1, True),
+        ("RCLK Tune", "-235 Hz", 1, True), ("RCLK Tune", "-235 Hz", 3, False), ("AUX OUT Volume", "15", None, False),
+        ("AUX OUT Volume", "15", None, False)]
+    seen = d.system(go("RIT"), DIAL, dial(3), FILTER, dial(2), VOL, dial(1), DIAL, CLOSE)         # every knob's press does it
+    assert [(marked(p)[1], page(p).digit, page(p).editing) for p in seen] == [
+        ("00 Hz", 0, False), ("00 Hz", 0, True), ("30 Hz", 0, True), ("030 Hz", 0, True), ("230 Hz", 0, True), ("230 Hz", 2, True),
+        ("231 Hz", 2, True), ("231 Hz", 1, False)]
+    *_, moved, inside, further, out = d.system(go("RIT"), VOL, DIAL, DIAL, EXIT, CLOSE)
+    assert [(page(p).digit, page(p).editing) for p in (moved, inside, further, out)] == [(0, False), (1, True), (0, True), (1, False)]
+
+
+@pytest.mark.parametrize("press", [FILTER, VOL])
 def test_a_press_goes_on_to_the_next_digit(press):
+    """The small knobs need not go in first."""
     d = desk()
     value = lambda p: (marked(p)[1], page(p).digit)
-    seen = d.system(go("RCLK Tune"), dial(-3), press, dial(-2), press, dial(-5), press, dial(1), press, dial(3), press, dial(20),
-                    knob(1), knob(-1), CLOSE)
+    seen = d.system(go("RCLK Tune"), knob(-3), press, knob(-2), press, knob(-5), press, knob(1), press, knob(3), press, knob(20),
+                    dial(1), dial(-1), CLOSE)
     assert [value(p) for p in seen] == [
         ("0 Hz", 0), ("-3 Hz", 1), ("-03 Hz", 1), ("-23 Hz", 1), ("-023 Hz", 1), ("-523 Hz", 1), ("-523 Hz", 3), ("-522 Hz", 3), ("-522 Hz", 2),
         ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), (number(VERSION), None), ("1000 Hz", 3)]
     assert d.h.word(0x20008068) == 1000
-    seen = d.system(go("Backlight"), dial(-1), press, dial(4), press, dial(1), dial(9), dial(-9), press, dial(-6), CLOSE)
+    seen = d.system(go("Backlight"), knob(-1), press, knob(4), press, knob(1), knob(9), knob(-9), press, knob(-6), CLOSE)
     assert [value(p) for p in seen] == [("80 %", 0), ("70 %", 0), ("70 %", 1), ("74 %", 1), ("74 %", 0), ("84 %", 0), ("100 %", 1), ("10 %", 0),
                                         ("10 %", 1), ("10 %", 1)]
-    seen = d.system(go("Notch Pitch"), dial(-1), press, dial(-3), press, dial(-90), press, dial(2), CLOSE)         # by 10 Hz, or by 100 Hz
+    seen = d.system(go("Notch Pitch"), knob(-1), press, knob(-3), press, knob(-90), press, knob(2), CLOSE)         # by 10 Hz, or by 100 Hz
     assert [value(p) for p in seen] == [("1000 Hz", 2), ("990 Hz", 1), ("990 Hz", 0), ("690 Hz", 0), ("690 Hz", 1),
                                        ("300 Hz", 1), ("300 Hz", 0), ("500 Hz", 0)]
 
@@ -461,7 +541,7 @@ def test_a_number_that_is_shorter_than_its_digits():
     """In AM the notch goes down to 50 Hz."""
     d = desk()
     d.h.write(SETTINGS + 9, b"\6")
-    seen = d.system(go("Notch Pitch"), dial(-99), DIAL, dial(1), DIAL, dial(1), dial(-1), CLOSE)
+    seen = d.system(go("Notch Pitch"), knob(-99), VOL, knob(1), VOL, knob(1), knob(-1), CLOSE)
     values = [(marked(p)[1], page(p).digit) for p in seen[1:]]
     assert values == [("50 Hz", 0), ("050 Hz", 0), ("150 Hz", 0), ("150 Hz", 1), ("160 Hz", 1), ("150 Hz", 1)]
 
@@ -480,30 +560,30 @@ def test_a_press_flips_a_switch_and_leaves_plain_numbers_alone(press):
 def test_the_light_follows_at_once():
     d, lights = desk(), []
     d.h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: lights.append(uc.reg_read(UC_ARM_REG_R0)), begin=0x08013130, end=0x08013130)
-    d.system(go("Backlight"), dial(-1), dial(-2), BACK, BACK)
+    d.system(go("Backlight"), knob(-1), knob(-2), EXIT, EXIT)
     assert lights == [70, 50] and d.h.word(0x2000800C) == 50 == d.h.word(0x2000800C - STORED + FLASH)
-    d.system(BACK, OPEN, CLOSE) if d.h.read(Head.PLACE + 1, 1)[0] else d.system(OPEN, CLOSE)
+    d.system(EXIT, OPEN, CLOSE) if d.h.read(Head.PLACE + 1, 1)[0] else d.system(OPEN, CLOSE)
     assert lights == [70, 50]                                    # what LOCK has dimmed stays so
 
 
-@pytest.mark.parametrize("leave", [(BACK, BACK), (CLOSE,)])
+@pytest.mark.parametrize("leave", [(EXIT, EXIT), (CLOSE,)])
 @pytest.mark.parametrize("simple", [0, 1, 2])
 def test_a_new_filter_mode_is_put_to_use_when_the_menu_closes(simple, leave):
     """Not before: on the way past Stock the filters would lose what was set."""
     d, calls = desk(), []
     at = d.h.syms["mode_chosen"] & ~1
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: calls.append(d.h.read(OURS, 1)[0]), begin=at, end=at)
-    d.system(go("Filter Mode"), *[dial(1)] * (3 + simple), *leave)
+    d.system(go("Filter Mode"), *[knob(1)] * (3 + simple), *leave)
     assert d.h.read(OURS, 1)[0] == simple and calls == ([simple] if simple else [])
-    d.system(knob(0), CLOSE)
-    d.system(go("Power Off"), dial(1), CLOSE)                    # which is in the same byte
+    d.system(dial(0), CLOSE)
+    d.system(go("Power Off"), knob(1), CLOSE)                    # which is in the same byte
     assert d.h.read(OURS, 1)[0] == simple | 1 << 4 and calls == ([simple] if simple else [])
 
 
-@pytest.mark.parametrize("ways", [(CLOSE,), (0x200,), (BACK, BACK), (BACK, CLOSE)])
+@pytest.mark.parametrize("ways", [(CLOSE,), (0x200,), (EXIT, EXIT), (EXIT, CLOSE)])
 def test_every_way_out_keeps_the_changes(ways):
     d = desk()
-    d.system(go("Fast Dial"), dial(2), knob(1), dial(1), *ways)
+    d.system(go("Fast Dial"), knob(2), dial(1), knob(1), *ways)
     assert d.h.read(0x200071A9, 1) == b"\0" and stored(d)       # FUNC is not left on
     assert [marked(d.system(go(name), CLOSE)[0])[1] for name in ("Fast Dial", "Band Stack")] == ["Medium", "Full"]
 
@@ -511,7 +591,7 @@ def test_every_way_out_keeps_the_changes(ways):
 def test_nothing_is_left_over_when_it_closes():
     d = desk()
     freq, settings = d.freq, d.h.read(SETTINGS, 0x60)
-    for acts in ((go("Fast Dial"), dial(1), dial(-1), knob(2), CLOSE), (("volume", -1), VOL, BACK, BACK)):
+    for acts in ((go("Fast Dial"), knob(1), knob(-1), dial(2), CLOSE), (("volume", -1), VOL, EXIT, EXIT)):
         d.system(*acts)
         d.passes(5)
         assert d.freq == freq and d.h.read(SETTINGS, 0x60) == settings
@@ -525,16 +605,16 @@ def test_clicks_from_before_it_opens_do_not_count():
     d = desk()
     at = d.h.syms["system_menu"] & ~1
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: [d.h.turn(k, 3) for k in Head.KNOBS], begin=at, end=at)
-    assert topics(d.system(knob(0), CLOSE)[0]).at == "Favorites"
+    assert topics(d.system(dial(0), CLOSE)[0]).at == "Favorites"
     d.system(go("Speed"), CLOSE)
-    assert marked(d.system(knob(0), CLOSE)[0]) == ("Speed", "15 WPM")
+    assert marked(d.system(dial(0), CLOSE)[0]) == ("Speed", "15 WPM")
 
 
 def test_a_click_that_comes_with_a_key_counts_first():
     """Both are there at once if they happen while the screen is drawn. One more click each time, and then the key."""
     d = desk()
-    seen = d.system(go("VOL"), (DIAL, "dial", 1), (DIAL, "dial", 2), (DIAL, "filter", 1), (BACK, "volume", 5), (NEXT, "dial", 1), (PREV, "filter", 1),
-                    (PIN, "filter", 1), (BACK, "dial", 1), (OPEN, "dial", 1), (CLOSE, "dial", 1))
+    seen = d.system(go("VOL"), (DIAL, "filter", 1), (DIAL, "dial", 2), (DIAL, "dial", 1), (EXIT, "volume", 5), (NEXT, "volume", 1), (PREV, "dial", 1),
+                    (PIN, "dial", 1), (EXIT, "filter", 1), (OPEN, "dial", 1), (CLOSE, "filter", 1))
     assert [choices(p)[2:4] for p in (seen[1], seen[3])] == [("Freq 10 kHz",) * 2, ("Filter Mode",) * 2]
     assert page(seen[2]).lines[1] == ("VOL", "RIT") and marked(seen[4]) == ("MW", "Filter Mode")
     assert [marked(p) for p in seen[5:8]] == [("Battery", "LiFePO4"), ("MW", "Noise Blanker"), ("A/B", "QSK")] and page(seen[7]).pinned == ["A/B"]
@@ -545,7 +625,7 @@ def test_a_click_that_comes_with_a_key_counts_first():
 
 def test_the_samples():
     """The page shows what the colours look like on its line, and only there."""
-    plain, scope, fire, decoder, white, back = desk().system(go("VFO Scroll"), knob(1), dial(3), knob(1), dial(2), knob(-2), CLOSE)
+    plain, scope, fire, decoder, white, back = desk().system(go("VFO Scroll"), dial(1), knob(3), dial(1), knob(2), dial(-2), CLOSE)
     assert (plain[82:] == back[82:]).all() and len(page(plain).help) == 3
     for p in (scope, fire, decoder, white):
         assert p[98:110].any() and not p[92:98].any() and not p[110:112].any() and not p[98:110, :16].any() and not p[98:110, 144:].any()
@@ -565,19 +645,19 @@ def test_the_version_line_knows_both_units_at_once(main, shown):
     assert len("Version" + shown) <= 18                          # 19 letters fill the line
     d.h.write(MAIN_NUMBER, struct.pack("<H", main))
     d.h.on_delay = asked.append
-    assert marked(d.system(go("Version"), dial(3), CLOSE)[1]) == ("Version", shown) and not asked
-    assert topics(d.system(BACK, CLOSE)[0]).version == shown
+    assert marked(d.system(go("Version"), knob(3), CLOSE)[1]) == ("Version", shown) and not asked
+    assert topics(d.system(EXIT, CLOSE)[0]).version == shown
 
 
 @pytest.mark.parametrize("press", [DIAL, FILTER, VOL])
-@pytest.mark.parametrize("back", [BACK, CLOSE, OK, DIAL])
+@pytest.mark.parametrize("back", [EXIT, CLOSE, OK, DIAL])
 def test_a_press_opens_the_version_page(press, back):
     d = desk()
     d.h.write(0x200080E4, b"\1"), d.h.write(0x20008108, b"from the main unit\0")               # already asked for
     here, version, again = d.system(go("Version"), press, back, CLOSE)
     assert (here == again).all() and marked(here)[0] == "Version"
     n = number(VERSION)
-    assert text(version, 0, 0, 8)[0] == "Version:" and text(version, 86, 112, 4)[0] == "BACK" and not version[112:, :86].any()
+    assert text(version, 0, 0, 8)[0] == "Version:" and text(version, 86, 112, 4)[0] == "EXIT" and not version[112:, :86].any()
     assert (version[24:96] == printed(d.h, {40: "BASE:" + n, 48: "from the main unit", 64: "APP :" + n, 72: "from V1.81, Aug 22 2025"})).all()
     assert text(version, 0, 100, 3, SMALL)[0] == "CHN"
     assert d.h.read(0x200080E4, 1) == b"\0"                      # so it asks again next time
@@ -592,19 +672,19 @@ def test_the_list_of_a_user_define(name):
     d, every = desk(), sum(names, [])
     before, pictures = stored(d), None
     start = {"MW": 1, "PRE": 6, "CMP": 9, "NB": 7}.get(name, 0)
-    pictures = d.menu(key, *[dial(1)] * len(every), dial(-2), BACK, func=name != "KNOB")
+    pictures = d.menu(key, *[knob(1)] * len(every), knob(-2), EXIT, func=name != "KNOB")
     lists = [choices(p) for p in pictures]
     assert [l.at for l in lists] == [every[(start + i + 1) % len(every)] for i in range(len(every))] + [every[start - 2]]
     for l in lists:
         left = 1 if l.at in sum(names[2:], []) else l.names[0] == names[1]                     # it goes back only when it has to
         assert l[:3] == (title, names[left:left + 2], every[start] if every[start] in sum(names[left:left + 2], []) else None)
-        assert l.keys == "- OK BACK -" and l.bar == (None if len(names) == 2 else (left * 160 // 3, (left + 2) * 160 // 3))
+        assert l.keys == "- OK EXIT -" and l.bar == (None if len(names) == 2 else (left * 160 // 3, (left + 2) * 160 // 3))
     assert stored(d) == before
     for last in (OK, DIAL, FILTER, VOL):
-        d.menu(key, dial(1), last, func=name != "KNOB")
+        d.menu(key, knob(1), last, func=name != "KNOB")
         start = (start + 1) % len(every)
         assert marked(d.system(go(name), CLOSE)[0]) == (name, every[start])
-        assert choices(d.menu(key, dial(0), BACK, func=name != "KNOB")[0])[2:4] == (every[start], every[start])
+        assert choices(d.menu(key, knob(0), EXIT, func=name != "KNOB")[0])[2:4] == (every[start], every[start])
 
 
 LISTS = {"Palette": 10, "Decoder": 8, "Mic Up/Dn": 3, "License": 5} | {name: count for name, count in CHOICES.items() if count > 2}
@@ -613,19 +693,19 @@ LISTS = {"Palette": 10, "Decoder": 8, "Mic Up/Dn": 3, "License": 5} | {name: cou
 @pytest.mark.parametrize("name", LISTS)
 def test_a_press_lists_what_the_dial_goes_through(name):
     d, count = desk(), LISTS[name]
-    values = [marked(p)[1] for p in d.system(go(name), *[dial(1)] * count, CLOSE)]
+    values = [marked(p)[1] for p in d.system(go(name), *[knob(1)] * count, CLOSE)]
     d = desk()
     before = stored(d)
-    seen = d.system(go(name), DIAL, *[dial(1)] * count, dial(1), BACK, DIAL, dial(1), OK, DIAL, dial(1), FILTER, CLOSE)
+    seen = d.system(go(name), DIAL, *[knob(1)] * count, knob(1), EXIT, DIAL, knob(1), OK, DIAL, knob(1), FILTER, CLOSE)
     lists = [choices(p) for p in seen[1:count + 3]]
-    assert [l.at for l in lists] == values + [values[1]] and all(l.was in (values[0], None) and l.keys == "- OK BACK -" for l in lists)
+    assert [l.at for l in lists] == values + [values[1]] and all(l.was in (values[0], None) and l.keys == "- OK EXIT -" for l in lists)
     assert set(sum((sum(l.names, []) for l in lists), [])) == set(values) and lists[0].was == values[0]
     assert count > 14 or all(l.names == lists[0].names and l.was == values[0] for l in lists)
     assert lists[0].title == DEFINES.get(name, (0, name))[1]
     back, _, _, one, _, _, two = seen[count + 3:]
-    assert (back == seen[0]).all()                               # BACK: nothing has changed
+    assert (back == seen[0]).all()                               # EXIT: nothing has changed
     assert [marked(p) for p in (one, two)] == [(name, values[1]), (name, values[2 % count])]
-    direct, _ = flash_after(name, dial(2))
+    direct, _ = flash_after(name, knob(2))
     assert changed(before, stored(d)) == direct
 
 
@@ -634,9 +714,9 @@ def test_a_short_list_tells_what_the_marked_choice_does(name):
     """The same as the green lines on the page."""
     count = LISTS[name]
     d = desk()
-    pages = [page(p) for p in d.system(go(name), *[dial(1)] * count, CLOSE)]
+    pages = [page(p) for p in d.system(go(name), *[knob(1)] * count, CLOSE)]
     green = [[text for text, ink in p.help if ink == GREEN] for p in pages]
-    lists = d.system(go(name), DIAL, *[dial(1)] * count, BACK, CLOSE)[1:count + 2]
+    lists = d.system(go(name), DIAL, *[knob(1)] * count, EXIT, CLOSE)[1:count + 2]
     assert [choices(p).at for p in lists] == [p.lines[p.at][1] for p in pages]
     for picture, want in zip(lists, green):
         rows = [text(picture, 2, y, 26, SMALL)[0].strip() for y in ((84, 93, 102) if count < 5 else (102,))]
@@ -644,10 +724,10 @@ def test_a_short_list_tells_what_the_marked_choice_does(name):
 
 
 def test_a_choice_can_be_heard_before_it_is_taken():
-    """The list sets each one that is marked, and BACK takes it back."""
+    """The list sets each one that is marked, and EXIT takes it back."""
     d, seen = desk(), []
     d.h.u.hook_add(UC_HOOK_CODE, lambda *_: seen.append(d.h.read(MORE, 1)[0]), begin=0x08012EA4, end=0x08012EA4)
-    d.system(go("Digital NR"), DIAL, dial(1), dial(1), BACK, CLOSE)
+    d.system(go("Digital NR"), DIAL, knob(1), knob(1), EXIT, CLOSE)
     assert list(dict.fromkeys(seen)) == [0, 0xA0, 0x20] and seen[-1] == 0
 
 
@@ -655,17 +735,17 @@ def test_a_choice_can_be_heard_before_it_is_taken():
 def test_any_knob_moves_in_a_list(which):
     d = desk()
     volume = d.h.word(SETTINGS + 0x30)
-    lists = [choices(p) for p in d.menu(VOL, *[(which, 1)] * 3, (which, 7), (which, -4), (which, -20), BACK)]
+    lists = [choices(p) for p in d.menu(VOL, *[(which, 1)] * 3, (which, 7), (which, -4), (which, -20), EXIT)]
     assert [l.at for l in lists] == ["Freq 10 kHz", "Freq 1 kHz", "RIT", "PO Level", "Filter Center", "Freq 1 kHz"]
     d.passes(5)
     assert d.h.word(SETTINGS + 0x30) == volume                   # none of the clicks is left over for the volume
 
 
 def test_the_sample_in_a_list_follows_and_comes_back():
-    page_, first, fire, again = desk().system(go("Palette"), DIAL, dial(3), BACK, CLOSE)
+    page_, first, fire, again = desk().system(go("Palette"), DIAL, knob(3), EXIT, CLOSE)
     assert (page_[98:110] == first[90:102]).all() and (first != fire)[90:102].any() and (again == page_).all()
     assert not first[102:112].any() and not first[85:90].any()
-    seen = desk().system(go("Decoder"), DIAL, dial(3), BACK, CLOSE)
+    seen = desk().system(go("Decoder"), DIAL, knob(3), EXIT, CLOSE)
     assert [text(p, 16, 80, 8, SMALL)[0] for p in seen[1:3]] == ["CQ CQ DE"] * 2
     assert text(seen[1], 16, 80, 8, SMALL)[1] == {0x07E0} and text(seen[2], 16, 80, 8, SMALL)[1] == {0x07FF}
 
@@ -694,7 +774,7 @@ def test_a_long_list_moves_on_by_one_column(count):
     d, state = long_list(count)
     columns, left = (count + 6) // 7, 0
     for click in (1, -1):
-        seen = [choices(p) for p in d.menu(VOL, *[knob(click)] * min(count + 2, 40), BACK)]
+        seen = [choices(p) for p in d.menu(VOL, *[dial(click)] * min(count + 2, 40), EXIT)]
         assert state == [0]
         left = 0
         for i, l in enumerate(seen):
@@ -708,14 +788,14 @@ def test_a_long_list_moves_on_by_one_column(count):
 @pytest.mark.parametrize("count,at", [(15, 14), (30, 0), (30, 20), (30, 29), (99, 50)])
 def test_a_long_list_opens_with_the_choice_in_sight(count, at):
     d, state = long_list(count, at)
-    first, far, _ = (choices(p) for p in d.menu(VOL, knob(0), knob(-at), knob(at), BACK))
+    first, far, _ = (choices(p) for p in d.menu(VOL, dial(0), dial(-at), dial(at), EXIT))
     assert first.at == first.was == f"Choice {at}" and first.at in sum(first.names, []) and far.at == "Choice 0" and state == [at]
-    d.menu(VOL, knob(3), OK)
+    d.menu(VOL, dial(3), OK)
     assert state == [(at + 3) % count]
 
 
 def test_only_a_long_list_has_a_scroll_bar():
-    assert [choices(long_list(n)[0].menu(VOL, knob(0), BACK)[0]).bar for n in (13, 14, 15)] == [None, None, (0, 106)]
+    assert [choices(long_list(n)[0].menu(VOL, dial(0), EXIT)[0]).bar for n in (13, 14, 15)] == [None, None, (0, 106)]
 
 
 # ---- a radio that never saved anything, and damaged settings ----
@@ -724,7 +804,7 @@ def test_only_a_long_list_has_a_scroll_bar():
 def test_nonsense_shows_as_something_that_can_be_chosen(junk):
     d = desk()
     d.h.write(FLASH, junk * 4 * WORDS), d.h.write(OURS, junk * 3)
-    pages = [page(p) for p in d.system(go(LINES[0][1]), *[knob(1)] * (len(LINES) - 1), CLOSE)]
+    pages = [page(p) for p in d.system(go(LINES[0][1]), *WALK, CLOSE)]
     assert [(p.tab, p.lines[p.at][0]) for p in pages] == LINES and all(p.help for p in pages)
     for key in (VOL, MW, AB, PRE, CMP, NB):
-        assert choices(d.menu(key, knob(0), BACK)[0]).was in sum(FUNCTIONS + SWITCHES, [])
+        assert choices(d.menu(key, dial(0), EXIT)[0]).was in sum(FUNCTIONS + SWITCHES, [])

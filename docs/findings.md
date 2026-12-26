@@ -45,6 +45,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Notch up to 1500 Hz wide, and one for each kind of mode (V1.109) | **emulated** only | `G90_{Main,Disp}Unit_v1.109.xgf`, both units needed |
 | System menu with ten topics, an explanation for every setting, favorites, and no SAVE (V1.110) | **emulated** only | `G90_DispUnit_v1.110.xgf`, the head only after V1.109 |
 | Everything that was only on buttons is in the menu as well, with the button in its help; AM and FM are no longer mixed up (V1.111) | **emulated** only | `G90_DispUnit_v1.111.xgf`, the head only after V1.109 or V1.110 |
+| In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -858,11 +859,16 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
 
 - After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
   and each topic does, too.
-- In a topic the filter knob or the volume knob goes from setting to setting, on through all topics. PREV and NEXT go to the topics beside it, whose
-  names are at the top. BACK leads to the page of all topics, and EXIT from there to the radio. FUNC closes the menu from anywhere.
-- The dial changes the marked setting, and that counts at once and stays. There is no SAVE.
+- In a topic the dial goes from setting to setting and stops at the first and the last one. PREV and NEXT go to the topics beside it, whose names are
+  at the top.
+- VOL and the filter knob change the marked setting. The dial does so after a press: then the bar is only on the value, and green. Another press, or EXIT,
+  lets go of it. V1.110 and V1.111 had it the other way round, the dial for the value and the two knobs for the lines. The owner found that confusing, because
+  the dial had just chosen the topic.
+- What is changed counts at once and stays. There is no SAVE.
+- EXIT goes one level up: from a value to its line, from a topic to the page of all topics, from there to the radio, and from a list of choices without
+  taking one. It was called BACK in all places but one until V1.111, too much like PREV. FUNC closes the menu from anywhere.
 - PIN puts a setting on the page Favorites as well, with a star on its line, and UNPIN takes it off again. It is the same setting in both places.
-- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In long numbers
+- A press of a knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In long numbers
   like Notch Pitch, RIT or Backlight it goes on to the next digit, which is marked as in stock's menu. On Version, CW Message and Voice Message it
   opens their page.
 - Numbers and switches stop at their ends. Names go round.
@@ -897,7 +903,7 @@ affected: there the number was right and only its name was wrong.
 
 **Lists.** FUNC, then hold VOL, MW, A/B, PRE, CMP or NB, or hold the filter knob while it is user-defined: all choices for it, in two
 columns. The one so far is green, the marked one has a bar, and the bar is green while both are the same. Any knob
-moves the bar, OK or a press of any knob takes the marked one, and BACK leaves it as it was. The same lists open in the menu. Up to six choices are in one
+moves the bar, OK or a press of any knob takes the marked one, and EXIT leaves it as it was. The same lists open in the menu. Up to six choices are in one
 column, in large letters, with a line or two on what the marked one does. Colours, Sidetone and Digital NR can be seen or heard before OK.
 
 14 choices fit on the screen. With more, the columns move on by one when the bar leaves them, so the column it comes from stays in sight, and the

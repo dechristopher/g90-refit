@@ -38,8 +38,8 @@ class Desk:
 
     def menu(self, key, *acts, func=True):
         """FUNC, then hold a key that opens a menu, and do this in it: press a key, or (knob, clicks), or (key, knob, clicks) if the clicks
-        come as the key is let go. Keys and knobs are set where the interrupts leave them, and the firmware reads them there. Returns the
-        screen after each act but the last, which has to close it."""
+        come as the key is let go, or [a, b] for two knobs in the same pass, the dial last. Keys and knobs are set where the interrupts leave
+        them, and the firmware reads them there. Returns the screen after each act but the last, which has to close it."""
         if not hasattr(self, "seen"):
             u, self.todo = self.h.u, None
             u.hook_add(UC_HOOK_CODE, self._poll, begin=0x08012EA4, end=0x08012EA4)
@@ -47,7 +47,7 @@ class Desk:
                 at = self.h.syms[name] & ~1
                 u.hook_add(UC_HOOK_CODE, self._opened, begin=at, end=at)
             u.hook_add(UC_HOOK_CODE, self._closed, begin=0x0800BCC0, end=0x0800BCC0)          # the main screen again
-        self.acts, self.seen, self.polls = acts, [], 0
+        self.acts, self.seen, self.polls, self.next = acts, [], 0, []
         if func:
             self.press(FUNC_KEY)
         self.hold(key)
@@ -67,14 +67,11 @@ class Desk:
                 self.todo += [act, 0, "look"] if isinstance(act, int) else [act[0], act[1:], "look"] if len(act) == 3 else [act, "look"]
 
     def _way(self, name):
-        """From where the system menu opens to a topic, by the page of all topics, or to a line, with the filter knob through everything before it."""
+        """From where the system menu opens to a topic, by the page of all topics, or to a line, with the dial from where its topic was left."""
         topic, inside, *lines = self.h.read(Head.PLACE, 2 + len(Head.TOPICS))
-        if name in Head.TOPICS:
-            return ([0x24, 0] if inside else []) + [("dial", list(Head.TOPICS).index(name) - topic), 0x12, 0]
-        favorites = len([n for n in self.h.read(0x20008888, 80) if 0 < n <= len(sum(Head.TOPICS.values(), []))])
-        before = [favorites] + [len(names) for names in Head.TOPICS.values()][1:]
-        steps = favorites + sum(Head.TOPICS.values(), []).index(name) - sum(before[:topic]) - lines[topic] + (topic == favorites == 0)
-        return ([] if inside else [0x12, 0]) + [("filter", steps)]
+        to, = (n for n, (tab, names) in enumerate(Head.TOPICS.items()) if name == tab or name in names)
+        way = [] if inside and topic == to and name not in Head.TOPICS else [0x24, 0] * inside + [("dial", to - topic), 0x12, 0]
+        return way + ([] if name in Head.TOPICS else [("dial", list(Head.TOPICS.values())[to].index(name) - lines[to])])
 
     def _closed(self, *_):
         if self.todo is not None:
@@ -86,6 +83,8 @@ class Desk:
             return
         self.polls += 1
         assert self.polls < 4000, "the menu stays open"
+        if self.next:
+            self.h.turn(*self.next.pop())
         if self.polls % 4 or not self.todo:
             return
         act = self.todo.pop(0)
@@ -95,6 +94,9 @@ class Desk:
             self.seen.append(self.h.lcd.copy())
         elif isinstance(act, int):
             self.h.write(Head.KEYS, act)
+        elif isinstance(act, list):                              # the others have been read in this pass, but the dial has not
+            self.h.turn(*act[0])
+            self.next = act[1:]
         else:
             self.h.turn(*act)
 

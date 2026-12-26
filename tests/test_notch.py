@@ -887,7 +887,7 @@ def test_in_the_menu_as_with_its_button(mode, on, pitch, width, follow):
             button.turn(steps)
         button.press(NB_KEY)
     knob, dial = lambda n: ("filter", n), lambda n: ("dial", n)
-    acts = dial(on), knob(1), dial(pitch), knob(1), dial(width), knob(1), dial(-follow)
+    acts = knob(on), dial(1), knob(pitch), dial(1), knob(width), dial(1), knob(-follow)
     seen = menu.menu(FUNC_KEY, ("go", "Notch"), *acts, 0x21, func=False)
     assert saved(menu) == saved(button) and sent(menu) == sent(button) and (sent(menu) is None) == (not on)
     assert menu.h.read(STATE, 0x18) == button.h.read(STATE, 0x18)
@@ -904,7 +904,7 @@ def test_the_menu_shows_what_the_button_has_set():
     lines = dict(page(d.menu(FUNC_KEY, ("go", "Notch Width"), 0x21, func=False)[0]).lines)
     assert (lines["Notch"], lines["Notch Pitch"], lines["Notch Width"], lines["Notch Follow"]) == ("On", "1700 Hz", "500 Hz", "On")
     before = saved(d), d.h.read(STATE, 0x18), sent(d)
-    d.menu(FUNC_KEY, ("go", "Digital NR"), *[("filter", 1)] * 6, 0x21, func=False)
+    d.menu(FUNC_KEY, ("go", "Digital NR"), *[("dial", 1)] * 6, 0x21, func=False)
     assert (saved(d), d.h.read(STATE, 0x18), sent(d)) == before  # looking at them changes nothing
     d.hold(NB_KEY)
     assert (d.filter_icon == d.popup("NOTCH", "ON")).all()

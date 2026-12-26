@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.111.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.111.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.112.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.112.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
 only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.112/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, System, "Version": V1.111. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.112. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -335,8 +335,8 @@ The wide notch, one for each kind of mode (V1.109, both units):
 
 The menu with topics (V1.110, the head only):
 
-146. Hold FUNC. Turn any knob, and read what it says about each topic. Press the knob or OPEN. Turn the filter knob through all settings: it runs on
-     from topic to topic. PREV and NEXT go to the topics whose names are at the top. BACK, then EXIT. Hold FUNC again: it opens where you left it.
+146. Hold FUNC. Turn any knob, and read what it says about each topic. Press the knob or OPEN. Turn the dial through the settings: it stops at the ends
+     of the topic. PREV and NEXT go to the topics whose names are at the top. EXIT, then EXIT again. Hold FUNC: it opens where you left it.
 147. Change something and close the menu with FUNC: it stays, without SAVE. Off and on: it still does.
 148. PIN three settings from different topics: a star on each. Go to Favorites: all three, in that order. Change one there, and look at it in its topic. UNPIN
      one. Off and on with POWER: the others are still pinned.
@@ -351,14 +351,23 @@ Everything in the menu (V1.111, the head only):
 153. Go through Receive, Noise, CW, Voice, Transmit, Tuning and Display. Is there a setting of a button or knob that you miss? For some of them, press the
      button that the amber line names: it has the same value. Change it there, and look in the menu.
 154. While you listen, change AGC, PRE/ATT, RF Gain, Squelch and Digital NR in the menu: you hear it at once. CW Tone and CW Volume sound their test tone.
-155. Filter Mode Simple: with the knob go on to Filter Width, Center, Low and High and change each: the others follow, and you hear it. In CW they are
+155. Filter Mode Simple: with the dial go on to Filter Width, Center, Low and High and change each: the others follow, and you hear it. In CW they are
      the pitch that you hear. Filter Mode Stock: "---".
-156. RIT and XIT: three digits, a press goes from one to the next. The lines on the scope are where they belong when the menu is closed.
-157. CW, CW Message: turn to each of the four, press, change something, SAVE: back in the menu it shows the new text. QUIT does not change it. The same with
+156. RIT and XIT: press the dial, turn it, press it for the next digit, and so on until the bar is white again. The lines on the scope are where they belong when the menu is closed.
+157. CW, CW Message: choose each of the four with VOL, press VOL, change something, SAVE: back in the menu it shows the new text. QUIT does not change it. The same with
      Voice Message in SSB, with PTT and PLAY. Close the menu and send one with the button that the amber line names.
 158. PIN the settings you use most, for instance Speed, Filter Width, Power and CW Message. Is Favorites now quicker than the buttons?
 159. Into the dummy load: Power and VOX in the menu do what they say. Tuner On and Off as with the button.
 160. AM and FM: "Notch On" has a mark on each side of the carrier in AM, none in FM. With "License" on, near the end of a segment, FM turns amber earlier than AM.
+
+The knobs in the menu (V1.112, the head only):
+
+161. In CW, mark Speed with the dial. Turn VOL, then the filter knob: the speed changes at once, and the bar stays white.
+162. Press the dial: only the value has a bar now, a green one. Turn the dial: the speed changes. Press it again: the dial goes through the settings.
+163. The same with EXIT in place of the second press. EXIT once more: all topics. And again: the radio.
+164. Turn the dial fast to the end of a topic: it stops there. PREV and NEXT for the others.
+165. A press on Compressor flips it, a press on AGC lists the four choices. EXIT there: nothing has changed.
+166. Is a click of the dial for each setting right, or does it go past the one that you want? Do VOL or the filter knob change something by themselves when nobody touches them?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

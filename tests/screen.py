@@ -10,8 +10,9 @@ SMALL, LARGE = (0x08022E34, 6, 8), (0x080210AC, 8, 14)
 AMBER, BROWN, LIGHT = 0x4DDE, 0x0397, 0xCE79
 TOPICS = Head.TOPICS
 NAMES = sorted(sum(TOPICS.values(), []), key=len, reverse=True)
-Page = namedtuple("Page", "tab lines at digit keys help bar pinned")      # lines: (name, value), as far as they are on the screen; at: the marked
-                                                                 # one; digit: which letter of its value is the other way round; help: (text, colour)
+# lines: (name, value), as far as they are on the screen; at: the marked one; digit: which letter of its value is the other way round;
+# help: (text, colour); editing: the bar is only on the value
+Page = namedtuple("Page", "tab lines at digit keys help bar pinned editing")
 Topics = namedtuple("Topics", "names at version help keys")
 List = namedtuple("List", "title names was at keys bar")         # names: columns of names; was, at: the green one, the marked one
 
@@ -48,7 +49,7 @@ def text(picture, x, y, count, font=LARGE):
 
 
 def keys(picture):
-    """What the four keys below the screen do: PREV, PIN, BACK, NEXT."""
+    """What the four keys below the screen do: PREV, PIN, EXIT, NEXT."""
     assert not picture[126:].any() and not picture[112:, :2].any() and not picture[112:, 158:].any()
     whole = [text(picture, x, 112, n)[0].strip() for x, n in ((2, 4), (126, 4))]
     middle = [max((read(picture, middle - 4 * n, n) for n in range(1, 6)), key=len) for middle in (60, 102)]
@@ -130,15 +131,16 @@ def name_in(row):
 def page(picture):
     """A topic. Everything on it has to be in its place, with nothing at the edges but the bars."""
     here = header(picture)
-    lines, at, digit, pinned = [], None, None, []
+    lines, at, digit, pinned, editing = [], None, None, [], False
     for y in range(12, 82, 14):
         row = picture[y:y + 14, :156].copy()
         if not row.any():
             assert lines or text(picture, 2, 28, 26, SMALL)[0].strip() == "Nothing is pinned yet." and here == "Favorites"
             assert not picture[y if lines else 36:82, :158].any()
             break
-        paper = int(row[0, 0])
-        assert (row[:, :3] == paper).all() and (row[:, 154:] == paper).all() and not picture[y:y + 14, 156:158].any()
+        paper, there = int(row[0, 0]), int(row[0, 155])          # around the name, and around the value
+        assert (row[:, :3] == paper).all() and (row[:, 154:] == there).all() and not picture[y:y + 14, 156:158].any()
+        assert there == paper or (paper, there) == (BLACK, GREEN)
         name = name_in(row)
         assert here == "Favorites" or name in TOPICS[here]
         end = 3 + 8 * len(name)
@@ -148,15 +150,24 @@ def page(picture):
             assert ((star != paper) == STAR).all()
             pinned.append(name)
             star[:] = paper
+        start = None
+        if there == GREEN:                                       # the bar begins one pixel before the value
+            assert at is None and not editing and ink == {WHITE}
+            editing, start = True, int(np.flatnonzero(row[0] == GREEN)[0]) + 1
+            assert (row[:, start - 1] == GREEN).all() and start > end + 1 and not (154 - start) % 8
+            row[:, start - 1] = BLACK
         cells = [cell(row, 154 - 8 * (i + 1), 0, LARGE) for i in range((154 - end) // 8)][::-1]
         assert (row[:, end:154 - 8 * len(cells)] == paper).all()
         value = "".join(c for c, _, _ in cells).strip()
-        inks = {ink for _, ink, p in cells if p == paper} - {None}
-        if paper == WHITE:
-            assert at is None and ink == {BLACK} and inks <= {BLACK}
+        if editing and start:
+            assert len(value) == (154 - start) // 8 and all(p == BLACK for _, _, p in cells[:-len(value)])
+            cells = cells[-len(value):]
+        inks = {ink for _, ink, p in cells if p == there} - {None}
+        if there != BLACK:
+            assert at is None and (editing or ink == {BLACK}) and inks <= {BLACK}
             at = len(lines)
-            marked = [i - len(cells) + len(value) for i, (_, _, p) in enumerate(cells) if p != paper]
-            assert len(marked) < 2 and all(cells[i - len(value)][1:] == (WHITE, BLACK) for i in marked)
+            marked = [i - len(cells) + len(value) for i, (_, _, p) in enumerate(cells) if p != there]
+            assert len(marked) < 2 and all(cells[i - len(value)][1:] == (there, BLACK) for i in marked)
             digit = marked[0] if marked else None
         else:
             assert paper == BLACK and (ink, inks) == ({WHITE}, {GREEN})
@@ -168,7 +179,7 @@ def page(picture):
         bar = int(white[0]), int(white[-1]) + 1
         assert len(white) == bar[1] - bar[0] and len(set(picture[12:82, 159].tolist())) == 2
     sample = lines and lines[at][0] in ("Palette", "Decoder")
-    return Page(here, lines, at, digit, keys(picture), helped(picture, 1 if sample else 3), bar, pinned)
+    return Page(here, lines, at, digit, keys(picture), helped(picture, 1 if sample else 3), bar, pinned, editing)
 
 
 LARGE_LISTS = {"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "VFO Scroll": 4, "Mic Up/Dn": 3,
