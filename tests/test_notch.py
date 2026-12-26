@@ -607,9 +607,9 @@ def test_nothing_else_in_the_page_changes():
         h.call(0x0800FF44)
         pages.append(h.read(0x0803E000, 0x810))
     ours, stock = pages
-    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x458:] == stock[0x458:]
+    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x480:] == stock[0x480:]
     assert len(set(stock[0x60:0x300])) == 256 and stock[0x800:] == b"\x12" * 16
-    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 22 + ["close"]
+    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 32 + ["close"]
 
 
 def test_a_factory_reset_leaves_them():

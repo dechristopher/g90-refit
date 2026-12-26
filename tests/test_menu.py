@@ -123,7 +123,7 @@ def test_all_settings():
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
-        [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
+        [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Backlight", "80 %")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
@@ -259,7 +259,8 @@ def test_every_line_of_the_help_fits():
     assert len(texts) > 150 and all(0 < len(part) <= 26 and part == part.strip() for part in parts)
 
 
-CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
+CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B": 3,
+           "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3,
            "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
 TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
@@ -398,7 +399,7 @@ def test_all_of_them_can_be_pinned():
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Averaging"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["VFO A/B"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)

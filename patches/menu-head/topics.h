@@ -11,7 +11,7 @@ enum setting_number {
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
-    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, LINES
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -75,7 +75,7 @@ static const struct line {
     const char *const *buttons;                               /* or one for each choice */
     unsigned char held, knob;                                 /* or its number as something that a held button or knob can do, see define.h */
     unsigned char digits, first, zeros;                       /* of a number: how many a press goes through, the one to begin with, those behind */
-    unsigned char group;                                      /* others beside it change with it */
+    unsigned char group;                                      /* others beside it can change with it */
     const char *title;                                        /* of its list, if it is not the name */
     int (*open)(int which);                                   /* what a press of a knob does, if it is something special: 1 = the screen is used */
 } lines[LINES] = {
@@ -153,7 +153,8 @@ static const struct line {
 
     [POWER] = {"Power", &stock[WATTS], .help = "20 W need 13.8 V or more.\nAM sends a quarter of it.", .button = "Button: POW", .knob = TURN_POWER},
     [SWR_LIMIT] = {"SWR Limit", &stock[SWR_THR], .help = "It warns you above this:\nthe antenna does not match", .button = "Button: POW 2 times"},
-    [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC"},
+    [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC",
+        .group = 1},
     [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
     [LICENSE] = {"License", &license, .help = "The frequency turns amber\nwhere this US class may\nnot send. It only warns."},
 
@@ -163,6 +164,9 @@ static const struct line {
         .digits = 3, .first = 2},
     [FAST_DIAL] = {"Fast Dial", &fast_dial, .help = "Spin the dial quickly and\neach click tunes further.",
         EACH("Every click the same", "Up to 4 times as far", "Up to 8 times as far", "Up to 16 times as far")},
+    [VFO_A_B] = {"VFO A/B", &vfo_a_b, .help = "Each VFO keeps its own:",
+        EACH("frequency, mode, PRE/ATT\nand AGC", "also RIT, XIT, span,\naveraging and filters",
+             "all that, and notch, peak,\nnoise and tuning step")},
     [BAND_STACK] = {"Band Stack", &stock[BANDS], .help = "Where the BAND keys stop:",
         EACH("on the ham bands", "also in between, where you\nhave listened before")},
 
@@ -222,7 +226,7 @@ static const struct topic {
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),
-    TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, FAST_DIAL, BAND_STACK),
+    TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, BACKLIGHT),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK, FIRMWARE),

@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.112.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.112.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.113.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.113.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, System, "Version": V1.112. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.113. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -368,6 +368,18 @@ The knobs in the menu (V1.112, the head only):
 164. Turn the dial fast to the end of a topic: it stops there. PREV and NEXT for the others.
 165. A press on Compressor flips it, a press on AGC lists the four choices. EXIT there: nothing has changed.
 166. Is a click of the dial for each setting right, or does it go past the one that you want? Do VOL or the filter knob change something by themselves when nobody touches them?
+
+Settings for each VFO (V1.113, the head only):
+
+167. System menu, Tuning, "VFO A/B": Shared. A/B changes the frequency, the mode, PRE/ATT and the AGC, and nothing else, as always.
+168. Set it to Basic. On VFO A set a RIT, a narrow span and a narrow filter, then press A/B: B still has what both had before. Set something else there and go back and
+     forth a few times. Filter icon, scope and the RIT sign are right at once, and there is no click or burst of noise that Shared does not have.
+169. Volume, CW tone, speed and power stay the same on both.
+170. Into the dummy load, with split on: set XIT, and the amber line is on the other VFO's frequency plus XIT. Split off: XIT is that of the VFO you listen on.
+171. Set it to Full. Notch On on VFO A, Digital NR on VFO B, the noise blanker on one of them, another tuning step: each stays where it was set.
+172. FUNC, A/B: now B is like A in all of that. (Press FUNC again, it stays on.)
+173. Switch off and on: both VFOs have their settings, and notch and peak filter are off.
+174. Is the choice right for you: is something shared that you would like to have separate, or the other way round?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

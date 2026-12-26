@@ -9,7 +9,7 @@ from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
         "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
-        "scroll-head", "menu-head", "version-head")
+        "scroll-head", "vfo-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.

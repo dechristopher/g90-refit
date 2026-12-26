@@ -4,5 +4,17 @@
 struct saved {
     unsigned short notch[4];                                  /* notch-head */
     unsigned char favorites[80];                              /* menu-head: numbers of settings, in the order in which they were pinned */
+    struct other {                                            /* vfo-head: what the VFO has that is not in use */
+        signed char edge[5][4];                               /* of the filters in units of 50 Hz */
+        short offset[2];                                      /* RIT and XIT, as in stock's word */
+        unsigned short notch[4];
+        unsigned char blanking;                               /* level and width of the noise blanker */
+        unsigned char zoom : 4, last_zoom : 4;                /* in span_hz[] */
+        unsigned char average : 4, blanker : 1, reduce : 1, amount : 2;
+        unsigned char second : 5, auto_notch : 1, peak : 2;
+        unsigned char step : 3, listens : 1, sends : 1, : 3;  /* the VFO that the settings in use belong to; sends: XIT */
+        unsigned char chosen : 2, separate : 2, : 4;          /* in the menu, and what is done */
+        unsigned char unused[2];
+    } other;
 };
 #define SAVED ((volatile struct saved *)0x20008880)           /* keyer-head makes room here, 0x80 bytes, and notch-head's follows */

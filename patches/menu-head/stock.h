@@ -15,6 +15,8 @@ enum {
 };
 void refit(void);                                             /* filter-head: the CW tone is another one now */
 static void new_tone(int hz) { (void)hz, refit(); }
+void follow_vfo(void);                                        /* vfo-head: XIT belongs to the VFO that transmits */
+static void new_split(int on) { (void)on, follow_vfo(); }
 
 /* Choice n is low + n * step in the word, and shown as that number times "times", plus "plus". */
 static const struct field {
@@ -66,7 +68,7 @@ static const struct field {
     [VOX_TIME] = {SETTINGS + 0x28, 14, 5, NUMBER, .point = 1, .unit = " s"},
     [WATTS] = {SETTINGS + 0x2c, 0, 8, NUMBER, .low = 1, .unit = " W"},
     [SWR_THR] = {SETTINGS + 0x50, 16, 4, .step = 1, .times = 2, .plus = 18, .point = 1},
-    [SPLIT_ON] = SWITCH(1),
+    [SPLIT_ON] = {SETTINGS + 0x24, 1, 1, NUMBER, NAMES("Off", "On"), .apply = new_split},
     [TUNER_ON] = SWITCH(5),
     [AVE] = {SETTINGS + 0x30, 20, 4, NUMBER, .low = 1},
 };

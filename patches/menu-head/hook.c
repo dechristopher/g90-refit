@@ -139,14 +139,14 @@ static int show_version(int which)                            /* stock's page. A
 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off,
-    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, notch_settings[4], peak_settings[2],
+    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
 
 static struct place {                                         /* what the menu shows. 0 after power-on; keyer-head makes room here */
     unsigned char topic, inside, line[10];                    /* inside: 0 = the page of all topics. Each topic opens where it was left */
     unsigned char message[2];                                 /* the CW and the voice message that is marked */
-} *const PLACE = (struct place *)0x20008920;
+} *const PLACE = (struct place *)0x2000891c;
 
 /* ---- the messages ---- */
 
@@ -162,7 +162,7 @@ static int open_message(int which) { return its_mode(which) && (edit_message(mes
 #include "topics.h"
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
-_Static_assert(0x20008920 + sizeof(struct place) <= 0x20008948, "power-head has the memory after it");
+_Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892c, "vfo-head has the memory after it");
 _Static_assert(LINES - 1 <= sizeof ((struct saved *)0)->favorites, "room for all of them");
 
 static int is_line(int n) { return n > NONE && n < LINES; }   /* anything else may be there after a firmware without favorites */
@@ -380,8 +380,9 @@ struct menu {
 
 static const struct line *marked_line(const struct menu *m) { return &lines[line_at(m->topic, m->line)]; }
 
-static void use_filter_mode(struct menu *m)                   /* not on the way to it: past Stock the filters would lose what was set */
-{
+static void use_choices(struct menu *m)                       /* not on the way to them: past Stock the filters would lose what was set, */
+{                                                             /* and past Shared the other VFO */
+    follow_vfo();
     if ((OUR_BYTES[0] ^ m->filter_mode) & 3)
         mode_chosen(0);
     m->filter_mode = OUR_BYTES[0];
@@ -395,7 +396,7 @@ static void arrive(struct menu *m, int line)
     PLACE->topic = (unsigned char)m->topic;
     PLACE->inside = (unsigned char)m->inside;
     PLACE->line[m->topic] = (unsigned char)m->line;
-    use_filter_mode(m);
+    use_choices(m);
 }
 static void open_topic(struct menu *m, int topic, int inside)                 /* where it was left */
 {
@@ -608,7 +609,7 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
     int topic = m->topic, line = m->line, first = first_seen(m), redraw = 0, others;
     if (m->editing)
         steps += clicks, clicks = 0;
-    others = steps && marked_line(m)->group;
+    others = (steps || action >= PRESS) && marked_line(m)->group;
     if (steps && m->count)
         change(m, steps);
     if (clicks && m->count)
@@ -683,7 +684,7 @@ void system_menu(void)                                        /* replaces stock'
         else
             done = choose_topic(&m, action, steps + clicks);
     }
-    use_filter_mode(&m);
+    use_choices(&m);
     save_words();
     BUILD_KNOWN = 0;
     clear_screen();

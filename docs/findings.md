@@ -46,6 +46,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | System menu with ten topics, an explanation for every setting, favorites, and no SAVE (V1.110) | **emulated** only | `G90_DispUnit_v1.110.xgf`, the head only after V1.109 |
 | Everything that was only on buttons is in the menu as well, with the button in its help; AM and FM are no longer mixed up (V1.111) | **emulated** only | `G90_DispUnit_v1.111.xgf`, the head only after V1.109 or V1.110 |
 | In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
+| VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -146,7 +147,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`) and the place where the menu was left (`0x20008920`). `0x20008864` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -191,6 +192,7 @@ Two builds had faults that only the radio showed:
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
+| `vfo-head` | head | VFO A/B: exchanges the settings that each VFO has for itself when the VFO changes |
 | `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
@@ -209,7 +211,7 @@ Two builds had faults that only the radio showed:
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
 **Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
-covers both VFOs and all bands, and it survives power-off.
+covers all bands and, unless "VFO A/B" says otherwise, both VFOs, and it survives power-off.
 
 **Grid.** Up to V1.106 there were 40 spans, and as stock has a line every 20 pixels, most lines were an odd number of Hz apart: 937.5 at 7.5 kHz.
 Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of ten apart, and a whole number of pixels.
@@ -340,7 +342,7 @@ without a turn.
 
 **One for each kind of mode** (V1.109): CW, SSB, data, and AM with FM. Each has all four settings of its own, so a notch for a whistle in SSB is not in the
 way in CW, and is there again after going back. When MODE is pressed with the settings open, the value in the popup is the one of the new mode.
-Both VFOs and all bands share them.
+All bands share them, and both VFOs unless "VFO A/B" is Full.
 
 In AM and FM it always stays at its pitch: a whistle there is the difference between two carriers, and tuning does not change it. When the
 carrier is tuned out of what can be heard the notch does nothing, and N PITCH says `---`; tuned back, it is there again.
@@ -461,6 +463,31 @@ centered on the CW tone: with a tone of 390 Hz and a filter from 90 to 540 Hz it
 **RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
 line for ALC while transmitting, so there is no label then.
+
+**VFO A/B.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC.
+
+| Choice | Each VFO has its own |
+|---|---|
+| Shared | as in stock. What a radio has that never saved it |
+| Basic | also RIT, XIT, span, averaging, and the filters of all modes |
+| Full | also notch, peak filter, Digital NR, Auto Notch, noise blanker with level and width, and the digit that the dial tunes |
+
+- Everything else is always shared: volume, power, CW tone and speed, the keyer, microphone, compressor, squelch, and Filter Mode, which says how the filter knob
+  works.
+- RIT is that of the VFO one listens on, XIT that of the VFO that transmits. So with split on, the sign under the signal strength has RIT of the one and XIT of the
+  other, and switching split changes XIT. Stock does the same with the mode: it transmits in that of the other VFO.
+- FUNC, A/B (A=B) copies all of it to the other VFO, with split its XIT, too.
+- When it goes from Shared to Basic or Full, both VFOs start with what is set at that moment. Back to Shared, the settings in use stay and the
+  other VFO's are gone. Going past Shared in the menu does nothing: a choice is put to use when another line is marked or the menu closes.
+- The button for RIT/XIT and Span Wide remember for each VFO what they go back to. Notch and peak filter are off after power-on on both VFOs.
+- An open notch setting closes when the VFO changes with Full, because its value was the other VFO's.
+- A factory reset gives both VFOs stock's defaults. The choice itself stays, as the other settings of ours do.
+
+How it works: every setting stays in the place where stock or our patches have it, so no code that shows, changes or sends one had to change. That place belongs
+to the VFO in use. The other VFO's settings are packed into 40 bytes next to our other saved ones (`patches/saved.h`), and are exchanged with it when the VFO
+changes. The A/B key does that in one go with interrupts off, for less than 50 us (**emulated**), so the main unit never gets the frequency of
+one VFO with the filter of the other. CAT, split and the menu can change the VFO or who transmits in other places; the main loop looks for that in every
+pass. After a change by CAT one frame can still have the old settings, for up to 43 ms. An older head leaves all bits of the 40 bytes 1, which is Shared.
 
 **Peak filter.** In CW and CWR only. Everything but the CW tone gets quieter, down to a sixth (-15.6 dB), but does not vanish as it would with a narrow
 filter. So a station can be heard on its own, and one still notices when somebody calls beside it. The station itself stays exactly as it is.
@@ -852,7 +879,7 @@ through long pauses, so it is only the first word after such a change. In SSB Cl
 | CW | Speed, Key Type, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, License |
-| Tuning | RIT, XIT, Fast Dial, Band Stack |
+| Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Backlight |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |

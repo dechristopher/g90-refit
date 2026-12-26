@@ -18,9 +18,7 @@ enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define TIMEOUT_MS (*(int *)0x200071bc)
 #define ICON_CTX ((void *)0x20000224)
 
-struct filter { int second, middle, range, low1, high1, low2, high2; };   /* second: the knob sets BPF2; in our modes CENTRE or HIGH */
-#define CLASSES ((struct filter **)0x20000014)                /* SSB, digital, CW, AM, NFM */
-enum { SSB, DIGITAL, CW, AM, NFM, NCLASS };
+enum { SSB, DIGITAL, CW, AM, NFM };
 enum { EDGES_FROM = 120, EDGES_LAST = 300 };                  /* steps of 50 Hz in the menu: -6000 to 9000 Hz */
 
 #define filter_for ((struct filter *(*)(int))0x08008c05)

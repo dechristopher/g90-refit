@@ -40,17 +40,8 @@ _Static_assert(sizeof ((struct saved *)0)->notch == 2 * GROUPS && NOTCH_WIDTHS =
 int scope_x(int hz);                                          /* zoom-head: the column of a pitch, on the screen or not */
 int pixels(int hz);                                           /* and how many columns a distance is */
 
-struct notch {                                                /* 0 after power-on; keyer-head makes room here */
-    int frequency[GROUPS];                                    /* on the air, in Hz: this is what stays while it follows a carrier */
-    short pitch[GROUPS];                                      /* in the audio, in Hz: this is what stays otherwise. 0 = not yet needed */
-    unsigned char on;                                         /* a bit for each group */
-    unsigned char page;                                       /* of the settings: which one the dial changes */
-    unsigned char button;                                     /* the one that opened them, 1 to 5 */
-    unsigned char shown;                                      /* the group of modes whose value is in the popup */
-};
-#define NOTCH ((volatile struct notch *)0x20008900)
 _Static_assert((int)SAVED + sizeof(struct saved) <= (int)NOTCH, "it follows");
-_Static_assert((int)NOTCH + sizeof(struct notch) <= 0x20008920, "menu-head has the memory after it");
+_Static_assert(sizeof ((struct notch *)0)->pitch == 2 * GROUPS && (int)NOTCH + sizeof(struct notch) == 0x2000891c, "menu-head has the memory after it");
 
 enum { NOTCH_DIAL = 14 };                                     /* DIAL_FUNCTION; xit-head has the table */
 enum { ON_OFF, PITCH, WIDTH, FOLLOW, PAGES };
