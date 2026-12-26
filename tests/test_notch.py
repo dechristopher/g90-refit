@@ -4,7 +4,7 @@ import struct
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R1, UC_ARM_REG_SP, UC_HOOK_CODE, Head
-from screen import choices
+from screen import choices, page
 from test_button import AB, CMP, LAST_ZOOM, MW, NB_KEY, NOTCH, PRE, SPAN, Desk
 from test_define import power_on
 from test_keyer import HEAD, MAIN
@@ -14,7 +14,7 @@ from test_xit import DIAL, FUNC_KEY
 from unicorn.arm_const import UC_ARM_REG_S0
 
 LSB, L_D, USB, U_D, CW, CWR, AM, FM = range(8)
-STATE, SAVED, OURS, ZOOM, WORD = 0x20008888, 0x20008880, 0x20005848, SETTINGS + 0x58, 0x58
+STATE, SAVED, OURS, ZOOM, WORD = 0x20008900, 0x20008880, 0x20005848, SETTINGS + 0x58, 0x58
 NARROW, WIDE = (50, 100, 200, 300), (500, 700, 1000, 1500)
 WIDTHS = NARROW + WIDE
 MODE, MODE_UP = 0x18, 0x28
@@ -606,9 +606,9 @@ def test_nothing_else_in_the_page_changes():
         h.call(0x0800FF44)
         pages.append(h.read(0x0803E000, 0x810))
     ours, stock = pages
-    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x408:] == stock[0x408:]
+    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x458:] == stock[0x458:]
     assert len(set(stock[0x60:0x300])) == 256 and stock[0x800:] == b"\x12" * 16
-    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 2 + ["close"]
+    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 22 + ["close"]
 
 
 def test_a_factory_reset_leaves_them():
@@ -686,7 +686,7 @@ def test_the_other_settings_in_the_same_bytes_leave_it_alone():
     assert d.h.word(ZOOM) == 51
     h = Head(*HEAD)
     h.write(OURS + 2, b"\xB0")
-    h.system_menu("Key Debounce", ("turn", 1), 0x12)                      # from 5 to 6 ms
+    h.system_menu("Key Debounce", ("turn", 1), 0x21)                      # from 5 to 6 ms
     assert h.read(OURS + 2, 1)[0] == 0xB0 | 6 ^ 5
 
 
@@ -871,3 +871,39 @@ def test_func_and_hold_is_the_menu_and_not_the_notch():
     d = Desk()
     titles = [choices(d.menu(key, ("dial", 0), 0x24)[0]).title for key in (MW, AB, PRE, CMP, NB_KEY)]
     assert titles == ["User define 3: MW", "User define 4: A/B", "User define 5: PRE", "User define 6: CMP", "User define 7: NB"] and not dials(d)
+
+
+# ---- the same in the system menu ----
+
+@pytest.mark.parametrize("mode", [CW, CWR, USB, LSB, U_D, AM, FM])
+@pytest.mark.parametrize("on,pitch,width,follow", [(1, 13, 0, 0), (1, -11, 3, 1), (0, 4, 0, 0), (1, 999, -1, 1), (1, -999, 99, 0)])
+def test_in_the_menu_as_with_its_button(mode, on, pitch, width, follow):
+    """All four settings, for the mode that is set: afterwards the radio is in the same state."""
+    button, menu = Desk(mode=mode), Desk(mode=mode)
+    go(button, 0)
+    for steps in (on, pitch, width, follow):
+        if steps:
+            button.turn(steps)
+        button.press(NB_KEY)
+    knob, dial = lambda n: ("filter", n), lambda n: ("dial", n)
+    acts = dial(on), knob(1), dial(pitch), knob(1), dial(width), knob(1), dial(-follow)
+    seen = menu.menu(FUNC_KEY, ("go", "Notch"), *acts, 0x21, func=False)
+    assert saved(menu) == saved(button) and sent(menu) == sent(button) and (sent(menu) is None) == (not on)
+    assert menu.h.read(STATE, 0x18) == button.h.read(STATE, 0x18)
+    lines = dict(sum((page(p).lines for p in seen), []))
+    assert lines["Notch"] == ("Off", "On")[on] and lines["Notch Pitch"] == f"{state(button)[2]} Hz" 
+    assert lines["Notch Follow"] == ("On", "Off")[follow]
+    menu.turn(3), button.turn(3)
+    assert menu.freq == button.freq and sent(menu) == sent(button)
+
+
+def test_the_menu_shows_what_the_button_has_set():
+    d = ready(USB, 1700)
+    d.hold(NB_KEY), d.press(NB_KEY), d.press(NB_KEY), d.turn(2), d.hold(NB_KEY)
+    lines = dict(page(d.menu(FUNC_KEY, ("go", "Notch Width"), 0x21, func=False)[0]).lines)
+    assert (lines["Notch"], lines["Notch Pitch"], lines["Notch Width"], lines["Notch Follow"]) == ("On", "1700 Hz", "500 Hz", "On")
+    before = saved(d), d.h.read(STATE, 0x18), sent(d)
+    d.menu(FUNC_KEY, ("go", "Digital NR"), *[("filter", 1)] * 6, 0x21, func=False)
+    assert (saved(d), d.h.read(STATE, 0x18), sent(d)) == before  # looking at them changes nothing
+    d.hold(NB_KEY)
+    assert (d.filter_icon == d.popup("NOTCH", "ON")).all()

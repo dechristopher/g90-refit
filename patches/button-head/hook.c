@@ -103,30 +103,32 @@ static int span_wide(void)                                    /* 48 kHz, then ba
 
 static int notch(void) { return say("NOTCH", notch_on_off() ? "ON" : "OFF"); }
 
-static const struct { const char *name; int (*press)(void); } switches[] = {                      /* new ones go last: their numbers are saved */
-    {"QSK", qsk}, {"Filter Mode", filter}, {"Noise Blanker", noise_blanker}, {"Sideband", sideband}, {"Key Type", key_type},
-    {"RIT/XIT", offsets}, {"Span Wide", span_wide}, {"Notch", 0}, {"Notch On/Off", notch},
-    {"Peak Filter", peak_on_off}, {"CW Auto Tune", auto_tune}, {"Digital NR", noise_on_off}, {"Auto Notch", auto_notch}};
-enum { QSK_ON_OFF, FILTER_MODE, SPAN_WIDE = 6, NOTCH_SETTINGS, PEAK_FILTER = 9, DIGITAL_NR = 11, LAST = sizeof switches / sizeof *switches - 1 };
+static const struct { const char *name; int (*press)(void); } switches[HELD_END] = {
+    [HELD_QSK] = {"QSK", qsk}, [HELD_FILTER_MODE] = {"Filter Mode", filter}, [HELD_NOISE_BLANKER] = {"Noise Blanker", noise_blanker},
+    [HELD_SIDEBAND] = {"Sideband", sideband}, [HELD_KEY_TYPE] = {"Key Type", key_type}, [HELD_OFFSETS] = {"RIT/XIT", offsets},
+    [HELD_SPAN_WIDE] = {"Span Wide", span_wide}, [HELD_NOTCH] = {"Notch", 0}, [HELD_NOTCH_ON_OFF] = {"Notch On/Off", notch},
+    [HELD_PEAK] = {"Peak Filter", peak_on_off}, [HELD_AUTO_TUNE] = {"CW Auto Tune", auto_tune}, [HELD_DIGITAL_NR] = {"Digital NR", noise_on_off},
+    [HELD_AUTO_NOTCH] = {"Auto Notch", auto_notch}};
 
 /* Saved as 1 to 13. Anything else, such as the 0 of an older version or the 15 of a radio that never saved it, is what the button starts
  * with. User define 3 to 7 are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
 static int chosen(int which)
 {
-    static const unsigned char first[] = {FILTER_MODE, QSK_ON_OFF, SPAN_WIDE, PEAK_FILTER, NOTCH_SETTINGS};
-    unsigned n = saved_choice(which + 2) - 1u;
-    return n <= LAST ? (int)n : first[which - 1];
+    static const unsigned char first[] = {HELD_FILTER_MODE, HELD_QSK, HELD_SPAN_WIDE, HELD_PEAK, HELD_NOTCH};
+    unsigned n = saved_choice(which + 2);
+    return n && n < HELD_END ? (int)n : first[which - 1];
 }
 
+static int now(int which) { return chosen(which) - 1; }
 static void choose(int which, int n) { save_choice(which + 2, (unsigned)n + 1); }
-static const char *name(int which, int n, char *room) { return (void)which, (void)room, switches[n].name; }
-#define BUTTON(which) {which, LAST, chosen, choose, name, 0}
+static const char *name(int which, int n, char *room) { return (void)which, (void)room, switches[n + 1].name; }
+#define BUTTON(which) {which, HELD_END - 2, now, choose, name, 0}
 const struct setting button_settings[5] = {BUTTON(1), BUTTON(2), BUTTON(3), BUTTON(4), BUTTON(5)};
 
 int button_press(int which)                                   /* a short press: 1 = it was for us */
 {
-    int now = chosen(which);
-    return now == PEAK_FILTER ? peak_width() : now == DIGITAL_NR && noise_amount();
+    int does = chosen(which);
+    return does == HELD_PEAK ? peak_width() : does == HELD_DIGITAL_NR && noise_amount();
 }
 
 int button(int which)                                         /* held for a second */

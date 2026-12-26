@@ -11,9 +11,8 @@ import test_settle
 from emu import SETTINGS, UC_ARM_REG_PC, UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from screen import page
 from test_keyer import MAIN, PLAY, Radio as Link
-from test_menu import LINES, OURS, desk, dial, go, knob
+from test_menu import CLOSE, LINES, OURS, desk, dial, go, knob
 from test_settle import AM, CW, FM, USB, Radio
-from test_volume import EXIT, SAVE
 
 LSB, U_D = 0, 3
 FULL, MOST, STATE, CONTROL = 0.75, 0.971348, 0x2002C700, 0x20002010
@@ -465,20 +464,19 @@ def test_the_time_that_it_takes_and_who_writes_its_memory(core):
 
 def test_the_menu_line():
     d = desk()
-    shown = [page(p).lines[3] for p in d.system(go("Clean TX"), dial(-1), dial(-1), dial(1), 0x101, EXIT)]
-    assert shown == [("Clean TX", v) for v in ("On", "Off", "Off", "On", "Off")] and d.h.read(OURS + 1, 1) == b"\0"
-    d.system(dial(-1), SAVE)
+    shown = [page(p).lines[0] for p in d.system(go("Clean TX"), dial(-1), dial(-1), dial(1), 0x101, CLOSE)]
+    assert shown == [("Clean TX", v) for v in ("On", "Off", "Off", "On", "Off")] 
     assert d.h.read(OURS + 1, 1) == b"\x40"
 
 
 def test_battery_sidetone_and_this_share_a_byte():
     d, names = desk(), [name for _, name in LINES]
     at = lambda name: names.index(name)
-    d.system(go("Clean TX"), dial(-1), SAVE)
-    d.system(knob(at("Battery") - at("Clean TX")), dial(-1), SAVE)
-    d.system(knob(at("Sidetone") - at("Battery")), dial(1), SAVE)
+    d.system(go("Clean TX"), dial(-1), CLOSE)
+    d.system(knob(at("Battery") - at("Clean TX")), dial(-1), CLOSE)
+    d.system(knob(at("Sidetone") - at("Battery")), dial(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 0x40 | 1 << 4 | 3
-    d.system(knob(at("Clean TX") - at("Sidetone")), dial(1), SAVE)
+    d.system(knob(at("Clean TX") - at("Sidetone")), dial(1), CLOSE)
     assert d.h.read(OURS + 1, 1)[0] == 1 << 4 | 3
 
 

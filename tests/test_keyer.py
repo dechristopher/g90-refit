@@ -324,7 +324,7 @@ def test_a_press_waits_for_one_element_only_and_not_outside_the_bands():
 
 
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():
-    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 0x50, 0x08011864, 0x08009518),            # all that is ours in the head
+    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 0xF0, 0x08011864, 0x08009518),            # all that is ours in the head
                                            (Machine(*MAIN), 0x2000DB30, 0x100, 0x0800F244, 0x0800D32C)):
         assert m.word(clear_end) == m.word(heap) == addr + size
         assert m.word(clear_end) % 8 == 0
@@ -531,9 +531,9 @@ def test_the_debounce_time_is_set_in_the_head(ms):
 def test_the_debounce_time_is_chosen_in_the_system_menu():
     h = Head(*HEAD)
     h.write(OURS, bytes([1, 2, 0, 0]))
-    seen = h.system_menu("Key Debounce", "look", ("turn", 3), "look", *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look", ("turn", 3), "look", 0x12)
+    seen = h.system_menu("Key Debounce", "look", ("turn", 3), "look", *[("turn", 1)] * 20, "look", *[("turn", -1)] * 20, "look", ("turn", 3), "look", 0x21)
     assert h.read(OURS, 4) == bytes([1, 2, 3 ^ 5, 0])
-    assert [page(p).lines[2] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
+    assert [page(p).lines[1] for p in seen] == [("Key Debounce", value) for value in ("5 ms", "8 ms", "15 ms", "Off", "3 ms")]
 
 
 def test_damaged_storage_counts_as_empty():

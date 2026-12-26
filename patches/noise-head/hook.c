@@ -42,7 +42,8 @@ static void choose_noise(int which, int n)
         set_amount(n - 1);
 }
 static const char *noise_name(int which, int n, char *room) { return (void)which, (void)room, names[n]; }
-const struct setting noise_reduction = {0, AMOUNTS, noise_now, choose_noise, noise_name, 0};
+static void hear(int y) { (void)y; }                          /* nothing to see, but a list with a sample makes each choice at once */
+const struct setting noise_reduction = {0, AMOUNTS, noise_now, choose_noise, noise_name, hear};
 
 static int notch_now(int which) { return (void)which, MORE->notch; }
 static void choose_notch(int which, int n) { (void)which, MORE->notch = n & 1; }

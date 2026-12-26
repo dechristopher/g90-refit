@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.109.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.109.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.110.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.110.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -61,14 +61,14 @@ pair that was found good on the radio.
 
 ## Checks after step 3
 
-1. Hold the filter knob: "User define", choose "FFT Span", SAVE. The knob now sets the span. (If it was setting the filter, the first
+1. Hold the filter knob: "User define", choose "FFT Span", OK. The knob now sets the span. (If it was setting the filter, the first
    hold only ends that. Hold it again.)
 2. Tune a steady carrier in CW and zoom in slowly. It should stay on the middle line of the grid (at 48 kHz: just beside it). Repeat in CWR.
 3. Listen for clicks or dropouts at 16, 6.4 and 1.6 kHz, with NB off and then on.
 4. Compare the S-meter at 48 kHz and 1.6 kHz: same reading.
 5. Transmit into a dummy load at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
    extra peak left of the dial, and moves again within a third of a second. Repeat with XIT at -300, and at 48 kHz.
-6. System menu, "Filter Mode": Simple. Press the filter knob to swap width and centre, and check that the audio follows.
+6. System menu, Receive, "Filter Mode": Simple. Leave the menu, press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
    The spectrum may smear for a moment while RIT turns. The amber line stays on the dial.
@@ -95,7 +95,7 @@ Volume and user define 2:
     silence. Turn it up quickly from there: no clicks or bursts louder than where you stop. Try the phones too, carefully.
 19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards. If the
     sidetone is too quiet, note "CW Volume" in the menu (0 to 15) before changing it.
-20. FUNC, then hold the volume knob: choose "RF Gain", SAVE. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
+20. FUNC, then hold the volume knob: choose "RF Gain", OK. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
     changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
 21. If you use AUX OUT: in a data mode its level does not change with the volume.
 
@@ -106,7 +106,7 @@ Paddle and supply voltage:
 23. The same into a dummy load at your usual speed.
 24. Straight key or bug, into a dummy load or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
     menu at Off, 5 and 10 ms. The dits should be fuller and more even with it.
-25. System menu, "Battery": choose LiFePO4, SAVE, and look again after switching off and on.
+25. System menu, System, "Battery": choose LiFePO4, and look again after switching off and on.
 26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red
     after 11.4 V. Stay above 10.5 V. Transmitting does not change the colour.
 
@@ -130,7 +130,7 @@ The buttons:
 
 34. Hold MW for a second: the filter mode changes. No memory screen opens, not even when you let go. Hold A/B: the popup says QSK and
     OFF, the mode turns red, and the VFOs do not swap. Hold it again: ON.
-35. FUNC, then hold MW: "User define 3: MW", choose "Sideband", SAVE. Hold MW in CW: CWR and back. Off and on: it still does that.
+35. FUNC, then hold MW: "User define 3: MW", choose "Sideband", OK. Hold MW in CW: CWR and back. Off and on: it still does that.
 36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
     Then "Span Wide": 48 kHz, and back to your span.
 37. A short press of MW, A/B, PRE, CMP and NB, with and without FUNC: as before.
@@ -159,17 +159,16 @@ Menus and test tone:
     both while sending into a dummy load too: the sidetone goes on.
 45. FUNC, then hold the volume knob: "User define 2: VOL". Turn the volume knob: the bar goes through all functions, one a click. Press it:
     saved, the list is closed, the speaker or phones sign has not changed, and the volume is what it was.
-46. Hold FUNC, go to "Battery", EXIT. Hold FUNC again: "Battery". Off and on: the first line again.
-47. Choose something for User define 2, 3 and 4, if SAVE in the system menu has put them back before. Then SAVE in the system menu: all
-    three are still there.
+46. Hold FUNC, go to "Battery", FUNC. Hold FUNC again: "Battery". Off and on: the page of all topics.
+47. Choose something for User define 2, 3 and 4. Then open the system menu, change something and close it: all three are still there.
 
 Colours:
 
-48. Hold FUNC, go to "Scope" on the page Screen. Turn the dial: the sample changes with every click. SAVE, and look at the scope
+48. Hold FUNC, Display, "Palette". Turn the dial: the sample changes with every click. Close the menu, and look at the scope
     and the waterfall on a band with signals, with the decoder on and off. Can you still tell the amber line and the light blue one
     (with XIT on) from the trace, and weak signals from noise?
-49. "Decoder": Auto is the colour of the trace. Choose another one, SAVE, and receive some CW: text and underlines have it.
-50. Change both, then EXIT: nothing has changed. Off and on: both are as you saved them, and User define 2, 3 and 4 are, too.
+49. "Decoder": Auto is the colour of the trace. Choose another one and receive some CW: text and underlines have it.
+50. Off and on: both are as you set them, and User define 2, 3 and 4 are, too.
 51. "Classic" and "Auto" look as they did before.
 
 Notch filter, and the other three buttons:
@@ -190,15 +189,14 @@ Notch filter, and the other three buttons:
 
 The new menus:
 
-61. Hold FUNC. PREV and NEXT turn the five pages, one turn of the page a press. The filter knob goes from line to line, and past the last line to
-    the next page; the volume knob does the same. All your settings are what they were before flashing.
-62. "Backlight": the dial changes it in tens, and the light follows. Press the dial: now in ones. EXIT: the light is as before.
-63. "ON/OFF Beep": a press of the dial flips it. Change "Filter Mode", "Battery" and "Key Debounce", too, then EXIT: all four are as before.
-64. "Scope", press the dial: the list of all palettes, yours in green. Turn, look at the sample, EXIT (BACK): your old one. Again, and SAVE (OK):
-    the page shows the new one. SAVE keeps it.
-65. Page User: what each knob and button has. Press on one for its list. Compare with what they do.
+61. Hold FUNC: ten topics. All your settings are what they were before flashing.
+62. System menu, Display, "Backlight": the dial changes it in tens, and the light follows. Press the dial: now in ones.
+63. System menu, System, "ON/OFF Beep": a press of the dial lists the three choices, with a line on each. BACK: the old one.
+64. System menu, Display, "Palette", press the dial: the list of all palettes, yours in green. Turn, look at the sample, BACK: your old one. Again, and OK: the
+    line shows the new one.
+65. System menu, Buttons: what each knob and button has. Press on one for its list. Compare with what they do.
 66. FUNC, then hold each of VOL, MW, A/B, PRE, CMP and NB, and hold the filter knob (twice if it sets the filter): the list for it, with its
-    choice in green. A press of the knob that you turn saves, and EXIT does not.
+    choice in green. A press of the knob that you turn takes the marked one, and BACK does not.
 67. Is every line easy to read, and does the bar follow the knobs without lag?
 
 Tuner (needs the main unit's V1.94):
@@ -210,7 +208,7 @@ Tuner (needs the main unit's V1.94):
 
 Filter edges and CW edges (V1.95; the first need the head, the last the main unit):
 
-71. System menu, "Filter Mode": Edges. In USB the box shows both ends, such as 300-2700. Press the filter knob and turn: only the low end moves, on the
+71. System menu, Receive, "Filter Mode": Edges. In USB the box shows both ends, such as 300-2700. Press the filter knob and turn: only the low end moves, on the
     scope too, and the bass goes. Press again: the high end, and the treble. In CW they are the pitches that you hear.
 72. FUNC, then hold the volume knob: the list is longer than the screen now, with a bar below the title. Choose "Filter Low". Hold the filter knob:
     "Filter High". Now each knob has its own end. Off and on: both are still there, and so are the filter mode and the filter.
@@ -222,15 +220,15 @@ Filter edges and CW edges (V1.95; the first need the head, the last the main uni
 Sidetone (V1.96, both units):
 
 76. FUNC, then MODE left, and send with the paddle: each dit starts and ends softly, without a click. Nothing is transmitted there.
-77. System menu, page Audio, "Sidetone": each new choice plays an R (dit dah dit) at your CW tone. Compare Soft, Warm and Stock, in phones too. SAVE,
-    off and on: the choice is still there, and nothing is played at power-on. "Battery" on the page Radio is what it was.
+77. System menu, CW, "Sidetone": each new choice plays an R (dit dah dit) at your CW tone. Compare Soft, Warm and Stock, in phones too.
+    Off and on: the choice is still there, and nothing is played at power-on. "Battery" is what it was.
 78. CW into a dummy load, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
 
 Clean TX (V1.97, both units; into a dummy load first, LSB or USB):
 
-79. System menu, page Mic: "Clean TX" On. Set 5 W, talk normally, and watch the power meter: peaks near 5 W, also in the first word after a pause.
+79. System menu, Voice: "Clean TX" On. Set 5 W, talk normally, and watch the power meter: peaks near 5 W, also in the first word after a pause.
     Then 20 W. SWR and supply voltage as always.
-80. Off, SAVE, and the same words: this is stock. The peaks after each pause are higher, and the needle falls back while you talk. On again.
+80. Off, and the same words: this is stock. The peaks after each pause are higher, and the needle falls back while you talk. On again.
 81. CMP on and off, a whisper and a loud voice, a long pause in the middle: no pumping, no clicks, nothing cut off at the start or the end.
 82. If you have a second receiver, or a web receiver in reach: listen 3 to 5 kHz beside your signal, On against Off. That is where it should be quieter.
     On the channel, the voice should sound natural and be about as loud as before.
@@ -245,7 +243,7 @@ Peak filter and CW Auto Tune (V1.98, both units; with an antenna, in CW):
 87. Hold CMP twice (off, on), and press it while the popup shows: 150, 40, 80 Hz. At 40 Hz there should be little ringing. Turn the dial by 50 Hz: the station gets quieter.
 88. Wait until the popup has gone and press CMP: the compressor, as always. Hold CMP in USB: CW ONLY.
 89. With the peak filter on, the CW decoder reads as before, also a station 80 Hz off.
-90. FUNC, then hold A/B or another button you can spare: choose "CW Auto Tune", SAVE. Tune 100 to 200 Hz beside a station and hold the button: the dial jumps, and the station has the
+90. FUNC, then hold A/B or another button you can spare: choose "CW Auto Tune", OK. Tune 100 to 200 Hz beside a station and hold the button: the dial jumps, and the station has the
     pitch of your sidetone. Hold again: 0 Hz. The same in CWR.
 91. Hold the dial for RIT, turn it to about +100, and hold the button: RIT moves, and the dial does not.
 92. On a free frequency: NO SIG. With a weak station: how weak may it be before it says so, compared with what you can copy?
@@ -256,25 +254,25 @@ Power On, Power Off and "dit dit" (V1.99, "Noise" V1.100; the pictures only need
 94. Switch off: the screen collapses to a line, then to a dot that fades, and the light goes out. Switch on: a line opens into the logo. The two technical lines above
     it are gone. Is it smooth? If it flickers or jerks, say which part.
 95. Switch off with the CW decoder on, with RIT on, and with a different palette: what collapses is the screen as it was.
-96. System menu, page Screen: Power Off "Band fade" and Power On "Dish", SAVE, off and on. The same with Power On "Noise": static clears, and
+96. System menu, System: Power Off "Band fade" and Power On "Dish", off and on. The same with Power On "Noise": static clears, and
     the logo is in it. Then "Stock": BYE and the logo, as before. Set what you like best.
 97. Switch on and press a key at once: the main screen comes early, as before.
-98. Page Audio, "ON/OFF Beep": "dit dit", SAVE. Switch off in CW and in SSB: two dits at your CW tone and speed, and nothing at power-on. "Enable" and "Disable" as before.
+98. System menu, System, "ON/OFF Beep": "dit dit". Switch off in CW and in SSB: two dits at your CW tone and speed, and nothing at power-on. "Enable" and "Disable" as before.
 99. After this the settings are what they were: frequency, filter mode, peak filter width, battery type, sidetone.
 
 Fast Dial and License (V1.101, the head only):
 
-100. Turn the dial slowly and quickly: as always, because Fast Dial starts Off. System menu, page Radio: Low, then Medium, then High. Slowly it is as before; spun, it runs away.
+100. Turn the dial slowly and quickly: as always, because Fast Dial starts Off. System menu, Tuning: Low, then Medium, then High. Slowly it is as before; spun, it runs away.
      The digits below the step stay what they were. Which one feels right?
 101. Spin past a station and turn back: the first click the other way is one step.
 102. Hold the dial for RIT, or select a memory: nothing is faster there.
-103. System menu, page Mic: License, choose yours. In CW go from 14.024 to 14.026 MHz as a General: amber, then white. A dashed red line is at 14.025, on the scope and in the waterfall. The same at the upper end of the band. License Off: no dashed line.
+103. System menu, Transmit: License, choose yours. In CW go from 14.024 to 14.026 MHz as a General: amber, then white. A dashed red line is at 14.025, on the scope and in the waterfall. The same at the upper end of the band. License Off: no dashed line.
 104. SPLT on, with the other VFO outside your segment: the small frequency is amber. With XIT on, the edge moves by as much.
 105. On a broadcast band the frequency should stay white. If it is amber, the radio is set to transmit everywhere (a jumper inside); please say so.
 
 Digital NR and Auto Notch (V1.102, both units):
 
-106. Tune to a quiet spot in SSB. System menu, page Audio: Digital NR, Low, Medium, High. The noise gets quieter each time, evenly, without bubbles or chirps. "N" shows at the top.
+106. Tune to a quiet spot in SSB. System menu, Noise: Digital NR, Low, Medium, High. The noise gets quieter each time, evenly, without bubbles or chirps. "N" shows at the top.
 107. Listen to a voice and to CW with it on and off: as loud as before, only the noise is gone. Which strength do you like best?
 108. FUNC, then hold a button of your choice: "Digital NR". Hold it: on and off. Press it while the popup shows: the next strength.
 109. Auto Notch On, in LSB or USB. Tune across a carrier, for instance a broadcast station on 40 m in the evening: the whistle vanishes after a moment, and the voice beside it stays.
@@ -297,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.109. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.110. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -309,7 +307,7 @@ Spans and grid:
 127. In CW with the filter in the middle the passband is as wide on the left of the line as on the right, at every span.
 128. "Span Wide" (hold PRE, if you left it there): 48 kHz and back. The first time after an update from V1.106 or before it goes to 5 kHz.
 
-VFO Scroll (system menu, page Screen), with an antenna, at 10 or 8 kHz span in CW:
+VFO Scroll (system menu, Display), with an antenna, at 10 or 8 kHz span in CW:
 
 129. It says Center. Turn the dial: all is as before, with slanted trails in the waterfall.
 130. Straight: the dial stays in the middle, and the trails are upright while you tune, also the parts from before.
@@ -334,6 +332,19 @@ The wide notch, one for each kind of mode (V1.109, both units):
 143. In SSB set "N FOLLOW" to OFF, in CW leave it ON. Tune: in SSB the gap stays in the passband, in CW it stays on the carrier.
 144. Off and on: all are off. Switch each on: its width and pitch are the ones you had set, also on another band.
 145. With 1500 Hz, NB, Digital NR and a span of 1.6 kHz: no clicks or dropouts. Send a CW message: the notch is there again afterwards.
+
+The menu with topics (V1.110, the head only):
+
+146. Hold FUNC. Turn any knob, and read what it says about each topic. Press the knob or OPEN. Turn the filter knob through all settings: it runs on
+     from topic to topic. PREV and NEXT go to the topics whose names are at the top. BACK, then EXIT. Hold FUNC again: it opens where you left it.
+147. Change something and close the menu with FUNC: it stays, without SAVE. Off and on: it still does.
+148. PIN three settings from different topics: a star on each. Go to Favorites: all three, in that order. Change one there, and look at it in its topic. UNPIN
+     one. Off and on with POWER: the others are still pinned.
+149. Read the help of every setting. Which one does not tell you what you wanted to know? Which one is wrong?
+150. Noise: Notch On, then turn "Notch Pitch" with a whistle in the passband until it is gone. Close the menu and hold NB: the popup has the same
+     values. The other way round, too. The amber line in the menu names the button. Give NB something else (Buttons), and the line is gone.
+151. Peak Filter in CW: On and off in the menu, and the golden spike in the filter icon comes and goes when the menu is closed.
+152. The usual things once more, because the head's memory is laid out anew: CW messages, voice messages, all pictures at power-on and off.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

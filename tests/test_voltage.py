@@ -16,7 +16,7 @@ SECOND = 1000 // FRAME_MS + 1
 WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "menu-head"))         # the menu needs it
 OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
 LIFEPO4, LI_ION, LEAD, OFF = range(4)
-SAVE, EXIT = 0x12, 0x24
+CLOSE = 0x21
 
 
 def frame(volts):
@@ -127,17 +127,17 @@ def test_single_bad_samples_and_a_missing_main_unit_are_ignored():
 
 def test_our_ram_is_free_and_cleared():
     h = Head(*HEAD)
-    assert h.word(0x08009518) == 0x200088A8                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
-                                                                 # to 63, menu-head 64 to 67, 68 to 73 are free, peak-head 74, autotune-head 75, power-head 76, license-head 77, dial-head 78 to 7f,
-                                                                 # saved-head 80 to 87, notch-head 88 to a3
+    assert h.word(0x08009518) == 0x20008948                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
+                                                                 # to 63, 64 to 73 are free, peak-head 74, autotune-head 75, power-head 76, license-head 77, dial-head 78 to 7f,
+                                                                 # saved-head 80 to ff, notch-head 8900 to 1b, menu-head 20 to 2b
     before = h.read(0x20008858, 6)
     h.write(0x20005678, struct.pack("<III", 110 << 24, 0, 0))
     for _ in range(100):
         h.call("voltage_colour")
     assert h.read(0x20008858, 6) == before and h.read(0x2000885E, 2) != b"\0\0"
-    h.write(0x20008850, b"\xaa" * 0x60)
+    h.write(0x20008850, b"\xaa" * 0x100)
     h.run_code(0x08011818, 0x08011842)                           # from reset until main
-    assert h.read(0x20008850, 0x60) == bytes(0x58) + b"\xaa" * 8
+    assert h.read(0x20008850, 0x100) == bytes(0xF8) + b"\xaa" * 8
 
 
 # ---- choosing the battery ----
@@ -145,24 +145,23 @@ def test_our_ram_is_free_and_cleared():
 def test_the_battery_is_chosen_in_the_system_menu():
     h = Head(*HEAD)
     h.write(OURS, 1)                                             # filter mode "Simple"
-    seen = h.system_menu("Battery", "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -2), "look", SAVE)
+    seen = h.system_menu("Battery", "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", 1), "look", ("turn", -2), "look", CLOSE)
     assert h.read(OURS, 4) == bytes([1, LEAD, 0, 0])
-    assert [page(p).lines[3][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
+    assert [page(p).lines[0][1] for p in seen] == ["LiFePO4", "Li-ion 3S", "Lead-acid", "Off", "LiFePO4", "Lead-acid"]
 
 
 @pytest.mark.parametrize("before,clicks", [(0, 1), (0, 5), (1, -1), (2, -1)])
 def test_the_filter_mode_is_chosen_beside_it(before, clicks):
-    for last, after in ((EXIT, before), (SAVE, (before + clicks) % 3)):
-        h = Head(*HEAD)
-        h.write(OURS, bytes([before, LEAD, 0, 0]))
-        h.system_menu("Filter Mode", ("turn", clicks), last)
-        assert h.read(OURS, 4) == bytes([after, LEAD, 0, 0])
+    h = Head(*HEAD)
+    h.write(OURS, bytes([before, LEAD, 0, 0]))
+    h.system_menu("Filter Mode", ("turn", clicks), CLOSE)
+    assert h.read(OURS, 4) == bytes([(before + clicks) % 3, LEAD, 0, 0])
 
 
 def test_a_new_battery_starts_from_white():
     s = Supply(LEAD)
     assert s.run(11.7, 10) == [WHITE, AMBER, RED]
-    s.h.system_menu("Battery", ("turn", -1), SAVE)               # Li-ion
+    s.h.system_menu("Battery", ("turn", -1), CLOSE)               # Li-ion
     assert s.h.read(OURS + 1, 1)[0] == LI_ION and s.run(11.7, 10) == [WHITE]
 
 

@@ -55,7 +55,7 @@ class Link:
 
     def page(self):
         self.exchange(0)
-        return self.h.system_menu("Version", 0x101, "look", 0x24, 0x24)[0]
+        return self.h.system_menu("Version", 0x101, "look", 0x24, 0x21)[0]
 
 
 def printed(h, lines):

@@ -2,6 +2,10 @@
  * menu for them. The descriptions are in define-head and button-head. */
 #include "menu.h"
 extern const struct setting knob_settings[2], button_settings[5];
+
+/* What a button can do when it is held. Saved by these numbers: new ones go last. button-head has the names. */
+enum held { HELD_QSK = 1, HELD_FILTER_MODE, HELD_NOISE_BLANKER, HELD_SIDEBAND, HELD_KEY_TYPE, HELD_OFFSETS, HELD_SPAN_WIDE, HELD_NOTCH, HELD_NOTCH_ON_OFF,
+            HELD_PEAK, HELD_AUTO_TUNE, HELD_DIGITAL_NR, HELD_AUTO_NOTCH, HELD_END };
 int define_menu(int define);                                  /* FUNC, then a knob or button held: choose its function. Draws the main screen */
 
 /* What the two knobs can set. The table is in define-head and starts with stock's six, so that a saved choice stays what it was. Stock

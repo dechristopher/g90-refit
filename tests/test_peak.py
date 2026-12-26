@@ -4,6 +4,7 @@ import struct
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_HOOK_MEM_WRITE
+from screen import page
 from test_button import AB, CMP, FILTER_MODE, NB, PEAK, PRE, Desk
 from test_cw import Receiver, sent
 from test_define import power_on
@@ -11,7 +12,7 @@ from test_keyer import HEAD, MAIN
 from test_keyer import Radio as Both
 from test_notch import AM, CW, CWR, DB, USB, with_patches
 from test_settle import AUTO, Radio
-from test_xit import DIAL
+from test_xit import DIAL, FUNC_KEY
 from test_xit import Desk as Plain
 from unicorn import UC_HOOK_MEM_READ
 from unicorn.arm_const import UC_ARM_REG_PC, UC_ARM_REG_S0
@@ -259,7 +260,7 @@ def test_the_filter_mode_in_the_same_byte():
     assert byte & 3 == 1 and byte > 3
     seen = [(d.hold(PRE), d.h.read(MODE, 1)[0])[1] for _ in range(4)]
     assert [n & 3 for n in seen] == [2, 0, 1, 2] and {n & ~3 for n in seen} == {byte & ~3} and state(d) == 150
-    d.h.system_menu("Filter Mode", ("turn", -1), 0x12)
+    d.h.system_menu("Filter Mode", ("turn", -1), 0x21)
     assert d.h.read(MODE, 1)[0] == byte and state(d) == 150
     d.h.write(MODE, b"\xff"), d.h.call("load_filters")           # never written
     assert d.h.read(MODE, 1) == b"\0" and state(d) == 80
@@ -352,3 +353,19 @@ def test_the_spike_stays_inside_the_passband():
 def test_no_spike_outside_cw():
     d = Desk(mode=USB)
     assert (icon(d, 0) == icon(d, 1)).all()
+
+
+@pytest.mark.parametrize("mode", [CW, CWR, USB])
+def test_in_the_menu_as_with_its_button(mode):
+    """And the menu can set it for later while the mode is not CW."""
+    for width in (40, 150, 80):
+        d, clicks = Desk(mode=mode), WIDTHS.index(width) - WIDTHS.index(DEFAULT)
+        first, *_, last = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("dial", 1), ("filter", 1), ("dial", clicks), 0x21, func=False)
+        lines = dict(page(first).lines), dict(page(last).lines)
+        assert [(l["Peak Filter"], l["Peak Width"]) for l in lines] == [("Off", "80 Hz"), ("On", f"{width} Hz")]
+        assert state(d) == width                                 # the main unit leaves it out in the other modes
+        d.h.write(SETTINGS + 9, bytes([CW]))
+        d.hold(CMP)
+        assert state(d) is None and shows(d, "OFF")              # the button goes on from there
+        off, on, again = d.menu(FUNC_KEY, ("go", "Peak Filter"), ("dial", 1), ("dial", -1), 0x21, func=False)
+        assert [dict(page(p).lines)["Peak Filter"] for p in (off, on, again)] == ["Off", "On", "Off"] and state(d) is None

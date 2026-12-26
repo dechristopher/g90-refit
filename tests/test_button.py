@@ -5,7 +5,7 @@ from emu import ROOT, SETTINGS, UC_HOOK_CODE, Head, build, g90fw
 from screen import choices
 from test_define import FILTER, OUR_CHOICE, STOCK_CHOICE, Two, power_on
 from test_keyer import HEAD
-from test_volume import EXIT, HALF, SAVE, VOL, choose
+from test_volume import BACK, HALF, OK, VOL, choose
 from test_xit import DIAL, FUNC_KEY, Desk as Plain
 
 BUTTONS = MW, AB, PRE, CMP, NB_KEY = 0x44, 0x42, 0x14, 0x12, 0x11            # user define 3, 4, ...
@@ -226,7 +226,7 @@ def test_our_byte_for_the_span_does_not_show_in_the_menus():
     for last in (0, 55):
         d = Two(3, 3)
         d.h.write(LAST_ZOOM, bytes([last]))
-        pictures.append(d.h.system_menu("Filter Mode", "look", ("turn", -1), "look", SAVE))
+        pictures.append(d.h.system_menu("Filter Mode", "look", ("turn", -1), "look", 0x21))
         assert d.h.read(LAST_ZOOM, 1)[0] == last and d.h.read(SIMPLE, 1)[0] == 0
     assert all((a == b).all() for a, b in zip(*pictures)) and (pictures[0][0] != pictures[0][1]).any()
 
@@ -332,7 +332,7 @@ def test_nothing_happens_while_the_keys_are_locked(key):
         d.passes(3)
         before = d.settings
         d.hold(key)
-        assert d.settings == before and d.stock == [] and d.h.read(0x20008868, 0x40) == bytes(0x18) + b"\xff" * 8 + bytes(0x20)
+        assert d.settings == before and d.stock == [] and d.h.read(0x20008868, 0x40) == bytes(0x18) + b"\xff" * 0x28
 
 
 @KEYS
@@ -347,7 +347,7 @@ def test_choosing(key):
             others[which] = n
             d = Desk(*others)
             before = d.settings
-            choose(d, click, SAVE, key)
+            choose(d, click, OK, key)
             others[which] = (n - 1 + click) % 13 + 1
             assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
             assert d.settings == before and d.stock == [] and d.h.read(0x200071A9, 1) == b"\0"
@@ -355,7 +355,7 @@ def test_choosing(key):
             assert on_buttons(d.h) == (others, 3) and d.h.word(STOCK_CHOICE) == 3
         d = on(key, n)
         d.h.call(0x0800FD6C)
-        seen = choices(choose(d, 1, EXIT, key))
+        seen = choices(choose(d, 1, BACK, key))
         assert seen.title == f"User define {which + 3}: " + ["MW", "A/B", "PRE", "CMP", "NB"][which]
         assert sum(seen.names, []) == names and (seen.was, seen.at) == (names[n - 1], names[n % 13])
 
@@ -363,7 +363,7 @@ def test_choosing(key):
 @KEYS
 def test_what_is_chosen_is_what_the_button_does(key):
     d = on(key, 0)
-    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: PEAK, NB_KEY: NOTCH}[key], SAVE, key)
+    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: PEAK, NB_KEY: NOTCH}[key], OK, key)
     d.passes(3)
     before = d.settings
     d.hold(key)
@@ -374,13 +374,13 @@ def test_what_is_chosen_is_what_the_button_does(key):
 def test_exit_keeps_the_old_choice(key):
     d = on(key, KEY_TYPE)
     d.h.call(0x0800FD6C)
-    choose(d, 2, EXIT, key)
+    choose(d, 2, BACK, key)
     assert on_buttons(d.h)[0][BUTTONS.index(key)] == KEY_TYPE
 
 
 def test_the_menu_of_the_volume_knob_leaves_the_buttons_alone():
     d = Desk(NB, SPAN, QSK, NOTCH, NOTCH_SWITCH)
-    choose(d, 2, SAVE)
+    choose(d, 2, OK)
     power_on(d.h)
     assert on_buttons(d.h) == ([NB, SPAN, QSK, NOTCH, NOTCH_SWITCH], 13) and d.h.read(OUR_CHOICE + 3, 1) == b"\0"
 

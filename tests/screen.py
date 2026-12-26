@@ -7,8 +7,12 @@ from emu import Head
 
 WHITE, BLACK, GREEN, GRAY = 0xFFFF, 0, 0x07E0, 0x9492
 SMALL, LARGE = (0x08022E34, 6, 8), (0x080210AC, 8, 14)
-TABS = {"Radio": 7, "Screen": 6, "Audio": 6, "Mic": 5, "User": 7}                              # and the number of lines
-Page = namedtuple("Page", "tab lines at digit keys")             # lines: (name, value); digit: which letter of the value is marked
+AMBER, BROWN, LIGHT = 0x4DDE, 0x0397, 0xCE79
+TOPICS = Head.TOPICS
+NAMES = sorted(sum(TOPICS.values(), []), key=len, reverse=True)
+Page = namedtuple("Page", "tab lines at digit keys help bar pinned")      # lines: (name, value), as far as they are on the screen; at: the marked
+                                                                 # one; digit: which letter of its value is the other way round; help: (text, colour)
+Topics = namedtuple("Topics", "names at version help keys")
 List = namedtuple("List", "title names was at keys bar")         # names: columns of names; was, at: the green one, the marked one
 
 
@@ -44,60 +48,132 @@ def text(picture, x, y, count, font=LARGE):
 
 
 def keys(picture):
-    """What the four keys below the screen do: PREV, SAVE, EXIT, NEXT."""
-    assert not picture[126:].any()
-    whole = [text(picture, x, 112, n)[0].strip() for x, n in ((0, 4), (42, 4), (86, 4), (128, 4))]
-    if not whole[0]:                                             # OK is in the middle of its place
-        whole[1:3] = [max((text(picture, x, 112, n)[0].strip() for x, n in places), key=len) for places in (((42, 4), (50, 2)), ((86, 4),))]
-    return " ".join(k or "-" for k in whole)
+    """What the four keys below the screen do: PREV, PIN, BACK, NEXT."""
+    assert not picture[126:].any() and not picture[112:, :2].any() and not picture[112:, 158:].any()
+    whole = [text(picture, x, 112, n)[0].strip() for x, n in ((2, 4), (126, 4))]
+    middle = [max((read(picture, middle - 4 * n, n) for n in range(1, 6)), key=len) for middle in (60, 102)]
+    return " ".join(k or "-" for k in (whole[0], *middle, whole[1]))
+
+
+def read(picture, x, count):
+    """A word of so many letters below the screen, or "" if it is not there or longer."""
+    try:
+        word = text(picture, x, 112, count)[0]
+    except AssertionError:
+        return ""
+    return word if " " not in word and not picture[112:126, x - 2:x].any() and not picture[112:126, x + 8 * count:x + 8 * count + 2].any() else ""
+
+
+def helped(picture, rows=3):
+    """The text below the settings: [(line, its colour)]."""
+    assert not picture[83, :].any() and not picture[84:112, :2].any() and not picture[84:112, 158:].any()
+    lines = []
+    for y in range(84, 84 + 9 * rows, 9):
+        line, ink, paper = text(picture, 2, y, 26, SMALL)
+        assert set(paper) == {BLACK} and len(ink) < 2 and not picture[y + 8, :].any()
+        lines.append((line.rstrip(), *ink))
+    while lines and not lines[-1][0]:
+        lines.pop()
+    assert all(line for line, *_ in lines) and (rows < 3 or not picture[111].any())
+    return lines
+
+
+def topics(picture):
+    """The page of all topics."""
+    title, ink, _ = text(picture, 2, 1, 4, SMALL)
+    assert (title, ink) == ("Menu", {WHITE}) and (picture[11] == GRAY).all() and not picture[82].any()
+    names, at = [], None
+    for n in range(10):
+        x, y = n // 5 * 82, 12 + n % 5 * 14
+        name, (ink,), paper = text(picture, x + 4, y, 9)
+        assert len(set(paper)) == 1 and (picture[y:y + 14, x:x + 4] == paper[0]).all() and (picture[y:y + 14, x + 76:x + 78] == paper[0]).all()
+        names.append(name.strip())
+        if paper[0] == WHITE:
+            assert at is None and ink == BLACK
+            at = names[-1]
+        else:
+            assert (ink, paper[0]) == (WHITE, BLACK)
+    assert at and not picture[12:82, 78:82].any()
+    return Topics(names, at, text(picture, 80, 1, 13, SMALL)[0].strip(), helped(picture), keys(picture))
+
+
+def header(picture):
+    """The topic, and those of PREV and NEXT."""
+    names = list(TOPICS)
+    white = np.flatnonzero(picture[0] == WHITE)
+    left, right = int(white[0]), int(white[-1]) + 1
+    here, ink, paper = text(picture, left + 4, 1, (right - left - 8) // 6, SMALL)
+    assert ink == {BLACK} and set(paper) == {WHITE} and here in names and (picture[0, left:right] == WHITE).all() and (picture[11] == GRAY).all()
+    before, after = names[names.index(here) - 1], names[(names.index(here) + 1) % len(names)]
+    for name, x in ((before, 2), (after, 158 - 6 * len(after))):
+        shown, ink, paper = text(picture, x, 1, len(name), SMALL)
+        assert shown == name and ink == {GRAY} and set(paper) == {BLACK}
+    assert 2 + 6 * len(before) + 3 < left and right + 3 < 158 - 6 * len(after)                  # and not too close
+    assert not picture[:11, 2 + 6 * len(before):left].any() and not picture[:11, right:158 - 6 * len(after)].any()
+    return here
+
+
+STAR = np.array([[int(c) for c in row] for row in ("00100", "00100", "11111", "01110", "01010")], bool)
+
+
+def name_in(row):
+    """The value has a grid of its own, so the letters are only there up to the end of the name."""
+    shown = ""
+    try:
+        while len(shown) < 18:
+            shown += cell(row, 3 + 8 * len(shown), 0, LARGE)[0]
+    except AssertionError:
+        pass
+    return next(name for name in NAMES if (shown + " ").startswith(name) and (row[:, 3 + 8 * len(name)] == row[0, 0]).all())
 
 
 def page(picture):
-    """A page of the system menu. Everything on it has to be in its place, with nothing at the edges but the bars."""
-    x, tabs, here = 2, [], None
-    gaps = (156 - 6 * sum(map(len, TABS))) // (len(TABS) - 1)
-    for name in TABS:
-        shown, ink, paper = text(picture, x, 1, len(name), SMALL)
-        assert shown == name
-        if ink == {BLACK}:
-            assert here is None and set(paper) == {WHITE} and (picture[0, x - 2:x + 6 * len(name) + 2] == WHITE).all()
-            here = name
-        else:
-            assert ink == {GRAY} and set(paper) == {BLACK}
-        x += 6 * len(name) + gaps
-    assert (picture[11] == GRAY).all()
-    count = TABS[here]
-    top, pitch = (12, 14) if count == 7 or here == "Screen" else (16, 15)                  # there is a sample of the colours below
-    lines, at, digit = [], None, None
-    for n in range(count):
-        y = top + n * pitch
-        row = [cell(picture, x, y, LARGE) for x in range(4, 156, 8)]
-        paper = int(picture[y, 0])
-        assert (picture[y:y + 14, :4] == paper).all() and (picture[y:y + 14, 156:] == paper).all()
-        assert (picture[y + 14:y + pitch] == paper).all()
-        shown = "".join(c for c, _, _ in row)
-        name = next(name for name in NAMES[here] if shown.startswith(name + " "))
-        value = shown[len(name):].strip()
-        start = 19 - len(value)
-        assert shown == name + value.rjust(19 - len(name))
-        inks = {ink for _, ink, p in row[:start] if p == paper} - {None}, {ink for _, ink, p in row[start:] if p == paper} - {None}
+    """A topic. Everything on it has to be in its place, with nothing at the edges but the bars."""
+    here = header(picture)
+    lines, at, digit, pinned = [], None, None, []
+    for y in range(12, 82, 14):
+        row = picture[y:y + 14, :156].copy()
+        if not row.any():
+            assert lines or text(picture, 2, 28, 26, SMALL)[0].strip() == "Nothing is pinned yet." and here == "Favorites"
+            assert not picture[y if lines else 36:82, :158].any()
+            break
+        paper = int(row[0, 0])
+        assert (row[:, :3] == paper).all() and (row[:, 154:] == paper).all() and not picture[y:y + 14, 156:158].any()
+        name = name_in(row)
+        assert here == "Favorites" or name in TOPICS[here]
+        end = 3 + 8 * len(name)
+        ink = text(row, 3, 0, len(name))[1]
+        star = row[4:9, end + 1:end + 6]
+        if (star == (BROWN if paper == WHITE else AMBER)).any():
+            assert ((star != paper) == STAR).all()
+            pinned.append(name)
+            star[:] = paper
+        cells = [cell(row, 154 - 8 * (i + 1), 0, LARGE) for i in range((154 - end) // 8)][::-1]
+        assert (row[:, end:154 - 8 * len(cells)] == paper).all()
+        value = "".join(c for c, _, _ in cells).strip()
+        inks = {ink for _, ink, p in cells if p == paper} - {None}
         if paper == WHITE:
-            assert at is None and inks[0] == {BLACK} and inks[1] <= {BLACK}
-            at = n
-            marked = [i for i, (_, _, p) in enumerate(row) if p != paper]
-            assert len(marked) < 2 and all(row[i][1:] == (WHITE, BLACK) and i >= start for i in marked)
-            digit = marked[0] - start if marked else None
+            assert at is None and ink == {BLACK} and inks <= {BLACK}
+            at = len(lines)
+            marked = [i - len(cells) + len(value) for i, (_, _, p) in enumerate(cells) if p != paper]
+            assert len(marked) < 2 and all(cells[i - len(value)][1:] == (WHITE, BLACK) for i in marked)
+            digit = marked[0] if marked else None
         else:
-            assert paper == BLACK and inks == ({WHITE}, {GREEN})
+            assert paper == BLACK and (ink, inks) == ({WHITE}, {GREEN})
         lines.append((name, value))
-    return Page(here, lines, at, digit, keys(picture))
+    bar = None
+    if picture[12:82, 158:].any():
+        assert (picture[12:82, 158] == picture[12:82, 159]).all() and len(lines) == 5
+        white = np.flatnonzero(picture[12:82, 159] == WHITE)
+        bar = int(white[0]), int(white[-1]) + 1
+        assert len(white) == bar[1] - bar[0] and len(set(picture[12:82, 159].tolist())) == 2
+    sample = lines and lines[at][0] in ("Palette", "Decoder")
+    return Page(here, lines, at, digit, keys(picture), helped(picture, 1 if sample else 3), bar, pinned)
 
 
-NAMES = {"Radio": ["Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version"],
-         "Screen": ["Backlight", "VFO Scroll", "Scope", "Decoder", "Power On", "Power Off"],
-         "Audio": ["AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch"],
-         "Mic": ["Up Down", "F1", "F2", "Clean TX", "License"],
-         "User": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB"]}
+LARGE_LISTS = {"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "VFO Scroll": 4, "Mic Up/Dn": 3,
+               "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3}
+SILENT = ("License", "Mic Up/Dn")                                # what their choices mean needs no more words
 
 
 def choices(picture):
@@ -113,12 +189,14 @@ def choices(picture):
     else:
         assert line[0] == GRAY
     title = title.strip()
-    rows, places = 6, [(0, 160, 8, 18)]                          # left, right, where the text starts, and room for so many letters
+    rows, places = LARGE_LISTS.get(title), [(0, 160, 8, 18)]     # left, right, where the text starts, and room for so many letters
     pitch, height, down, font = 15, 14, 0, LARGE
-    if title not in ("Filter Mode", "Battery", "Power On", "Power Off", "ON/OFF Beep", "Sidetone", "Up Down", "F1", "F2", "Fast Dial", "License",
-                     "Digital NR", "Auto Notch"):
-        rows, places = {"Scope": 5, "Decoder": 4}.get(title, 7), [(0, 81, 2, 13), (82, 160, 83, 12)]
+    if not rows:
+        rows, places = {"Palette": 5, "Decoder": 4}.get(title, 7), [(0, 81, 2, 13), (82, 160, 83, 12)]
         pitch, height, down, font = 13, 12, 2, SMALL
+    elif title not in SILENT:                                               # what the marked one does is below
+        end = 84 if rows < 5 else 102
+        assert not picture[20 + rows * pitch:end].any() and picture[end:end + 8].any() and not picture[110:112].any()
     names, was, at = [], None, None
     for left, right, x, most in places:
         names.append([])

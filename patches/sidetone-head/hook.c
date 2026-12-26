@@ -1,4 +1,4 @@
-/* System menu, page Audio: the sound of the sidetone, head unit V1.81. The main unit makes it, and plays a sample of each new choice. */
+/* System menu, CW: the sound of the sidetone, head unit V1.81. The main unit makes it, and plays a sample of each new choice. */
 #include "../menu.h"
 #include "../sidetone.h"
 

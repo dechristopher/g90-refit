@@ -4,7 +4,7 @@ import pytest
 from emu import SETTINGS, Head
 from screen import choices
 from test_keyer import HEAD
-from test_volume import EXIT, HALF, SAVE, VOL, WHITE, WITHOUT, Knob, changes, choose
+from test_volume import BACK, HALF, OK, VOL, WHITE, WITHOUT, Knob, changes, choose
 from test_xit import DIAL, FUNC_KEY, Desk
 
 FILTER, OURS, STOCK_CHOICE, OUR_CHOICE = 0x102, 0x20005848, 0x20007FEC, 0x20007FD8
@@ -407,7 +407,7 @@ def test_both_menus_offer_all_and_keep_the_choice(key, other):
         at = ORDER.index(n)
         d = Two(*both(3))
         d.h.call(0x0800FD6C)
-        seen = choices(choose(d, at - ORDER.index(3), SAVE, key))
+        seen = choices(choose(d, at - ORDER.index(3), OK, key))
         shown = ORDER[:14] if at < 14 else ORDER[7:]             # two of the three columns
         assert (seen.was, seen.at) == (names[3], names[n]) and sum(seen.names, []) == [names[i] for i in shown]
         assert d.saved == words(*both(n))
@@ -415,9 +415,9 @@ def test_both_menus_offer_all_and_keep_the_choice(key, other):
         assert d.saved == words(*both(n))
         d = Two(*both(n))
         d.h.call(0x0800FD6C)
-        seen = choices(choose(d, 1, EXIT, key))
+        seen = choices(choose(d, 1, BACK, key))
         assert (seen.was, seen.at) == (names[n] if at < 15 else None, names[ORDER[(at + 1) % COUNT]]) and d.saved == words(*both(n))
-        assert choices(choose(d, 0, EXIT, key)).was == names[n]
+        assert choices(choose(d, 0, BACK, key)).was == names[n]
 
 
 @pytest.mark.parametrize("choice", [32, 0xEE, 0x7FFFFFF0, -1])
@@ -457,7 +457,7 @@ def test_the_menus_have_the_frequency_steps_together(key):
     for i, n in enumerate(ORDER):
         for click in (1, -1):
             d = Two(*((n, 5) if key == FILTER else (5, n)))
-            choose(d, click, SAVE, key)
+            choose(d, click, OK, key)
             now = ORDER[(i + click) % COUNT]
             assert d.saved == words(*((now, 5) if key == FILTER else (5, now)))
 

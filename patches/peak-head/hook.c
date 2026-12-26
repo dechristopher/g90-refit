@@ -52,6 +52,24 @@ int peak_width(void)                                          /* the next one, i
     return 1;
 }
 
+/* The same in the system menu, where it can be switched on in any mode. */
+static int menu_now(int which) { return which ? (int)width() : ON & 1; }
+static void menu_choose(int which, int n)
+{
+    if (which)
+        WIDTH = (unsigned)(n ^ DEFAULT) & 3;
+    else
+        ON = (unsigned char)n;
+}
+static const char *menu_name(int which, int n, char *room)
+{
+    if (!which)
+        return n ? "On" : "Off";
+    format(room, "%d Hz", peak_hz[n]);
+    return room;
+}
+const struct setting peak_settings[2] = {{0, 1, menu_now, menu_choose, menu_name, 0}, {1, PEAK_WIDTHS - 1, menu_now, menu_choose, menu_name, 0}};
+
 /* The filter icon: the peak in the middle of the passband, as high as the filter lets each pitch through; a column is 25 Hz. Replaces
  * the call that draws the line in the middle, the last thing in the icon. x is its place, y0 and y1 are the top and the foot. */
 void icon_line(int x, int y0, int y1)

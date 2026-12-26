@@ -29,6 +29,7 @@ _Static_assert(sizeof ((struct saved *)0)->notch == 2 * GROUPS && NOTCH_WIDTHS =
 #define DIAL_MS (*(int *)0x200071bc)                          /* until it goes back to tuning */
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define POPUP_CTX ((void *)0x20000224)
+#define format ((int (*)(char *, const char *, ...))0x0801baed)
 #define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
 #define passband ((const int *(*)(int, int))0x08008c6d)       /* mode, pitch -> lowest and highest audio; AM and FM: -half, whole */
 #define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
@@ -47,9 +48,9 @@ struct notch {                                                /* 0 after power-o
     unsigned char button;                                     /* the one that opened them, 1 to 5 */
     unsigned char shown;                                      /* the group of modes whose value is in the popup */
 };
-#define NOTCH ((volatile struct notch *)0x20008888)
+#define NOTCH ((volatile struct notch *)0x20008900)
 _Static_assert((int)SAVED + sizeof(struct saved) <= (int)NOTCH, "it follows");
-_Static_assert((int)NOTCH + sizeof(struct notch) <= 0x200088a8, "power-head has the memory after it");
+_Static_assert((int)NOTCH + sizeof(struct notch) <= 0x20008920, "menu-head has the memory after it");
 
 enum { NOTCH_DIAL = 14 };                                     /* DIAL_FUNCTION; xit-head has the table */
 enum { ON_OFF, PITCH, WIDTH, FOLLOW, PAGES };
@@ -122,6 +123,14 @@ static void find_a_place(void)                                /* unless it is on
 
 static const char *say_on(int on) { return on ? "ON" : "OFF"; }
 
+static void follow_or_not(void)                               /* it stays where it is now */
+{
+    int m = mode(SETTINGS);
+    if (m < 6)
+        put_and_save(pitch(SETTINGS));
+    save(m, FIXED, ~saved(m) & FIXED);
+}
+
 int notch_knob(int delta)                                         /* 0 only shows the value */
 {
     int hz, m = mode(SETTINGS), w = width(m), low, high;
@@ -153,11 +162,8 @@ int notch_knob(int delta)                                         /* 0 only show
         popup(POPUP_CTX, "N WIDTH", "%d Hz", notch_hz[w]);
         break;
     default:
-        if (delta) {                                          /* it stays where it is now */
-            if (m < 6)
-                put_and_save(hz);
-            save(m, FIXED, ~saved(m) & FIXED);
-        }
+        if (delta)
+            follow_or_not();
         popup(POPUP_CTX, "N FOLLOW", say_on(!(saved(m) & FIXED)));
     }
     return 0;
@@ -202,6 +208,44 @@ int notch_on_off(void)
     NOTCH->on ^= 1 << group(m);
     return is_on(m);
 }
+
+/* The same in the system menu, for the mode that is set. */
+static int menu_now(int which)
+{
+    int m = mode(SETTINGS);
+    find_a_place();
+    int hz = pitch(SETTINGS);
+    return which == ON_OFF ? is_on(m) : which == PITCH ? (possible(hz) ? (hz + 5) / 10 : 0) : which == WIDTH ? width(m) : !(saved(m) & FIXED);
+}
+static void menu_choose(int which, int n)
+{
+    int m = mode(SETTINGS), low, high;
+    if (which == PITCH) {
+        limits(&low, &high);
+        n *= 10;
+        put_and_save(n < low ? low : n > high ? high : n);
+    } else if (which == WIDTH) {
+        save(m, (NOTCH_WIDTHS - 1) << WIDTH_AT, n << WIDTH_AT);
+    } else if (n != menu_now(which)) {
+        if (which == ON_OFF)
+            notch_on_off();
+        else
+            follow_or_not();
+    }
+}
+static const char *menu_name(int which, int n, char *room)
+{
+    int hz = pitch(SETTINGS);
+    if (which == ON_OFF || which == FOLLOW)
+        return n ? "On" : "Off";
+    if (which == PITCH && !possible(hz))
+        return "---";
+    format(room, "%d Hz", which == PITCH ? hz : notch_hz[n]);
+    return room;
+}
+#define NOTCH_SETTING(which, last) {which, last, menu_now, menu_choose, menu_name, 0}
+const struct setting notch_settings[4] = {NOTCH_SETTING(ON_OFF, 1), NOTCH_SETTING(PITCH, NOTCH_HIGHEST / 10), NOTCH_SETTING(WIDTH, NOTCH_WIDTHS - 1),
+                                          NOTCH_SETTING(FOLLOW, 1)};
 
 /* ---- scope ---- */
 

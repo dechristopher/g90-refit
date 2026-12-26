@@ -1,4 +1,4 @@
-/* System menu, page Mic: the limiter for SSB, head unit V1.81. The main unit has it, and takes a change with the next transmission. */
+/* System menu, Voice: the limiter for SSB, head unit V1.81. The main unit has it, and takes a change with the next transmission. */
 #include "../menu.h"
 #include "../clean.h"
 

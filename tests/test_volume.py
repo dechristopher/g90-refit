@@ -9,7 +9,7 @@ from screen import choices
 from test_keyer import HEAD, MAIN
 from test_xit import DIAL, FUNC_KEY, Desk
 
-VOL, SAVE, EXIT, BITS = 0x104, 0x12, 0x24, 0xF00FF
+VOL, OK, BACK, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
 WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head", "menu-head"))
 
@@ -491,7 +491,7 @@ def test_the_dial_frequency_does_not_move_in_a_memory():
 # ---- choosing it ----
 
 def choose(d, turns, key, knob_key=VOL):
-    """FUNC, hold the volume knob or a button, or just hold the filter knob, turn the dial in the menu, then SAVE or EXIT. Returns the menu's picture before the last key."""
+    """FUNC, hold the volume knob or a button, or just hold the filter knob, turn the dial in the list, then OK or BACK. Returns the menu's picture before the last key."""
     return d.menu(knob_key, ("dial", turns), key, func=knob_key != 0x102)[0]
 
 
@@ -499,7 +499,7 @@ def test_func_and_hold_opens_the_menu():
     d = Knob()
     d.user_define_2(2)
     main_screen = d.filter_icon
-    picture = choose(d, 3, SAVE)
+    picture = choose(d, 3, OK)
     assert d.h.word(0x20007FD8) == 3 and d.h.word(0x0803E800) == 3          # and in flash, with the rest of that page
     assert d.h.word(0x20007FEC) in (0, -1)                       # the stock one is not touched
     assert d.h.read(0x200071A9, 1) == b"\0" and (d.filter_icon == main_screen).all() and not d.phones
@@ -512,10 +512,10 @@ def test_func_and_hold_opens_the_menu():
     assert speed(d) == wpm + 1
 
 
-def test_exit_keeps_the_old_choice():
+def test_back_keeps_the_old_choice():
     d = Knob()
     d.user_define_2(5), d.h.call(0x0800FD6C)                     # stock's save
-    choose(d, -2, EXIT)
+    choose(d, -2, BACK)
     assert d.h.word(0x20007FD8) == 5 == d.h.word(0x0803E800)
 
 

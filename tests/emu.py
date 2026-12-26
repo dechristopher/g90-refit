@@ -242,7 +242,7 @@ class Machine:
 
 class Head(Machine):
     """The head unit with its LCD, buttons and knobs. The firmware's own graphics library draws; self.lcd is what it sent."""
-    booted = {}                                                  # RAM and picture after start-up, which takes a second
+    booted = {}                                                  # RAM, saved settings and picture after start-up, which takes a second
     KEYS, KNOBS = 0x200081F0, {"volume": 0x200003B4, "filter": 0x20000390, "dial": 0x2000036C}
 
     def __init__(self, *names, mode=4, pitch=700, freq=14_025_000):
@@ -258,7 +258,8 @@ class Head(Machine):
         booted = Head.booted.get((names, mode, pitch, freq))
         if booted:
             self.write(0x20000000, booted[0])
-            self.lcd[:] = booted[1]
+            self.write(0x0803E000, booted[1])
+            self.lcd[:] = booted[2]
             return
         self.call(0x08017280), self.call(0x0801720C)             # start the graphics library, clear the screen
         self.write(0x0803E38C, b"\xff" * 0x474)                  # stock erases the page of its settings and does not fill it
@@ -268,7 +269,7 @@ class Head(Machine):
         self.write(SETTINGS + 0x24, 0x30000)                     # QSK on, inside a band
         self.write(SETTINGS + 0x50, self.word(SETTINGS + 0x50) & ~0xFFF0 | pitch << 4)
         self.call(0x0800BCC0)                                    # draw the main screen
-        Head.booted[names, mode, pitch, freq] = self.read(0x20000000, 0x30000), self.lcd.copy()
+        Head.booted[names, mode, pitch, freq] = self.read(0x20000000, 0x30000), self.read(0x0803E000, 0x800), self.lcd.copy()
 
     def call(self, *args, **kw):
         result = super().call(*args, **kw)
@@ -304,13 +305,19 @@ class Head(Machine):
         self.write(0x20000334, b"\1"), self.write(0x200071C7, bytes([transmit]))
         self.call(0x0800C170)
 
-    LINES = ("Filter Mode", "Fast Dial", "Key Debounce", "Battery", "Band Stack", "RCLK Tune", "Version", "Backlight", "VFO Scroll", "Scope", "Decoder",
-             "Power On", "Power Off", "AUX IN Volume", "AUX OUT Volume", "ON/OFF Beep", "Sidetone", "Digital NR", "Auto Notch", "Up Down", "F1", "F2",
-             "Clean TX", "License", "KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB")
+    TOPICS = {"Favorites": [], "Receive": ["Filter Mode"],
+              "Noise": ["Digital NR", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow", "Peak Filter", "Peak Width"],
+              "CW": ["Sidetone", "Key Debounce"], "Voice": ["Clean TX"], "Transmit": ["License"], "Tuning": ["Fast Dial", "Band Stack"],
+              "Display": ["Backlight", "VFO Scroll", "Palette", "Decoder"],
+              "Buttons": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"],
+              "System": ["Battery", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Version"]}
+    PLACE = 0x20008920                                           # where the menu is: topic, inside, the line of each topic
 
     def system_menu(self, line, *script):
         """Opens the system menu at this line and does this in it: a key, ("turn", clicks) of the dial, or "look". Returns the pictures."""
-        self.write(0x20008864, Head.LINES.index(line))               # test_menu.py goes there with the knobs
+        topic, = (n for n, names in enumerate(Head.TOPICS.values()) if line in names)
+        at = list(Head.TOPICS.values())[topic].index(line)
+        self.write(self.PLACE, bytes([topic, 1])), self.write(self.PLACE + 2 + topic, bytes([at]))   # test_menu.py goes there with the knobs
         self.write(Head.KEYS, 0x21)                                  # FUNC has opened it and is let go now
         todo, polls, pictures = [0, None], [], []
         for act in script:

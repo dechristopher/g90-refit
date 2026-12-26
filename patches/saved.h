@@ -3,5 +3,6 @@
 #pragma once
 struct saved {
     unsigned short notch[4];                                  /* notch-head */
+    unsigned char favorites[80];                              /* menu-head: numbers of settings, in the order in which they were pinned */
 };
-#define SAVED ((volatile struct saved *)0x20008880)           /* keyer-head makes room here, and notch-head's follows */
+#define SAVED ((volatile struct saved *)0x20008880)           /* keyer-head makes room here, 0x80 bytes, and notch-head's follows */

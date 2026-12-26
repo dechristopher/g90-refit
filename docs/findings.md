@@ -43,6 +43,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | 16 spans, each with a grid in round numbers and the dial on its middle line (V1.107) | **emulated** only | `G90_{Main,Disp}Unit_v1.107.xgf`, both units needed |
 | VFO Scroll: how the scope and the waterfall go along with the dial (V1.108) | **emulated**; the owner: "the new modes look good" | `G90_{Main,Disp}Unit_v1.108.xgf`, both units needed |
 | Notch up to 1500 Hz wide, and one for each kind of mode (V1.109) | **emulated** only | `G90_{Main,Disp}Unit_v1.109.xgf`, both units needed |
+| System menu with ten topics, an explanation for every setting, favorites, and no SAVE (V1.110) | **emulated** only | `G90_DispUnit_v1.110.xgf`, the head only after V1.109 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -143,7 +144,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x200088a8` up | heap start as `keyer-head` sets it, 80 bytes after stock's; nothing seems to use the heap. `0x20008868` to `0x20008873` are free again. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x200088a8` to `0x2000b640` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.4 KB above that (**emulated**) |
+| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`) and the place where the menu was left (`0x20008920`). `0x20008864` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -188,7 +189,7 @@ Two builds had faults that only the radio showed:
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
-| `menu-head` | head | The system menu with its pages, and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
+| `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
@@ -226,7 +227,7 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
 - What is saved is 0 for 48 kHz and 41 to 55 for the others, because 1 to 39 were the old spans. After an update from V1.106 or before the span is 48 kHz once,
   also when "Span Wide" goes back to the last one: then it is 5 kHz.
 
-**VFO Scroll.** In the system menu, on the page Screen: what the scope and the waterfall do when the dial turns. Kept with the other settings.
+**VFO Scroll.** In the system menu, topic Display: what the scope and the waterfall do when the dial turns. Kept with the other settings.
 
 | Choice | The dial | Older rows of the waterfall |
 |---|---|---|
@@ -501,7 +502,7 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 | A carrier 20 dB stronger that fades by 20 dB in 2.5 s | hardly ever: it takes that for keying |
 | 40 minutes of noise | nothing found |
 
-**Power On and Power Off.** Two lines on the page Screen of the system menu. New is CRT for both; Stock is still there.
+**Power On and Power Off.** Two lines in the topic System of the system menu. New is CRT for both; Stock is still there.
 
 | Power Off | | Power On | |
 |---|---|---|---|
@@ -585,7 +586,7 @@ the limit: the main unit puts noise at level 8 of 36, with 1 % of it above 12, o
 Squeezed, that is at least one row below the RIT and XIT label; with two sections less they would touch. The stock painter still draws
 all 37 rows in memory, and `decoder-head` copies the upper 31 to the screen. The waterfall's colors are those of the full levels.
 
-**Colours.** "Scope" in the system menu has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
+**Colours.** "Palette" in the system menu, topic Display, has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
 Gray and Pink. A palette sets the waterfall, the trace, the shade below it, and the level in dBm and the RIT and XIT label, which stock draws like
 the trace. The grid, the passband, the amber line and the light blue line are the same in all of them, and so is the rest of the screen.
 "Decoder" sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both show a
@@ -745,7 +746,7 @@ test tone while you are sending. In stock its end switched the sidetone off unti
 
 **Sidetone.** Stock's sounded a bit harsh to the owner. As the converter gets it, it is a clean sine: its harmonics are 94 dB down, and it is far from
 clipping. But it goes up and down in a straight line, and the corners of that line are heard as a click with each dit. `sidetone-main` makes the tone
-anew from stock's switch and pitch. "Sidetone" on the Audio page of the system menu has three sounds:
+anew from stock's switch and pitch. "Sidetone" in the topic CW of the system menu has three sounds:
 
 | | Rise and fall | Clicks 150 to 1000 Hz from the tone | Further away |
 |---|---|---|---|
@@ -762,7 +763,7 @@ anew from stock's switch and pitch. "Sidetone" on the Audio page of the system m
 - The choice is in bits 4 and 5 of the battery's byte, and goes to the main unit in bits 24 and 25 of the zoom word while no message plays and the
   editor is closed. A head with V1.95 or older takes the battery for LiFePO4 if Warm or Stock was saved, until it is chosen again.
 
-**Digital NR.** System menu, page Audio: Off, Low, Medium or High (`noise-main`). Every 47 Hz of the audio get their own volume, 94 times a second, the lower, the less they
+**Digital NR.** System menu, topic Noise: Off, Low, Medium or High (`noise-main`). Every 47 Hz of the audio get their own volume, 94 times a second, the lower, the less they
 stand out from the noise there. Or choose "Digital NR" for one of the buttons that do something when held (FUNC, then hold it): holding it switches, and while
 the popup still shows how much, a press sets the next one. "N" at the top, beside the AGC, says that it is at work. Off is stock to the last bit.
 
@@ -835,30 +836,48 @@ or the picture gets slow on the radio, this is the first suspect.
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
 through long pauses, so it is only the first word after such a change. In SSB Clean TX starts from a good guess instead (V1.97); in CW nothing has been changed.
 
-**System menu.** Hold FUNC. Stock shows one of its lines at a time; ours has five pages with everything on a page in sight (`menu-head`):
+**System menu.** Hold FUNC. Stock shows one of its lines at a time. Since V1.110 ours has ten topics, and in each a list of settings that scrolls
+(`menu-head`; V1.93 to V1.109 had five pages, with SAVE and EXIT):
 
-| Page | Lines |
+| Topic | Settings |
 |---|---|
-| Radio | Filter Mode, Fast Dial, Key Debounce, Battery, Band Stack, RCLK Tune, Version |
-| Screen | Backlight, VFO Scroll, Scope, Decoder, Power On, Power Off, with a sample of the colours |
-| Audio | AUX IN Volume, AUX OUT Volume, ON/OFF Beep, Sidetone, Digital NR, Auto Notch |
-| Mic | Up Down, F1, F2: the keys of the hand microphone; Clean TX, License |
-| User | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7 |
+| Favorites | what you have pinned |
+| Receive | Filter Mode |
+| Noise | Digital NR, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
+| CW | Sidetone, Key Debounce |
+| Voice | Clean TX |
+| Transmit | License |
+| Tuning | Fast Dial, Band Stack |
+| Display | Backlight, VFO Scroll, Palette, Decoder, with a sample of the colours |
+| Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
+| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
-- PREV and NEXT turn the page; the filter knob or the volume knob goes from line to line, on through all pages. The dial changes the line.
-  SAVE, EXIT and FUNC do what they did.
-- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In Backlight
-  and RCLK Tune it goes on to the next digit, which is marked as in stock's menu. On Version it opens the Version page.
+- After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
+  and each topic does, too.
+- In a topic the filter knob or the volume knob goes from setting to setting, on through all topics. PREV and NEXT go to the topics beside it, whose
+  names are at the top. BACK leads to the page of all topics, and EXIT from there to the radio. FUNC closes the menu from anywhere.
+- The dial changes the marked setting, and that counts at once and stays. There is no SAVE.
+- PIN puts a setting on the page Favorites as well, with a star on its line, and UNPIN takes it off again. It is the same setting in both places.
+- A press of any knob does what fits the line. If there are more than two names to choose from, it lists them all. A switch flips. In Backlight,
+  Notch Pitch and RCLK Tune it goes on to the next digit, which is marked as in stock's menu. On Version it opens the Version page.
 - Numbers and switches stop at their ends. Names go round.
-- It opens with the line that was marked last, after power-on with the first one.
-- EXIT now also puts back Filter Mode, Key Debounce and Battery. Up to V1.92 it did so only for stock's lines and those of the colours.
-- Stock's lines keep their words in flash and their ranges, so nothing has to be set again. "LCD BL" is "Backlight", "Band Stack Mode" says HAM or Full,
-  and the region, which was in small letters below every line, is on the Version page.
+- Below the settings it says what the marked one is for, in green what the present choice does, and in amber which button does the same without
+  the menu. That last line follows the choices for the held buttons. The texts are in `topics.h`, 26 letters a line and three lines at most.
+- The notch and the peak filter are the ones on the buttons: same values, and the notch's for the kind of mode that is set.
+- Stock's lines keep their words in flash and their ranges, so nothing has to be set again. "LCD BL" is "Backlight", "Scope" of V1.91 is "Palette", "Band
+  Stack Mode" says HAM or Full, "Handle Up Down" is "Mic Up/Dn" and says Frequency, Band or Volume, and the region is on the Version page.
+- When it is written into the flash: stock's words as the menu closes, and only if one of them is another, because the flash wears out. Ours when the
+  radio is switched off with POWER. So if the supply is pulled while the menu is open, what was changed on that visit is lost (**emulated**).
+- A new filter mode is put to use when the menu closes, not while the dial goes past it: Stock resets the filters.
+
+**What stock's settings mean** (**static** or **emulated**). Band Stack: with HAM the BAND keys stop on the ham bands only, with Full also in a range between them
+if one has listened there before. RCLK Tune: the number is added to the 26 MHz of the reference clock, so 1 Hz of it is about half a Hz at 14 MHz.
+Backlight: LOCK goes through five steps, and this is the brightest of them.
 
 **Lists.** FUNC, then hold VOL, MW, A/B, PRE, CMP or NB, or hold the filter knob while it is user-defined: all choices for it, in two
-columns. The one that is saved is green, the one to be saved is marked with a bar, and the bar is green while both are the same. Any knob
-moves the bar, SAVE or a press of any knob saves. The same lists open from the pages; there the keys are OK and BACK, and SAVE on
-the page saves. Up to six choices are in one column, in large letters.
+columns. The one so far is green, the marked one has a bar, and the bar is green while both are the same. Any knob
+moves the bar, OK or a press of any knob takes the marked one, and BACK leaves it as it was. The same lists open in the menu. Up to six choices are in one
+column, in large letters, with a line or two on what the marked one does. Colours, Sidetone and Digital NR can be seen or heard before OK.
 
 14 choices fit on the screen. With more, the columns move on by one when the bar leaves them, so the column it comes from stays in sight, and the
 line below the title is a scroll bar. The list for the two knobs has 16; made-up ones are tested up to 99. A new choice only needs a line in
@@ -866,7 +885,7 @@ its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `butt
 byte each. That is enough for 14 on a button, and the volume knob's 16 already take a trick (see "User define"). More than that needs another
 place to save them.
 
-**Fast Dial.** Stock's dial is strictly linear: 30 clicks are 30 steps, however fast. System menu, page Radio: Off (stock, and what a radio starts with), Low,
+**Fast Dial.** Stock's dial is strictly linear: 30 clicks are 30 steps, however fast. System menu, topic Tuning: Off (stock, and what a radio starts with), Low,
 Medium or High (`dial-head`).
 
 | | One step more a click for every ... | At most |
@@ -881,7 +900,7 @@ Medium or High (`dial-head`).
 - Only tuning gets faster: not RIT, XIT, memories, or anything else that the dial can set.
 - How many clicks a turn of the real dial has is not known here, so the three strengths are a first guess.
 
-**License.** System menu, page Mic: Off, Technician, General, Advanced or Extra (`license-head`). The frequency is amber where the FCC's tables do not let that class
+**License.** System menu, topic Transmit: Off, Technician, General, Advanced or Extra (`license-head`). The frequency is amber where the FCC's tables do not let that class
 transmit with this mode, and red while transmitting there. It only shows; nothing is blocked. Off is stock to the last pixel.
 
 - It looks at everything that is sent, not at the dial: 2.8 kHz to one side in SSB and data, 75 Hz around the carrier in CW, 3 kHz to both sides in AM, 5.5 kHz in FM. So

@@ -16,7 +16,7 @@ from test_xit import Desk
 
 CRT, OTHER, STOCK, NOISE = range(4)                              # NOISE: when switching on only
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
-PIXELS, PICTURE, HIGH, COLOURS = 0x200088A8, 0x200097A8, 0x200098C0, 0x2000B440
+PIXELS, PICTURE, HIGH, COLOURS = 0x20008948, 0x200097A8, 0x200098C0, 0x2000B4E0
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
@@ -93,7 +93,7 @@ def busy(what):
 def kept(h):
     """What squeeze() has to work with, as a picture."""
     top, step, rows, colours, _ = struct.unpack("<5i", h.read(PICTURE, 20))
-    pixels = np.frombuffer(h.read(PIXELS, 24 * WIDTH) + h.read(HIGH, (rows - 24) * WIDTH), "u1").reshape(rows, WIDTH)
+    pixels = np.frombuffer(h.read(PIXELS, 23 * WIDTH) + h.read(HIGH, (rows - 23) * WIDTH), "u1").reshape(rows, WIDTH)
     assert 0 < pixels.max() + 1 <= colours <= 128
     return np.frombuffer(h.read(COLOURS, 2 * colours), "<u2")[pixels], slice(top, top + rows * step, step)
 
@@ -438,11 +438,11 @@ def test_the_list_ends_with_stock():
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
     """A pattern in it is still there after a session with menus, lists and the main screen, and the stack stays clear of it."""
     d = desk()
-    free = [(PIXELS, 24 * WIDTH), (PICTURE, 0x58), (HIGH, 44 * WIDTH), (COLOURS, 0x200)]
+    free = [(PIXELS, 23 * WIDTH), (PICTURE, 0x58), (HIGH, 45 * WIDTH), (COLOURS, 0x200)]
     for at, size in free:
         d.h.write(at, b"\xA5" * size)
     d.h.write(KEEPING, b"\0")
-    d.system(("volume", 9), 0x101, ("dial", 1), 0x101, 0x24), d.passes(5), d.menu(0x44, ("dial", 1), 0x24)
+    d.system(("volume", 8), 0x101, 0x101, ("dial", 1), 0x101, 0x12, 0x22, 0x21), d.passes(5), d.menu(0x44, ("dial", 1), 0x24)
     for levels in LEVELS:
         d.h.spectrum(levels)
         d.passes(1)

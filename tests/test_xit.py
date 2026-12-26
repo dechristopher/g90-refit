@@ -61,7 +61,20 @@ class Desk:
         assert self.todo is None, "a menu that nobody expected"
         self.todo, self.polls = [0], 0
         for act in self.acts:
-            self.todo += [act, 0, "look"] if isinstance(act, int) else [act[0], act[1:], "look"] if len(act) == 3 else [act, "look"]
+            if not isinstance(act, int) and act[0] == "go":
+                self.todo += self._way(act[1]) + ["look"]
+            else:
+                self.todo += [act, 0, "look"] if isinstance(act, int) else [act[0], act[1:], "look"] if len(act) == 3 else [act, "look"]
+
+    def _way(self, name):
+        """From where the system menu opens to a topic, by the page of all topics, or to a line, with the filter knob through everything before it."""
+        topic, inside, *lines = self.h.read(Head.PLACE, 2 + len(Head.TOPICS))
+        if name in Head.TOPICS:
+            return ([0x24, 0] if inside else []) + [("dial", list(Head.TOPICS).index(name) - topic), 0x12, 0]
+        favorites = len([n for n in self.h.read(0x20008888, 80) if 0 < n <= len(sum(Head.TOPICS.values(), []))])
+        before = [favorites] + [len(names) for names in Head.TOPICS.values()][1:]
+        steps = favorites + sum(Head.TOPICS.values(), []).index(name) - sum(before[:topic]) - lines[topic] + (topic == favorites == 0)
+        return ([] if inside else [0x12, 0]) + [("filter", steps)]
 
     def _closed(self, *_):
         if self.todo is not None:

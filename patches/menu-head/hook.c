@@ -1,18 +1,20 @@
 /* The menus, head unit V1.81. They replace stock's, which show one setting at a time.
  *
- * The system menu (hold FUNC) has pages with several lines, and the names of all pages above them. PREV and NEXT turn the page, the
- * filter knob and the volume knob choose a line, on through all pages. The dial changes it. A press of any knob goes on to the next
- * digit of a number, flips a switch, or lists all choices that there are. SAVE, EXIT and FUNC are what they were.
+ * The system menu (hold FUNC) has ten topics, on a page of their own, and a list of settings for each. The filter knob and the volume
+ * knob choose a line, on through all topics, and PREV and NEXT go to the next topic. The dial changes the line. A press of any knob goes on to
+ * the next digit of a number, flips a switch, or lists all choices that there are. Below the settings it says what the marked one is for.
+ * Changes count at once and stay. PIN puts a setting on the page Favorites, too. topics.h has all settings and texts.
  *
  * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
+#pragma clang attribute push(__attribute__((noinline)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
 #include "../define.h"
 #include "../menu.h"
+#include "../saved.h"
 #include "../version.h"
 
 /* ---- stock ---- */
 
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* that are down now */
-#define PAGE (*(int *)0x20008864)                             /* the line shown last, of all pages. 0 after power-on; keyer-head makes room here */
 #define REGION (*(unsigned *)0x20007fdc)
 #define MAIN_VERSION (*(const volatile unsigned *)0x2000567c >> 16)           /* in every frame */
 #define BUILD_KNOWN (*(unsigned char *)0x200080e4)            /* the Version page has asked the main unit for its text */
@@ -21,6 +23,9 @@
 #define reload ((void (*)(void))0x0800fd59)                   /* what the menus save, 39 words at 0x20007fd8 */
 #define check ((void (*)(void))0x08010d41)                    /* puts back what is out of its range */
 #define save ((void (*)(void))0x0800fd6d)
+#define WORDS_NOW ((const unsigned *)0x20007fd8)
+#define WORDS_SAVED ((const volatile unsigned *)0x0803e800)
+enum { WORDS_COUNT = 39 };
 #define backlight ((void (*)(int))0x08013131)
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
 #define main_screen ((void (*)(void))0x0800bcc1)
@@ -35,7 +40,7 @@
 #define print ((void (*)(const char *, int, int))0x08016d95)
 struct font { const void *address; int width, height; };
 static const struct font small = {(const void *)0x08022e34, 6, 8}, large = {(const void *)0x080210ac, 8, 14};
-enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050 };
+enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050, LIGHT = 0xd0d0d0, AMBER = 0x46bcf6, BROWN = 0x0070c0 };
 enum { KEY_ROW = 112 };                                       /* what the keys below the screen do */
 
 static int length(const char *s)
@@ -68,7 +73,7 @@ static void show_sample(const struct setting *s, int y)
 
 /* ---- stock's settings ---- */
 
-static const char *const bands[] = {"HAM", "Full"};
+static const char *const bands[] = {"HAM", "Full"}, *const up_and_down[] = {"Frequency", "Band", "Volume"};          /* shorter than stock's */
 static const struct word {
     int *value;
     short low;
@@ -77,7 +82,7 @@ static const struct word {
     const char *unit;
     void (*apply)(int);
 } words[] = {
-    {(int *)0x20007fe0, 0, 3, (const char *const *)0x080204cc, 0, 0},
+    {(int *)0x20007fe0, 0, 1, up_and_down, 0, 0},
     {(int *)0x20007fe4, 0, 3, (const char *const *)0x08020490, 0, 0},
     {(int *)0x20007fe8, 0, 3, (const char *const *)0x08020454, 0, 0},
     {(int *)0x2000800c, 10, 0, 0, " %", backlight},
@@ -86,7 +91,7 @@ static const struct word {
     {(int *)0x20008068, -1000, 0, 0, " Hz", 0},
     {(int *)0x2000806c, 0, 1, bands, 0, 0},
 };
-enum { UP_DOWN, F1, F2, BACKLIGHT, AUX_IN, AUX_OUT, RCLK, BANDS };
+enum { UP_DOWN, F1, F2, LIGHT_LEVEL, AUX_IN_LEVEL, AUX_OUT_LEVEL, RCLK, BANDS };
 
 static int word_now(int which) { return *words[which].value - words[which].low; }
 static void choose_word(int which, int n)
@@ -95,17 +100,13 @@ static void choose_word(int which, int n)
     if (words[which].apply)
         words[which].apply(*words[which].value);
 }
-static const char *number(int which, int n, int digits, char *room)           /* with zeros in front if there are fewer */
-{
-    static const char formats[][9] = {"%s%d%s", "%s%02d%s", "%s%03d%s"};
-    n += words[which].low;
-    format(room, formats[digits - 1], n < 0 ? "-" : "", n < 0 ? -n : n, words[which].unit);
-    return room;
-}
 static const char *word_name(int which, int n, char *room)
 {
     const struct word *w = &words[which];
-    return w->names ? w->names[n * w->every] : number(which, n, 1, room);
+    if (w->names)
+        return w->names[n * w->every];
+    format(room, "%d%s", n + w->low, w->unit);
+    return room;
 }
 
 static int version_now(int which) { return (void)which, 0; }
@@ -122,62 +123,65 @@ static const char *version_name(int which, int n, char *room)                 /*
     return room;
 }
 
-/* ---- pages ---- */
+/* ---- topics ---- */
 
 #define WORD(which, last) [which] = {which, last, word_now, choose_word, word_name, 0}
-static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(BACKLIGHT, 90), WORD(AUX_IN, 15), WORD(AUX_OUT, 15),
-                                       WORD(RCLK, 2000), WORD(BANDS, 1)};
+static const struct setting stock[] = {WORD(UP_DOWN, 2), WORD(F1, 4), WORD(F2, 4), WORD(LIGHT_LEVEL, 90), WORD(AUX_IN_LEVEL, 15),
+                                       WORD(AUX_OUT_LEVEL, 15), WORD(RCLK, 2000), WORD(BANDS, 1)};
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
-extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off, on_off_beep, fast_dial, license,
-    noise_reduction, automatic_notch, vfo_scroll;
+extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, clean_tx, power_on, power_off,
+    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, notch_settings[4], peak_settings[2];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
+#include "topics.h"
 
-static const struct line {
-    const char *name;                                         /* with the longest value 18 letters, 7 lines a page, or 6 with colours to see */
-    const struct setting *setting;
-    unsigned char digits, first;                              /* of a number: how many a press goes through, and the one to begin with */
-    const char *title;                                        /* of its list, if it is not the name */
-} radio[] = {{"Filter Mode", &filter_mode, 0, 0, 0},
-             {"Fast Dial", &fast_dial, 0, 0, 0},
-             {"Key Debounce", &key_debounce, 0, 0, 0},
-             {"Battery", &battery_type, 0, 0, 0},
-             {"Band Stack", &stock[BANDS], 0, 0, 0},
-             {"RCLK Tune", &stock[RCLK], 3, 1, 0},
-             {"Version", &version, 0, 0, 0}},
-  screen[] = {{"Backlight", &stock[BACKLIGHT], 2, 2, 0},
-              {"VFO Scroll", &vfo_scroll, 0, 0, 0},
-              {"Scope", &scope_colours, 0, 0, 0},
-              {"Decoder", &text_colour, 0, 0, 0},
-              {"Power On", &power_on, 0, 0, 0},
-              {"Power Off", &power_off, 0, 0, 0}},
-  audio[] = {{"AUX IN Volume", &stock[AUX_IN], 0, 0, 0},
-             {"AUX OUT Volume", &stock[AUX_OUT], 0, 0, 0},
-             {"ON/OFF Beep", &on_off_beep, 0, 0, 0},
-             {"Sidetone", &sidetone_sound, 0, 0, 0},
-             {"Digital NR", &noise_reduction, 0, 0, 0},
-             {"Auto Notch", &automatic_notch, 0, 0, 0}},
-  handle[] = {{"Up Down", &stock[UP_DOWN], 0, 0, 0}, {"F1", &stock[F1], 0, 0, 0}, {"F2", &stock[F2], 0, 0, 0}, {"Clean TX", &clean_tx, 0, 0, 0},
-              {"License", &license, 0, 0, 0}},
-  user[] = {{"KNOB", &knob_settings[0], 0, 0, "User define: KNOB"},
-            {"VOL", &knob_settings[1], 0, 0, "User define 2: VOL"},
-            {"MW", &button_settings[0], 0, 0, "User define 3: MW"},
-            {"A/B", &button_settings[1], 0, 0, "User define 4: A/B"},
-            {"PRE", &button_settings[2], 0, 0, "User define 5: PRE"},
-            {"CMP", &button_settings[3], 0, 0, "User define 6: CMP"},
-            {"NB", &button_settings[4], 0, 0, "User define 7: NB"}};
+static struct place {                                         /* what the menu shows. 0 after power-on; keyer-head makes room here */
+    unsigned char topic, inside, line[TOPICS];                /* inside: 0 = the page of all topics. Each topic opens where it was left */
+} *const PLACE = (struct place *)0x20008920;
+_Static_assert(0x20008920 + sizeof(struct place) <= 0x20008948, "power-head has the memory after it");
+_Static_assert(LINES - 1 <= sizeof ((struct saved *)0)->favorites, "room for all of them");
 
-#define PAGE_OF(name, lines, colours) {name, lines, sizeof lines / sizeof *lines, colours}
-static const struct page {
-    const char *name;
-    const struct line *lines;
-    int count, colours;                                       /* 1: with a sample of them below the lines, which are closer together then */
-} pages[] = {PAGE_OF("Radio", radio, 0), PAGE_OF("Screen", screen, 1), PAGE_OF("Audio", audio, 0), PAGE_OF("Mic", handle, 0),
-             PAGE_OF("User", user, 0)};
-enum { PAGES = sizeof pages / sizeof *pages };
+static int is_line(int n) { return n > NONE && n < LINES; }   /* anything else may be there after a firmware without favorites */
+
+static int line_at(int topic, int n)                          /* its number in lines[], NONE behind the last one */
+{
+    if (topic != FAVORITES)
+        return topics[topic].lines[n];
+    for (unsigned i = 0; i < sizeof SAVED->favorites; i++)
+        if (is_line(SAVED->favorites[i]) && !n--)
+            return SAVED->favorites[i];
+    return NONE;
+}
+static int count_of(int topic)
+{
+    int n = 0;
+    while (line_at(topic, n))
+        n++;
+    return n;
+}
+static int pinned(int line)
+{
+    for (unsigned i = 0; i < sizeof SAVED->favorites; i++)
+        if (SAVED->favorites[i] == line)
+            return 1;
+    return 0;
+}
+static void pin(int line)                                     /* behind the others, or not any more */
+{
+    unsigned to = 0, was = (unsigned)pinned(line);
+    for (unsigned i = 0; i < sizeof SAVED->favorites; i++) {
+        int n = SAVED->favorites[i];
+        if (is_line(n) && n != line)
+            SAVED->favorites[to++] = (unsigned char)n;
+    }
+    if (!was && to < sizeof SAVED->favorites)
+        SAVED->favorites[to++] = (unsigned char)line;
+    while (to < sizeof SAVED->favorites)
+        SAVED->favorites[to++] = NONE;
+}
 
 /* ---- keys ---- */
 
-enum action { NOTHING, PREVIOUS, NEXT, SAVE, EXIT, PRESS };
+enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS };       /* LEFT and RIGHT: the two in the middle */
 #define OPENED_WITH 0x80000000u                               /* still down since the menu was opened with it: not for the menu */
 
 static void no_steps(void)                                    /* forget what the knobs have done so far */
@@ -194,8 +198,8 @@ static unsigned keys_at_start(void)
 static enum action key(unsigned *before)                      /* when it is let go, as in stock's menus, and with the same keys */
 {
     static const struct { unsigned short key; unsigned char action; } actions[] = {
-        {0x14, PREVIOUS}, {0x48, PREVIOUS}, {0x22, NEXT}, {0x88, NEXT}, {0x12, SAVE}, {0x24, EXIT}, {0x21, EXIT},             /* BAND, FUNC */
-        {0x200, EXIT}, {0x101, PRESS}, {0x102, PRESS}, {0x104, PRESS}};
+        {0x14, PREVIOUS}, {0x48, PREVIOUS}, {0x22, NEXT}, {0x88, NEXT}, {0x12, LEFT}, {0x24, RIGHT}, {0x21, CLOSE},           /* BAND, FUNC */
+        {0x200, CLOSE}, {0x101, PRESS}, {0x102, PRESS}, {0x104, PRESS}};
     unsigned was = *before, now = KEYS;
     *before = now ? now | (was & OPENED_WITH) : 0;
     if (!now && was && !(was & OPENED_WITH))
@@ -205,22 +209,71 @@ static enum action key(unsigned *before)                      /* when it is let 
     return NOTHING;
 }
 
-static void name_keys(int turning, const char *yes, const char *no)
+static void name_keys(int turning, const char *left, const char *right)
 {
     box(0, KEY_ROW, 159, 127, BLACK);
     if (turning) {
-        write("PREV", 0, KEY_ROW, &large, WHITE, BLACK);
-        write("NEXT", 128, KEY_ROW, &large, WHITE, BLACK);
+        write("PREV", 2, KEY_ROW, &large, WHITE, BLACK);
+        write("NEXT", 126, KEY_ROW, &large, WHITE, BLACK);
     }
-    write(yes, 58 - 4 * length(yes), KEY_ROW, &large, WHITE, BLACK);          /* where stock has SAVE and EXIT */
-    write(no, 102 - 4 * length(no), KEY_ROW, &large, WHITE, BLACK);
+    write(left, 60 - 4 * length(left), KEY_ROW, &large, WHITE, BLACK);        /* where stock has SAVE and EXIT */
+    write(right, 102 - 4 * length(right), KEY_ROW, &large, WHITE, BLACK);
+}
+
+/* ---- help ---- */
+
+enum { HELP = 84, HELP_PITCH = 9, HELP_LETTERS = 26, SAMPLE = 98 };           /* three lines from here to the keys, or one and a sample */
+
+static int help_text(const char *s, int y, unsigned ink)      /* the next line is at ... */
+{
+    while (s && *s) {
+        char room[HELP_LETTERS + 1];
+        int n = 0;
+        for (; *s && *s != '\n'; s++)
+            if (n < HELP_LETTERS)
+                room[n++] = *s;
+        s += *s == '\n';
+        while (n < HELP_LETTERS)
+            room[n++] = ' ';                                  /* over what was there, so that it does not flicker */
+        room[n] = 0;
+        write(room, 2, y, &small, ink, BLACK);
+        y += HELP_PITCH;
+    }
+    return y;
+}
+
+static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
+{
+    for (int i = 0; line->held && i < 5; i++)
+        if (button_settings[i].now(i + 1) + 1 == line->held) {
+            format(room, "Button: hold %s", lines[MW + i].name);
+            return room;
+        }
+    return line->button;
+}
+
+static void draw_help(const struct line *line, int fresh)     /* fresh: another line's is still there */
+{
+    const struct setting *s = line->setting;
+    char room[HELP_LETTERS + 1];
+    if (fresh)
+        box(0, HELP - 1, 159, KEY_ROW - 1, BLACK);
+    int y = help_text(line->help, HELP, LIGHT);
+    if (line->each)
+        y = help_text(line->each[s->now(s->which)], y, GREEN);
+    y = help_text(button_for(line, room), y, AMBER);
+    while (line->each && y < KEY_ROW - HELP_PITCH)
+        y = help_text(" ", y, BLACK);                         /* another choice may have had more */
+    show_sample(s, SAMPLE);                                   /* a little away from the text, and from the keys */
 }
 
 /* ---- the list of all choices ---- */
 
-/* Up to six in one column, in large letters. More go into two columns in small ones, down the first and on in the second. If there are too
- * many for two, the columns move on by one when the next choice is out of sight, and the line below the title becomes a scroll bar. */
+/* Up to six in one column, in large letters, with what they do below them. More go into two columns in small ones, down the first and on in
+ * the second. If there are too many for two, the columns move on by one when the next choice is out of sight, and the line below the title
+ * becomes a scroll bar. */
 struct list {
+    const struct line *line;
     const struct setting *setting;
     int was, at;                                              /* the choice so far, which is green, and the one that is marked */
     int rows, columns, seen, left;                            /* columns: in all, on the screen, and the first one there */
@@ -245,6 +298,17 @@ static void draw_choice(const struct list *l, int n)
     write(name, start, top, f, ink, paper);
 }
 
+static void describe(const struct list *l)                    /* the marked choice */
+{
+    int top = LIST_TOP + 13 * l->rows + 5, y = HELP;
+    show_sample(l->setting, top);                             /* so 10 choices at most with a sample */
+    if (!l->line->each || l->seen > 1 || l->rows > 5)
+        return;
+    y += l->rows == 5 ? 2 * HELP_PITCH : 0;
+    for (y = help_text(l->line->each[l->at], y, LIGHT); y < KEY_ROW - HELP_PITCH;)
+        y = help_text(" ", y, BLACK);
+}
+
 static void draw_list(const struct list *l)
 {
     box(0, 16, 159, 16, l->columns > l->seen ? DARK : GRAY);
@@ -252,13 +316,13 @@ static void draw_list(const struct list *l)
         box(160 * l->left / l->columns, 15, 160 * (l->left + l->seen) / l->columns - 1, 16, WHITE);
     for (int n = l->left * l->rows; n < (l->left + l->seen) * l->rows; n++)
         draw_choice(l, n);                                    /* empty ones, too */
-    show_sample(l->setting, LIST_TOP + 13 * l->rows + 5);     /* so 10 choices at most with a sample */
+    describe(l);
 }
 
-static int choose_from_list(const struct line *line, const char *yes, const char *no)        /* 0 = it stays what it was */
+static int choose_from_list(const struct line *line)          /* 0 = it stays what it was */
 {
     const struct setting *s = line->setting;
-    struct list l = {s, s->now(s->which), 0, 0, 1, 1, 0};
+    struct list l = {line, s, s->now(s->which), 0, 0, 1, 1, 0};
     int count = s->last + 1;
     unsigned keys = keys_at_start();
     l.at = l.was;
@@ -270,7 +334,7 @@ static int choose_from_list(const struct line *line, const char *yes, const char
     }
     clear_screen();
     write(line->title ? line->title : line->name, 3, 0, &large, WHITE, BLACK);
-    name_keys(0, yes, no);
+    name_keys(0, "OK", "BACK");
     for (int drawn = -1;;) {
         int column = l.at / l.rows, left = l.left;
         if (column < left)
@@ -284,103 +348,176 @@ static int choose_from_list(const struct line *line, const char *yes, const char
         } else if (drawn != l.at) {
             draw_choice(&l, drawn);
             draw_choice(&l, l.at);
-            show_sample(s, LIST_TOP + 13 * l.rows + 5);
+            describe(&l);
         }
         drawn = l.at;
         enum action action = key(&keys);                      /* first, so that the clicks before it count */
         l.at = (l.at + turned(0) + turned(1) + turned(2)) % count;
         if (l.at < 0)
             l.at += count;
-        if (action == SAVE || action == PRESS || action == EXIT) {
-            int to = action == EXIT ? l.was : l.at;
-            if (to != s->now(s->which))
-                s->choose(s->which, to);
-            return action != EXIT;
-        }
-        if (l.at != drawn && s->sample)
-            s->choose(s->which, l.at);                        /* already now, to show it */
+        int back = action == RIGHT || action == CLOSE, done = back || action == LEFT || action == PRESS, to = back ? l.was : l.at;
+        if ((done || (l.at != drawn && s->sample)) && to != s->now(s->which))
+            s->choose(s->which, to);                          /* one with a sample already when it is marked, to hear or see it */
+        if (done)
+            return !back;
     }
 }
 
 /* ---- the system menu ---- */
 
+enum { ROW = 14, SEEN = 5, RIGHT_END = 154 };                 /* lines of settings, from y = 12 on */
 struct menu {
-    const struct page *page;
-    int line, digit;                                          /* digit: that the dial changes, 1 = the last one. 0 = none */
+    int topic, inside, line, count, digit;                    /* digit: that the dial changes, 1 = the last one. 0 = none */
 };
 
-static void go_to(struct menu *m, int at)                     /* a line, counted through all pages */
+static const struct line *marked_line(const struct menu *m) { return &lines[line_at(m->topic, m->line)]; }
+
+static void arrive(struct menu *m, int line)
 {
-    int all = 0;
-    for (int i = 0; i < PAGES; i++)
-        all += pages[i].count;
-    at %= all;
-    if (at < 0)
-        at += all;
-    PAGE = at;
-    for (m->page = pages; at >= m->page->count; m->page++)
-        at -= m->page->count;
-    m->line = at;
-    m->digit = m->page->lines[at].first;
+    m->line = line < m->count ? line : m->count ? m->count - 1 : 0;
+    m->digit = marked_line(m)->first;
+    PLACE->topic = (unsigned char)m->topic;
+    PLACE->inside = (unsigned char)m->inside;
+    PLACE->line[m->topic] = (unsigned char)m->line;
+}
+static void open_topic(struct menu *m, int topic, int inside)                 /* where it was left */
+{
+    m->topic = topic < 0 ? TOPICS - 1 : topic % TOPICS;
+    m->inside = inside;
+    m->count = count_of(m->topic);
+    arrive(m, PLACE->line[m->topic]);
+}
+static void move(struct menu *m, int by)                      /* on through all topics */
+{
+    int line = m->line + by - (!m->count && by > 0);           /* Favorites may be empty */
+    while (line < 0 || line >= m->count) {
+        if (line >= m->count)
+            line -= m->count;
+        m->topic += by < 0 ? TOPICS - 1 : 1;
+        m->topic %= TOPICS;
+        m->count = count_of(m->topic);
+        if (by < 0)
+            line += m->count;
+    }
+    arrive(m, line);
 }
 
-static void turn_page(struct menu *m, int by)                 /* to its first line */
+/* At least so many digits, with zeros in front. Returns where the first one is. */
+static int pad(char *value, int digits)
 {
-    int to = (int)(m->page - pages) + by, first = 0;
-    to = to < 0 ? PAGES - 1 : to == PAGES ? 0 : to;
-    for (int i = 0; i < to; i++)
-        first += pages[i].count;
-    go_to(m, first);
+    int sign = value[0] == '-', n = 0;
+    while (value[sign + n] >= '0' && value[sign + n] <= '9')
+        n++;
+    for (; n < digits; n++) {
+        for (int i = length(value); i >= sign; i--)
+            value[i + 1] = value[i];
+        value[sign] = '0';
+    }
+    return sign + n;
+}
+
+static void star(int x, int y, unsigned colour)               /* 5 x 5, on a favorite */
+{
+    box(x + 2, y, x + 2, y + 1, colour);
+    box(x, y + 2, x + 4, y + 2, colour);
+    box(x + 1, y + 3, x + 3, y + 3, colour);
+    box(x + 1, y + 4, x + 1, y + 4, colour);
+    box(x + 3, y + 4, x + 3, y + 4, colour);
+}
+
+static int first_seen(const struct menu *m)                   /* the marked line is in the middle, but not beyond the ends */
+{
+    int first = m->line - SEEN / 2, most = m->count - SEEN;
+    first = first > most ? most : first;
+    return first < 0 ? 0 : first;
 }
 
 static void draw_line(const struct menu *m, int n)
 {
-    const struct line *line = &m->page->lines[n];
+    int id = line_at(m->topic, n), y = 12 + (n - first_seen(m)) * ROW, marked = n == m->line, digit = marked ? m->digit : 0, at = 0;
+    const struct line *line = &lines[id];
     const struct setting *s = line->setting;
-    int full = m->page->count > 6 || m->page->colours, pitch = full ? 14 : 15, y = (full ? 12 : 16) + n * pitch, marked = n == m->line;
-    int digit = marked ? m->digit : 0;
     char room[16];
-    const char *value = digit ? number(s->which, s->now(s->which), digit, room) : s->name(s->which, s->now(s->which), room);
-    int end = 4 + 8 * length(line->name), start = 156 - 8 * length(value);
+    const char *value = s->name(s->which, s->now(s->which), room);
+    if (digit && value == room)
+        at = pad(room, digit + line->zeros) - digit - line->zeros;
+    int end = 3 + 8 * length(line->name), start = RIGHT_END - 8 * length(value);
     unsigned paper = marked ? WHITE : BLACK;
-    box(0, y, 3, y + 13, paper);
-    write(line->name, 4, y, &large, marked ? BLACK : WHITE, paper);
-    box(end, y, start - 1, y + 13, paper);
+    box(0, y, 2, y + ROW - 1, paper);
+    write(line->name, 3, y, &large, marked ? BLACK : WHITE, paper);
+    box(end, y, start - 1, y + ROW - 1, paper);
     write(value, start, y, &large, marked ? BLACK : GREEN, paper);
-    box(156, y, 159, y + 13, paper);
-    box(0, y + 14, 159, y + pitch - 1, paper);
-    if (digit) {                                              /* stock's cursor: the digit is the other way round */
-        char one[2] = {value[length(value) - length(words[s->which].unit) - digit], 0};
-        write(one, start + 8 * (length(value) - length(words[s->which].unit) - digit), y, &large, WHITE, BLACK);
+    box(RIGHT_END, y, RIGHT_END + 1, y + ROW - 1, paper);
+    if (m->topic != FAVORITES && pinned(id))
+        star(end + 1, y + 4, marked ? BROWN : AMBER);
+    if (digit && value == room) {                             /* stock's cursor: the digit is the other way round */
+        char one[2] = {value[at], 0};
+        write(one, start + 8 * at, y, &large, WHITE, BLACK);
     }
 }
 
-static void draw_sample(const struct menu *m, int new_line)
+static void draw_lines(const struct menu *m)
 {
-    const struct setting *s = m->page->lines[m->line].setting;
-    if (new_line && m->page->colours)
-        box(0, 12 + 14 * m->page->count, 159, KEY_ROW - 1, BLACK);
-    show_sample(s, 98);                                       /* a little away from the lines, and from the keys */
-}
-
-static void draw_page(const struct menu *m)
-{
-    int letters = 0, x = 2;
-    for (int i = 0; i < PAGES; i++)
-        letters += length(pages[i].name);
-    box(0, 0, 159, KEY_ROW - 1, BLACK);
-    for (int i = 0; i < PAGES; i++) {
-        const char *name = pages[i].name;
-        int here = &pages[i] == m->page, end = x + 6 * length(name);
-        if (here)
-            box(x - 2, 0, end + 1, 10, WHITE);
-        write(name, x, 1, &small, here ? BLACK : GRAY, here ? WHITE : BLACK);
-        x = end + (156 - 6 * letters) / (PAGES - 1);
-    }
-    box(0, 11, 159, 11, GRAY);
-    for (int n = 0; n < m->page->count; n++)
+    int first = first_seen(m), height = SEEN * ROW;
+    for (int n = first; n < m->count && n < first + SEEN; n++)
         draw_line(m, n);
-    draw_sample(m, 0);
+    if (m->count > SEEN) {
+        box(158, 12, 159, 11 + height, DARK);
+        box(158, 12 + height * first / m->count, 159, 11 + height * (first + SEEN) / m->count, WHITE);
+    }
+}
+
+static void draw_pin(const struct menu *m)
+{
+    name_keys(1, !m->count ? "" : pinned(line_at(m->topic, m->line)) ? "UNPIN" : "PIN", "BACK");
+}
+
+static void draw_topic(const struct menu *m)
+{
+    const char *before = topics[(m->topic + TOPICS - 1) % TOPICS].name, *here = topics[m->topic].name, *after = topics[(m->topic + 1) % TOPICS].name;
+    int width = 6 * length(here), x = 80 - width / 2, left = 2 + 6 * length(before) + 8, right = 158 - 6 * length(after) - 8 - width;
+    x = x < left ? left : x > right ? right : x;              /* the names beside it are long */
+    box(0, 0, 159, KEY_ROW - 1, BLACK);
+    write(before, 2, 1, &small, GRAY, BLACK);
+    write(after, 158 - 6 * length(after), 1, &small, GRAY, BLACK);
+    box(x - 4, 0, x + width + 3, 10, WHITE);
+    write(here, x, 1, &small, BLACK, WHITE);
+    box(0, 11, 159, 11, GRAY);
+    draw_lines(m);
+    if (m->count)
+        draw_help(marked_line(m), 0);
+    else
+        help_text("Nothing is pinned yet.\n\n", 28, WHITE), help_text(topics[m->topic].help, HELP, LIGHT);
+    draw_pin(m);
+}
+
+static void draw_choice_of_topic(const struct menu *m, int n)
+{
+    int x = n / SEEN * 82, y = 12 + n % SEEN * ROW, marked = n == m->topic, end = x + 4 + 8 * length(topics[n].name);
+    unsigned paper = marked ? WHITE : BLACK;
+    box(x, y, x + 3, y + ROW - 1, paper);
+    write(topics[n].name, x + 4, y, &large, marked ? BLACK : WHITE, paper);
+    box(end, y, x + 77, y + ROW - 1, paper);
+}
+
+static void describe_topic(const struct menu *m)
+{
+    for (int y = help_text(topics[m->topic].help, HELP, LIGHT); y < KEY_ROW - HELP_PITCH;)
+        y = help_text(" ", y, BLACK);
+}
+
+static void draw_topics(const struct menu *m)
+{
+    char room[16];
+    version_name(0, 0, room);
+    box(0, 0, 159, KEY_ROW - 1, BLACK);
+    write("Menu", 2, 1, &small, WHITE, BLACK);
+    write(room, 158 - 6 * length(room), 1, &small, GRAY, BLACK);
+    box(0, 11, 159, 11, GRAY);
+    for (int n = 0; n < TOPICS; n++)
+        draw_choice_of_topic(m, n);
+    describe_topic(m);
+    name_keys(0, "OPEN", "EXIT");
 }
 
 static void show_version(void)                                /* stock's page. Asks the main unit for its text, letter by letter, once */
@@ -399,13 +536,12 @@ static int limited(int n, int last) { return n < 0 ? 0 : n > last ? last : n; }
 
 static void change(const struct menu *m, int clicks)
 {
-    const struct line *line = &m->page->lines[m->line];
-    const struct setting *s = line->setting;
+    const struct setting *s = marked_line(m)->setting;
     char room[16];
     int n = s->now(s->which), count = s->last + 1;
     for (int d = m->digit; d > 1; d--)
         clicks *= 10;
-    if (count < 3 || s->name(s->which, s->last, room) == room) {               /* switches and numbers have two ends */
+    if (count < 3 || s->name(s->which, s->last, room) == room) {              /* switches and numbers have two ends */
         n = limited(n + clicks, s->last);
     } else {                                                  /* names go round */
         n = (n + clicks) % count;
@@ -416,7 +552,7 @@ static void change(const struct menu *m, int clicks)
 
 static int press(struct menu *m)                              /* 1 = the whole screen is something else now */
 {
-    const struct line *line = &m->page->lines[m->line];
+    const struct line *line = marked_line(m);
     const struct setting *s = line->setting;
     char room[16];
     if (!s->last) {
@@ -428,61 +564,115 @@ static int press(struct menu *m)                              /* 1 = the whole s
     else if (s->last == 1)
         s->choose(s->which, !s->now(s->which));
     else if (s->name(s->which, s->last, room) != room)
-        return choose_from_list(line, "OK", "BACK"), 1;
+        return choose_from_list(line), 1;
+    return 0;
+}
+
+static void save_words(void)                                  /* only if there is something new: the flash wears out */
+{
+    int n = 0;
+    while (n < WORDS_COUNT && WORDS_NOW[n] == WORDS_SAVED[n])
+        n++;
+    if (n < WORDS_COUNT)
+        save();
+}
+
+/* The page of all topics. 1 = close the menu. */
+static int choose_topic(struct menu *m, enum action action, int clicks)
+{
+    int was = m->topic;
+    if (clicks)
+        open_topic(m, ((was + clicks) % TOPICS + TOPICS) % TOPICS, 0);
+    if (action == RIGHT || action == CLOSE)
+        return 1;
+    if (action == LEFT || action == PRESS) {
+        open_topic(m, m->topic, 1);
+        draw_topic(m);
+    } else if (was != m->topic) {
+        draw_choice_of_topic(m, was);
+        draw_choice_of_topic(m, m->topic);
+        describe_topic(m);
+    }
+    return 0;
+}
+
+/* One topic. 1 = close the menu. */
+static int use_topic(struct menu *m, enum action action, int steps, int clicks, unsigned *keys)
+{
+    int topic = m->topic, line = m->line, first = first_seen(m), redraw = 0;
+    if (steps)
+        move(m, steps);
+    else if (clicks && m->count)
+        change(m, clicks);
+    if (action == CLOSE)
+        return 1;
+    if (action == RIGHT) {
+        open_topic(m, m->topic, 0);
+        draw_topics(m);
+        return 0;
+    }
+    if (action == PREVIOUS || action == NEXT) {
+        open_topic(m, m->topic + (action == NEXT ? 1 : -1), 1);
+        redraw = 1;
+    } else if (action == LEFT && m->count) {
+        pin(line_at(m->topic, m->line));
+        if (m->topic == FAVORITES) {                          /* it is gone, and the next one is marked */
+            open_topic(m, FAVORITES, 1);
+            redraw = 1;
+        } else {
+            draw_pin(m);
+        }
+    } else if (action == PRESS && m->count) {
+        redraw = press(m);
+        if (redraw) {
+            clear_screen();
+            *keys = keys_at_start();
+        }
+    } else if (!steps && !clicks) {
+        return 0;
+    }
+    if (redraw || topic != m->topic) {
+        draw_topic(m);
+        return 0;
+    }
+    if (!m->count)                                            /* no favorites: there is nothing to change */
+        return 0;
+    if (first != first_seen(m)) {
+        draw_lines(m);
+    } else {
+        if (line != m->line)
+            draw_line(m, line);
+        draw_line(m, m->line);
+    }
+    draw_help(marked_line(m), line != m->line);
+    if (line != m->line)
+        draw_pin(m);
     return 0;
 }
 
 void system_menu(void)                                        /* replaces stock's. Its caller draws the main screen */
 {
     unsigned ours = *(unsigned *)OUR_BYTES, keys = keys_at_start();
-    const struct more more = *MORE;
     struct menu m;
     reload();
     check();
-    go_to(&m, PAGE);
+    open_topic(&m, PLACE->topic, PLACE->inside);
     clear_screen();
-    name_keys(1, "SAVE", "EXIT");
-    draw_page(&m);
-    for (;;) {
-        const struct page *page = m.page;
+    if (m.inside)
+        draw_topic(&m);
+    else
+        draw_topics(&m);
+    for (int done = 0; !done;) {
         enum action action = key(&keys);                      /* first, so that the clicks before it count */
-        int line = m.line, lines = turned(0) + turned(1), clicks = turned(2), redraw = 0;
-        if (lines)
-            go_to(&m, PAGE + lines);
-        else if (clicks)
-            change(&m, clicks);
-        if (action == SAVE || action == EXIT) {
-            if (action == SAVE)
-                save();
-            else
-                *(unsigned *)OUR_BYTES = ours, *MORE = more;
-            if ((OUR_BYTES[0] ^ ours) & 3)                    /* the filter mode, see menu.h */
-                mode_chosen(0);
-            break;
-        }
-        if (action == PREVIOUS || action == NEXT)
-            turn_page(&m, action == NEXT ? 1 : -1);
-        else if (action == PRESS)
-            redraw = press(&m);
-        else if (!lines && !clicks)
-            continue;
-        if (redraw) {
-            clear_screen();
-            name_keys(1, "SAVE", "EXIT");
-            keys = keys_at_start();
-        }
-        if (redraw || page != m.page) {
-            draw_page(&m);
-            continue;
-        }
-        if (line != m.line)
-            draw_line(&m, line);
-        draw_line(&m, m.line);
-        draw_sample(&m, line != m.line);
+        int steps = turned(0) + turned(1), clicks = turned(2);
+        if (m.inside)
+            done = use_topic(&m, action, steps, clicks, &keys);
+        else
+            done = choose_topic(&m, action, steps + clicks);
     }
-    reload();                                                 /* what has been saved, now or before */
-    check();
-    backlight(*words[BACKLIGHT].value);
+    if ((OUR_BYTES[0] ^ ours) & 3)                            /* the filter mode, see menu.h */
+        mode_chosen(0);
+    save_words();
     BUILD_KNOWN = 0;
     clear_screen();
 }
@@ -491,8 +681,8 @@ void system_menu(void)                                        /* replaces stock'
 
 static void define(int which)
 {
-    if (choose_from_list(&user[which - 1], "SAVE", "EXIT"))
-        save();
+    if (choose_from_list(&lines[KNOB + which - 1]))
+        save_words();
     clear_screen();
 }
 
@@ -505,3 +695,4 @@ int define_choice(int which)                                  /* FUNC, then a kn
 }
 
 void define_knob(void) { define(1); }                         /* the filter knob held a second time: replaces stock's menu; its caller draws, too */
+#pragma clang attribute pop
