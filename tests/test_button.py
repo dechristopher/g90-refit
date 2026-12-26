@@ -332,7 +332,7 @@ def test_nothing_happens_while_the_keys_are_locked(key):
         d.passes(3)
         before = d.settings
         d.hold(key)
-        assert d.settings == before and d.stock == [] and d.h.read(0x20008868, 16) == bytes(16)
+        assert d.settings == before and d.stock == [] and d.h.read(0x20008868, 0x40) == bytes(0x18) + b"\xff" * 8 + bytes(0x20)
 
 
 @KEYS

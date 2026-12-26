@@ -261,6 +261,7 @@ class Head(Machine):
             self.lcd[:] = booted[1]
             return
         self.call(0x08017280), self.call(0x0801720C)             # start the graphics library, clear the screen
+        self.write(0x0803E38C, b"\xff" * 0x474)                  # stock erases the page of its settings and does not fill it
         self.call(0x080101A8)                                    # settings: flash is empty, so the stock defaults
         for vfo in (0x04, 0x14):
             self.write(SETTINGS + vfo, struct.pack("<IBB", freq, 0, mode))

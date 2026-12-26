@@ -89,6 +89,7 @@ __attribute__((naked)) void grid(void) { __asm__("mov r0, r4\n bl upright_lines\
 
 __attribute__((naked, weak)) void before_digits(void) { __asm__("nop\n bx lr"); }            /* license-head puts a branch here */
 __attribute__((naked, weak)) void before_signs(void) { __asm__("nop\n bx lr"); }             /* and noise-head here */
+__attribute__((naked, weak)) void before_popup(void) { __asm__("nop\n bx lr"); }             /* and notch-head here */
 
 /* The painter draws 300 Hz per pixel, +-80 pixels, and mirrors LSB, LSB data and CWR. For another span it gets 300 for every pixel that an
  * edge is to be away from pixel 80. The passband moves in one piece with the receive line. */
@@ -115,6 +116,7 @@ void paint(struct spectrum *s)
     }
     before_digits();
     before_signs();
+    before_popup();
     paint_spectrum(s);
     s->mode = (unsigned char)mode;
     s->pitch = pitch;

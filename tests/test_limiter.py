@@ -430,6 +430,9 @@ def test_a_change_waits_for_the_next_transmission():
         assert off() == 1
     struct.pack_into("<I", r.settings, 0x58, 1 << 24), r.talk(WORDS[:4800])                    # with a sound of the sidetone
     assert off() == 0
+    for bit in (OFF, 0):
+        struct.pack_into("<I", r.settings, 0x58, 1 << 27 | 1 << 24 | 750 << 10 | bit), r.talk(WORDS[:4800])       # and with a wide notch
+        assert off() == (bit > 0)
 
 
 def test_what_was_in_the_memory_does_not_matter():

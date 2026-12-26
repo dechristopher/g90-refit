@@ -262,6 +262,16 @@ def test_messages_and_the_editor_leave_the_choice_alone():
     assert struct.unpack("<2I", r.read(STATE + 4, 8)) == (WARM, 0)
 
 
+def test_a_wide_notch_does_not_hold_it_back():
+    """Its bit is right above those of the choice and of Clean TX."""
+    r = ear(SOFT)
+    for sound in (WARM, STRAIGHT, SOFT):
+        for clean_off in (0, 4):
+            struct.pack_into("<I", r.settings, 0x58, (8 | clean_off | sound) << 24 | 425 << 10)
+            r.passes(3)
+            assert r.word(STATE + 4) == sound
+
+
 def test_nothing_is_heard_at_power_on():
     """Whatever it did before, and whether the first settings are there before the converter runs or after."""
     for late in (0, 300):

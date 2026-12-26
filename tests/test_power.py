@@ -16,7 +16,7 @@ from test_xit import Desk
 
 CRT, OTHER, STOCK, NOISE = range(4)                              # NOISE: when switching on only
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
-PIXELS, PICTURE, HIGH, COLOURS = 0x20008880, 0x20009780, 0x200098C0, 0x2000B440
+PIXELS, PICTURE, HIGH, COLOURS = 0x200088A8, 0x200097A8, 0x200098C0, 0x2000B440
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
@@ -438,7 +438,7 @@ def test_the_list_ends_with_stock():
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
     """A pattern in it is still there after a session with menus, lists and the main screen, and the stack stays clear of it."""
     d = desk()
-    free = [(PIXELS, 24 * WIDTH), (PICTURE, 0x80), (HIGH, 44 * WIDTH), (COLOURS, 0x200)]
+    free = [(PIXELS, 24 * WIDTH), (PICTURE, 0x58), (HIGH, 44 * WIDTH), (COLOURS, 0x200)]
     for at, size in free:
         d.h.write(at, b"\xA5" * size)
     d.h.write(KEEPING, b"\0")

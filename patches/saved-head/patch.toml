@@ -1,0 +1,15 @@
+name = "saved-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Room for more settings of ours, saved and loaded together with stock's. Needs keyer-head before it."
+src = "hook.c"
+
+[[site]]                # the end of saving the settings: bl flash_lock
+addr = 0x0800ffc6
+old = "f5f729fa"
+bl = "save_ours"
+
+[[site]]                # loading them: bl 0x0800df84, where the next table is
+addr = 0x080100ac
+old = "fdf76aff"
+bl = "load_ours"

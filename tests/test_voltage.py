@@ -127,16 +127,17 @@ def test_single_bad_samples_and_a_missing_main_unit_are_ignored():
 
 def test_our_ram_is_free_and_cleared():
     h = Head(*HEAD)
-    assert h.word(0x08009518) == 0x20008880                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
-                                                                 # to 63, menu-head 64 to 67, notch-head 68 to 73, peak-head 74, autotune-head 75, power-head 76, license-head 77, dial-head 78 to 7f
+    assert h.word(0x08009518) == 0x200088A8                      # the heap starts here; keyer-head and volume-head use up to 5d, button-head 60
+                                                                 # to 63, menu-head 64 to 67, 68 to 73 are free, peak-head 74, autotune-head 75, power-head 76, license-head 77, dial-head 78 to 7f,
+                                                                 # saved-head 80 to 87, notch-head 88 to a3
     before = h.read(0x20008858, 6)
     h.write(0x20005678, struct.pack("<III", 110 << 24, 0, 0))
     for _ in range(100):
         h.call("voltage_colour")
     assert h.read(0x20008858, 6) == before and h.read(0x2000885E, 2) != b"\0\0"
-    h.write(0x20008850, b"\xaa" * 0x38)
+    h.write(0x20008850, b"\xaa" * 0x60)
     h.run_code(0x08011818, 0x08011842)                           # from reset until main
-    assert h.read(0x20008850, 0x38) == bytes(0x30) + b"\xaa" * 8
+    assert h.read(0x20008850, 0x60) == bytes(0x58) + b"\xaa" * 8
 
 
 # ---- choosing the battery ----

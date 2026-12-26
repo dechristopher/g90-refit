@@ -91,8 +91,8 @@ unsigned beep_bits(void) { return beep_now(0) == 2 ? DIT_DIT : 0; }           /*
 
 enum { WIDTH = 160, HEIGHT = 128, LOW_ROWS = 24, HIGH_ROWS = 44, MOST = 128 };
 #define KEEPING (*(volatile unsigned char *)0x20008876)       /* 0 after power-on; keyer-head makes room here */
-#define LOW ((unsigned char *)0x20008880)                     /* unused, up to filter-head's. Not cleared at start-up */
-#define PICTURE ((struct picture *)0x20009780)
+#define LOW ((unsigned char *)0x200088a8)                     /* unused, up to filter-head's. Not cleared at start-up */
+#define PICTURE ((struct picture *)0x200097a8)
 #define HIGH ((unsigned char *)0x200098c0)                    /* unused, after knob-head's */
 #define COLOURS ((unsigned short *)0x2000b440)
 #define TINTED ((unsigned short *)0x2000b540)                 /* the same, as they are shown now. The stack has 2.4 KB above it */
@@ -101,7 +101,7 @@ struct picture {
     int x0, x1, y0, x, y;                                     /* the window, and where the next pixel goes */
     unsigned char command, count, given[4];
 };
-_Static_assert(LOW_ROWS * WIDTH <= 0x20009780 - 0x20008880 && sizeof(struct picture) <= 0x80, "filter-head has the memory after it");
+_Static_assert(LOW_ROWS * WIDTH <= 0x200097a8 - 0x200088a8 && sizeof(struct picture) <= 0x20009800 - 0x200097a8, "filter-head has the memory after it");
 _Static_assert(HIGH_ROWS * WIDTH <= 0x2000b440 - 0x200098c0, "then the colours");
 
 static unsigned char *row(int n) { return n < LOW_ROWS ? LOW + n * WIDTH : HIGH + (n - LOW_ROWS) * WIDTH; }

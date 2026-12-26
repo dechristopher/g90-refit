@@ -1,7 +1,7 @@
 name = "notch-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Notch filter: its settings on the dial, its place on the scope, and what the main unit has to know. Needs zoom-head, keyer-head and xit-head before it, and button-head after it."
+about = "Notch filter: its settings on the dial, its place on the scope, and what the main unit has to know. Needs zoom-head, keyer-head, xit-head and saved-head before it, and button-head after it."
 src = "hook.c"
 
 [[site]]                # keyer-head asks for the bits of the frame that are for the notch: movs r0,#0; bx lr
@@ -23,3 +23,8 @@ b = "notch_knob"
 addr = "before_lines"
 old = "00207047"
 b = "notch_lines"
+
+[[site]]                # zoom-head asks before every picture whether a popup has to change
+addr = "before_popup"
+old = "00bf7047"
+b = "notch_mode"

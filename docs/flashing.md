@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.108.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.108.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.109.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.109.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -178,12 +178,12 @@ Notch filter, and the other three buttons:
     Turn the dial a click: "NOTCH ON", and the line is white, in a black gap.
 53. Press NB: "N PITCH". Turn the dial until the line is on the carrier. The whistle is gone, and what is beside it gets louder, because the
     AGC no longer hears the carrier. The carrier itself is still on the scope, and the S-meter still shows it.
-54. Press NB: "N WIDTH", 50 to 300 Hz. Press NB: "N FOLLOW". Press NB: the filter icon is back, and the dial tunes.
+54. Press NB: "N WIDTH", 50 to 1500 Hz. Press NB: "N FOLLOW". Press NB: the filter icon is back, and the dial tunes.
 55. Tune slowly up and down: the line stays on the carrier, and the whistle stays away. With "N FOLLOW" off the line stays where it is in
     the passband, and the whistle comes back when you tune.
 56. The same in CW, with a station you can copy and a stronger one 150 Hz beside it. The decoder should read the wanted one better, too.
 57. With the notch on, send with the paddle and send a stored message: both as always, and the notch is there again afterwards.
-58. Off and on: the notch is off, and the widths and "N FOLLOW" are as you left them.
+58. Off and on: the notch is off, and the width, the pitch and "N FOLLOW" are as you left them.
 59. Hold PRE: 48 kHz, and back to your span. FUNC, then hold PRE, CMP or NB: "User define 5: PRE", 6
     and 7. MW, A/B and both knobs still do what you had chosen before.
 60. Press NB as you always did: on and off, NB LEVEL and NB WIDTH are as before.
@@ -297,7 +297,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.108. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, "Version": V1.109. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -322,6 +322,18 @@ VFO Scroll (system menu, page Screen), with an antenna, at 10 or 8 kHz span in C
 135. Change the band, the span, VFO A/B and the mode: the passband is in the middle or at least on the scope, and nothing old is left in the wrong place.
 136. Push in SSB at 10 kHz and in AM at 32 kHz: the whole passband stays on the scope. SSB at 3.2 kHz or less has no room for that, so it works as Straight.
 137. With NB and Digital NR on, at 1.6 kHz with Push: no clicks or dropouts while you turn, and the paddle feels the same.
+
+The wide notch, one for each kind of mode (V1.109, both units):
+
+138. The first time after the update the widths and "N FOLLOW" are the ones you had. The pitch starts at 200 Hz above the CW tone, or at 1000 Hz.
+139. In SSB with a loud station 2 kHz or so up, at 5 kHz span: NOTCH ON, "N WIDTH" 500 or 700 Hz, and put it on that station with "N PITCH". The gap is as wide as
+     the number says, the other station is gone or faint, and the wanted one no longer drops when the other one speaks. Try 1000 and 1500 Hz: how much of the wanted voice is left?
+140. "N PITCH" down to the lowest with 1500 Hz: the gap ends at 0 Hz, on the dial's line, and does not go on over the other sideband.
+141. Leave it on in SSB and go to CW with MODE: no gap there. Switch it on in CW, too, 100 Hz wide. MODE through all of them: each has its own, and SSB still has the wide one.
+142. With "N PITCH" open press MODE: the number changes to the one of that mode.
+143. In SSB set "N FOLLOW" to OFF, in CW leave it ON. Tune: in SSB the gap stays in the passband, in CW it stays on the carrier.
+144. Off and on: all are off. Switch each on: its width and pitch are the ones you had set, also on another band.
+145. With 1500 Hz, NB, Digital NR and a span of 1.6 kHz: no clicks or dropouts. Send a CW message: the notch is there again afterwards.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
