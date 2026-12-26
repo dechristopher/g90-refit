@@ -674,12 +674,12 @@ def test_the_paddle_transmits_again_after_the_editor():
 
 def test_head_asks_for_recording_only_while_the_editor_is_open():
     r = Radio({1: ("CQ", 0)}, wpm=40)
-    r.head.write(SETTINGS + 0x58, 17)
+    r.head.write(SETTINGS + 0x58, 47)
     r.run(100)
-    assert r.main.word(FRAME + 0x58) == 17
+    assert r.main.word(FRAME + 0x58) == 47
     r.head.write(PLAY + 4, b"\1")
     r.run(100)
-    assert r.main.word(FRAME + 0x58) == RECORD | 17
+    assert r.main.word(FRAME + 0x58) == RECORD | 47
     r.head.write(PLAY + 4, b"\0")
     r.hold(1)
     r.run(1500)

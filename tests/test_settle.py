@@ -436,13 +436,15 @@ def lines(r, jolt, lates=(2, 6, 9, 12)):
     return above - quiet, where
 
 
-@pytest.mark.parametrize("mode,zoom", [(CW, 0), (USB, 0), (CW, 20), (USB, 39)])
+@pytest.mark.parametrize("mode,zoom", [(CW, 0), (USB, 0), (CW, 48), (USB, 55)])
 @pytest.mark.parametrize("jolt", [SMALL, LARGE], ids=["small", "large"])
 def test_the_tuner_leaves_no_line(mode, zoom, jolt):
-    assert lines(Tuner(False, mode, zoom), jolt)[0] < 6
+    """The strongest pixel is one of the noise, as it is if the relays do not jolt the receiver at all."""
+    still = lines(Tuner(False, mode, zoom), ("dc", 0, 0, 30))[0]
+    assert still < 8 and lines(Tuner(False, mode, zoom), jolt)[0] <= still + 1
 
 
-@pytest.mark.parametrize("mode,zoom,where", [(CW, 0, 80), (USB, 0, 80), (CW, 20, 67), (USB, 39, 80)])
+@pytest.mark.parametrize("mode,zoom,where", [(CW, 0, 80), (USB, 0, 80), (CW, 48, 66), (USB, 55, 80)])
 def test_without_the_mute_there_is_a_line(mode, zoom, where):
     """It is where the receiver is tuned: on the dial, or one pitch from it in CW."""
     r = Tuner(False, mode, zoom)

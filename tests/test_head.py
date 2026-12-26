@@ -1,12 +1,13 @@
 import random
 import struct
+from fractions import Fraction
 
 import numpy as np
 import pytest
 from emu import (ROOT, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_SP as SP, UC_HOOK_CODE, Head, Machine,
                  build, g90fw)
 import test_zoom_main as main
-from test_zoom_main import SPANS
+from test_zoom_main import SPANS, TABLE, column, middle
 
 SETTINGS, ZOOM, SIMPLE = 0x200057EC, 0x200057EC + 0x58, 0x200057EC + 0x5C
 SSB, DIGITAL, CW, NFM, AM = range(5)
@@ -57,17 +58,23 @@ def test_span_knob(patches, vfo):
     m.call(0x0800B34C, 0)                                        # the stock SCALE/AVE handler: first press only shows it
     assert (m.word(ZOOM), seen.pop()) == (0, ("SPAN", "48 kHz"))
     shown = []
-    for code in range(1, 43):
+    for code in range(41, 58):
         assert m.call(0x0800B34C, 1) == 0
-        assert m.word(ZOOM) == min(code, 39)
+        assert m.word(ZOOM) == min(code, 55)
         shown.append(seen.pop())
-    assert ("SPAN", "17.5 kHz") in shown and shown[-1] == ("SPAN", "1.5 kHz")
+    assert shown == [("SPAN", f"{hz / 1000:g} kHz") for hz in TABLE[1:] + TABLE[-1:] * 2]
     m.call(SPAN_KNOB, -100)
     assert m.word(ZOOM) == 0
     assert m.read(SETTINGS, 0x60) == before                      # nothing else was touched
     m.write(ZOOM, 0xFFFFFFFF)                                    # the upper bytes are for something else: MORE in menu.h
     m.call(SPAN_KNOB, 1)
-    assert m.word(ZOOM) == 0xFFFFFF01 - (1 << 32)
+    assert m.word(ZOOM) == 0xFFFFFF29 - (1 << 32)
+    for old in (1, 26, 39, 40):                                  # a span of a version before V1.107 is stock's now
+        m.write(ZOOM, bytes([old]))
+        m.call(SPAN_KNOB, 0)
+        assert seen.pop() == ("SPAN", "48 kHz")
+        m.call(SPAN_KNOB, 1)
+        assert m.read(ZOOM, 1)[0] == 41 and seen.pop() == ("SPAN", "40 kHz")
 
 
 def painted_band(m, mode, pitch, low, high, transmit=0):
@@ -88,17 +95,22 @@ def painted_band(m, mode, pitch, low, high, transmit=0):
 def test_passband_is_drawn_to_scale(mode, pitch, low, high):
     stock = painted_band(head(), mode, pitch, low, high)
     assert stock is not None
-    for code, span in enumerate(SPANS):
+    for code, span in SPANS.items():
         m = head("zoom-head")
         m.write(ZOOM, code)
         got = painted_band(m, mode, pitch, low, high)
         if code == 0:
             assert got == stock
             continue
-        fixed, sign = (pitch if mode in (4, 5) else 0), (-1 if mode in (0, 1, 5) else 1)
-        lo, hi = (-high, high) if mode == 6 else (low, high)
-        want = sorted(80 + sign * max(-80, min(80, ((e - fixed) * 48000 / span + fixed) / 300)) for e in (lo, hi))
-        assert all(abs(g - w) <= 1 for g, w in zip(got, want)), (span, got, want)
+        dial = {4: pitch, 5: -pitch, 6: -100}.get(mode, 0)
+        lo, hi = (-high, high) if mode == 6 else (-high, -low) if mode in (0, 5) else (low, high)
+        want = [80 + (e - dial) * 160 / span for e in (lo, hi)]
+        if all(abs(w - 80) < 0.5 for w in want):                 # stock's painter never draws less than two columns
+            assert got == (80, 81)
+            continue
+        assert all(abs(g - max(0, min(159, w))) <= 0.5 for g, w in zip(got, want)), (span, got, want)
+        if mode in (4, 5) and got[0] > 0:
+            assert got[0] + got[1] == 160                        # these are as wide on both sides of the dial
 
 
 @pytest.mark.parametrize("mode", [0, 2, 4, 5, 6, 7])
@@ -111,16 +123,99 @@ def test_passband_follows_rit(mode):
         m.write(SETTINGS + 0x54, 0xFFFF0000 | rit & 0xFFFF)      # the high half is what stock leaves there
         return painted_band(m, mode, 700, low, high, transmit)
 
-    for code in (0, 12, 39):                                    # stock draws the FM band a pixel further left
+    for code in (0, 45, 55):                                    # stock draws the FM band a pixel further left
         still = band(code, 0)
         for rit in (-500, -200, 60, 500):
             moved, shift = band(code, rit), rit * 160 / SPANS[code]
+            if moved is None:                                    # it is beyond the edge of the screen
+                assert code == 55 and not -1 < still[0] + shift < 160 - (still[1] - still[0])
+                continue
             for a, b in zip(still, moved):
-                assert abs(b - max(0, min(160, a + shift))) <= (2.7 if mode == 7 else 1.7) or a in (0, 160), (code, rit, still, moved)
+                if code == 0:
+                    assert abs(b - max(0, min(160, a + shift))) <= (2.7 if mode == 7 else 1.7) or a in (0, 160), (rit, still, moved)
+                elif 0 < a < 159:                                # in one piece with the receive line
+                    assert b == max(0, min(159, a + column(rit, code, 0) - 80)), (code, rit, still, moved)
             assert band(code, rit, transmit=1) == still
 
 
-@pytest.mark.parametrize("code", [0, 12, 26, 32])
+def test_a_passband_beyond_the_screen_is_not_drawn():
+    for low, high in ((1700, 1800), (-500, -400)):               # with a pitch of 700, 800 Hz to either side are on the screen
+        m = head("zoom-head")
+        m.write(ZOOM, 55)
+        assert painted_band(m, 4, 700, low, high) is None
+    m = head("zoom-head")
+    m.write(ZOOM, 55)
+    assert painted_band(m, 4, 700, 1450, 1800) == (155, 159)
+
+
+# ---- the grid ----
+
+GRID, IN_THE_PASSBAND, AMBER = 0x4208, 0x7384, 0x05FF
+
+
+def upright(h):
+    """The columns of the grid's upright lines, and of the amber one, from a row without anything else."""
+    h.lcd[:] = 0
+    h.spectrum([0] * 160)
+    return [x for x in range(160) if h.lcd[76 + 20, x] in (GRID, IN_THE_PASSBAND, AMBER)]
+
+
+@pytest.mark.parametrize("mode", range(8))
+def test_the_grid_is_in_round_numbers(mode):
+    """A line every 200 Hz, 500 Hz, 1, 2 or 5 kHz, a whole number of pixels apart, and one where the dial is."""
+    every = {}
+    for code, span in list(SPANS.items())[1:]:
+        h = Head("zoom-head", mode=mode)
+        h.write(ZOOM, code)
+        lines = upright(h)
+        apart, = {b - a for a, b in zip(lines, lines[1:])}
+        assert 80 in lines and 0 < lines[0] <= apart and lines[-1] + apart >= 160 and 16 <= apart <= 32
+        every[span] = apart * span / 160
+        h.write(SETTINGS + 0x54, 0xFFFF0000 | -130 & 0xFFFF)     # RIT: the grid stays
+        assert set(upright(h)) == set(lines)
+    assert set(every.values()) == {200, 500, 1000, 2000, 5000}
+    assert list(every.values()) == sorted(every.values(), reverse=True)
+
+
+@pytest.mark.parametrize("mode", range(8))
+def test_the_grid_of_48_khz_is_stocks(mode):
+    stock, ours, old = Head("head", mode=mode), Head("zoom-head", mode=mode), Head("zoom-head", mode=mode)
+    old.write(ZOOM, 26)                                          # 4.6 kHz up to V1.106
+    amber = int(80 + main.dial(mode) / 300)
+    for h in (stock, ours, old):
+        upright(h)
+    assert (ours.lcd == old.lcd).all() and set(np.argwhere(ours.lcd != stock.lcd)[:, 1]) == {amber}
+
+
+@pytest.mark.parametrize("code", list(SPANS)[1:])
+def test_what_is_drawn_moves_evenly(code):
+    """A frequency that goes up by one pixel's worth goes one column to the right, wherever it is, and a smaller step never skips one."""
+    h, span = Head("zoom-head"), SPANS[code]
+    h.write(ZOOM, code)
+    at = lambda hz: (h.call("column", hz) + 2**31) % 2**32 - 2**31
+    steps, pixels = Fraction(span, 160).as_integer_ratio()       # Hz, columns: the least that is a whole number of both
+    for hz in range(-span, span, 137 if span < 5000 else 1171):
+        assert at(hz) == column(hz, code, 700) and at(hz + steps) == at(hz) + pixels
+    places = [at(10 * n) for n in range(-60, 60)]
+    assert {b - a for a, b in zip(places, places[1:])} <= {0, 1}
+    for hz in (0, 10, 50, 100, 250, 1500):
+        right, left = ((h.call("pixels", x) + 2**31) % 2**32 - 2**31 for x in (hz, -hz))
+        assert right == -left == int(hz * 160 / span + 0.5)
+
+
+@pytest.mark.parametrize("mode", [2, 4, 5, 6])
+def test_a_station_so_many_lines_away_is_on_its_line(mode):
+    """Both units: the peak of the main unit's picture, in the column where the head has a line."""
+    for code in list(SPANS)[1::3]:
+        h = Head("zoom-head", mode=mode)
+        h.write(ZOOM, code)
+        lines = upright(h)
+        for x in (lines[1], 80, lines[-2]):
+            hz = (x - 80) * SPANS[code] / 160
+            assert main.show(main.setup(code, mode), [main.tone(main.dial(mode) + hz)]).argmax() == x
+
+
+@pytest.mark.parametrize("code", [0, 45, 50, 53])
 @pytest.mark.parametrize("mode", [2, 4, 5, 6])
 def test_what_you_hear_is_what_the_passband_shows(mode, code):
     """Both units together: a signal in the middle of the real passband is drawn in the middle of the painted one."""
@@ -132,7 +227,7 @@ def test_what_you_hear_is_what_the_passband_shows(mode, code):
         m.write(SETTINGS + 0x54, rit & 0xFFFF)
         a, b = painted_band(m, mode, 700, low, high)
         got = main.show(main.setup(code, mode, rit=rit), [main.tone(heard)]).argmax()
-        assert abs(got + 0.5 - (a + b) / 2) <= 2 or a <= 0 or b >= 160, (rit, a, b, got)
+        assert abs(got + 0.5 * (code == 0) - (a + b) / 2) <= (1 if code else 2) or a <= 0 or b >= 159, (rit, a, b, got)
 
 
 # ---- simple filter ----
@@ -527,25 +622,25 @@ def line_at(h, transmit=False):
     return int(columns[0]) if len(columns) else None
 
 
-@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("code", [0, 45, 50, 55])
 @pytest.mark.parametrize("mode,pitch,offset", [(2, 700, 0), (4, 700, 700), (4, 400, 400), (5, 700, -700), (6, 700, -100)])
 def test_line_marks_the_transmit_frequency(code, mode, pitch, offset):
     for rit in (0, 500, -500):
         h = Head("zoom-head", mode=mode, pitch=pitch)
         h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, rit & 0xFFFF)
         for transmit in (False, True):
-            assert line_at(h, transmit) == int(80 + offset / 300)         # RIT and span leave it alone
+            assert line_at(h, transmit) == (80 if code else int(80 + offset / 300))                # RIT leaves it alone
 
 
-@pytest.mark.parametrize("code,up", [(0, 3000), (0, -20000), (12, 1000), (12, -2000), (0, 30000), (39, 5000), (39, -5000), (0, 10_000_000)])
+@pytest.mark.parametrize("code,up", [(0, 3000), (0, -20000), (45, 1000), (45, -2000), (0, 30000), (55, 5000), (55, -5000), (0, 10_000_000)])
 def test_line_follows_the_other_vfo_in_split(code, up):
     h = Head("zoom-head")
     h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x14, 14_025_000 + up)
-    assert line_at(h) == 82                                               # split is off
+    assert line_at(h) == int(middle(code, 700))                           # split is off
     h.write(SETTINGS + 0x24, h.word(SETTINGS + 0x24) | 2)
-    x = 80 + 700 / 300 + up * 160 / SPANS[code]
-    assert line_at(h) == (int(x) if 0 <= x < 160 else None)
-    assert line_at(h, transmit=True) == 82                                # the radio is tuned to it now
+    x = column(up, code, 700)
+    assert line_at(h) == (x if 0 <= x < 160 else None)
+    assert line_at(h, transmit=True) == int(middle(code, 700))                                # the radio is tuned to it now
 
 
 def test_everything_but_the_line_is_stock():
@@ -572,10 +667,10 @@ def lines_at(mode=4, code=0, rit=0, xit=0, split=None, transmit=False, pitch=700
     h.spectrum([5] * 160, transmit)
     blue, amber = (np.flatnonzero(np.count_nonzero(h.lcd == colour, axis=0) > 8).tolist() for colour in (0xFE4C, 0x05FF))   # labels cover part
     dial = {4: pitch, 5: -pitch, 6: -100, 7: -100}.get(mode, 0)
-    return ((24000 + dial) * SPANS[code] + rit * 48000) // (300 * SPANS[code]), blue, amber
+    return column(rit, code, dial), blue, amber
 
 
-@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("code", [0, 45, 50, 55])
 @pytest.mark.parametrize("mode", range(8))
 def test_a_line_at_the_receive_frequency_while_xit_is_on(mode, code):
     for rit, xit in ((0, 300), (0, -500), (400, -20), (-500, 10)):
@@ -589,7 +684,7 @@ def test_a_line_at_the_receive_frequency_while_xit_is_on(mode, code):
 def test_it_stays_where_the_dial_was_whatever_the_filter_is():
     """As the owner has it: CW tone 390, center 290, width 450. The middle of the passband is 75 Hz lower."""
     for cw in ((-300, 150), (-50, 50), (0, 500), (-300, -100)):
-        for code in (20, 26, 32, 38):
+        for code in (48, 50, 53, 55):
             before = lines_at(code=code, pitch=390, cw=cw)[2]
             for xit in (60, -200, 500):
                 x, blue, amber = lines_at(code=code, xit=xit, pitch=390, cw=cw)
@@ -598,13 +693,13 @@ def test_it_stays_where_the_dial_was_whatever_the_filter_is():
 
 def test_the_receive_line_is_only_there_while_the_radio_transmits_somewhere_else():
     for rit, xit in ((0, 0), (120, 120), (-500, -500)):
-        assert lines_at(code=26, rit=rit, xit=xit)[1] == []
-        assert lines_at(code=26, rit=rit, xit=xit, split=0)[1] == []
+        assert lines_at(code=50, rit=rit, xit=xit)[1] == []
+        assert lines_at(code=50, rit=rit, xit=xit, split=0)[1] == []
     for kw in (dict(xit=250), dict(rit=250), dict(rit=250, xit=-250), dict(split=1500), dict(split=-1500), dict(split=30_000), dict(split=250, rit=-250)):
-        x, blue, _ = lines_at(code=26, **kw)
+        x, blue, _ = lines_at(code=50, **kw)
         assert blue == [x]
-        assert lines_at(code=26, transmit=True, **kw)[1] == []             # the receiver is off
-    assert lines_at(code=26, split=250, rit=250)[1] == []                  # the other VFO is where the receiver is
+        assert lines_at(code=50, transmit=True, **kw)[1] == []             # the receiver is off
+    assert lines_at(code=50, split=250, rit=250)[1] == []                  # the other VFO is where the receiver is
 
 
 def test_the_lines_change_nothing_else():
@@ -612,9 +707,9 @@ def test_the_lines_change_nothing_else():
     pictures = []
     for xit in (0, 500):
         h = Head("zoom-head")
-        h.write(SETTINGS + 0x58, 26), h.write(SETTINGS + 0x54, 2 * xit << 16)
+        h.write(SETTINGS + 0x58, 50), h.write(SETTINGS + 0x54, 2 * xit << 16)
         h.lcd[:] = 0
         h.spectrum([5] * 160)
         pictures.append(h.lcd.copy())
-    _, blue, amber = lines_at(code=26, xit=500)
-    assert set(np.argwhere(pictures[0] != pictures[1])[:, 1]) <= {*blue, *amber, *lines_at(code=26)[2]}
+    _, blue, amber = lines_at(code=50, xit=500)
+    assert set(np.argwhere(pictures[0] != pictures[1])[:, 1]) <= {*blue, *amber, *lines_at(code=50)[2]}

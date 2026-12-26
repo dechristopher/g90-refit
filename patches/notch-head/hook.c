@@ -28,6 +28,7 @@ enum { CW_WIDTH = 1, OTHER_WIDTH = 2 };                       /* the defaults, 1
 #define GRAY 0x909090
 
 int scope_x(int hz);                                          /* zoom-head: the column of a pitch, on the screen or not */
+int pixels(int hz);                                           /* and how many columns a distance is */
 
 struct notch {                                                /* 0 after power-on; keyer-head makes room here */
     int frequency;                                            /* on the air, in Hz: this is what stays while it follows a carrier */
@@ -170,7 +171,7 @@ int notch_on_off(void)
 
 static void draw(int hz, int half)
 {
-    int x = scope_x(hz), a = scope_x(hz - half), b = scope_x(hz + half), left = a < b ? a : b, right = a < b ? b : a;
+    int x = scope_x(hz), left = x - pixels(half), right = x + pixels(half);
     if (half && right - left > 2 && right >= 0 && left < 160) {                /* else there would be only the line */
         set_colour(0);
         fill(left < 0 ? 0 : left, 1, right > 159 ? 159 : right, 35);

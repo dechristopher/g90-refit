@@ -184,32 +184,32 @@ def test_the_edge_of_the_band_counts_with_and_without_xit():
 @TWO
 def test_span_wide_and_back(key):
     d = on(key, SPAN)
-    d.h.write(ZOOM, 28)                                                    # 4 kHz
+    d.h.write(ZOOM, 51)                                                    # 4 kHz
     d.passes(2)
     before = d.settings
     for _ in range(2):
         d.hold(key)
-        assert changed(d, before) == {0x58: 0, 0x5F: 28} and (d.filter_icon == d.popup("SPAN", "48 kHz")).all()
+        assert changed(d, before) == {0x58: 0, 0x5F: 51} and (d.filter_icon == d.popup("SPAN", "48 kHz")).all()
         d.hold(key)
-        assert changed(d, before) == {0x5F: 28} and (d.filter_icon == d.popup("SPAN", "4 kHz")).all()
-    d.h.write(ZOOM, 39), d.hold(key), d.hold(key)
-    assert d.h.word(ZOOM) == 39
+        assert changed(d, before) == {0x5F: 51} and (d.filter_icon == d.popup("SPAN", "4 kHz")).all()
+    d.h.write(ZOOM, 55), d.hold(key), d.hold(key)
+    assert d.h.word(ZOOM) == 55
 
 
-@pytest.mark.parametrize("last", [0, 40, 255])
+@pytest.mark.parametrize("last", [0, 1, 25, 39, 40, 56, 255])                # 1 to 39: what a version before V1.107 left there
 def test_span_goes_to_5_khz_if_it_has_never_been_narrow(last):
     d = Desk(SPAN)
     d.h.write(LAST_ZOOM, bytes([last]))
     d.hold(MW)
-    assert d.h.word(ZOOM) == 25 and (d.filter_icon == d.popup("SPAN", "5 kHz")).all()
+    assert d.h.word(ZOOM) == 50 and (d.filter_icon == d.popup("SPAN", "5 kHz")).all()
     d.hold(MW)
-    assert d.h.word(ZOOM) == 0 and d.h.read(LAST_ZOOM, 1) == b"\x19"
+    assert d.h.word(ZOOM) == 0 and d.h.read(LAST_ZOOM, 1) == b"\x32"
 
 
 def test_what_is_left_after_switching_off_while_both_are_off():
     """The span remembers, the offsets do not. Stock's own code saves, clears the memory at reset, and reads the settings."""
     d = Desk(OFFSETS, SPAN)
-    d.h.write(ZOOM, 33)
+    d.h.write(ZOOM, 53)
     set_offsets(d, 100, 100)
     d.hold(MW), d.hold(AB)
     ours = d.h.read(SETTINGS + 0x54, 12)
@@ -219,12 +219,12 @@ def test_what_is_left_after_switching_off_while_both_are_off():
     power_on(d.h)
     assert d.h.read(SETTINGS + 0x54, 12) == ours and d.h.word(0x20008860) == 0
     zoom = d.h.read(LAST_ZOOM, 1)[0]
-    assert zoom == 33 and d.h.word(ZOOM) == 0
+    assert zoom == 53 and d.h.word(ZOOM) == 0
 
 
 def test_our_byte_for_the_span_does_not_show_in_the_menus():
     pictures = []
-    for last in (0, 39):
+    for last in (0, 55):
         d = Two(3, 3)
         d.h.write(LAST_ZOOM, bytes([last]))
         pictures.append(d.h.system_menu("Filter Mode", "look", ("turn", -1), "look", SAVE))
@@ -255,7 +255,7 @@ def test_what_the_buttons_start_with(stored):
     d.hold(AB)
     assert changed(d, before) == {0x26: 2, 0x5C: 2}                        # QSK
     d.hold(PRE)
-    assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 25}              # span wide and back
+    assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 50}              # span wide and back
     d.hold(CMP)
     assert (d.filter_icon == d.popup("PEAK", "80 Hz")).all()
     d.hold(NB_KEY)

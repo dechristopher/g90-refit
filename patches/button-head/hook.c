@@ -15,9 +15,9 @@
 #define LAST_OFFSETS (*(unsigned *)0x20008860)                /* 0 after power-on; keyer-head makes room here */
 #define BAND_CHECKED (*(unsigned *)0x200071cc)                /* the dial frequency that was last looked up in the band table */
 #define ZOOM (*(unsigned char *)(SETTINGS + ZOOM_WORD))
-#define LAST_ZOOM (OUR_BYTES[3])                              /* 0 = none yet; saved with the settings. Bit 7 is notch-head's */
+#define LAST_ZOOM (OUR_BYTES[3])                              /* as in ZOOM, 0 = none yet; saved with the settings. Bit 7 is notch-head's */
 #define OTHERS 0x80u
-enum { ZOOM_5_KHZ = 25, FFT_SPAN = 4 };                       /* in span_hz[], in functions[] */
+enum { ZOOM_5_KHZ = 10, FFT_SPAN = 4 };                       /* in span_hz[], in functions[] */
 #define REDRAW (*(unsigned *)0x200071a4)
 #define DRAW_MODE 4u                                          /* QSK too */
 #define DRAW_NB 0x20u
@@ -91,12 +91,12 @@ static int offsets(void)                                      /* RIT and XIT to 
 
 static int span_wide(void)                                    /* 48 kHz, then back to the last zoom */
 {
-    if (ZOOM - 1u < ZOOMS - 1u) {
+    if (zoom_of(ZOOM)) {
         LAST_ZOOM = (unsigned char)((LAST_ZOOM == 255 ? 0 : LAST_ZOOM & OTHERS) | ZOOM);         /* 255: never saved */
         ZOOM = 0;
     } else {
-        unsigned last = LAST_ZOOM & ~OTHERS;
-        ZOOM = (unsigned char)(last - 1 < ZOOMS - 1u ? last : ZOOM_5_KHZ);
+        int last = zoom_of(LAST_ZOOM & ~OTHERS);
+        ZOOM = (unsigned char)zoom_code(last ? last : ZOOM_5_KHZ);
     }
     return functions[FFT_SPAN].set(0);                        /* its popup */
 }

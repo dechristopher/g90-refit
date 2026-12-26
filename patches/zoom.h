@@ -11,20 +11,26 @@ static inline int xit_of(unsigned word)
     return twice & 1 || twice < -1000 || twice > 1000 ? 0 : twice / 2;
 }
 
+/* Every span has a grid with lines a round number of Hz and a whole number of pixels apart (zoom-head). Except for the first, which is
+ * stock's view, each is about a fifth less than the one before.
+ *
+ * Codes 1 to 39 were other spans up to V1.106. They mean stock's view now, and so do the codes from here in an older version. */
 static const unsigned short span_hz[] = {      /* width of the whole 160 pixel display */
-    48000, 44000, 40000, 36000, 33000, 30000, 27000, 25000, 23000, 21000, 19000, 17500, 16000, 14500,
-    13000, 12000, 11000, 10000, 9000,  8000,  7500,  7000,  6500,  6000,  5500,  5000,  4600,  4300,
-    4000,  3700,  3400,  3100,  2800,  2600,  2400,  2200,  2000,  1800,  1600,  1500};
+    48000, 40000, 32000, 25000, 20000, 16000, 12800, 10000, 8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600};
 #define ZOOMS ((int)(sizeof span_hz / sizeof *span_hz))
+#define ZOOM_CODES 40
+static inline int zoom_of(unsigned code) { return code - ZOOM_CODES < (unsigned)ZOOMS ? (int)code - ZOOM_CODES : 0; }        /* in span_hz[] */
+static inline int zoom_code(int zoom) { return zoom ? ZOOM_CODES + zoom : 0; }
 
 /* The spectrum is centred on the receiver, which is not tuned to the dial frequency: it is one sidetone pitch away in CW, 100 Hz
- * up in AM and FM, and RIT moves it further. This is where the dial lies from the receiver's centre when RIT is 0.
+ * up in AM and FM, and RIT moves it further. dial_offset() is where the dial lies from the receiver's centre when RIT is 0.
  *
- * The dial keeps its stock pixel at every zoom and every RIT setting, so the view's centre is dial * (1 - span / 48000) - RIT
- * from the receiver's. Signals then stand still when RIT moves, and the passband slides over them. Head and main must agree.
+ * The dial has the same pixel at every RIT setting, so signals stand still when RIT moves, and the passband slides over them. In stock's
+ * view it is the pixel that stock has it in, which is 80 + dial_offset / 300. In the others it is the middle of pixel 80, where the grid has
+ * a line. So their pixel i is (i - 80) * span / 160 from the dial, give or take half a pixel. Head and main must agree.
  *
- * To transmit, the radio retunes to the dial frequency plus XIT, with no pitch, offset or RIT. The carrier is then at 0, and
- * the dial at -XIT, so the centre has to be -XIT - dial * span / 48000 for the dial to keep its pixel. */
+ * To transmit, the radio retunes to the dial frequency plus XIT, with no pitch, offset or RIT. The carrier is then at 0, and the dial
+ * at -XIT. */
 static inline int dial_offset(int mode, int pitch)
 {
     return mode == 4 ? pitch : mode == 5 ? -pitch : mode == 6 || mode == 7 ? -100 : 0;

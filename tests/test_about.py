@@ -80,6 +80,28 @@ def test_the_file_is_named_after_the_version():
         assert g90fw.file_name(stock, dirs[:-1]) == f"G90_{unit}_Fw_V1.81_{'+'.join(names[:-1])}.xgf"          # not all of it
 
 
+def test_the_report_of_the_sizes(tmp_path, monkeypatch):
+    """Versions in their order, not that of the names, and nothing that is not a version."""
+    monkeypatch.setattr(g90fw, "ROOT", tmp_path)
+    (tmp_path / "build").mkdir()
+    for name, size in {"DispUnit_v1.100": 140_000, "DispUnit_v1.99": 139_984, "DispUnit_v10.0": 150_000, "MainUnit_v1.99": 200_000,
+                       "DispUnit_Fw_V1.81_zoom-head": 1, "DispUnit_v2.0-test": 2}.items():
+        (tmp_path / f"build/G90_{name}.xgf").write_bytes(bytes(size))
+    head, main = g90fw.sizes().split("## ")[1:]
+    assert [line.split(" | ")[:4] for line in head.splitlines()[5:] if line] == [
+        ["| V1.99", "139,984", "+7,328", "+7,328"], ["| V1.100", "140,000", "+16", "+7,344"], ["| V10.0", "150,000", "+10,000", "+17,344"]]
+    assert "231,424 bytes" in head and "| 81,424 (35 %) |" in head and "| V1.99 | 200,000 | +23,136 | +23,136 | 307,904 (61 %) |" in main
+
+
+@pytest.mark.parametrize("unit,file,end", [("head", "DispUnit", 0x0803C800), ("main", "MainUnit", 0x08080000)])
+def test_an_image_ends_before_what_the_radio_saves(unit, file, end):
+    image = g90fw.decrypt((g90fw.STOCK / f"G90_{file}_Fw_V1.81.xgf").read_bytes())
+    fits = image + bytes(end - 0x08004000 - len(image))
+    assert g90fw.apply(fits, []) == fits
+    with pytest.raises(SystemExit, match="reserved flash"):
+        g90fw.apply(fits + bytes(16), [])
+
+
 @pytest.mark.parametrize("version,shown", [(0x181, "1.81"), (0x182, "1.82"), (0x199, "1.99"), (0x1100, "1.100"), (0x1117, "1.117"), (0x1999, "1.999"),
                                            (0x200, "2.0"), (0x201, "2.1"), (0x210, "2.10"), (0x2100, "2.100")])
 def test_a_number_can_have_three_digits_after_the_point(version, shown):

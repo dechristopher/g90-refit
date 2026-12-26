@@ -432,10 +432,10 @@ def test_what_is_saved():
 def test_the_other_settings_in_the_same_bytes_leave_it_alone():
     d = Desk(on_mw=SPAN)
     d.h.write(OURS + 2, bytes([0xB0, 0x80]))
-    d.h.write(ZOOM, 28), d.hold(MW)
-    assert d.h.read(OURS + 2, 2) == bytes([0xB0, 0x80 | 28]) and d.h.word(ZOOM) == 0
+    d.h.write(ZOOM, 51), d.hold(MW)
+    assert d.h.read(OURS + 2, 2) == bytes([0xB0, 0x80 | 51]) and d.h.word(ZOOM) == 0
     d.hold(MW)
-    assert d.h.word(ZOOM) == 28
+    assert d.h.word(ZOOM) == 51
     h = Head(*HEAD)
     h.write(OURS + 2, b"\xB0")
     h.system_menu("Key Debounce", ("turn", 1), 0x12)                      # from 5 to 6 ms
@@ -487,7 +487,7 @@ def edges(d):
 
 
 @pytest.mark.parametrize("mode,low,high", [(USB, 300, 3000), (LSB, 300, 3000), (CW, 450, 950), (CWR, 450, 950)])
-@pytest.mark.parametrize("zoom,rit", [(0, 0), (25, 0), (25, 300), (39, -120)])
+@pytest.mark.parametrize("zoom,rit", [(0, 0), (50, 0), (50, 300), (55, -120)])
 def test_it_is_drawn_where_the_passband_has_that_pitch(mode, low, high, zoom, rit):
     """tests of the zoom check the passband against the signals of the main unit, so this ties the line to them."""
     d = Desk(mode=mode, simple=0)
@@ -506,17 +506,17 @@ def test_it_is_drawn_where_the_passband_has_that_pitch(mode, low, high, zoom, ri
             assert len(white) <= 1
 
 
-@pytest.mark.parametrize("width,columns", [(50, 5), (100, 11), (200, 21), (300, 32)])
+@pytest.mark.parametrize("width,columns", [(50, 7), (100, 11), (200, 21), (300, 31)])            # both halves rounded, and the line
 def test_the_gap_is_as_wide_as_the_notch(width, columns):
     d = ready(CW, 850)
-    d.h.write(ZOOM, 39)                                          # 1.5 kHz: 9.4 Hz a column
+    d.h.write(ZOOM, 55)                                          # 1.6 kHz: 10 Hz a column
     d.h.write(OURS + 2, bytes([(WIDTHS.index(width) ^ 1) << 4]))
     d.h.write(SETTINGS + 4, struct.pack("<I", d.freq + 100))     # to the middle of the passband
     row = scope(d)
     line, = np.flatnonzero(row == WHITE)
     passband = np.flatnonzero((row >> 11 > 7) & (row & 31 < 4) & (row != AMBER))
     before, after = passband[passband < line].max(), passband[passband > line].min()       # there is some on both sides
-    assert abs(after - before - 1 - columns) <= 1 and abs((after + before) / 2 - line) <= 1
+    assert after - before - 1 == columns and line - before == after - line
 
 
 def test_from_far_away_there_is_only_the_line():
@@ -546,7 +546,7 @@ def test_gray_while_it_does_nothing():
 def test_the_rest_of_the_picture_stays():
     d, without = ready(CW, 850), Desk(mode=CW)
     for x in (d, without):
-        x.h.write(ZOOM, 25), x.h.write(SETTINGS + 0x54, 2 * 300 << 16)                     # XIT, so there is a light blue line
+        x.h.write(ZOOM, 50), x.h.write(SETTINGS + 0x54, 2 * 300 << 16)                     # XIT, so there is a light blue line
         scope(x), x.passes(3)
     a, b = d.h.lcd[76:113], without.h.lcd[76:113]
     changed = np.flatnonzero((a != b).any(axis=0))
@@ -561,6 +561,8 @@ def test_am_has_two_and_fm_none():
         at = np.flatnonzero(scope(d) == WHITE)
         assert len(at) == lines and (lines == 0 or at.sum() == 160)
         assert sent(d) == (1000, 200)
+        d.h.write(ZOOM, 50)                                      # 31.25 Hz a column. The receiver is 100 Hz above the dial
+        assert np.flatnonzero(scope(d) == WHITE).tolist() == [80 - 900 * 160 // 5000 - 1, 80 + 1100 * 160 // 5000][:lines]
 
 
 def test_func_and_hold_is_the_menu_and_not_the_notch():

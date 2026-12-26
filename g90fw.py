@@ -9,6 +9,7 @@
   uv run g90fw.py decrypt IN.xgf OUT.bin
   uv run g90fw.py encrypt IN.bin OUT.xgf
   uv run g90fw.py build   patches/NAME... [-o OUT.xgf]        with all patches of a unit: build/G90_MainUnit_v1.83.xgf
+  uv run g90fw.py sizes                                       of the versions in build/, and the room that is left (docs/sizes.md)
 
 The AES key is read from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
 """
@@ -20,7 +21,8 @@ ROOT = Path(__file__).resolve().parent
 STOCK = ROOT / "firmware" / "stock"
 BASE = 0x08004000                       # both units: the application follows a 16 KB bootloader
 UNITS = {0x2000C000: "head", 0x20030000: "main"}          # initial stack pointer, V1.77b and later
-LIMIT = {"head": 0x0803C800, "main": 0x08100000}          # head: CW messages, then settings pages from 0x0803d000
+LIMIT = {"head": 0x0803C800, "main": 0x08080000}          # then come the settings and CW messages, or the voice messages
+FILES = {"head": "G90_DispUnit", "main": "G90_MainUnit"}  # what their names start with
 
 
 def die(msg):
@@ -195,6 +197,33 @@ def file_name(stock, patch_dirs):
     return f"{stock.stem.split('_Fw_')[0]}_v{number(version)}.xgf"
 
 
+def versions(unit):
+    """[(version, size)] of the releases of a unit in build/, oldest first."""
+    found = ((re.fullmatch(r"(\d+)\.(\d+)", f.stem.rpartition("_v")[2]), f) for f in (ROOT / "build").glob(FILES[unit] + "_v*.xgf"))
+    return sorted(((int(m[1]), int(m[2])), f.stat().st_size) for m, f in found if m)
+
+
+def room(unit, size):
+    left, of = LIMIT[unit] - BASE - size, LIMIT[unit] - BASE
+    return f"{left:,} ({100 * left / of:.0f} %)"
+
+
+def sizes():
+    """All releases as Markdown."""
+    text = ["# Firmware sizes", "", "In bytes, made by `uv run g90fw.py sizes`. An image is filled up to a multiple of 16. Free is what is left of the",
+            "flash that an image may use, from `0x08004000` on. After that come the settings and the CW messages in the head, and the",
+            "voice messages in the main unit."]
+    for unit, name in (("head", "Head unit"), ("main", "Main unit")):
+        stock = before = next(STOCK.glob(FILES[unit] + "_Fw_V1.81.xgf")).stat().st_size
+        text += ["", f"## {name}: {LIMIT[unit] - BASE:,} bytes, up to `{LIMIT[unit]:#010x}`", "",
+                 "| Version | Size | Change | More than stock | Free |", "|---|---:|---:|---:|---:|",
+                 f"| Stock V1.81 | {stock:,} | | | {room(unit, stock)} |"]
+        for (major, minor), size in versions(unit):
+            text.append(f"| V{major}.{minor} | {size:,} | {size - before:+,} | {size - stock:+,} | {room(unit, size)} |")
+            before = size
+    return "\n".join(text)
+
+
 def write_new(path, data):
     try:
         with open(path, "xb") as f:
@@ -215,6 +244,7 @@ def main():
     p = sub.add_parser("build")
     p.add_argument("patches", nargs="+", type=Path)
     p.add_argument("-o", "--out", type=Path)
+    sub.add_parser("sizes")
     a = ap.parse_args()
     if a.cmd == "info":
         for f in a.files:
@@ -230,6 +260,8 @@ def main():
         image = a.src.read_bytes()
         unit_of(image)
         write_new(a.dst, encrypt(image))
+    elif a.cmd == "sizes":
+        print(sizes())
     else:
         src, image = stock_for(a.patches)
         out = apply(image, a.patches)
@@ -238,7 +270,11 @@ def main():
         changed = sum(x != y for x, y in zip(image, out))
         print(f"base {src.name}: {changed} bytes changed in place, {len(out) - len(image)} appended")
         print("patches " + " ".join(p.resolve().name for p in a.patches))
+        unit = unit_of(image)
+        before = [size for _, size in versions(unit)]         # without this one, which does not exist yet
         write_new(dst, encrypt(out))
+        print(f"  {len(out) - before[-1]:+,} bytes from the last version, " if before else "  ", end="")
+        print(f"{len(out) - len(image):+,} from stock, {room(unit, len(out))} free")
 
 
 if __name__ == "__main__":

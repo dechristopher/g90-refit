@@ -73,18 +73,14 @@ struct zoom {
 #define MAGIC 0x5a4f4f50                   /* change it with the layout: RAM can survive flashing */
 _Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
-struct view { int span; float centre; };
+struct view { int span; float centre; };   /* centre: the left edge of pixel 80, in Hz from the receiver's */
 
-static struct view view(int transmit)      /* zoom.h explains the centre */
+static struct view view(int transmit)      /* zoom.h explains where the dial is */
 {
-    unsigned code = WORD(ZOOM_WORD) & ZOOM_BITS;
-    float dial = (float)dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
-    struct view v = {code < (unsigned)ZOOMS ? span_hz[code] : span_hz[0], 0};
-    v.centre = -dial * (float)v.span / 48000;
-    if (!transmit)
-        v.centre += dial - (float)(short)WORD(RIT_WORD);
-    else
-        v.centre -= (float)xit_of(WORD(RIT_WORD));
+    int zoom = zoom_of(WORD(ZOOM_WORD) & ZOOM_BITS), dial = dial_offset(FRAME[(FRAME[0x36] & 1) * 16 + 9], WORD(0x50) >> 4 & 0xfff);
+    int seen = transmit ? -xit_of(WORD(RIT_WORD)) : dial - (short)WORD(RIT_WORD);            /* the dial, from the receiver's centre */
+    struct view v = {span_hz[zoom], 0};
+    v.centre = (float)seen - (zoom ? (float)v.span / 320 : (float)dial);
     return v;
 }
 

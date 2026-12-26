@@ -40,6 +40,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | PLAY as loud as a station, and quieter if the recording is (V1.104) | **emulated** only | `G90_MainUnit_v1.104.xgf`, only the main unit after V1.103 |
 | Voice messages recorded by holding the microphone's key (V1.105) | **emulated** only | `G90_{Main,Disp}Unit_v1.105.xgf`, both units needed |
 | Dashed lines where the segments of the license end; the light blue line at the receive frequency instead of the middle of the passband (V1.106) | **emulated** only | `G90_DispUnit_v1.106.xgf`, the head only after V1.105 |
+| 16 spans, each with a grid in round numbers and the dial on its middle line (V1.107) | **emulated** only | `G90_{Main,Disp}Unit_v1.107.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -72,7 +73,10 @@ Two builds had faults that only the radio showed:
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
   reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), and
   so did a message (**radio**, later that day).
-- Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one.
+- Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
+- How large ours are, version by version, and what is left: `docs/sizes.md`. The build tool refuses an image that would reach `0x0803c800` in the head, where flashing
+  has erased but the settings come soon after, or `0x08080000` in the main unit, where the voice messages are. Whether the main unit's bootloader takes an image of
+  more than 289,488 bytes is not known.
 
 ## Main unit V1.81
 
@@ -157,8 +161,8 @@ Two builds had faults that only the radio showed:
 
 | Patch | Unit | Effect |
 |---|---|---|
-| `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 40 spans, 48 kHz to 1.5 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
-| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
+| `zoom-main` | main | Second FFT of a decimated copy of the I/Q. 16 spans, 48 kHz to 1.6 kHz, bins down to 5.9 Hz. No change until the head sends a zoom code, except that no jolt shows after transmitting or after the tuner's relays |
+| `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the grid in round numbers; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
@@ -196,8 +200,26 @@ Two builds had faults that only the radio showed:
 | `license-head` | head | The frequency turns amber outside the segments of a US license |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
-**Zoom.** Clockwise zooms in, about 9 % a step. In CW the tuned signal stays on its stock pixel at every span. In other modes the
-view stays centred on the carrier. One setting covers both VFOs and all bands, and it survives power-off.
+**Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span. One setting
+covers both VFOs and all bands, and it survives power-off.
+
+**Grid.** Up to V1.106 there were 40 spans, and as stock has a line every 20 pixels, most lines were an odd number of Hz apart: 937.5 at 7.5 kHz.
+Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of ten apart, and a whole number of pixels.
+
+| Span, kHz | 48 | 40 | 32 | 25 | 20 | 16 | 12.8 | 10 | 8 | 6.4 | 5 | 4 | 3.2 | 2.5 | 2 | 1.6 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A line every, Hz | 6000 | 5000 | 5000 | 5000 | 2000 | 2000 | 2000 | 1000 | 1000 | 1000 | 500 | 500 | 500 | 500 | 200 | 200 |
+| Pixels between lines | 20 | 20 | 25 | 32 | 16 | 20 | 25 | 16 | 20 | 25 | 16 | 20 | 25 | 32 | 16 | 20 |
+| Hz a pixel | 300 | 250 | 200 | 156.25 | 125 | 100 | 80 | 62.5 | 50 | 40 | 31.25 | 25 | 20 | 15.625 | 12.5 | 10 |
+
+- The middle line is the dial frequency in every mode, and a station so many lines away is on its line. For that the middle of a pixel, not its left edge, is
+  what the pixel stands for. 48 kHz is stock's view as it was: there the dial is 2 pixels beside the line with a CW tone of 700 Hz.
+- One function (`column` in `zoom-head`) places the lines for the dial, RIT, XIT, the notch and the ends of the segments. So all of them move in the same steps.
+  The passband keeps its shape, equal on both sides, and moves in one piece with the receive line.
+- 160 pixels are not enough for all steps to look alike. 100 Hz is a whole number of pixels at 16, 8, 4, 3.2, 2 and 1.6 kHz. At the others a line sometimes goes
+  one pixel further than the time before, but it never drifts.
+- What is saved is 0 for 48 kHz and 41 to 55 for the others, because 1 to 39 were the old spans. After an update from V1.106 or before the span is 48 kHz once,
+  also when "Span Wide" goes back to the last one: then it is 5 kHz.
 
 **Volume.** Stock has 28 steps: 1 dB apart at the quiet end, 2 dB at the loud end. The quietest is the least the amplifier can do,
 and the next one is off, so it goes from clearly audible to nothing. Now there are 39 steps of 1.5 dB. The loudest is stock's, and
@@ -280,7 +302,7 @@ In AM and FM it always stays at its pitch: a whistle there is the difference bet
 carrier is tuned out of what can be heard the notch does nothing, and N PITCH says `---`; tuned back, it is there again. The widths and N
 FOLLOW are saved. Both VFOs and all bands share them.
 
-On the scope the notch is a gap in the painted passband, as wide as the filter, with a white line in the middle. Zoomed out the gap is
+On the scope the notch is a gap in the painted passband, as wide as the filter, with a white line exactly in the middle. Zoomed out the gap is
 narrower than a pixel or two, and only the line is left. The line is grey while it does nothing: switched off with its settings open, or out
 of reach. AM has one on each side. In FM a pitch has no place on the scope, so there is none.
 
@@ -816,7 +838,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (1883 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (1981 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

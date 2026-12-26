@@ -175,7 +175,7 @@ def test_the_main_unit_transmits_there(patches):
         assert tuned_to(m, 28_123_456) == 28_123_456 + (xit if patches == MAIN else 0)
 
 
-@pytest.mark.parametrize("code", [0, 12, 26, 39])
+@pytest.mark.parametrize("code", [0, 45, 50, 55])
 @pytest.mark.parametrize("mode", [SSB, CW, CWR, AM])
 def test_line_and_carrier_agree(code, mode):
     """The line does not move when the key goes down, and the transmitted carrier appears on it."""
@@ -183,18 +183,17 @@ def test_line_and_carrier_agree(code, mode):
         h = Head(*HEAD, mode=mode)
         h.write(SETTINGS + 0x58, code), h.write(SETTINGS + 0x54, (2 * xit & 0xFFFF) << 16 | 123)
         x = line_at(h)
-        dial = {CW: 700, CWR: -700, AM: -100}.get(mode, 0)
-        want = ((24000 + dial) * SPANS[code] + xit * 48000) // (300 * SPANS[code])
+        want = zoom.column(xit, code, zoom.dial(mode))
         assert x == line_at(h, transmit=True) == (want if 0 <= want < 160 else None)
         if x is not None and 2 < x < 157:
             m = zoom.setup(code, mode, rit=123, xit=xit)
-            assert abs(int(zoom.show(m, [zoom.tone(0)], transmit=True).argmax()) - x) <= 1
+            assert abs(int(zoom.show(m, [zoom.tone(0)], transmit=True).argmax()) - x) <= (code == 0 or xit % (SPANS[code] / 160) != 0)
 
 
 @pytest.mark.parametrize("mode", [SSB, CW, CWR])
 def test_xit_does_not_touch_reception(mode):
     signals = [zoom.tone(700), zoom.tone(-2000, 1e-3)]
-    for code in (0, 26):
+    for code in (0, 50):
         a, b = (zoom.show(zoom.setup(code, mode, rit=50, xit=xit), signals) for xit in (0, 300))
         assert (a == b).all()
 

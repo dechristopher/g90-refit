@@ -140,11 +140,11 @@ def test_the_zoom_and_the_settings_beside_it_leave_each_other_alone():
     for more in (0, 0x1F):                                       # High, and a license that does not exist: every bit
         d.h.write(SETTINGS + 0x58, bytes([0, more]))
         span = lambda clicks: d.h.call(d.h.syms["span_knob"], clicks)
-        for code, act in ((7, lambda: span(7)), (0, lambda: span(-40)), (12, lambda: span(12)), (0, lambda: d.hold(PRE)), (12, lambda: d.hold(PRE))):
+        for code, act in ((47, lambda: span(7)), (0, lambda: span(-40)), (52, lambda: span(12)), (0, lambda: d.hold(PRE)), (52, lambda: d.hold(PRE))):
             act()
             assert d.h.read(SETTINGS + 0x58, 4) == bytes([code, more, 0, 0])
             d.h.write(0x200075FC, 0), d.h.call(0x0800F914)
         if not more:
             before = sent[:]
             sent.clear()
-    assert [f[0x58:0x5C] for f in sent] == [f[0x58:0x5C] for f in before] and len(sent) == 5 and sent[0][0x58] & 63 == 7
+    assert [f[0x58:0x5C] for f in sent] == [f[0x58:0x5C] for f in before] and len(sent) == 5 and sent[0][0x58] & 63 == 47

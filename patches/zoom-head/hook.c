@@ -8,7 +8,7 @@
 #define ZOOM (*(SETTINGS + ZOOM_WORD))                        /* the rest of the word: MORE in menu.h */
 #define POPUP_CTX ((void *)0x20000224)
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
-#define clamp ((void (*)(int *, int, int, int))0x080117a1)
+#define clamp ((void (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
 #define paint_spectrum ((void (*)(struct spectrum *))0x0800955d)
 #define set_colour ((void (*)(unsigned))0x080153e1)          /* 0xBBGGRR; the top byte is transparency */
 #define set_alpha ((void (*)(int))0x08015489)                 /* for everything drawn; the stock painter is at 0x80 here */
@@ -16,53 +16,93 @@
 #define AMBER 0x00bfff
 #define LIGHT_BLUE 0xffcc66
 #define PASSBAND 0x80a6a600                                   /* stock */
+enum { NOWHERE = 200 };                                       /* a column that makes the painter leave the passband out */
 
 struct spectrum {                                             /* the fields used here, all in Hz */
     unsigned char gap0[5], transmit, gap1, mode, gap2[8];
-    int pitch, gap3[4], high, low;
+    int pitch, shift, gap3[3], high, low;                     /* shift: of the grid and of the dial, in pixels */
 };
 _Static_assert(__builtin_offsetof(struct spectrum, pitch) == 0x10 && __builtin_offsetof(struct spectrum, low) == 0x28, "layout");
 
-static int zoom(void) { return ZOOM < ZOOMS ? ZOOM : 0; }
+static int zoom(void) { return zoom_of(ZOOM); }
+static int rit_now(void) { return *(short *)(SETTINGS + RIT_WORD); }
+static int xit_now(void) { return xit_of(*(unsigned *)(SETTINGS + RIT_WORD)); }
 
 int span_knob(int delta)                                      /* clockwise zooms in; 0 only shows the popup */
 {
-    int code = zoom();
-    clamp(&code, delta, 0, ZOOMS - 1);
-    ZOOM = (unsigned char)code;
-    int tenths = span_hz[code] / 100;
+    int n = zoom();
+    clamp(&n, delta, 0, ZOOMS - 1);
+    ZOOM = (unsigned char)zoom_code(n);
+    int tenths = span_hz[n] / 100;
     popup(POPUP_CTX, "SPAN", tenths % 10 ? "%d.%d kHz" : "%d kHz", tenths / 10, tenths % 10);
     return 0;
 }
 
-/* The painter draws 300 Hz per pixel, +-80 pixels, and mirrors LSB, LSB data and CWR. */
-static int mirrored(int mode) { return mode < 2 || mode == 5 ? -1 : 1; }
-static int placed(int hz, int dial, int rit, int side)
+/* ---- where things are ---- */
+
+static const unsigned char *vfo(int other) { return SETTINGS + ((SETTINGS[0x36] ^ other) & 1) * 16; }
+static int dial_now(void) { return dial_offset(vfo(0)[9], *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff); }
+static int mirrored(int mode) { return mode < 2 || mode == 5 ? -1 : 1; }                     /* LSB, LSB data and CWR */
+
+int column(int away)                                          /* of what is so many Hz from the dial, on the screen or not; for license-head, too */
 {
-    return (side * hz + rit - dial) * 480 / (span_hz[zoom()] / 100) + dial;
+    int n = zoom(), pixel = 2 * span_hz[n], x = 320 * away + (n ? 161 * span_hz[n] : 320 * (24000 + dial_now()));
+    return (x < 0 ? x - pixel + 1 : x) / pixel;
 }
-static int scaled(int hz, int dial, int rit, int side)
+
+int pixels(int hz)                                            /* a distance: to both sides the same, and the same wherever it is */
 {
-    hz = placed(hz, dial, rit, side);
-    return side * (hz < -24000 ? -24000 : hz > 24000 ? 24000 : hz);
+    int span = span_hz[zoom()], x = 320 * hz;
+    return (x < 0 ? x - span : x + span) / (2 * span);
 }
+
+int scope_x(int hz)                                           /* the column where a pitch is now; for notch-head */
+{
+    hz = mirrored(vfo(0)[9]) * hz + rit_now();
+    return zoom() ? column(hz - dial_now()) : 80 + hz / 300;  /* stock's rounding, as it has the passband */
+}
+
+/* ---- what is drawn ---- */
+
+/* The grid. Stock has a line every 20 pixels, 6 kHz apart, and moves them with the dial. */
+static const unsigned char between_lines[] = {20, 20, 25, 32, 16, 20, 25, 16, 20, 25, 16, 20, 25, 32, 16, 20};             /* pixels */
+_Static_assert(sizeof between_lines == ZOOMS, "one for every span");
+
+void upright_lines(const struct spectrum *s)
+{
+    int n = zoom(), apart = between_lines[n], shift = n ? 0 : s->shift;
+    for (int x = 80 % apart ? 80 % apart : apart; x < 160; x += apart)
+        vline(x + shift, 0, 35);
+}
+
+/* Replaces stock's loop for them, "movs r5,#20; ldr r0,[r4,#0x14]" at 0x080095e4 and what follows. */
+__attribute__((naked)) void grid(void) { __asm__("mov r0, r4\n bl upright_lines\n ldr pc, =0x080095f9\n .ltorg"); }
 
 __attribute__((naked, weak)) void before_digits(void) { __asm__("nop\n bx lr"); }            /* license-head puts a branch here */
 __attribute__((naked, weak)) void before_signs(void) { __asm__("nop\n bx lr"); }             /* and noise-head here */
 
+/* The painter draws 300 Hz per pixel, +-80 pixels, and mirrors LSB, LSB data and CWR. For another span it gets 300 for every pixel that an
+ * edge is to be away from pixel 80. The passband moves in one piece with the receive line. */
 void paint(struct spectrum *s)
 {
-    int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low;
-    int rit = s->transmit ? xit_of(*(unsigned *)(SETTINGS + RIT_WORD)) : *(short *)(SETTINGS + RIT_WORD);
+    int mode = s->mode, pitch = s->pitch, high = s->high, low = s->low, side = mirrored(mode);
+    int rit = s->transmit ? xit_now() : rit_now();
     if (zoom() || rit) {
-        int dial = dial_offset(mode, pitch), side = mirrored(mode), bottom = low;
+        int dial = dial_offset(mode, pitch), bottom = low;
         if (mode > 5) {                                       /* AM and FM: drawn as +-high, which cannot move, so ask for CW */
             bottom = -high;
             s->mode = 4;
             s->pitch = dial;
         }
-        s->high = scaled(high, dial, rit, side);
-        s->low = scaled(bottom, dial, rit, side);
+        if (zoom()) {
+            int here = column(rit), a = here + pixels(side * bottom - dial), b = here + pixels(side * high - dial);
+            int gone = (a < 0 && b < 0) || (a > 159 && b > 159);
+            s->low = side * 300 * ((gone ? NOWHERE : a < 0 ? 0 : a > 159 ? 159 : a) - 80);
+            s->high = side * 300 * ((gone ? NOWHERE : b < 0 ? 0 : b > 159 ? 159 : b) - 80);
+        } else {
+            s->low = bottom + side * rit;
+            s->high = high + side * rit;
+        }
     }
     before_digits();
     before_signs();
@@ -73,22 +113,8 @@ void paint(struct spectrum *s)
     s->low = low;
 }
 
-static const unsigned char *vfo(int other) { return SETTINGS + ((SETTINGS[0x36] ^ other) & 1) * 16; }
-
-int scope_x(int hz)                                           /* the column where a pitch is now, on the screen or not; for notch-head */
-{
-    int mode = vfo(0)[9], dial = dial_offset(mode, *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff);
-    return 80 + placed(hz, dial, *(short *)(SETTINGS + RIT_WORD), mirrored(mode)) / 300;
-}
 __attribute__((weak)) int before_lines(void) { return 0; }    /* and it puts a branch here. Weak: the compiler must not leave the call out */
 __attribute__((naked, weak)) void behind_lines(void) { __asm__("nop\n bx lr"); }             /* and license-head here */
-
-int column(int away)                                          /* of what is so many Hz from the dial, on the screen or not; for license-head, too */
-{
-    int dial = dial_offset(vfo(0)[9], *(unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff), span = span_hz[zoom()] / 100;
-    int hz = (24000 + dial) * span + away * 480;              /* from the left edge, in units of span / 480 */
-    return hz < 0 ? -1 : hz / (300 * span);
-}
 
 static void line(int x, unsigned colour)
 {
@@ -100,12 +126,12 @@ static void line(int x, unsigned colour)
 
 void lines(const struct spectrum *s)                          /* both are off the screen if that is where they belong */
 {
-    int rit = *(short *)(SETTINGS + RIT_WORD), up = 0;        /* up: to the transmit frequency */
+    int rit = rit_now(), up = 0;                              /* up: to the transmit frequency */
     if (!s->transmit && *(unsigned *)(SETTINGS + 0x24) & 2) {                 /* split */
         up = *(const int *)(vfo(1) + 4) - *(const int *)(vfo(0) + 4);
         up = up < -48000 ? -48000 : up > 48000 ? 48000 : up;
     }
-    up += xit_of(*(unsigned *)(SETTINGS + RIT_WORD));
+    up += xit_now();
     set_alpha(0);
     behind_lines();
     if (!s->transmit)

@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.106.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.106.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.107.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.107.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-23-v1.95/`, the last
 pair that was found good on the radio.
@@ -63,17 +63,17 @@ pair that was found good on the radio.
 
 1. Hold the filter knob: "User define", choose "FFT Span", SAVE. The knob now sets the span. (If it was setting the filter, the first
    hold only ends that. Hold it again.)
-2. Tune a steady carrier in CW and zoom in slowly. It should stay on the same pixel. Repeat in CWR.
-3. Listen for clicks or dropouts at 16, 6 and 1.5 kHz, with NB off and then on.
-4. Compare the S-meter at 48 kHz and 1.5 kHz: same reading.
+2. Tune a steady carrier in CW and zoom in slowly. It should stay on the middle line of the grid (at 48 kHz: just beside it). Repeat in CWR.
+3. Listen for clicks or dropouts at 16, 6.4 and 1.6 kHz, with NB off and then on.
+4. Compare the S-meter at 48 kHz and 1.6 kHz: same reading.
 5. Transmit into a dummy load at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
    extra peak left of the dial, and moves again within a third of a second. Repeat with XIT at -300, and at 48 kHz.
 6. System menu, "Filter Mode": Simple. Press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
    The spectrum may smear for a moment while RIT turns. The amber line stays on the dial.
-9. In CW with the antenna on, zoom in from 27 to 1.5 kHz: no dark stripe one pitch from the dial, and no bright one either.
-10. In CW, at 1.5 kHz span, transmit into a dummy load: the carrier is on the amber line.
+9. In CW with the antenna on, zoom in from 25 to 1.6 kHz: no dark stripe one pitch from the dial, and no bright one either.
+10. In CW, at 1.6 kHz span, transmit into a dummy load: the carrier is on the amber line.
 
 CW messages, into a dummy load:
 
@@ -116,7 +116,7 @@ CW decoder on the air:
     your CW tone. Try a slow and a fast one. On an empty frequency nothing, or very little, is printed.
 28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
-29. Zoom to 1.5 kHz with the decoder on, NB on: no clicks or dropouts, and the paddle feels the same.
+29. Zoom to 1.6 kHz with the decoder on, NB on: no clicks or dropouts, and the paddle feels the same.
 30. Send U and R run together, then BK the same way, into a dummy load: they show as underlined UR and BK.
 
 The knobs, in simple filter mode:
@@ -278,7 +278,7 @@ Digital NR and Auto Notch (V1.102, both units):
 107. Listen to a voice and to CW with it on and off: as loud as before, only the noise is gone. Which strength do you like best?
 108. FUNC, then hold a button of your choice: "Digital NR". Hold it: on and off. Press it while the popup shows: the next strength.
 109. Auto Notch On, in LSB or USB. Tune across a carrier, for instance a broadcast station on 40 m in the evening: the whistle vanishes after a moment, and the voice beside it stays.
-110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.5 kHz. Does the waterfall still run smoothly? Then transmit into a dummy load and come back.
+110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.6 kHz. Does the waterfall still run smoothly? Then transmit into a dummy load and come back.
 111. CW with QSK and Digital NR on: the noise comes back between words as before, only quieter.
 
 Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean TX as you usually have it:
@@ -297,8 +297,17 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, "Version": V1.106. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, "Version": V1.107. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
+
+Spans and grid:
+
+124. The span is 48 kHz after this update, once. Turn it: 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2 and 1.6 kHz. Off and on: it is kept.
+125. From 40 kHz on the amber line is on a line of the grid, in the middle, in every mode. At 8 kHz the lines are 1 kHz apart, at 4 kHz 500 Hz. Put a station on the
+     amber line and turn the dial by that much: it is on the next line.
+126. At 1.6 kHz turn RIT slowly: the light blue line and the passband move together, a pixel every 10 Hz, and the station stands still.
+127. In CW with the filter in the middle the passband is as wide on the left of the line as on the right, at every span.
+128. "Span Wide" (hold PRE, if you left it there): 48 kHz and back. The first time after this update it goes to 5 kHz.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
