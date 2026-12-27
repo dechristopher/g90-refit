@@ -14,7 +14,7 @@ struct saved {
         unsigned char second : 5, auto_notch : 1, peak : 2;
         unsigned char step : 3, listens : 1, sends : 1, : 3;  /* the VFO that the settings in use belong to; sends: XIT */
         unsigned char chosen : 2, separate : 2, : 4;          /* in the menu, and what is done */
-        unsigned char unused[2];
+        unsigned char side_jack, hand;                        /* jack-head: what it is for; the last Key Type that was a paddle. Not the VFO's */
     } other;
 };
 #define SAVED ((volatile struct saved *)0x20008880)           /* keyer-head makes room here, 0x80 bytes, and notch-head's follows */

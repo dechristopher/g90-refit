@@ -3,6 +3,6 @@
  * and with a fourth digit three of them follow the point: 0x1100 is 1.100.
  *
  * Nothing depends on the number: stock has it in the code that shows it, not in a header, and neither unit looks at the other's. */
-#define VERSION 0x1120
+#define VERSION 0x1121
 #define MAJOR(version) ((version) >> ((version) > 0xfff ? 12 : 8))
 #define MINOR(version) ((version) & ((version) > 0xfff ? 0xfff : 255))

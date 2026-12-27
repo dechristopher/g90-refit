@@ -31,7 +31,7 @@
 #define NEW_FRAME (*(volatile unsigned char *)0x20000334)
 #define SWR_FRAME (*(volatile int *)0x20006d48)               /* 1: draw the frame of the SWR meter too, 0 from then on */
 #define RECEIVING (*(volatile unsigned *)0x200075f4)          /* 0 = start, 1 = wait for a frame. With anything else none is taken */
-#define TICKS (*(volatile unsigned *)0x200055d4)              /* ms */
+#define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second, so the times for pace() are twice the real ones */
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* that are down now */
 #define POWER_KEY 0x200
 #define BEEP (*(int *)0x20008070)                             /* saved: 0 or 1 */

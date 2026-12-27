@@ -7,7 +7,7 @@
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define HANG SETTINGS[0x33]
-#define TICKS (*(volatile unsigned *)0x200055d4)              /* ms */
+#define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
 #define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
 #define format ((int (*)(char *, const char *, ...))0x0801baed)
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
@@ -53,9 +53,9 @@ static void choose_delay(int which, int n) { (void)which, MORE->rx_delay = (unsi
 static const char *delay_name(int which, int n, char *room) { return (void)which, format(room, "%d ms", rx_delay_ms[n + 1]), room; }
 const struct setting rx_delay = {0, RX_DELAYS - 1, delay_now, choose_delay, delay_name, 0};
 
-unsigned quick_word(void)                                     /* timer interrupt, for a frame every 50 ms. 0 = not in this one */
+unsigned quick_word(void)                                     /* timer interrupt, for a frame every 28 ms. 0 = not in this one */
 {
-    if ((TICKS >> 6) % CONFIG_EVERY != CONFIG_EVERY - 1)      /* 64 ms of every 512, so one or two frames */
+    if ((TICKS >> 6) % CONFIG_EVERY != CONFIG_EVERY - 1)      /* 32 ms of every 256, so one or two frames */
         return 0;
     return CONFIG_PART << 24 | (unsigned)(MORE->real_zero * REAL_ZERO | MORE->rx_delay << RX_DELAY_AT) << CONFIG_AT;
 }

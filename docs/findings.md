@@ -51,7 +51,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
-| Side Jack: a page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
+| Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
+| A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
 | QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
 | CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
@@ -145,8 +146,9 @@ Two builds had faults that only the radio showed:
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
 | `0x0800b73c` | NB button: a press opens the first of three settings, the dial changes it, more presses go on to NB LEVEL and NB WIDTH, and then it closes. So does 30 s without a turn |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
+| `0x200055d4` | counts the timer's ticks, 2000 a second (72 MHz / 9 / 4001). We took them for ms until V1.120, so what this file says about pictures and fades of the head, and about Fast Dial, is really twice as fast. `0x0800a464(n)` waits for n times 0.89 ms |
 | `0x200081f0` | keys that are down; `0x08012ea4(n)` = steps of the volume (0), filter (1) and main (2) knobs |
-| `0x08012edc` | reads the three knobs, every ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B in the ms when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
+| `0x08012edc` | reads the three knobs, every half ms from the timer at `0x0800900c`. Knobs at `0x20000368` (main), `0x2000038c` (filter), `0x200003b0` (volume), `0x24` bytes each: pins, steps at `+4`, contact B at `+0x1b`, A at `+0x1c`. The direction is contact B at the moment when A opens. Pins A and B: main PB3 and PB4, filter PC14 and PA1, volume PC15 and PA0 |
 | `0x20007fd8` | what the menus save, 39 words, flash `0x0803e800`. Stock never sets word 0, so we keep User define 2 to 7 there, half a byte each (`patches/define.h`), and a byte for the colours. But stock's system menu starts with the line of that number, and clears the word if there is none. `+0x14` is "User define". `0x08010d40` checks them all at start-up, after they are read, and puts back what is out of its range |
 | `0x08008b74` | changes the volume, low byte of settings word `0x30`, 0 to 28; `0x0800c33a` draws it. Stock does not use bits 16 to 19 of that word; `volume-head` has our finer steps there |
 | `0x0800ad94` | FFT Scale handler; `0x0800b34c` switches between it and AVE |
@@ -155,10 +157,10 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
-| `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
+| `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, AM, NFM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
@@ -183,6 +185,7 @@ Two builds had faults that only the radio showed:
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key; waits with the first element for the antenna relay |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
 | `qsk-head` | head | QSK Time with a real 0, and RX Delay |
+| `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
@@ -572,7 +575,7 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 - Then the light goes down in 0.16 s, the main screen is drawn in the dark, and the light comes up on it in 0.24 s. That is also the same with every choice.
 - Stock clears the logo and draws the main screen within 65 ms, in plain sight, with 00.0V and -256dBm until the first frame of the main unit is there. Now the light waits for this
   frame, but not longer than 0.3 s, so a head without a main unit is not dark. Usually it has long arrived, and it is dark for about 80 ms (all **emulated**).
-- The light rises in the timer interrupt, every ms. The main loop needs 35 ms to paint a frame, and it would rise in steps.
+- The light rises in the timer interrupt, a step a tick. The main loop needs 35 ms to paint a frame, and it would rise in steps.
 - With a key held it goes on at once and the light stays on, for stock's reset.
 
 **The moment of the cut (V1.116).** Stock's main unit silences the speaker as soon as it hears that it should switch off (`0x0800c486`), saves its calibration, waits for 1 s (`0x0800c4a0`),
@@ -989,11 +992,29 @@ From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on 
   makes them that (`0x0801315c(1)`) and never uses it; at start-up it calls it with 0, for the CAT port. Which pin is the tip and which the ring is told differently in different places.
 - While the port is a port, PC10 is an output and mostly high. A key that is held then, or a plug with two contacts only, shorts it through the 100 ohms, about 30 mA. So a key
   belongs in the jack only when the radio knows about it.
-- V1.120 has a page for trying it: menu, System, Side Jack (`menu-head/jack.h`). It shows each contact, how often it has closed and for how long the last time. While it is open the
-  pins are inputs and the CAT port does not listen (bits 2 and 5 of `0x4000480c` are off), so a contact that chatters cannot look like a command. The page does not
-  send anything to the main unit. It does not close while a contact is closed.
-- On the owner's radio (2026-12-27) the left paddle closes Contact 2, PC11, and the right one Contact 1, PC10. The page shows the bare contacts, whatever "Key Type" says.
-- Not done yet: keying with it. The head would have to tell the main unit about every change at once, and not every 50 ms with its frame.
+- V1.120 had a page for trying it. On the owner's radio (2026-12-27) both contacts were detected. The left paddle closes Contact 2, PC11, and the right one Contact 1, PC10.
+  Its count rose by one for a slow press, and by more when the paddle was slapped: contacts that bounce.
+
+Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `keyer-main`; **radio**: "the side jack keyer works perfectly", 2026-12-27; the numbers here are **emulated**, with both units and stock's own code for the link):
+
+- Side Jack in the menu, CW: CAT (stock, and the default), Paddle or Straight. With a key the pins are inputs and the serial port does not listen, so CAT is off. They
+  become the port again only after both contacts have been open for 50 ms. A computer cable that is plugged in while the jack is set to a key could key the transmitter.
+- The settings' frames come every 28 ms, too seldom for a key. So the head sends 8 bytes of its own between two frames when a contact changes, and again every 20 ms while
+  one is closed. They have the last 14 ms of both contacts. The main unit rebuilds the keying from that and delays all of a word by the same time. An element keeps its length
+  within 1.5 ms.
+- A frame that has begun is in the way for 8 ms. While somebody keys, frames wait for the moment after a change, for 0.2 s at most.
+- Compared with the back, an element comes 3 ms later. If a frame is in the way of the first one after a pause, that word is up to 11 ms later.
+- PC10 is what PD8 is on the back, and PC11 is PD9. So the same paddle sends the same in both jacks, and Key Type turns both round. If Key Type is a straight key and the side
+  jack a paddle, the last kind of paddle counts, or Paddle R if there was none.
+- Straight looks at Contact 2 only. A mono plug then works, although its sleeve closes Contact 1 all the time.
+- Both jacks work at the same time. Two paddles are like one, and two straight keys, too. With a paddle in one and a straight key in the other, whichever is used first keeps
+  the keyer until it rests. A key in either jack stops a CW message or a voice message, and the editor for CW messages hears both.
+- Key Debounce is for both. A contact that is closed at power-on does not count until it has been open for 20 ms.
+- Without a message for 110 ms the main unit takes the key for open, so a cable that is pulled out of the head does not leave the transmitter on.
+- The head sends these messages only to a main unit with V1.121 or later. An older one would lose frames.
+- Stock's receiver starts anew when nothing has come for 10 ms, and that could swallow a message. While there is a key at the side it stays ready.
+- Jack Test is the page of V1.120 with other numbers: a contact that closes less than 10 ms after it has opened has bounced, anything else is a press. Nothing is sent
+  while it is open, whatever the setting.
 
 **System menu.** Hold FUNC. Stock shows one of its lines at a time. Since V1.110 ours has ten topics, and in each a list of settings that scrolls
 (`menu-head`; V1.93 to V1.109 had five pages, with SAVE and EXIT):
@@ -1003,13 +1024,13 @@ From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on 
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
+| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Backlight |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Side Jack, Version |
+| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
 - After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
   and each topic does, too.

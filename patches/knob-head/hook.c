@@ -7,25 +7,25 @@
  *     A   --.______.--      --.______.--
  *     B   -----.______      ______.-----
  *
- * Stock looks at both every ms. When A has opened it counts one step, and B in that single ms says which way: closed = forward. So if B
+ * Stock looks at both every half ms. When A has opened it counts one step, and B just then says which way: closed = forward. So if B
  * is worn or dirty and just then makes no contact, a step forward becomes one back.
  *
  * Here stock still finds out when a click is over, but the direction comes from all that B did meanwhile. A bad contact is open when it
  * should be closed, not the other way round. So where B was closed is certain, and a click counts if the knob went through it: in on
- * one side and out on the other. Every whole click of a good knob counts as in stock, and in the same ms. */
+ * one side and out on the other. Every whole click of a good knob counts as in stock, and at the same time. */
 
 struct pins { volatile unsigned *a_port; unsigned a; volatile unsigned *b_port; unsigned b; };
 struct knob {                                                 /* stock's */
     const struct pins *pins;
     int steps;                                                /* turned since the main loop has looked */
     int gap0[4];
-    unsigned char gap1[3], b, a, gap2[4], changing, gap3[2];  /* b: when A changed; changing: A has, but not for 3 ms yet */
+    unsigned char gap1[3], b, a, gap2[4], changing, gap3[2];  /* b: when A changed; changing: A has, but not for 3 looks yet */
 };
 _Static_assert(sizeof(struct knob) == 0x24 && __builtin_offsetof(struct knob, b) == 0x1b && __builtin_offsetof(struct knob, changing) == 0x21,
                "layout");
 #define KNOBS ((struct knob *)0x20000368)                     /* main dial, filter, volume */
 
-struct click {                                                /* in ms, while A is closed */
+struct click {                                                /* in looks, while A is closed */
     int time;                                                 /* since it closed */
     int closed, sum;                                          /* how often B was closed, and the sum of those times */
     int first, gaps;                                          /* B open: before it closed, and between then and the last time it was closed */
@@ -45,7 +45,7 @@ enum {
 
 static int open(volatile unsigned *port, unsigned pin) { return (port[2] & pin) != 0; }
 
-void read_knobs(void)                                         /* every ms */
+void read_knobs(void)                                         /* every half ms */
 {
     for (int i = 0; i < 3; i++) {
         struct knob *k = &KNOBS[i];

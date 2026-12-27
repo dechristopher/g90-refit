@@ -11,7 +11,7 @@ enum setting_number {
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
-    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, SIDE_JACK, LINES
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -120,6 +120,10 @@ static const struct line {
     [SPEED] = {"Speed", &stock[WPM], .help = "Words a minute, for your\npaddle and the messages.", .button = "Button: KEY", .knob = TURN_SPEED},
     [KEY_TYPE] = {"Key Type", &stock[KEY], .help = "What you send with:", .button = "Button: KEY 2 times", .held = HELD_KEY_TYPE,
         EACH("straight key or bug", "paddle", "paddle, sides swapped")},
+    [SIDE_JACK] = {"Side Jack", &side_jack, .help = "What the side jack is for:",
+        EACH("a computer, for CAT", "a second paddle. Set this\nbefore you plug it in", "a straight key or bug. Set\nthis before you plug it in")},
+    [JACK_TEST] = {"Jack Test", &jack_test, .help = "Counts the presses and\nbounces of a key in the\nside jack. Sends nothing.",
+        .open = test_side_jack},
     [IAMBIC] = {"Iambic Mode", &stock[MODE_A_B], .help = "You squeeze and let go:", .button = "Button: KEY 3 times",
         EACH("it finishes what it sends", "it adds one dit or dah")},
     [DAH_RATIO] = {"Dah Ratio", &stock[RATIO], .help = "A dah is as long as this\nmany dits. Usual: 3.0", .button = "Button: KEY 6 times"},
@@ -208,8 +212,6 @@ static const struct line {
     [AUX_OUT] = {"AUX OUT Volume", &stock[AUX_OUT_LEVEL], .help = "For digital modes: what\nthe computer hears from\nthe radio. Socket: ACC"},
     [CLOCK] = {"RCLK Tune", &stock[RCLK], .help = "Corrects the radio's clock\nif every station is off by\na few Hz. Normally 0.",
         .digits = 3, .first = 1},
-    [SIDE_JACK] = {"Side Jack", &side_jack, .help = "Tests a key in the jack on\nthe side. Open this first,\nthen plug the key in.",
-        .open = test_side_jack},
     [FIRMWARE] = {"Version", &version, .help = "Firmware of the display\nunit, and of the main unit\nif it differs. Press: more",
         .open = show_version},
 };
@@ -224,15 +226,14 @@ static const struct topic {
           FILTER_LOW, FILTER_HIGH),
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
-    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, IAMBIC, DAH_RATIO, KEY_DEBOUNCE, QSK, QSK_TIME,
-          RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
+    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, JACK_TEST, IAMBIC, DAH_RATIO,
+          KEY_DEBOUNCE, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, BACKLIGHT),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
-    TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK, SIDE_JACK,
-          FIRMWARE),
+    TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK, FIRMWARE),
 };
 enum { FAVORITES, TOPICS = sizeof topics / sizeof *topics };

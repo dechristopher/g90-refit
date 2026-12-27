@@ -9,6 +9,8 @@
  * not opened. That can only be known afterwards, so all of the keying comes that much later, and lengths stay as they were.
  * Stock's transmitter starts while the relay for the antenna still moves, up to 5 ms. Here the keying waits for it, and then all of it comes
  * that much later, until the transmitter is switched off again. (This timer is 7 % fast, and the first of its ms may be a short one.)
+ * A second key can be in the jack on the side of the head (sidejack.h), and both work at any time. If both are paddles, or both straight keys,
+ * they are like one key with two contacts in parallel. If not, the keyer changes over to the one that is touched while the other one rests.
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
@@ -16,6 +18,7 @@
 #include "../station.h"
 #include "../voice.h"
 #include "../qsk.h"
+#include "../sidejack.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -25,16 +28,24 @@
 #define TRANSMITS (SWITCHED && REPLY >> 30 & 1)               /* that bit is set before it switches over, and cleared before it switches back */
 #define TRANSMIT_ALLOWED (WORD(0x24) >> 17 & 1)               /* inside a band; stock checks it for the paddle too */
 
+#define RECEIVES (*(volatile unsigned *)0x2000d744)            /* a frame from the head, by DMA, ... */
+#define TO_COME (*(volatile unsigned *)0x4002642c)            /* ... so many bytes are still missing ... */
+#define ARRIVED ((unsigned *)0x2000d6d0)                      /* ... of FRAME_SIZE here ... */
+#define PATIENCE (*(volatile unsigned *)0x2000d73c)           /* ... and stock starts again when nothing has come for so many ms, 10 at first */
+#define receive ((void (*)(void *, int))0x0800709d)           /* from the first byte on */
+enum { FRAME_SIZE = 0x60 };
+
 struct keyer {                                                /* stock, at 0x2000bcf8 */
     void (*output)(int down, int transmit);
     unsigned (*paddle)(void);
-    int gap0, mode, iambic, left, gap1[2], break_in, gap2, down, transmit, hang, hang_left;    /* left: ms of this element */
+    int gap0, mode, iambic, left, gap, gap1, break_in, gap2, down, transmit, hang, hang_left;    /* left: ms of this element; gap: after it */
     float dit, ratio;                                         /* ms; dah / dit */
     int element;                                              /* the last one: 1 = dit, 2 = dah */
 };
 enum { STRAIGHT, PADDLE, SWAPPED };                           /* mode */
 _Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_offsetof(struct keyer, element) == 0x40, "layout");
 #define stock_keyer ((void (*)(struct keyer *))0x0800e025)
+#define stock_paddle ((unsigned (*)(void))0x0800ad1d)
 
 #define stock_decoded ((int (*)(void *, char *))0x0800cbdd)   /* takes one received character, 0 = there is none */
 #define DECODER_TABLE ((const char *)0x08017edc)              /* by code, as in morse[]; 0 = unknown */
@@ -62,6 +73,14 @@ struct late {                                                 /* the keying on i
     unsigned char lag, air, begun;                            /* ms that all of it comes later, if it has begun; ms since the relay was told */
     unsigned short apart;                                     /* ms that the last two transmissions were */
 };
+struct side {                                                 /* the jack on the side of the head */
+    unsigned past[2];                                         /* its contacts, the latest ms in bit 0, 1 = closed */
+    unsigned short apart;                                     /* ms that none has been closed, PAUSE at most */
+    unsigned char silent, kind;                               /* ms since the last message, 255 at most; 1 + a mode, 0 = there is no key */
+    unsigned char lag, uses;                                  /* ms that all of it comes later; bits: the jacks that the keyer listens to */
+};
+enum { BACK = 1, SIDE = 2, LOST = 110, LEAST = 2 };           /* uses; the head says it every 20 ms while a contact is closed, else every 128; */
+                                                              /* lag: another message may just have been on its way */
 enum { CLOSES = 7, EDGE = 8, LATEST = 62, PAUSE = 300 };      /* ms: for the relay; until the last element has faded out; for lag; for apart */
 enum { REST = 10, PRESS = 5 };                                /* ms open before a press is a new one, not a bounce; ms it has to last */
 struct play {
@@ -73,6 +92,7 @@ struct play {
     struct ear ear;
     struct paddles paddles;
     struct late late;
+    struct side side;
 };
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
 _Static_assert((int)&OWN_DIT == 0x2000db30 + __builtin_offsetof(struct play, ear.dit), "decoder-main looks at these two");
@@ -106,15 +126,79 @@ static void next(struct play *p, int dit, int dah)
     }
 }
 
-static unsigned any_paddle(void)                              /* the stock one is dead outside the amateur bands */
+/* Has the head sent a message instead of a frame? What it says may already be up to 11 ms old, if a frame was in the way. So that this does not
+ * make an element longer or shorter, all of it comes as much later, until there has been a pause. */
+static void side_jack(struct side *s)
 {
-    return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2);
+    unsigned got = RECEIVES == 1 ? FRAME_SIZE - TO_COME : 0, *last = ARRIVED + got / 4 - 2, old = LEAST;
+    for (int i = 0; i < 2; i++)
+        s->past[i] = s->past[i] << 1 | (s->past[i] & 1);
+    if (got && got <= 24 && got % sizeof(struct jack_message) == 0 && last[0] == ~last[1]) {
+        for (int i = 0; i < 2; i++) {
+            unsigned other = (s->past[i] ^ last[0] >> JACK_MS * i) & JACK_MASK, news = other & other >> 1 & other >> 2;
+            s->past[i] ^= other;                              /* a ms or two only mean that the two clocks do not agree */
+            if (news && old < 33u - (unsigned)__builtin_clz(news))
+                old = 33u - (unsigned)__builtin_clz(news);
+        }
+        s->kind = last[0] >> JACK_KIND & 3;
+        s->silent = 0;
+        if (s->apart == PAUSE || old > s->lag)
+            s->lag = (unsigned char)old;
+        receive(ARRIVED, FRAME_SIZE);
+    } else {
+        if (s->silent >= LOST)
+            s->past[0] = s->past[1] = 0;
+        if (s->silent < 255)
+            s->silent++;
+        else
+            s->kind = 0;
+        if (s->kind && RECEIVES == 1 && !got)
+            PATIENCE = 10;                                    /* to start again would lose a message that comes at the same time */
+    }
+    s->apart = (s->past[0] | s->past[1]) << 16 ? 0 : s->apart < PAUSE ? s->apart + 1 : PAUSE;
+}
+unsigned side_contacts(void)                                  /* as any_pin(). voice-main asks, too */
+{
+    const struct side *s = &PLAY->side;
+    return (s->past[0] >> s->lag & 1) | (s->past[1] >> s->lag & 1) << 1;
+}
+
+static unsigned any_pin(void) { return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2); }
+static unsigned any_paddle(void)                              /* stock's is dead outside the amateur bands */
+{
+    return (PLAY->side.uses & BACK ? any_pin() : 0) | (PLAY->side.uses & SIDE ? side_contacts() : 0);
+}
+static unsigned both_paddles(void)                            /* instead of stock's */
+{
+    unsigned side = PLAY->side.uses & SIDE && TRANSMIT_ALLOWED && !LINK_LOST ? side_contacts() : 0;
+    return (PLAY->side.uses & BACK ? stock_paddle() : 0) | side;
 }
 
 static void forget(struct paddles *p)
 {
     p->open[0] = p->open[1] = p->closed[0] = p->closed[1] = p->waiting = 0;
     p->contact = 0;
+}
+
+static void choose_jack(struct keyer *k)                      /* and the mode that goes with it */
+{
+    struct side *s = &PLAY->side;
+    int kind = s->kind - 1, resting = !k->left && !k->gap && !k->down && !PLAY->paddles.waiting;
+    if (kind < 0 || kind == k->mode) {
+        s->uses = BACK | SIDE;
+        return;
+    }
+    if (s->uses == (BACK | SIDE))
+        s->uses = BACK;
+    if (resting && !any_paddle()) {
+        s->uses ^= BACK | SIDE;
+        if (any_paddle())
+            forget(&PLAY->paddles);
+        else
+            s->uses ^= BACK | SIDE;
+    }
+    if (s->uses == SIDE)
+        k->mode = kind;
 }
 
 static unsigned remember(void)                                /* a paddle stays closed until its element begins */
@@ -307,9 +391,14 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     struct play *p = PLAY;
     unsigned word = WORD(ZOOM_WORD), number = word >> 29, part = word >> 24 & 31;
     unsigned mode = FRAME[(FRAME[0x36] & 1) * 16 + 9], state, spoken = voice_message(word);
-    int straight = k->mode == STRAIGHT, recording = 0;
+    int backs_mode = k->mode, straight, recording = 0;
+    unsigned (*backs_paddle)(void) = k->paddle;
 
-    p->touched = p->running && k->paddle() ? p->touched + 1 : 0;
+    side_jack(&p->side);
+    choose_jack(k);
+    k->paddle = both_paddles;
+    straight = k->mode == STRAIGHT;
+    p->touched = p->running && (stock_paddle() | side_contacts()) ? p->touched + 1 : 0;      /* also the jack that the keyer does not listen to */
     if (number != p->number || (p->running && (p->touched > 2 || (mode & ~1u) != 4 || !TRANSMIT_ALLOWED || LINK_LOST))) {
         p->left = p->down ? (int)k->dit : 0;                  /* do not run the last element into the first one of the paddle */
         p->down = p->lead = p->code = 0;
@@ -366,6 +455,8 @@ void keyer(struct keyer *k)                                   /* every ms, just 
         p->ear.ms = 60000;
     }
     listen(&p->ear, k, straight);
+    k->mode = backs_mode;
+    k->paddle = backs_paddle;
     state = spoken ? spoken : p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? station() : p->ear.heard << HEARD);
     if ((REPLY & 0xfffffff) != state)
         REPLY = (REPLY & ~0xfffffffu) | state;

@@ -118,7 +118,7 @@ def test_all_settings():
              ("Filter Center", "---"), ("Filter Low", "---"), ("Filter High", "---")],
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
-        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
+        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
          ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
@@ -128,7 +128,7 @@ def test_all_settings():
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
         [("Battery", "LiFePO4"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
-         ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Side Jack", "Test"), ("Version", number(VERSION))]]
+         ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))]]
 
 
 @pytest.mark.parametrize("tab", [tab for tab, names in TOPICS.items() if names])
@@ -177,7 +177,7 @@ def test_the_small_knobs_change_what_is_marked(which):
     seen = d.system(go("Speed"), (which, 5), dial(1), (which, 1), dial(1), (which, 1), dial(-2), DIAL, (which, 2), dial(-1), (which, -1), DIAL,
                     dial(1), CLOSE)
     assert [marked(p) for p in seen] == [("Speed", "15 WPM"), ("Speed", "20 WPM"), ("Key Type", "Straight"), ("Key Type", "Paddle L"),
-                                         ("Iambic Mode", "A"), ("Iambic Mode", "B"), ("Speed", "20 WPM"), ("Speed", "20 WPM"), ("Speed", "22 WPM"),
+                                         ("Side Jack", "CAT"), ("Side Jack", "Paddle"), ("Speed", "20 WPM"), ("Speed", "20 WPM"), ("Speed", "22 WPM"),
                                          ("Speed", "21 WPM"), ("Speed", "20 WPM"), ("Speed", "20 WPM"), ("Key Type", "Paddle L")]
     assert [page(p).editing for p in seen] == [False] * 7 + [True] * 4 + [False] * 2
     seen = d.system(go("Speed"), [(which, 3), dial(1)], dial(-1), DIAL, [(which, 1), dial(1)], CLOSE)              # both in the same pass
@@ -262,7 +262,7 @@ def test_every_line_of_the_help_fits():
 CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
-           "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
+           "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
 TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
 
 
@@ -529,7 +529,7 @@ def test_a_press_goes_on_to_the_next_digit(press):
                     dial(1), dial(-1), CLOSE)
     assert [value(p) for p in seen] == [
         ("0 Hz", 0), ("-3 Hz", 1), ("-03 Hz", 1), ("-23 Hz", 1), ("-023 Hz", 1), ("-523 Hz", 1), ("-523 Hz", 3), ("-522 Hz", 3), ("-522 Hz", 2),
-        ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), ("Test", None), ("1000 Hz", 3)]
+        ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), (number(VERSION), None), ("1000 Hz", 3)]
     assert d.h.word(0x20008068) == 1000
     seen = d.system(go("Backlight"), knob(-1), press, knob(4), press, knob(1), knob(9), knob(-9), press, knob(-6), CLOSE)
     assert [value(p) for p in seen] == [("80 %", 0), ("70 %", 0), ("70 %", 1), ("74 %", 1), ("74 %", 0), ("84 %", 0), ("100 %", 1), ("10 %", 0),

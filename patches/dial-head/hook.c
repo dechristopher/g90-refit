@@ -9,14 +9,14 @@
 #define FLAGS (*(volatile unsigned *)(SETTINGS + 0x24))
 #define MEMORY 0x40u                                          /* a memory is selected: the dial goes through them */
 #define STEP (*(const unsigned char *)(SETTINGS + 0x34))      /* a click is 10 Hz for 0, 100 Hz for 1, and so on */
-#define TICKS (*(volatile unsigned *)0x200055d4)              /* ms */
+#define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
 
 enum { OFF, LOW, MEDIUM, HIGH };
-enum { SLOW = 15, WINDOW = 128, UNIT = 16, ONE = 256, FURTHEST = 10000 };     /* clicks a second; ms; FURTHEST: Hz a click may go */
+enum { SLOW = 15, WINDOW = 128, UNIT = 16, ONE = 256, FURTHEST = 10000 };     /* clicks in 1000 ticks; ticks; FURTHEST: Hz a click may go */
 
 static const struct strength {
     const char *name;
-    short every, most;                                        /* one step more for so many clicks a second above SLOW; steps a click at most */
+    short every, most;                                        /* one step more for so many clicks above SLOW; steps a click at most */
 } strengths[] = {{"Off", 0, 1}, {"Low", 20, 4}, {"Medium", 10, 8}, {"High", 5, 16}};
 
 static int strength_now(int which) { return (void)which, MORE->dial; }

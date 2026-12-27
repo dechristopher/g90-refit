@@ -254,10 +254,12 @@ static void rewind(struct voice *v)
         v->last[k] = 0;
 }
 
-static unsigned touched(void)                                 /* the paddle, and the keys that switch to live speech */
+unsigned side_contacts(void);                                 /* keyer-main: the key in the head's jack */
+static unsigned touched(void)                                 /* the paddles, and the keys that switch to live speech */
 {
     int accessory = !pin_is_high(0x40020800, 0x2000);         /* the socket on the back */
-    return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2) | (MICROPHONE_KEY || accessory ? 4 : 0);
+    unsigned key = (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2);
+    return key | side_contacts() | (MICROPHONE_KEY || accessory ? 4 : 0);
 }
 
 static void hand_over(struct voice *v, int to_speech)         /* the message is over; to_speech: with no gap */

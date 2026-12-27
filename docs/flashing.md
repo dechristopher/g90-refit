@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.120.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.120.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.121.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.121.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.117/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-27-v1.121/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.120. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.121. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -436,13 +436,21 @@ Faster break-in (V1.119, both units; into a dummy load first, then with an anten
 203. A CW message (hold MODE or BAND) with "QSK Time" 0 ms: the relay stays closed within a letter.
 204. Switch off and on: both settings are still there. USB with PTT: nothing is different after letting go.
 
-A key in the side jack (V1.120, the head is enough). It only shows the contacts and sends nothing. Have the key unplugged when you switch on, and use a stereo plug:
+A key in the side jack (V1.121, both units; into a dummy load first). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
+cable in it could then key the transmitter:
 
-205. System menu, System, "Side Jack": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
+205. System menu, CW, "Jack Test": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
 206. Press the dit paddle, then the dah paddle, or the straight key: which contact turns green at which one? Is it the same every time, and open at once when you let go?
-207. Send ten dits by hand: "Closed" goes up by ten. More than that is a contact that bounces. "Last" is the length of the last one in ms.
+207. Send ten slow dits by hand: "10 presses". Slap the paddle: the bounces rise, and the presses by one each time.
 208. EXIT with the key held down: the page stays and asks you to unplug it. Unplug the key, then EXIT.
-209. If you use CAT: it still works after that.
+209. "Side Jack" to Paddle, then plug the paddle in: each paddle sends the same as in the jack on the back, also after changing "Key Type" from Paddle L to Paddle R.
+210. Send a call or two at your usual speed, with QSK on and off: the rhythm is as on the back. On a second receiver no element is short.
+211. A key in each jack, one after the other and then both at once: two paddles work as one.
+212. "Side Jack" to Straight, with a straight key or the bug: it sends with Contact 2. Try the paddle on the back in between: it still sends dits and dahs by itself.
+213. Hold MODE or BAND for a CW message and touch the key at the side: the message stops at once.
+214. Pull the plug out while the key is down: the transmitter stops.
+215. Switch off and on with the key plugged in, but not pressed: it works, and "Side Jack" is as you left it.
+216. Unplug the key and set "Side Jack" to CAT. If you use CAT: it works again. So does flashing the head, with any setting.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

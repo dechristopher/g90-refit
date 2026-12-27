@@ -309,13 +309,13 @@ class Head(Machine):
               "Receive": ["AGC", "PRE/ATT", "RF Gain", "Squelch", "Filter Mode", "Filter Width", "Filter Center", "Filter Low", "Filter High"],
               "Noise": ["Digital NR", "Noise Blanker", "NB Level", "NB Width", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow",
                         "Peak Filter", "Peak Width"],
-              "CW": ["Speed", "Key Type", "Iambic Mode", "Dah Ratio", "Key Debounce", "QSK", "QSK Time", "RX Delay", "CW Tone", "CW Volume",
+              "CW": ["Speed", "Key Type", "Side Jack", "Jack Test", "Iambic Mode", "Dah Ratio", "Key Debounce", "QSK", "QSK Time", "RX Delay", "CW Tone", "CW Volume",
                      "Sidetone", "CW Decoder", "CW Message"],
               "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
               "Transmit": ["Power", "SWR Limit", "Tuner", "Split", "License"], "Tuning": ["RIT", "XIT", "VFO A/B", "Fast Dial", "Band Stack"],
               "Display": ["Span", "Averaging", "VFO Scroll", "Palette", "Decoder", "Backlight"],
               "Buttons": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"],
-              "System": ["Battery", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Side Jack", "Version"]}
+              "System": ["Battery", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Version"]}
     PLACE = 0x2000891C                                           # where the menu is: topic, inside, the line of each topic
 
     def system_menu(self, line, *script):
