@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| With Straight, Push and Page the scope also fills with what the dial reaches after zooming out (V1.124). The owner saw the waterfall stay empty with Push | **emulated**: both units, before and after | `G90_MainUnit_v1.124.xgf`; the head only has the new number |
 | CW Focus: a screen of its own for CW, with a tall waterfall, two lines of large text, icons for what is on, and small windows and the filter as cards over the waterfall (V1.123) | **emulated** only | `G90_MainUnit_v1.123.xgf` and `G90_DispUnit_v1.123.xgf` |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
 | A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
@@ -265,7 +266,13 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
 - If the passband has no room between the margins (128 pixels), Push and Page do as Straight does. That is from 3.2 kHz span down in SSB with 300 to
   3000 Hz, from 12.8 kHz down in AM and from 20 kHz down in FM. So does Page at 48 and 40 kHz: after a jump half the scope would be out of the receiver's reach.
 - The receiver hears 25.2 kHz to either side of where it is tuned. With Push at 48 and 40 kHz the part of the scope beyond that is left empty. So is, after a
-  jump, what the receiver has not heard long enough yet: 40 ms at 32 kHz, a quarter of a second at 1.6 kHz.
+  jump, what the receiver has not heard long enough yet: 40 ms at 32 kHz, a quarter of a second at 1.6 kHz. At 4 kHz the filters let through only 400 Hz more than
+  the scope shows, so a dial that goes by 4 kHz in a second leaves up to 13 columns empty in front of it, until 0.1 s after it stops.
+- Up to V1.123 new space could stay empty for good after zooming out. `zoom-main` notes for every 64 samples in its ring what the filters let through at that time, and starts the
+  next note when the count of samples is a multiple of 64. Each block adds 4, 8, 16 or 32 to it, more at a wider span. After zooming out from 4 kHz or less, with a count of 4 or 12 for
+  example, steps of 8 never meet a multiple of 64 again. Then no note was ever renewed, and only what had been heard right after the zoom counted. That happened in half of all cases
+  to 5, 6.4 and 8 kHz, and in up to 7 of 8 to wider spans, but there one has to turn further to see it. Zooming in never did it, and another zoom could end it. The count now begins
+  at 0 with each such change. 270 looks at both units after random changes of span, dial, band and RIT found no other hole (**emulated**).
 - With Push and Page the grid stands still too, at frequencies in round numbers. The other two keep the dial on its middle line.
 - While the radio transmits on a frequency that is on the scope, the carrier is drawn where it belongs, and the scope stays. Otherwise, as in split to somewhere else,
   the scope shows the carrier in the middle for that time, as with Center, and nothing in the waterfall moves.
@@ -1175,7 +1182,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3455 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3462 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

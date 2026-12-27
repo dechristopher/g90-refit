@@ -224,6 +224,7 @@ static void start_again(struct tap *t)
         *p = 0;
     t->pos = 0;
     t->filled = t->still = 0;
+    t->count = 0;                          /* at another rate it could step over every PART's first sample from here on */
     for (int i = 0; i < PARTS; i++)        /* until it is full there is nothing better */
         t->heard[i] = (struct band){0, 0x7fffffff};
 }

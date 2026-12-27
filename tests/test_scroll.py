@@ -233,6 +233,26 @@ def test_what_is_not_received_is_empty(code, first, last):
         assert (got == want).all() and (code == 42 or not want.all())
 
 
+@pytest.mark.parametrize("narrow,wide", [(51, 50), (51, 48), (55, 47), (48, 45), (50, 44), (47, 41), (51, 0)])
+def test_new_space_fills_after_zooming_out(narrow, wide):
+    """Whenever that happens. How often the receiver's samples are counted depends on the span, and up to V1.123 the count could get out of step
+    with a new span. What the dial reached from then on stayed empty for good."""
+    by, new = SPANS[wide] // 40, Ear(wide, noise=1e-3)           # a radio that starts there
+    new.tune(HOME + 40 * by, near(HOME + 40 * by, wide) - 40), new.full()
+    want, _ = new.sent()
+    assert want.all() if wide > 41 else want.sum() > 100         # the rest of a wide scope is out of the receiver's reach
+    for blocks in range(1, 17):
+        e = Ear(narrow, noise=1e-3)
+        e.tune(HOME), e.hear(blocks)
+        e.code = wide
+        e.tune(HOME), e.full()
+        for n in range(1, 41):                                   # Push: in the end this is a whole scope further
+            e.tune(HOME + n * by, near(HOME + n * by, wide) - 40), e.hear(8)
+        e.full()
+        there, _ = e.sent()
+        assert (there == want).all(), (blocks, np.flatnonzero(there != want))
+
+
 @pytest.mark.parametrize("code,soonest,latest", [(42, 0, 45), (45, 43, 90), (48, 85, 130), (55, 0, 260)])
 def test_after_a_jump_only_what_has_been_heard(code, soonest, latest):
     """There is a strong station where the scope gets to. Until the ring has all of it, that part is empty. It is never seen anywhere else. ms"""

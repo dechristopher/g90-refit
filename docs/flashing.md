@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.123.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.123.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.124.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.124.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -299,7 +299,7 @@ Voice messages (V1.105, both units). Listen first, and with Clean TX as you usua
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.123. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.124. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -488,6 +488,11 @@ CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency
 236. "VFO Scroll" on Push or Page, "License" and "Daylight" with it: stations stay straight lines while the dial turns, the red dashes are there, and it can be read in the sun.
 237. Switch off and on in CW: the picture that collapses is the new screen, and it is there again after the start.
 238. "CW Focus" Off: everything looks as it did in V1.122.
+
+New space on the scope (V1.124; the main unit is enough):
+
+239. "VFO Scroll" on Push. Span 4 kHz, then widen it to 8 kHz, and turn the dial by some 10 kHz in one direction: the waterfall fills up to the edge, and stays filled when you stop.
+     Do it five times or so, also with 1.6 to 5 kHz, and with Straight and Page. Before, about every second time the new part stayed black.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
