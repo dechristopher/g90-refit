@@ -119,7 +119,7 @@ def test_all_settings():
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
         [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
-         ("QSK Time", "200 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Message", "1")],
+         ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
@@ -399,7 +399,7 @@ def test_all_of_them_can_be_pinned():
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["VFO A/B"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["RX Delay"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)

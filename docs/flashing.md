@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.118.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.118.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.119.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.119.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.118. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.119. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -422,6 +422,19 @@ Full power from the first dit (V1.118, the main unit is enough; into a dummy loa
 193. The same after changing the power to 5 W and back, after going to USB and back, after holding TUNE, and on another band.
 194. Set 5 W after sending at 20 W: the first dit must not kick above 5 W.
 195. Listen on a second receiver, if there is one: the first dit sounds like the others, without a click.
+
+Faster break-in (V1.119, both units; into a dummy load first, then with an antenna and a band that one can hear; QSK on):
+
+196. System menu, CW: "QSK Time" has 0 ms and 50 ms now. 50 ms is what stock's 0 did, and a radio that had 0 shows 50 ms after flashing. "RX Delay" is 53 ms.
+197. Leave both as they are and send with the paddle: everything sounds and feels as before. On a second receiver or with a wattmeter the first dit of a word is as long as the others.
+198. "QSK Time" 0 ms, paddle at your usual speed: the band is there sooner after each letter, and no element is cut short or clicks. The relay switches once a letter, as before.
+199. The same with a straight key or the bug: now the radio goes to receive after every element, at any speed. Is the relay a nuisance? Then 50 or 100 ms is better for the bug.
+200. "RX Delay" from 53 ms down, step by step to 20 ms, with some letters at each: at which one does a thump or a click come with the sound, if at all? Stay one step above it.
+     The same on another band and with the preamp on.
+201. At 20 ms, watch the S-meter and the scope after sending: no jump and no line in the middle, as with 53 ms.
+202. KEY five times: the small window has the same choices for "QSK Time" as the menu, and the dial changes them.
+203. A CW message (hold MODE or BAND) with "QSK Time" 0 ms: the relay stays closed within a letter.
+204. Switch off and on: both settings are still there. USB with PTT: nothing is different after letting go.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

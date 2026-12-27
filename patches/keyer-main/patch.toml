@@ -1,7 +1,7 @@
 name = "keyer-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder."
+about = "Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder."
 src = "hook.c"
 
 [[site]]                # 1 ms timer: the only call to the stock keyer
@@ -23,3 +23,8 @@ new = "30dc0020"
 addr = 0x0800c42c
 old = "00f0d6fb"
 bl = "decoded"
+
+[[site]]                # audio interrupt, CW: the address of the key. Now it is ours, struct quick in qsk.h, which keyed() sets
+addr = 0x0800a54c
+old = "584b0020"
+new = "0cdc0020"

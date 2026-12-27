@@ -7,17 +7,22 @@
  * that is over before the gap is, and a second press of the same paddle during the element. Here every new press counts.
  * A straight key or a bug is keyed as its contact is, and stock follows every bounce. Here a contact that opens for a few ms only has
  * not opened. That can only be known afterwards, so all of the keying comes that much later, and lengths stay as they were.
+ * Stock's transmitter starts while the relay for the antenna still moves, up to 5 ms. Here the keying waits for it, and then all of it comes
+ * that much later, until the transmitter is switched off again. (This timer is 7 % fast, and the first of its ms may be a short one.)
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../prosign.h"
 #include "../station.h"
 #include "../voice.h"
+#include "../qsk.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
 #define REPLY (*(volatile unsigned *)0x2000d7f8)              /* stock only uses bit 30 */
 #define LINK_LOST (*(volatile unsigned char *)0x2000d752)     /* no good frame from the head for 0.6 s */
+#define SWITCHED (*(volatile unsigned char *)0x20005ae8)      /* 1 when the main loop has switched over to transmit, 0 when it is back */
+#define TRANSMITS (SWITCHED && REPLY >> 30 & 1)               /* that bit is set before it switches over, and cleared before it switches back */
 #define TRANSMIT_ALLOWED (WORD(0x24) >> 17 & 1)               /* inside a band; stock checks it for the paddle too */
 
 struct keyer {                                                /* stock, at 0x2000bcf8 */
@@ -52,6 +57,12 @@ struct paddles {
     unsigned char debounce;                                   /* ms, for a straight key */
     unsigned contact;                                         /* its last 32 ms, latest in bit 0, 1 = closed; short breaks are filled in */
 };
+struct late {                                                 /* the keying on its way to the transmitter */
+    unsigned long long past;                                  /* the key's last 64 ms, latest in bit 0, 1 = down */
+    unsigned char lag, air, begun;                            /* ms that all of it comes later, if it has begun; ms since the relay was told */
+    unsigned short apart;                                     /* ms that the last two transmissions were */
+};
+enum { CLOSES = 7, EDGE = 8, LATEST = 62, PAUSE = 300 };      /* ms: for the relay; until the last element has faded out; for lag; for apart */
 enum { REST = 10, PRESS = 5 };                                /* ms open before a press is a new one, not a bounce; ms it has to last */
 struct play {
     unsigned got;                                             /* one bit for each part received */
@@ -61,11 +72,12 @@ struct play {
     unsigned char text[3 * RECORD_PART];
     struct ear ear;
     struct paddles paddles;
+    struct late late;
 };
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
 _Static_assert((int)&OWN_DIT == 0x2000db30 + __builtin_offsetof(struct play, ear.dit), "decoder-main looks at these two");
 _Static_assert((int)&OWN_REST == 0x2000db30 + __builtin_offsetof(struct play, ear.ms), "and at this");
-_Static_assert(sizeof(struct play) <= 0x100 - 24, "patch.toml reserves this much, and sidetone-main has the end of it");
+_Static_assert(sizeof(struct play) <= 0x100 - 24 - sizeof(struct quick), "patch.toml reserves 0x100, sidetone-main and qsk.h have the end");
 
 static unsigned message_key(void) { return PLAY->down; }
 
@@ -139,13 +151,44 @@ static unsigned steady(void)                                  /* a straight key,
     return p->debounce ? past >> p->debounce & 1 : now;
 }
 
+/* Stock's keyer, and then what the transmitter gets of it. Stock makes 50 ms of a hang time of 0, unless it gets another number. */
+static void keyed(struct keyer *k, int more)                  /* more: ms of hang time */
+{
+    struct late *l = &PLAY->late;
+    int hang = k->hang, on = TRANSMITS;
+    k->hang = (hang ? hang : QUICK->config & REAL_ZERO ? 1 : 50) + more;
+    stock_keyer(k);
+    k->hang = hang;
+
+    if (!on) {
+        if (l->begun)                                         /* what has not been sent yet waits for the next time */
+            l->past &= (1ull << l->lag) - 1;
+        l->begun = l->air = 0;
+        l->apart += l->apart < PAUSE;
+    } else if (l->air < CLOSES)
+        l->air++;
+    l->past = l->past << 1 | (k->down != 0);
+    if (!on && !k->transmit)                                  /* only practising */
+        l->past = 0;
+    if (!l->begun && l->air == CLOSES) {
+        int needed = l->past ? 63 - __builtin_clzll(l->past) : 0;
+        if (l->apart == PAUSE || l->lag < needed)             /* the main loop, which switches over, is not equally quick each time. That would */
+            l->lag = (unsigned char)(needed > LATEST ? LATEST : needed);                    /* be heard in the rhythm, so in a word all are late */
+        l->begun = 1;
+        l->apart = 0;
+    }
+    QUICK->key = l->begun && l->past >> l->lag & 1 ? 0.5f : 0;
+    if (k->transmit && k->hang_left < EDGE && (l->begun ? l->past << (LATEST - l->lag) : l->past))
+        k->hang_left = EDGE;                                  /* there is still something to send */
+}
+
 static void paddle_keyer(struct keyer *k)
 {
     struct paddles *p = &PLAY->paddles;
     int left = k->left, straight = k->mode == STRAIGHT;
     p->read = k->paddle;
     k->paddle = straight ? steady : remember;
-    stock_keyer(k);
+    keyed(k, 0);
     k->paddle = p->read;
     if (straight)
         return;
@@ -279,6 +322,8 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     }
     if (!number)
         p->paddles.debounce = (word >> 6 & DEBOUNCE_MAX) ^ DEBOUNCE;
+    if (!number && part == CONFIG_PART)
+        QUICK->config = word >> CONFIG_AT & CONFIG_BITS;
     if (p->running && part != RECORD_PART) {
         if (part == PAUSE_PART)
             p->pause = (unsigned short)(word >> 6);
@@ -301,7 +346,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
             k->transmit = 1;
             k->hang_left = k->hang ? k->hang : 50;
         }
-        stock_keyer(k);
+        keyed(k, (int)k->dit);                                /* not to receive between its dits, just as with a paddle */
         k->mode = stock_mode;
         k->paddle = paddle;
         straight = 0;

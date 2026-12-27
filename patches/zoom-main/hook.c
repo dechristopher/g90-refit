@@ -26,6 +26,7 @@
  * What the filters let through goes along with the scope. A station that has just come in is in the ring for a moment only, which looks like
  * a wide one, so that part of the scope stays empty until all of the ring has heard it. */
 #include "../zoom.h"
+#include "../qsk.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
@@ -39,7 +40,7 @@
 #define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
 #define SETTLING (40 * 32)                                    /* samples after that until the last of a jolt has left the DC filter */
 #define SETTLING_RELAYS (300 * 32)                            /* 200 ms: the same after the tuner's relays */
-#define AFTER_TRANSMITTING 80                                 /* what stock sets MUTED to */
+#define AFTER_TRANSMITTING STOCKS_MUTE                        /* what stock sets MUTED to */
 #define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
 #define TUNER 0xc0ffff                                        /* its relays: coils, capacitors, their side, in or out. The rest: band filter */
 #define DC_FILTER ((volatile float *)0x20005c4c)              /* x', y' of I, then of Q */
@@ -261,8 +262,8 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
             t->avg_rate = 0;               /* its bins are others */
         t->placed = placed;
     }
-    if (!transmit && MUTED) {
-        if (MUTED > 40)                    /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
+    if (!transmit && settling(MUTED)) {
+        if (settling(MUTED) > 40)          /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
             DC_FILTER[1] = DC_FILTER[3] = 0;
         t->fresh = -(z->jolted ? SETTLING_RELAYS : SETTLING) / rate;
         return;
@@ -315,7 +316,7 @@ unsigned long long relays(unsigned word)   /* main loop, before a word goes to t
     if ((z->relays ^ word) & TUNER && !TRANSMITTING) {
         z->jolted = 1;
         if (MUTED < AFTER_TRANSMITTING)
-            MUTED = AFTER_TRANSMITTING;
+            MUTED = QUICK->jolted = AFTER_TRANSMITTING;
     }
     z->relays = word;
     return (unsigned long long)(word >> 16 & 0xff) << 32;

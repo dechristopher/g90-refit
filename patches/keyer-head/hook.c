@@ -160,7 +160,7 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
-/* notch-head, sidetone-head, clean-head, peak-head, autotune-head, power-head, noise-head and scroll-head put branches to their own here.
+/* notch-head, sidetone-head, clean-head, peak-head, autotune-head, power-head, noise-head, scroll-head and qsk-head put branches to their own here.
  * Weak, so that the compiler does not reckon with the 0. */
 __attribute__((weak)) unsigned notch_code(void) { return 0; }
 __attribute__((weak)) unsigned sidetone_code(void) { return 0; }
@@ -170,6 +170,7 @@ __attribute__((weak)) unsigned ask_code(void) { return 0; }
 __attribute__((weak)) unsigned beep_code(void) { return 0; }
 __attribute__((weak)) unsigned noise_code(void) { return 0; }
 __attribute__((weak)) unsigned scroll_code(void) { return 0; }
+__attribute__((weak)) unsigned quick_code(void) { return 0; }
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
@@ -188,7 +189,9 @@ void before_crc(void)                                         /* timer interrupt
         word |= payload << 6 | part << 24 | (unsigned)PLAY->number << 29;
         PLAY->part = (unsigned char)following;
     } else {
-        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6 | (PLAY->page ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
+        unsigned quick = PLAY->page ? 0 : quick_code();       /* now and then, instead of the other things */
+        word |= (OUR_BYTES[2] & DEBOUNCE_MAX) << 6;
+        word |= quick ? quick : (PLAY->page ? RECORD_PART << 24 : sidetone_code() | clean_code()) | notch_code();
     }
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code() | noise_code());

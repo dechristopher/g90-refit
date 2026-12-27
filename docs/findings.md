@@ -51,6 +51,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
+| QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
 | CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
@@ -111,7 +112,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27. Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24 and `qsk.h` the 12 before them. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
@@ -178,8 +179,9 @@ Two builds had faults that only the radio showed:
 | `scroll-head` | head | VFO Scroll: moves the scope, and the waterfall with it |
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the grid in round numbers; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
-| `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key |
+| `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key; waits with the first element for the antenna relay |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
+| `qsk-head` | head | QSK Time with a real 0, and RX Delay |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
@@ -203,7 +205,7 @@ Two builds had faults that only the radio showed:
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
-| `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
+| `settle-main` | main | The receiver is itself again at once after transmitting, and after CW as early as RX Delay says; the sound fades in at power-on |
 | `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
 | `sidetone-main` | main | The sidetone starts and ends along a curve, can have a warmer sound, and can be quieter than the amplifier makes it |
 | `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
@@ -929,18 +931,38 @@ or the picture gets slow on the radio, this is the first suspect.
 - The protocol is in `patches/voice.h`. A head with V1.103 says "OLD MAIN" with an older main unit; nothing is sent then.
 - The audio interrupt takes 53 % of the time while sending a message, 47 % with live speech; 65 % when listening, and up to 82 % with all of the filters on, no more than the most so far (estimated, as below).
 
-**Break-in.** What stock does with QSK on and "QSK Time" at 0 ms, for a paddle at 20 WPM (**emulated**; times from the end of the last element):
+**Break-in.** From the end of the last element until one hears the band again, with QSK on (**emulated**, with 5 ms for a pass of the main loop):
 
-| | QSK Time 0 | 100 ms | 200 ms |
-|---|---|---|---|
-| Transmitter off | 116 ms | | |
-| Receiver heard again | 169 ms | 219 ms | 319 ms |
+| | Stock, QSK Time 0 | V1.119, QSK Time 50 ms | 0 ms | 0 ms and RX Delay 30 ms | 0 ms and RX Delay 20 ms |
+|---|---|---|---|---|---|
+| Paddle, 20 WPM | 175 ms | 175 ms | 132 ms | 108 ms | 98 ms |
+| Paddle, 30 WPM | 155 ms | 155 ms | 112 ms | 88 ms | 78 ms |
+| Straight key, 20 WPM | 116 ms | 116 ms | 86 ms | 62 ms | 52 ms |
 
-- 60 ms of the 116 are the gap that belongs to the last element. The next 50 are a hang time that stock puts in place of 0 (`0x0800e04a`), so 0 ms is really 50, less than the
-  100 ms of the next step. Then the receiver stays muted for 80 blocks, 53 ms, as after every change-over.
-- At 30 WPM it is 149 ms, and with a straight key, which has no gap of its own, 110 ms at 20 WPM. Between letters there are 180 ms at 20 WPM and 120 ms at 30, so one hears
-  something between words, hardly anything between letters, and nothing between dits.
-- From the press to the first power it is 2 ms.
+- In stock 60 ms of the 175 are the gap that belongs to the last element. The next 50 are a hang time that stock puts in place of 0 (`0x0800e04a`), so its 0 ms is really 50, less
+  than the 100 ms of the next step. Then stock switches off, and waits 9 ms for the relay and the amplifier (`0x0800c306`, a call of `0x0800dfac(10)`, which goes round nine times). Then
+  the receiver stays muted for 80 blocks, 53 ms, as after every change-over. Up to V1.118 these notes left out the 9 ms.
+- Between letters there are 180 ms at 20 WPM and 120 ms at 30. So in stock one hears something between words, hardly anything between letters, and nothing between dits.
+- The antenna relay is K5B, a HRB1-S-DC12V, driven from PD0 (**static**, from the schematics on the internet). Its maker allows it 5 ms each way. Stock waits
+  on the way to receive, but on the way to transmit it does not: PD0 goes on at `0x0800bfdc`, and the first element is under way before the relay has closed. The end of that
+  element does not move, so it is shorter than the others by the time that the main loop needs to notice it.
+
+V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
+
+- QSK Time has a real 0 besides the 50 ms, which are called so now. It is one more bit; the byte in stock's settings is 0 for both. The transmitter still stays on until the last
+  edge has gone out, 8 ms.
+- RX Delay in the topic CW is the mute after CW: 20, 25, 30, 35, 40, 45 or 53 ms, which is stock's and what a radio has that never saved it. Other modes keep 53 ms, and so does
+  the change to transmit.
+- What was made for those 53 ms does not know about it: the S-meter, the scope and the estimate for I and Q leave out the first 53 ms as before, and are the same to the bit. Only the
+  sound comes earlier. The jolt of switching over is still going on then, so what removes slow changes from the audio works from the first moment, from 250 Hz
+  down to 38 Hz as the jolt fades, and the sound comes up in 5 ms. Without that a jolt as large as those of `test_settle.py` was heard as a thump of 33 dB above the noise; with
+  it there is nothing above the noise (**emulated**; what the radio's own jolt is like is not known).
+- The key goes to the transmitter through a delay line in `keyer-main`. It opens when the relay has had 7 ticks of the 1071 Hz timer. From then on all of the
+  keying is as much later as the first element had to be, so every element and gap has the length that the keyer gave it. The sidetone is not delayed. With 5 ms for a pass
+  of the main loop the first dit goes out 12 ms after the press instead of 6. This is so with all choices of QSK Time.
+- With a straight key below 24 WPM, and with QSK Time 0 at any speed, each element is a transmission of its own. The main loop is not equally quick each time, so the delay only
+  gets longer within a word, never shorter, until there has been no transmission for 0.3 s.
+- A CW message stays on the air between its dits, as with a paddle. Before, with QSK Time 0 ms and below 24 WPM, the transmitter went off in each gap.
 
 **The first dits.** Stock's power control starts 40 dB down after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
@@ -967,7 +989,7 @@ From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on 
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
+| CW | Speed, Key Type, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |

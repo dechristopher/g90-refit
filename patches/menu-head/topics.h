@@ -11,7 +11,7 @@ enum setting_number {
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
-    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, LINES
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -125,7 +125,8 @@ static const struct line {
     [DAH_RATIO] = {"Dah Ratio", &stock[RATIO], .help = "A dah is as long as this\nmany dits. Usual: 3.0", .button = "Button: KEY 6 times"},
     [QSK] = {"QSK", &stock[QSK_ON], .help = "When you use the key:", .button = "Button: KEY 4 times", .held = HELD_QSK,
         EACH("practice, nothing is sent", "you transmit")},
-    [QSK_TIME] = {"QSK Time", &stock[HANG_TIME], .help = "How long it waits after\nyour last dit to receive.", .button = "Button: KEY 5 times"},
+    [QSK_TIME] = {"QSK Time", &qsk_time, .help = "How long it waits after\nyour last dit to receive.", .button = "Button: KEY 5 times"},
+    [RX_DELAY] = {"RX Delay", &rx_delay, .help = "Silence after you send CW.\nLower hears more, but may\nclick. Usual: 53 ms"},
     [CW_TONE] = {"CW Tone", &stock[TONE_HZ], .help = "Pitch of your keying, and\nof a station tuned right.", .button = "Button: FUNC, KEY 2 times",
         .knob = TURN_TONE},
     [CW_VOLUME] = {"CW Volume", &cw_volume, .help = "How loud you hear your\nown keying. Usual: 50 %", .button = "Button: FUNC, KEY",
@@ -222,7 +223,7 @@ static const struct topic {
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
     TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, IAMBIC, DAH_RATIO, KEY_DEBOUNCE, QSK, QSK_TIME,
-          CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
+          RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),

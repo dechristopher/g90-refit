@@ -17,22 +17,28 @@
  *
  * Power-on: the settings, and with them the first tuning, may only come when the half second is over. Now it starts with them, and
  * then the sound fades in. */
+#include "../qsk.h"
+
 #define RAW ((const int *)0x20004198)                         /* 32 I/Q pairs from the converter */
 struct balance { int count, samples; float stock[7], mix, scale; };                              /* Q += I * mix, then I *= scale */
 #define BALANCE ((volatile struct balance *)0x2000014c)
 #define RECEIVED ((float *)0x200057f8)                        /* the same as numbers up to 1, after the correction and the noise blanker */
 #define MODE (*(volatile unsigned char *)0x200001ca)
+#define CW 4                                                  /* and 5 */
 #define FM 6                                                  /* and 7: AM. Their carrier is 100 Hz from the centre, and is needed */
 #define HZ_300 0.96f                                          /* corner of no_dc() */
 #define HZ_38 0.995f
 #define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
 #define FREQUENCY (*(volatile unsigned *)0x2000d96c)          /* VFO A in the frame from the head: 0 until there is one */
-#define AFTER_TRANSMITTING 80                                 /* what stock sets MUTED to; the first block sees one less ... */
+#define ON_AIR (*(volatile unsigned char *)0x20005ae8)
+#define AFTER_TRANSMITTING STOCKS_MUTE                        /* what stock sets MUTED to; the first block sees one less ... */
 #define AT_POWER_ON 750                                       /* ... and at power-on */
 #define METER (*(volatile signed char *)0x2000d7f0)           /* dB for the S-meter, in the frame to the head */
 #define NO_SIGNAL (-128)
 #define METER_HOLD 60                                         /* blocks after the mute until it is made from good samples only */
-#define LOOK_AHEAD 60                                         /* the AGC knows the audio 15 blocks in advance, so this is on the safe side */
+#define LOOK_AHEAD 60                                         /* the AGC knows the audio 15 blocks in advance, so this is on the safe side, ... */
+#define NEVER_HEARD 16                                        /* ... and with a shorter mute this is */
+#define FADE_IN 256                                           /* samples, 5.3 ms */
 #define RECOVERING 190                                        /* blocks after the mute with a fast AGC, 127 ms */
 
 struct agc { float peak, gain, attack; unsigned decay; float target; int unused; unsigned hang, hang_length; };      /* gain in dB */
@@ -77,7 +83,9 @@ void correct(void)                                            /* receiving, ever
     }
     if (!FREQUENCY)
         MUTED = AT_POWER_ON;
-    int muted = MUTED;
+    if (QUICK->jolted)
+        QUICK->jolted--;
+    int muted = settling(MUTED);
     if (muted > AFTER_TRANSMITTING) {
         s->fade = FADE_FROM;
         s->meter = NO_SIGNAL;
@@ -121,9 +129,17 @@ __attribute__((naked)) void corrected(void) { __asm__("vcvt.f32.s32 s16, s16, #3
 void clean(void)                                              /* what the demodulator gets, but not the picture */
 {
     struct state *s = S;
-    int muted = MUTED, unheard = muted >= LOOK_AHEAD && muted < AFTER_TRANSMITTING;
+    int muted = settling(MUTED), unheard = muted >= LOOK_AHEAD && muted < AFTER_TRANSMITTING && MUTED >= NEVER_HEARD;
     if (MODE >= FM)
         return;
+    if (QUICK->jolted > MUTED) {                              /* RX Delay is shorter than stock's: soon it is heard, and the jolt is not over */
+        int at = (NEVER_HEARD - 1 - MUTED) * 32;
+        for (int n = 0; n < 64; n++) {
+            float x = no_dc(&s->audio[n & 1], RECEIVED[n], HZ_38 - (HZ_38 - HZ_300) / STOCKS_MUTE * (float)QUICK->jolted);
+            RECEIVED[n] = at + n / 2 < 0 ? 0 : at + n / 2 < FADE_IN ? x * (float)(at + n / 2) / FADE_IN : x;
+        }
+        return;
+    }
     for (int n = 0; n < 64; n++) {
         struct channel *c = &s->audio[n & 1];
         if (unheard)
@@ -140,7 +156,7 @@ __attribute__((naked)) void clean_hook(void)                  /* r3 = the addres
 unsigned long long agc(void)                                  /* before every block that the AGC works on */
 {
     struct state *s = S;
-    if (MUTED)
+    if (settling(MUTED))
         s->recovering = RECOVERING;
     if (s->recovering <= 0)
         return (unsigned long long)AGC->decay << 32 | AGC->hang_length;
@@ -152,6 +168,16 @@ __attribute__((naked)) void agc_hook(void)                    /* returns s29 = d
 {
     __asm__("push {r4, lr}\n bl agc\n vmov.f32 s29, r1\n mov r8, r0\n ldr.w r6, [r11, #0xf18]\n pop {r4, pc}");
 }
+
+/* Replaces "movs r3,#80; movs r1,#0x26", where stock has just seen that it switches over: r3 = blocks until sound is let through. Only what
+ * comes after transmitting CW can be shorter. Transmitting starts with 80 as before, which clean-main counts on. */
+int mute(void)
+{
+    int choice = QUICK->config >> RX_DELAY_AT & RX_DELAYS;
+    QUICK->jolted = ON_AIR ? 0 : STOCKS_MUTE;
+    return ON_AIR || (MODE & ~1) != CW || choice % RX_DELAYS == 0 ? STOCKS_MUTE : rx_delay_ms[choice] * 3 / 2;
+}
+__attribute__((naked)) void mute_hook(void) { __asm__("push {r0, r2, r4, lr}\n bl mute\n mov r3, r0\n movs r1, #0x26\n pop {r0, r2, r4, pc}"); }
 
 float rise(float now)                                         /* every block until the volume is 1 again */
 {

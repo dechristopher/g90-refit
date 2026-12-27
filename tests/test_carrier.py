@@ -40,7 +40,7 @@ class Keyed(Sender):
             self.paddle = 0
             self.passes(up)
         z, self.gains, on = (np.array(x) for x in zip(*self.sent))
-        first = np.flatnonzero(on)[0]
+        first = np.flatnonzero(np.abs(z).max(1) > 0)[0]          # the relay of the antenna comes before it
         self.gains = self.gains[first:]
         p = self.small_signal * np.abs(z[first:]).max(1) ** 2
         return p / np.sqrt(1 + (p / self.ends_at) ** 2)

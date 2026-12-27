@@ -9,7 +9,7 @@ from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "cwvolume-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
         "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
-        "scroll-head", "vfo-head", "menu-head", "version-head")
+        "scroll-head", "vfo-head", "qsk-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "cwvolume-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
@@ -45,7 +45,7 @@ def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1, debounce=5):
     struct.pack_into("<I", f, 0x24, 0x30000)
     struct.pack_into("<I", f, 0x58, (debounce ^ 5) << 6)         # 0 is the default, 5 ms
     m.write(FRAME, bytes(f))
-    m.paddle = 0
+    m.paddle, m.switches = 0, False
     m.contacts()
     m.returns(1, 0x0801356C)                                     # the timer has fired
     m.returns(0, 0x080135C0, 0x0800E65C, 0x0800E31C, 0x0800F14C, 0x0800F0DC)     # its flag, the link, other timers, beeps, sidetone
@@ -55,7 +55,10 @@ def main_unit(*patches, wpm=25, mode=1, iambic=1, hang=500, qsk=1, debounce=5):
 def tick(m):
     """One millisecond of the main unit's timer interrupt; returns (key down, transmitting)."""
     m.call(0x0800ADD8)
-    return int(m.word(0x20004B58) != 0), m.word(0x2000BCA4) >> 4 & 1
+    on = m.word(0x2000BCA4) >> 4 & 1
+    if m.switches:                                               # its main loop does, at once
+        m.write(0x20005AE8, bytes([on])), m.write(REPLY + 3, bytes([m.read(REPLY + 3, 1)[0] & ~0x40 | on << 6]))
+    return int(m.word(0x20004B58) != 0), on
 
 
 class Radio:
@@ -139,7 +142,9 @@ def decode(log, wpm):
 # ---- the main unit alone ----
 
 def pair(**kw):
-    return main_unit("main", **kw), main_unit(**kw)
+    a, b = main_unit("main", **kw), main_unit(**kw)
+    b.switches = True
+    return a, b
 
 
 def test_straight_key_is_exactly_stock_without_debounce():

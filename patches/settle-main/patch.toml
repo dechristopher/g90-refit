@@ -23,3 +23,8 @@ bl = "agc_hook"
 addr = 0x08008c4a
 old = "9fedbb7a77ee877a"
 bl = "rise_hook"
+
+[[site]]                # the audio interrupt sees that the main loop has switched over: movs r3,#0x50; movs r1,#0x26
+addr = 0x080092e4
+old = "50232621"
+bl = "mute_hook"
