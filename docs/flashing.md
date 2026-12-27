@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.119.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.119.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.120.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.120.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.119. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.120. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -435,6 +435,14 @@ Faster break-in (V1.119, both units; into a dummy load first, then with an anten
 202. KEY five times: the small window has the same choices for "QSK Time" as the menu, and the dial changes them.
 203. A CW message (hold MODE or BAND) with "QSK Time" 0 ms: the relay stays closed within a letter.
 204. Switch off and on: both settings are still there. USB with PTT: nothing is different after letting go.
+
+A key in the side jack (V1.120, the head is enough). It only shows the contacts and sends nothing. Have the key unplugged when you switch on, and use a stereo plug:
+
+205. System menu, System, "Side Jack": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
+206. Press the dit paddle, then the dah paddle, or the straight key: which contact turns green at which one? Is it the same every time, and open at once when you let go?
+207. Send ten dits by hand: "Closed" goes up by ten. More than that is a contact that bounces. "Last" is the length of the last one in ms.
+208. EXIT with the key held down: the page stays and asks you to unplug it. Unplug the key, then EXIT.
+209. If you use CAT: it still works after that.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

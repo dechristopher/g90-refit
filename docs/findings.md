@@ -51,6 +51,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
+| Side Jack: a page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
 | QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
 | CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
@@ -981,6 +982,19 @@ From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on 
 - TUNE sends its carrier in AM at 5 W, so nothing of this is in it.
 - The dit in which the power comes up is 73 dB down from 1 to 2 kHz beside the carrier, the others 92, stock's 58.
 
+**Side jack.** Can the jack on the head that is used for CAT and for flashing take a key as well? From the schematics on the internet (board 2.0.6; **static**):
+
+- Its two contacts go to PC10 (USART3 sends) and PC11 (it receives), each through 100 ohms and 1 uH, with 1 nF and a protection diode to ground, and no level converter. The key
+  jack on the back of the main unit has the same circuit, to PD8 and PD9 there. So a key can be read, if the two pins are inputs with a pull-up. Stock has a function that
+  makes them that (`0x0801315c(1)`) and never uses it; at start-up it calls it with 0, for the CAT port. Which pin is the tip and which the ring is told differently in different places.
+- While the port is a port, PC10 is an output and mostly high. A key that is held then, or a plug with two contacts only, shorts it through the 100 ohms, about 30 mA. So a key
+  belongs in the jack only when the radio knows about it.
+- V1.120 has a page for trying it: menu, System, Side Jack (`menu-head/jack.h`). It shows each contact, how often it has closed and for how long the last time. While it is open the
+  pins are inputs and the CAT port does not listen (bits 2 and 5 of `0x4000480c` are off), so a contact that chatters cannot look like a command. The page does not
+  send anything to the main unit. It does not close while a contact is closed.
+- On the owner's radio (2026-12-27) the left paddle closes Contact 2, PC11, and the right one Contact 1, PC10. The page shows the bare contacts, whatever "Key Type" says.
+- Not done yet: keying with it. The head would have to tell the main unit about every change at once, and not every 50 ms with its frame.
+
 **System menu.** Hold FUNC. Stock shows one of its lines at a time. Since V1.110 ours has ten topics, and in each a list of settings that scrolls
 (`menu-head`; V1.93 to V1.109 had five pages, with SAVE and EXIT):
 
@@ -995,7 +1009,7 @@ From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on 
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Backlight |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
+| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Side Jack, Version |
 
 - After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
   and each topic does, too.

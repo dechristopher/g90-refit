@@ -128,7 +128,7 @@ def test_all_settings():
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
         [("Battery", "LiFePO4"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
-         ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))]]
+         ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Side Jack", "Test"), ("Version", number(VERSION))]]
 
 
 @pytest.mark.parametrize("tab", [tab for tab, names in TOPICS.items() if names])
@@ -399,7 +399,7 @@ def test_all_of_them_can_be_pinned():
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["RX Delay"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Side Jack"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -529,7 +529,7 @@ def test_a_press_goes_on_to_the_next_digit(press):
                     dial(1), dial(-1), CLOSE)
     assert [value(p) for p in seen] == [
         ("0 Hz", 0), ("-3 Hz", 1), ("-03 Hz", 1), ("-23 Hz", 1), ("-023 Hz", 1), ("-523 Hz", 1), ("-523 Hz", 3), ("-522 Hz", 3), ("-522 Hz", 2),
-        ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), (number(VERSION), None), ("1000 Hz", 3)]
+        ("-492 Hz", 2), ("-492 Hz", 1), ("1000 Hz", 1), ("Test", None), ("1000 Hz", 3)]
     assert d.h.word(0x20008068) == 1000
     seen = d.system(go("Backlight"), knob(-1), press, knob(4), press, knob(1), knob(9), knob(-9), press, knob(-6), CLOSE)
     assert [value(p) for p in seen] == [("80 %", 0), ("70 %", 0), ("70 %", 1), ("74 %", 1), ("74 %", 0), ("84 %", 0), ("100 %", 1), ("10 %", 0),

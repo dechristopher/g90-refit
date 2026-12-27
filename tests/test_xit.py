@@ -61,7 +61,9 @@ class Desk:
         assert self.todo is None, "a menu that nobody expected"
         self.todo, self.polls = [0], 0
         for act in self.acts:
-            if not isinstance(act, int) and act[0] == "go":
+            if callable(act):                                    # something happens outside the radio
+                self.todo += [act, "look"]
+            elif not isinstance(act, int) and act[0] == "go":
                 self.todo += self._way(act[1]) + ["look"]
             else:
                 self.todo += [act, 0, "look"] if isinstance(act, int) else [act[0], act[1:], "look"] if len(act) == 3 else [act, "look"]
@@ -90,7 +92,9 @@ class Desk:
         act = self.todo.pop(0)
         if self.todo and self.todo[0] == "look" and not isinstance(act, int) and self.h.word(Head.KEYS):
             self.h.write(Head.KEYS, 0)
-        if act == "look":
+        if callable(act):
+            act()
+        elif act == "look":
             self.seen.append(self.h.lcd.copy())
         elif isinstance(act, int):
             self.h.write(Head.KEYS, act)
