@@ -261,7 +261,7 @@ def test_every_line_of_the_help_fits():
 
 CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
-           "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 4, "Power Off": 3, "ON/OFF Beep": 3,
+           "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
            "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
 TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
 
@@ -450,6 +450,7 @@ def test_nothing_is_written_if_nothing_changed():
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
     ("ON/OFF Beep", 3, {}, "Enable"), ("ON/OFF Beep", 1, {0x20008070: 0, OURS + 1: 0x80}, "dit dit"),
     ("Power On", 1, {OURS: 1 << 6}, "Dish"), ("Power On", 2, {OURS: 3 << 6}, "Noise"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
+    ("Power On", 3, {OURS - 2: 8}, "Fade in"),
     ("Power Off", 1, {OURS: 1 << 4}, "Band fade"), ("Power Off", -1, {OURS: 2 << 4}, "Stock"),
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),
     ("Digital NR", 1, {MORE: 0xA0}, "Low"), ("Digital NR", 2, {MORE: 0x20}, "Medium"), ("Digital NR", -1, {MORE: 0x60}, "High"),

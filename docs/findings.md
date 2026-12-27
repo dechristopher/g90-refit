@@ -49,6 +49,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
 | The CW decoder no longer hears our own sidetone, so with QSK off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **emulated** only | `G90_{Main,Disp}Unit_v1.115.xgf`, both units needed |
+| The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **emulated** only | `G90_{Main,Disp}Unit_v1.116.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -123,7 +124,7 @@ Two builds had faults that only the radio showed:
 | `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
 | `0x080098e6` | receive interrupt: the audio at 12 kHz, in every mode, before AGC, volume and audio filter. The stock CW decoder starts here |
 | `0x2000bd48` | stock CW decoder. Its text goes into a ring of 128 at `+0x1740`; next to read `+0x17c5`, next to write `+0x17c6` |
-| `0x20005ae8` | 1 while transmitting. It decides which half of the receive interrupt runs. Bit 30 in the frame to the head follows up to 43 ms later |
+| `0x20005ae8` | 1 while transmitting. It decides which half of the receive interrupt runs. Bit 30 in the frame to the head follows up to 0.1 s later |
 | `0x0800b87e` | start of every pass of the main loop |
 | `0x0800e214` | antenna tuner, once for every frame from the head: bit 5 of settings word `0x24` puts it in or out. For each 100 kHz there is a tuning in the EEPROM |
 | `0x080073d4` | sends the word at `0x20001ed0` to the relays: bits 0 to 7 and 8 to 15 the tuner's two banks, 16 to 21 the band filter, 22 tuner in, 23 its side |
@@ -134,7 +135,7 @@ Two builds had faults that only the radio showed:
 
 | Address | What |
 |---|---|
-| `0x20005678` | the frame from the main unit, one every 43 ms. Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting, and not because of the microphone's key. While it is set, stock's head neither reports that key nor its release |
+| `0x20005678` | the frame from the main unit, one every 85 ms: 372 bytes at 115200 baud take 32 ms, then there is a pause of 50 (**static**; up to V1.115 this said 43 ms, which is how often a new spectrum is ready). Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting, and not because of the microphone's key. While it is set, stock's head neither reports that key nor its release |
 | `0x0800c228` | prints the voltage, white, once for each frame |
 | `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have what V1.108 saved for the notch in their upper bits; now `saved-head` has it, further up in the same page of the flash. The bytes `0x40` to `0x47` and `0x35` look unused, but are not: stock's head keeps something for each band, and the memory channel, there. The main unit never looks at byte `0x02`, which is always 0; `keyer-head` sends in it where the scope is |
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
@@ -209,7 +210,7 @@ Two builds had faults that only the radio showed:
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `power-head` | head | Moving pictures when switching on and off, and the choices for them and for "dit dit" |
-| `power-main` | main | Sends "dit dit" when switching off |
+| `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `dial-head` | head | Fast Dial: more steps a click when the dial is spun |
 | `license-head` | head | The frequency turns amber outside the segments of a US license |
@@ -450,8 +451,8 @@ The percentages are from battery sellers' charts (**reported**), which do not ag
 early for Li-ion, because the voltage sags while transmitting, and 4 Li-ion cells are not in the list: full, they have 16.8 V. The
 maker gives the reading an error of up to 0.3 V (**reported**).
 
-Each frame has one raw sample, so a colour changes only after 2 s of readings, and goes back at 0.2 V above the limit. Nothing counts
-while transmitting and for half a second after, but the colour stays.
+Each frame has one raw sample, so a colour changes only after 4 s of readings, and goes back at 0.2 V above the limit. Nothing counts
+while transmitting and for a second after, but the colour stays. (47 and 12 frames. Up to V1.115 this said half as long.)
 
 **XIT.** FUNC, then hold the dial. Works like RIT, -500 to 500 Hz in 1 Hz steps, and the two are independent. The main unit adds
 it at the only place where it tunes to transmit (`0x0800bfae`), so a change takes effect at the next key-down. With split it
@@ -492,7 +493,7 @@ How it works: every setting stays in the place where stock or our patches have i
 to the VFO in use. The other VFO's settings are packed into 40 bytes next to our other saved ones (`patches/saved.h`), and are exchanged with it when the VFO
 changes. The A/B key does that in one go with interrupts off, for less than 50 us (**emulated**), so the main unit never gets the frequency of
 one VFO with the filter of the other. CAT, split and the menu can change the VFO or who transmits in other places; the main loop looks for that in every
-pass. After a change by CAT one frame can still have the old settings, for up to 43 ms. An older head leaves all bits of the 40 bytes 1, which is Shared.
+pass. After a change by CAT one frame can still have the old settings, for up to 0.1 s. An older head leaves all bits of the 40 bytes 1, which is Shared.
 
 **Peak filter.** In CW and CWR only. Everything but the CW tone gets quieter, down to a sixth (-15.6 dB), but does not vanish as it would with a narrow
 filter. So a station can be heard on its own, and one still notices when somebody calls beside it. The station itself stays exactly as it is.
@@ -540,16 +541,32 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 
 | Power Off | | Power On | |
 |---|---|---|---|
-| CRT | The screen as it is at that moment is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
+| CRT | The screen stands still until the supply is cut. Then it is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
 | Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter: 0.8 s |
 | | | Noise | Static, and piece by piece the logo and the name take its place: 0.55 s |
+| | | Fade in (V1.116) | The logo is there, and the light comes up from dark to what "Backlight" says: 0.7 s |
 | Stock | BYE | Stock | The logo |
 
 - Neither takes longer than stock (**emulated**: 1.15 s after the settings are saved, 1.1 s for the logo). Stock waits anyway: with the logo for 1.1 s, and when switching
-  off for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark and the head waits as before, up to 3 s.
+  off for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark (or, with CRT, stands still) and the
+  head waits as before, up to 3 s.
 - Any key but POWER still ends the start-up picture at once, and FUNC still leads to stock's reset.
 - The two lines at power-on, "WorkParam=96 Bytes" and "BandGroup=0 Bytes", are gone with every choice.
 - When the supply is cut, nothing plays: there is no time for it, and stock shows no BYE then either.
+
+**The moment of the cut (V1.116).** Stock's main unit silences the speaker as soon as it hears that it should switch off (`0x0800c486`), saves its calibration, waits for 1 s (`0x0800c4a0`),
+sets bit 2 in its answer, and switches off the audio amplifier (PC8) and 1 ms later the supply of the radio (PB8). Its processor stays on. So there are two things to hear, 1 s apart: the band
+goes silent, and then comes the click. Up to V1.115 the picture collapsed at the first of them and was dark 0.1 to 0.3 s before the second.
+
+With CRT the head now sets bit 7 of byte `0x37` in the frames that ask to switch off, and the main unit does it differently: the band goes on, a tune or "dit dit" is played to its end, and there is no second of waiting. It sets the
+answer, waits until a whole frame with it has been sent, and then switches off. The head holds the picture still and collapses it when that frame is there. So sound, click and picture go
+within 5 ms (**emulated**, with the link's real speed), 0.1 to 0.3 s after the 1.5 s for which POWER is held, or up to 0.15 s after the tune. From then on it takes 0.85 s until the screen is dark.
+
+- With Band fade and Stock, or with an older head, the main unit does what stock does, to the millisecond.
+- With an older main unit the picture stands still for 1 s, and then collapses with the click, too, up to 0.1 s after it.
+- If there is no answer the picture collapses after 2.2 s.
+
+"Fade in" is a fifth choice for "Power On". Two bits hold the other four; this one is a bit beside VFO Scroll's (`patches/menu.h`), so an older head shows CRT instead.
 
 How it works: the screen cannot be read, so it is drawn once more, but what goes to it is kept in unused memory (50 ms). That is a number for the colour of each pixel, and
 every other row: 160 x 64 bytes, and the main screen has about 60 colours. While nothing is kept, the three functions that send to the screen do what stock's do. At power-on the
@@ -646,7 +663,7 @@ sample below the lines, also in their lists. Classic with Auto is stock, to the 
 
 Each new palette is six colours, evenly spread over the 36 levels, and gets brighter all the way. So noise, at level 8, is dark, and a
 stronger signal is always a brighter one; stock's goes from light blue through yellow to a darker red. A palette costs the head 13,000
-instructions a frame, one every 43 ms. After a change, rows that are already in the waterfall keep their colours until they have moved out.
+instructions a frame, one every 85 ms. After a change, rows that are already in the waterfall keep their colours until they have moved out.
 
 **Prosigns.** The same as in the owner's UV-K1 firmware: SK, BK, KA, SN, UR and SOS, each keyed as one character, show as their letters,
 underlined, both received and sent. BT, AR, KN and AS stay `=`, `+`, `(` and `&`. On the way to the head each is one byte

@@ -15,7 +15,7 @@
 #define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
 
 enum { BACK = 2, NO_READING = 50 };                           /* tenths of a volt; BACK: this much more to go back */
-enum { VOTES = 47, SETTLE = 12 };                             /* frames, of 43 ms */
+enum { VOTES = 47, SETTLE = 12 };                             /* frames, of 85 ms */
 
 struct supply {
     unsigned char level : 2, settle : 6;                      /* level: of colours[] */

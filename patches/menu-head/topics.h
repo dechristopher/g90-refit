@@ -196,7 +196,7 @@ static const struct line {
     [MIC_F2] = {"Mic F2", &stock[F2], .help = "F2 on the hand mic:", .each = what_f1_and_f2_do},
 
     [POWER_ON] = {"Power On", &power_on, .help = "What you see when you\nswitch it on.",
-        EACH("A line opens to the logo", "The dish sends its waves", "The logo out of static", "The logo")},
+        EACH("A line opens to the logo", "The dish sends its waves", "The logo out of static", "The light comes up slowly", "The logo")},
     [POWER_OFF] = {"Power Off", &power_off, .help = "What you see when you\nswitch it off.",
         EACH("Like an old TV", "The stations fade away", "BYE")},
     [BEEP] = {"ON/OFF Beep", &on_off_beep, .help = "What you hear when you\nswitch it on or off.",

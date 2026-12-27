@@ -5,8 +5,10 @@
  *   on    CRT        a line opens into the logo
  *         Dish       the logo sends its waves, then the name appears letter by letter
  *         Noise      static that clears, and the logo is in it
+ *         Fade in    the light comes up, and the logo is there
  *
- * Both have the time that stock spends waiting: for the main unit, which takes a second to switch off, and with the logo for as long.
+ * They have the time that stock spends waiting, for the main unit when switching off, and with the logo for about as long. CRT waits
+ * until the main unit says that it cuts the supply: the screen collapses together with the sound (power-main).
  * "Power On" and "Power Off" in the system menu choose, and Stock is what stock does. "ON/OFF Beep" has one more choice: "dit dit" is
  * sent when switching off, and nothing when switching on (power-main).
  *
@@ -22,6 +24,8 @@
 #define SWITCH_OFF 0x8000u                                    /* tells the main unit */
 #define SIGNAL (*(volatile unsigned char *)0x20005678)        /* of the last frame from the main unit: dBm + 256 */
 #define LEVELS ((volatile unsigned short *)0x200056a8)        /* the same: the spectrum */
+#define ANSWER (*(volatile unsigned *)0x2000567c)             /* the same: its second word */
+#define SWITCHED_OFF 4u
 #define NEW_FRAME (*(volatile unsigned char *)0x20000334)
 #define SWR_FRAME (*(volatile int *)0x20006d48)               /* 1: draw the frame of the SWR meter too, 0 from then on */
 #define RECEIVING (*(volatile unsigned *)0x200075f4)          /* 0 = start, 1 = wait for a frame. With anything else none is taken */
@@ -39,6 +43,7 @@
 #define show_bye ((void (*)(void))0x08009979)
 #define draw_bitmap ((void (*)(const void *, int, int))0x08016bad)
 #define paint_screen ((void (*)(void))0x0800c171)             /* all that a new frame changes, and what is marked as changed */
+#define backlight ((void (*)(int))0x08013131)                 /* percent, 10 to 100 */
 #define light ((void (*)(int))0x08013115)                     /* 1 = on, 0 = off */
 #define window ((void (*)(int, int, int, int))0x080118a5)     /* x0, x1, y0, y1 */
 #define begin ((void (*)(void))0x08011ab1)                    /* the pixels follow, row by row */
@@ -47,28 +52,37 @@
 
 /* ---- settings ---- */
 
-enum { CRT, OTHER, STOCK, NOISE };                            /* as saved. 0 is what a radio has that never saved it. NOISE is for on only */
+enum { CRT, OTHER, STOCK, NOISE, FADE };                      /* as saved; 0 if it never was. The last two are for on only */
 enum { OFF, ON };
 #define SAVED ((struct filter_byte *)OUR_BYTES)
 #define DITS 0x80                                             /* in the byte of the battery */
 
-static int chosen(int which) { return which ? SAVED->on : SAVED->off == NOISE ? CRT : SAVED->off; }
-static int other_way(int which, int n) { return which && n >= STOCK ? n ^ 1 : n; }             /* Stock is last in the list, but is saved as 2 */
-static int power_now(int which) { return other_way(which, chosen(which)); }
+static const unsigned char in_list[] = {CRT, OTHER, NOISE, FADE, STOCK};      /* when switching on. Off is as saved */
+enum { ON_CHOICES = sizeof in_list };
+
+static int chosen(int which) { return !which ? SAVED->off == NOISE ? CRT : SAVED->off : MORE->fade ? FADE : SAVED->on; }
+static int power_now(int which)
+{
+    int n = chosen(which), i = 0;
+    while (which && in_list[i] != n)
+        i++;
+    return which ? i : n;
+}
 static void choose_power(int which, int n)
 {
-    n = other_way(which, n) & 3;
-    if (which)
-        SAVED->on = (unsigned char)n;
-    else
-        SAVED->off = (unsigned char)n;
+    if (!which) {
+        SAVED->off = (unsigned char)(n & 3);
+        return;
+    }
+    MORE->fade = in_list[n] == FADE;                          /* two bits are not enough for it. An older head takes it for CRT */
+    SAVED->on = in_list[n] & 3;
 }
 static const char *power_name(int which, int n, char *room)
 {
-    static const char names[][4][10] = {{"CRT", "Band fade", "Stock"}, {"CRT", "Dish", "Noise", "Stock"}};
+    static const char names[][ON_CHOICES][10] = {{"CRT", "Band fade", "Stock"}, {"CRT", "Dish", "Noise", "Fade in", "Stock"}};
     return (void)room, names[which][n];
 }
-const struct setting power_on = {ON, 3, power_now, choose_power, power_name, 0};
+const struct setting power_on = {ON, ON_CHOICES - 1, power_now, choose_power, power_name, 0};
 const struct setting power_off = {OFF, 2, power_now, choose_power, power_name, 0};
 
 static int beep_now(int which) { return (void)which, BEEP == 1 ? 1 : OUR_BYTES[1] & DITS ? 2 : 0; }
@@ -85,7 +99,10 @@ static const char *beep_name(int which, int n, char *room)
 }
 const struct setting on_off_beep = {0, 2, beep_now, choose_beep, beep_name, 0};
 
-unsigned beep_bits(void) { return beep_now(0) == 2 ? DIT_DIT : 0; }           /* for the main unit; timer interrupt */
+unsigned beep_bits(void)                                      /* for the main unit; timer interrupt */
+{
+    return (beep_now(0) == 2 ? DIT_DIT : 0) | (FLAGS & SWITCH_OFF && chosen(OFF) == CRT ? TOGETHER : 0);
+}
 
 /* ---- the picture ---- */
 
@@ -269,7 +286,7 @@ static void bright_line(int length, int bright)               /* in the middle, 
 
 /* ---- off ---- */
 
-enum { FRAME = 20 };                                          /* ms */
+enum { FRAME = 20, NO_ANSWER = 2200 };                        /* ms. The slowest "dit dit" takes 1.5 s */
 
 /* The words and scales of the main screen, from the middle of the stock function on that draws it: the start of it would clear the
  * waterfall and the scope, which are drawn from memory here. */
@@ -280,7 +297,7 @@ static void crt_off(void)
     static const struct { unsigned char height, white; } squeezed[] = {
         {126, 1}, {120, 4}, {112, 11}, {102, 23}, {90, 41}, {75, 64}, {60, 94}, {42, 132}, {23, 177}, {2, 230}};
     static const unsigned char lengths[] = {157, 150, 133, 108, 79, 50, 25, 8, 1};
-    unsigned time = TICKS;
+    unsigned time;
     int before = HEIGHT;
     keep(0, 2, HEIGHT / 2);
     draw_labels();
@@ -288,6 +305,9 @@ static void crt_off(void)
     NEW_FRAME = 1;
     paint_screen();
     KEEPING = 0;
+    for (int i = 0; i < NO_ANSWER && !(ANSWER & SWITCHED_OFF); i++)           /* that comes with the cut, or after 1 s from an older main unit */
+        delay_ms(1);
+    time = TICKS;
     for (unsigned i = 0; i < sizeof squeezed / sizeof *squeezed; i++) {
         int height = squeezed[i].height;
         squeeze(height, squeezed[i].white);
@@ -305,6 +325,11 @@ static void crt_off(void)
         time = pace(time, FRAME);
     }
     blank(LINE_TOP, LINE_TOP + LINE_ROWS - 1);
+}
+
+static void shine(int n, int of)                              /* n = of: as bright as stock makes it */
+{
+    PWM_WIDTH = (unsigned short)(PWM_PERIOD * BRIGHTNESS * n * n / (of * of) / 125);
 }
 
 static void band_fade(void)
@@ -330,7 +355,7 @@ static void band_fade(void)
         time = pace(time, STEP);
     }
     for (int n = DIMMING - 1; n >= 0; n--) {
-        PWM_WIDTH = (unsigned short)(PWM_PERIOD * BRIGHTNESS * n * n / (DIMMING * DIMMING) / 125);           /* as stock does it, if n is DIMMING */
+        shine(n, DIMMING);
         time = pace(time, STEP / 2);
     }
     blank(0, HEIGHT - 1);
@@ -359,7 +384,8 @@ enum { TIME = 1100 };                                         /* ms: as long as 
 
 void draw_logo(const void *bitmap, int x, int y)              /* replaces the call for the logo. boot-head draws the name after it */
 {
-    if (chosen(ON) != STOCK)
+    int choice = chosen(ON);
+    if (choice != STOCK && choice != FADE)
         keep(LOGO_TOP, 1, LOGO_ROWS);
     draw_bitmap(bitmap, x, y);
 }
@@ -455,17 +481,33 @@ static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, 
     }
 }
 
+void first_light(int percent)                                 /* replaces the call that sets the backlight, before it is switched on */
+{
+    if (chosen(ON) == FADE)
+        PWM_WIDTH = 0;
+    else
+        backlight(percent);
+}
+
+static void light_rises(unsigned time)
+{
+    enum { STEPS = 70, EACH = 10 };                           /* ms */
+    for (int n = 1; n < STEPS && !key_down(); n++) {
+        shine(n, STEPS);
+        time = pace(time, EACH);
+    }
+    backlight(BRIGHTNESS);
+}
+
 int switch_on(int ms)                                         /* replaces a wait of 0.1 s with the logo. How often 10 ms are left to wait */
 {
     unsigned start = TICKS;
-    if (!KEEPING) {
-        delay_ms(ms);
-        return 100;
-    }
     KEEPING = 0;
     switch (chosen(ON)) {
+    case STOCK: delay_ms(ms); return 100;
     case CRT: crt_on(start); break;
     case NOISE: noise_clears(start); break;
+    case FADE: light_rises(start); break;
     default: dish(start);
     }
     int left = (TIME - (int)(TICKS - start)) / 10;

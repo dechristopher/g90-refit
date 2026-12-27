@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.115.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.115.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.116.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.116.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.114/`, the last
 pair that was found good on the radio.
@@ -107,7 +107,7 @@ Paddle and supply voltage:
 24. Straight key or bug, into a dummy load or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
     menu at Off, 5 and 10 ms. The dits should be fuller and more even with it.
 25. System menu, System, "Battery": choose LiFePO4, and look again after switching off and on.
-26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about two seconds after it shows 11.9 V, red
+26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about four seconds after it shows 11.9 V, red
     after 11.4 V. Stay above 10.5 V. Transmitting does not change the colour.
 
 CW decoder on the air:
@@ -397,6 +397,15 @@ CW Volume (V1.115, both units):
 181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. Into the dummy load as well.
 182. Which percent is right for the room? Can you still hear 5 %, and would you need anything quieter?
      Does 25 % sound about half as loud as 50 %?
+
+Switching on and off (V1.116, both units):
+
+183. "Power Off" on CRT, no antenna or a quiet band, the volume up: hold POWER. The noise stops, the radio clicks, and the screen collapses, all at once. Is it so, or
+     does one of them come early or late?
+184. The same with "ON/OFF Beep" on "dit dit", and on Enable: the sound is played to its end, then the click and the collapse.
+185. Off and on a few times, also at once after the screen is dark: the radio comes back as always, with all its settings.
+186. "Power Off" on Band fade and on Stock: as before.
+187. "Power On" on "Fade in": the light comes up with the logo, to the brightness that "Backlight" says. Is it too fast or too slow?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

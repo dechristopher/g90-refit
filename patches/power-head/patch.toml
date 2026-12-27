@@ -14,6 +14,11 @@ addr = 0x0800c07c
 old = "fdf77cfc"
 bl = "switch_off"
 
+[[site]]                # start-up screen: the call that sets the backlight; it is still off
+addr = 0x0800a514
+old = "08f00cfe"
+bl = "first_light"
+
 [[site]]                # start-up screen: skip "WorkParam=96 Bytes" and "BandGroup=0 Bytes"; b 0x0800a558
 addr = 0x0800a51e
 old = "9448"

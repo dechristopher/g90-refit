@@ -10,21 +10,23 @@ from emu import FAST, SETTINGS, UC_ARM_REG_PC, UC_ARM_REG_R0, UC_ARM_REG_R3, UC_
 from test_colour import head as painted
 from test_keyer import HEAD
 from test_menu import CMP, desk
-from test_sidetone import CW, MAIN, USB, dits, ear, parts
+from test_sidetone import CW, MAIN, USB, Ear, dits, ear, parts
 from test_tone import pitch
 from test_xit import Desk
 
-CRT, OTHER, STOCK, NOISE = range(4)                              # NOISE: when switching on only
+CRT, OTHER, STOCK, NOISE, FADE = range(5)                        # the last two: when switching on only
+MORE = SETTINGS + 0x59                                           # menu.h
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
 PIXELS, PICTURE, HIGH, COLOURS = 0x20008948, 0x200097A8, 0x200098C0, 0x2000B4E0
-FLAGS, SWITCH_OFF, EXTRA, DIT_DIT = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8
+FLAGS, SWITCH_OFF, EXTRA, DIT_DIT, TOGETHER = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8, 0x80
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
 WIDTH, HEIGHT = 160, 128
 
 
 def choose(h, off=CRT, on=CRT):
-    h.write(OURS, bytes([h.read(OURS, 1)[0] & 15 | off << 4 | on << 6]))
+    h.write(OURS, bytes([h.read(OURS, 1)[0] & 15 | off << 4 | (on & 3) << 6]))
+    h.write(MORE + 1, bytes([h.read(MORE + 1, 1)[0] & ~8 | (on == FADE) << 3]))
 
 
 class Clock:
@@ -171,8 +173,10 @@ def test_what_goes_to_the_screen_goes_there_as_in_stock(at):
 # ---- off ----
 
 @functools.cache
-def switched_off(choice, patches=HEAD, answer=1050, slow=False):
-    """The stock routine that switches off, with POWER held. The main unit answers so many ms after it has been asked."""
+def switched_off(choice, patches=HEAD, answer=None, slow=False):
+    """The stock routine that switches off, with POWER held. The main unit answers so many ms after it has been asked: 1.05 s, but with CRT
+    it is asked to do so at once."""
+    answer = answer or (150 if choice in (CRT, NOISE) else 1050)
     h = painted(frames=LEVELS[:12], patches=patches) if patches == HEAD else Head(*patches)
     h.write(0x2000800C, 80), h.write(0x4000082C, struct.pack("<H", 999)), h.write(0x4000802C, 0)
     h.call(0x08013130, 80)
@@ -222,18 +226,31 @@ def test_it_takes_no_longer_than_bye(choice):
     ours, stock = switched_off(choice), switched_off(STOCK)
     assert names(ours["events"]) == ["saved", "asked", "dark", "dark"]                         # stock's own at the end
     when = dict(ours["events"][:3])
-    assert when["asked"] - when["saved"] < 5 and 700 < when["dark"] < 1000
+    assert when["asked"] - when["saved"] < 5 and 700 < when["dark"] < 1050
     assert ours["end"] < stock["end"] + 5
     assert not ours["last"].any() and not ours["h"].read(KEEPING, 1)[0]
 
 
 @pytest.mark.parametrize("choice", [CRT, OTHER])
 def test_it_waits_for_a_main_unit_that_needs_longer(choice):
-    """1.5 s for slow dits, and with none at all as long as stock."""
-    for answer, most in ((1550, 1700), (1e9, 4200)):
+    """1.6 s for slow dits, and with none at all stock's 3 s. The CRT collapses when it comes, or after 2.2 s."""
+    crt = 900 if choice == CRT else 0
+    for answer, most in ((1650, 1800 + crt), (1e9, 4200 + crt + 2 * crt)):
         ours = switched_off(choice, answer=answer)
         assert answer == 1e9 or ours["end"] >= answer
         assert ours["end"] < most and names(ours["events"])[-1] == "dark"
+
+
+@pytest.mark.parametrize("answer", [60, 150, 300, 1050, 1650])
+def test_the_screen_collapses_when_the_supply_is_cut(answer):
+    """Until then it stands still. 1050: an older main unit."""
+    r = switched_off(CRT, answer=answer)
+    asked = dict(r["events"])["asked"]
+    times, frames = zip(*r["frames"])
+    first = next(t for t, f in r["frames"] if not (f == r["before"])[:58].all())               # kept when the next one begins: 20 ms later
+    assert asked + answer <= first < asked + answer + 45
+    assert dict(r["events"][:3])["dark"] - (asked + answer) == pytest.approx(800, abs=60)
+    assert all(b - a < 45 for a, b in zip(times[1:], times[2:]))
 
 
 def test_the_screen_shrinks_to_a_line_and_then_a_dot():
@@ -311,12 +328,17 @@ def test_frames_from_the_main_unit_do_not_bring_the_band_back():
 # ---- on ----
 
 @functools.cache
-def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0):
+def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0, bright=80):
     """Stock's start-up routine from its first line until the screen is cleared for the main screen. key: (which, after so many ms)."""
     h = Head(*patches)
     h.lcd[:] = 0
     h.call(0x08017280), h.call(0x0801720C)
-    h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x08013130, LIGHT, 0x0800F8E8, 0x08005980)
+    h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x0800F8E8, 0x08005980)
+    h.write(0x4000082C, struct.pack("<H", 999)), h.write(0x40000840, struct.pack("<H", 300)), h.write(0x2000800C, bright)
+    width, lit, at_logo = [], [], []
+    h.stub(LIGHT, LIGHT, lambda on, *_: lit.append((c.ms, on)))
+    h.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, k, a, s, v, _: width.append((c.ms, v)), begin=0x40000840, end=0x40000841)
+    h.u.hook_add(UC_HOOK_CODE, lambda *_: at_logo.append(struct.unpack("<H", h.read(0x40000840, 2))[0]), begin=LOGO, end=LOGO)
     choose(h, on=choice)
     if callsign:
         h.write(0x2000587C, struct.pack("<2I", 0xAA, len(callsign)) + callsign.encode() + b"\0")
@@ -330,15 +352,18 @@ def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0):
     if mark:
         h.write(mark, b"\xA5" * (h.stack - mark))
     run(h, START_UP, CLEAR)
-    return dict(frames=c.frames, end=c.ms, last=h.lcd.copy(), h=h)
+    return dict(frames=c.frames, end=c.ms, last=h.lcd.copy(), h=h, width=width, lit=lit, width_at_logo=at_logo[0])
 
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P", "N0CALL/QRP"])
 def test_all_of_them_end_with_the_logo_and_the_name(callsign):
     stock = started(STOCK, callsign)
     assert len(stock["frames"]) == 1 and (stock["last"] != 0).sum() > 600
-    for choice in (CRT, OTHER, NOISE):
+    for choice in (CRT, OTHER, NOISE, FADE):
         r = started(choice, callsign)
+        if choice == FADE:                                       # it does not move, and has its own test
+            assert (r["last"] == stock["last"]).all() and len(r["frames"]) == 1
+            continue
         assert (r["last"] == stock["last"]).all() and len(r["frames"]) > 10
         assert not r["h"].read(KEEPING, 1)[0]
         settled = next(t for t, f in r["frames"] if (f == stock["last"]).all())
@@ -348,15 +373,15 @@ def test_all_of_them_end_with_the_logo_and_the_name(callsign):
 @pytest.mark.parametrize("callsign", ["", "N0CALL"])
 def test_starting_takes_as_long_as_in_stock(callsign):
     stock = started(STOCK, callsign, ("head",))["end"]
-    for choice in range(4):
+    for choice in range(5):
         assert started(choice, callsign)["end"] == pytest.approx(stock, abs=25)
 
 
-@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE])
+@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE, FADE])
 def test_it_also_ends_on_a_much_slower_processor(choice):
     """Then there is no time left to wait, and less than none must not become a wait without end."""
     r = started(choice, "N0CALL", slower=80)
-    assert 1500 < r["end"] < 12000 and (r["last"] == started(STOCK, "N0CALL")["last"]).all()
+    assert 1100 < r["end"] < 12000 and (r["last"] == started(STOCK, "N0CALL")["last"]).all()
 
 
 def test_a_line_opens():
@@ -409,11 +434,37 @@ def test_the_noise_clears_and_the_logo_is_in_it(callsign):
     assert all(abs(np.corrcoef(a, b)[0, 1]) < 0.12 for a, b in zip(greens, greens[1:]))
 
 
+@pytest.mark.parametrize("bright", [10, 45, 100])
+def test_the_light_comes_up_and_the_logo_is_there(bright):
+    """From dark to what "Backlight" says. Nothing is seen before: the light is off when it is switched on, while the screen is still empty."""
+    r = started(FADE, "N0CALL", bright=bright)
+    full = 999 * bright // 125
+    times, width = zip(*r["width"])
+    assert width[0] == 0 and times[0] <= r["lit"][0][0] and len(r["lit"]) == 1
+    assert (r["width_at_logo"], width[-1]) == (0, full) and all(a <= b for a, b in zip(width, width[1:])) and len(set(width)) > min(60, full // 2)
+    begins, ends = times[1], times[-1]
+    assert 650 < ends - begins < 750 and r["end"] - ends > 300 and max(b - a for a, b in zip(times[1:], times[2:])) < 13
+    half = width[1 + len(width[1:]) // 2]
+    assert 0.2 * full <= half <= 0.3 * full + 1                  # to the eye that is about half
+
+
+def test_the_others_have_their_light_at_once():
+    for choice in (CRT, OTHER, STOCK, NOISE):
+        r = started(choice, "N0CALL", bright=45)
+        assert [w for _, w in r["width"]] == [999 * 45 // 125]
+
+
+@pytest.mark.parametrize("after", [0, 300])
+def test_a_key_makes_it_light_at_once(after):
+    r = started(FADE, "N0CALL", key=(0x101, after), bright=80)
+    assert r["width"][-1][1] == 999 * 80 // 125 and r["end"] < max(after, 100) + 70
+
+
 def test_a_choice_that_only_exists_for_switching_on_is_crt_when_switching_off():
     assert all((a == b).all() for (_, a), (_, b) in zip(switched_off(NOISE)["frames"], switched_off(CRT)["frames"], strict=True))
 
 
-@pytest.mark.parametrize("choice", [CRT, OTHER, STOCK, NOISE])
+@pytest.mark.parametrize("choice", [CRT, OTHER, STOCK, NOISE, FADE])
 @pytest.mark.parametrize("after", [0, 150, 400, 700])
 def test_a_key_ends_it_but_power_does_not(choice, after):
     """Stock looks at the keys when 100 ms have passed. FUNC held then leads to its reset."""
@@ -427,12 +478,22 @@ def test_a_key_ends_it_but_power_does_not(choice, after):
 
 def test_the_list_ends_with_stock():
     """It is saved as 2 all the same, also where there are four. When switching off, 3 does not exist."""
-    for on, wanted in ((False, (0, 1, 2, 0)), (True, (0, 1, 3, 2))):
+    for on, wanted in ((False, (0, 1, 2, 0)), (True, (0, 1, 4, 2, 3))):
         for n, want in enumerate(wanted):
             h = Head(*HEAD)
             choose(h, **{"on" if on else "off": n})
             _, last, now = struct.unpack("<3I", h.read(h.syms["power_on" if on else "power_off"], 12))
-            assert last == 2 + on and h.call(now & ~1, on) == want
+            assert last == 2 + 2 * on and h.call(now & ~1, on) == want
+
+
+def test_any_choice_can_follow_any_other():
+    """One of them is saved in another place than the rest."""
+    h = Head(*HEAD)
+    _, last, now, change = struct.unpack("<4I", h.read(h.syms["power_on"], 16))
+    for n in (3, 4, 3, 0, 3, 1, 3, 2, 4, 2, 3, 3, 0):
+        off = h.read(OURS, 1)[0] & 0x3F
+        h.call(change & ~1, 1, n)
+        assert h.call(now & ~1, 1) == n and h.read(OURS, 1)[0] & 0x3F == off
 
 
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
@@ -464,7 +525,7 @@ def test_there_is_room_for_the_stack(choice):
     assert np.flatnonzero(used)[0] > 600
 
 
-@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE])
+@pytest.mark.parametrize("choice", [CRT, OTHER, NOISE, FADE])
 def test_there_is_room_for_the_stack_at_the_start(choice):
     end = COLOURS + 0x200
     h = started(choice, "N0CALL/QRP", mark=end)["h"]
@@ -480,6 +541,7 @@ def beep(h, n):
 
 
 def test_the_head_asks_for_it():
+    """And for the cut together with the picture, if that is CRT."""
     d = Desk()
     h, frames = d.h, []
     h.write(0x20007601, b"\1"), h.write(0x20007602, b"\0")
@@ -491,18 +553,25 @@ def test_the_head_asks_for_it():
         h.write(0x200075FC, 0), h.call(0x0800F914)
         frame, = frames
         assert (frame[0x37] & DIT_DIT > 0) == (n == 2) and (frame[0x2B] & 8 > 0) == (n == 1)
+        flags = h.word(FLAGS)
+        for off in (CRT, OTHER, STOCK, NOISE):
+            for leaving in (0, SWITCH_OFF):                      # the rest of the time the byte is as it was
+                choose(h, off=off), h.write(FLAGS, flags | leaving), h.write(0x200075FC, 0), h.call(0x0800F914)
+                assert frames[-1][0x37] == (n == 2) * DIT_DIT | (off in (CRT, NOISE) and leaving > 0) * TOGETHER
+                assert frames[-1][0x25] >> 7 == (leaving > 0)
+        h.write(FLAGS, flags)
     h.write(BEEP, 1), h.write(0x200075FC, 0), h.call(0x0800F914)                               # an older head has saved "Enable" since
     assert not frames[-1][0x37] & DIT_DIT and frames[-1][0x2B] & 8
 
 
 @functools.cache
-def farewell(wpm=20, hz=700, extra=DIT_DIT, tune=False, patches=MAIN, mode=CW, volume=8):
+def farewell(wpm=20, hz=700, extra=DIT_DIT, tune=False, patches=MAIN, mode=CW, volume=8, make=Ear, later=0, more=0):
     """The main unit from the frame that switches it off until it has been switched on again for a while: the sounds of the sidetone and of the
     speaker, when it answers and when it is switched on (ms), and how often it saved the calibration."""
-    r = ear(hz=hz, names=patches, mode=mode, volume=volume)
+    r = ear(hz=hz, names=patches, mode=mode, volume=volume, make=make)
     r.settings[0x3C] = wpm
     r.settings[0x2B] = r.settings[0x2B] & ~8 | tune << 3
-    r.passes(10)
+    r.passes(10), r.run_for(later)
     r.settings[0x25] |= SWITCH_OFF >> 8
     r.settings[0x37] |= extra
     r.returns(0, 0x08005030)                                     # saves the calibration
@@ -515,7 +584,7 @@ def farewell(wpm=20, hz=700, extra=DIT_DIT, tune=False, patches=MAIN, mode=CW, v
             when.setdefault("answers", (r.at - began) / 48)
             if waits[-9:] == [100] * 9:                          # it waits for POWER, and there it is
                 r.settings[0x25] &= ~(SWITCH_OFF >> 8)
-                r.settings[0x37] &= ~DIT_DIT
+                r.settings[0x37] &= ~(DIT_DIT | TOGETHER)
                 when["on"] = (r.at - began) / 48
                 r.write(r.FRAME, bytes(r.settings)), r.write(0x2000D751, b"\1")
         goes_on(ms)
@@ -529,9 +598,13 @@ def farewell(wpm=20, hz=700, extra=DIT_DIT, tune=False, patches=MAIN, mode=CW, v
     r.run_for = wait
     r.u.hook_add(UC_HOOK_CODE, lambda *_: when.update(saved=when["saved"] + 1), begin=0x0800EA84, end=0x0800EA84)
     r.u.hook_add(UC_HOOK_CODE, playing, begin=0x0800F1E8, end=0x0800F1E8)
-    r.take()
-    r.passes(60)
+    for name, at in (("amplifier off", 0x0800C4B6), ("cut", 0x0800C4C6)):
+        r.u.hook_add(UC_HOOK_CODE, lambda *_, name=name: when.setdefault(name, (r.at - began) / 48), begin=at, end=at)
+    r.take(), r.log.clear()
+    r.passes(60 + more)
     side, speaker, *_ = r.take()
+    when["audible"] = np.concatenate([row[3] for row in r.log])                                 # what is left of it behind the amplifier
+    when["frames"] = [((sent - began) / 48, (done - began) / 48, frame) for sent, done, frame in getattr(r, "frames", []) if done and done > began]
     return side, speaker, when
 
 
@@ -564,10 +637,103 @@ def test_only_when_it_is_asked_for():
     older = tuple(name for name in MAIN if name != "power-main")
     assert not farewell(patches=older)[0].any()
     again, _, before = farewell(extra=0, tune=True, patches=older)
-    assert (side == again).all() and when == before
+    assert (side == again).all() and {k: v for k, v in when.items() if k != "audible"} == {k: v for k, v in before.items() if k != "audible"}
 
 
 def test_the_other_choices_switch_off_as_fast_as_ever():
     older = tuple(name for name in MAIN if name != "power-main")
-    assert farewell(extra=0)[2] == farewell(extra=0, patches=older)[2]
+    ours, old = farewell(extra=0)[2], farewell(extra=0, patches=older)[2]
+    assert ours["answers"] == old["answers"] and ours["on"] == old["on"] and (ours["audible"] == old["audible"]).all()
     assert farewell()[2]["answers"] == pytest.approx(farewell(extra=0)[2]["answers"], abs=2)
+
+
+# ---- the cut together with the picture ----
+
+class Linked(Ear):
+    """With stock's own code that sends the frames to the head, at 115200 baud."""
+    stuck = False
+
+    def returns(self, value, *where):
+        if 0x0800E65C in where:
+            where = tuple(a for a in where if a != 0x0800E65C)
+            self.frames = []
+            self.stub(0x08007020, 0x08007020, self.send), self.stub(0x08012194, 0x08012194, self.sent)
+            super().returns(0, 0x0800709C, 0x0801220C, 0x08012504, 0x08011C14, 0x08011C2C)
+        super().returns(value, *where)
+
+    def send(self, where, count, *_):
+        self.frames.append([self.at, 0, self.read(where, count)])
+
+    def sent(self, channel, *_):
+        if channel != 0x400264A0 or self.stuck or self.at - self.frames[-1][0] < 0x174 * 10 / 115200 * 48000:
+            return 0
+        self.frames[-1][1] = self.frames[-1][1] or self.at
+        return 1
+
+
+class Stuck(Linked):
+    def send(self, *a):
+        self.stuck = self.at > 48000 * 0.3
+        super().send(*a)
+
+
+def says_so(when):
+    """When the first whole frame with the answer is with the head."""
+    return next(done for _, done, frame in when["frames"] if frame[4] & 4)
+
+
+def test_a_frame_goes_to_the_head_every_85_ms():
+    began = [sent for sent, *_ in farewell(extra=0, make=Linked)[2]["frames"]]
+    assert len(began) > 10 and np.diff(began) == pytest.approx(85, abs=2)
+
+
+@pytest.mark.parametrize("later", range(0, 88, 8))
+def test_the_cut_comes_with_the_answer(later):
+    """Wherever the frames are at that moment. One hears the band until then, and nothing after it."""
+    side, _, when = farewell(extra=TOGETHER, make=Linked, later=later)
+    speaker = when["audible"]
+    assert 0 <= when["cut"] - says_so(when) < 5 and when["amplifier off"] <= when["cut"] < 220 and when["saved"] == 1
+    cut = int(48 * when["cut"])
+    assert all(speaker[i:i + 480].any() for i in range(0, cut - 960, 480))
+    assert not speaker[cut:int(48 * when["on"])].any() and not side[:int(48 * when["on"])].any()
+
+
+@pytest.mark.parametrize("later", [0, 30, 60])
+@pytest.mark.parametrize("wpm,tune,length", [(5, False, 1200), (20, False, 300), (20, True, 300), (50, False, 120)])
+def test_the_dits_or_the_tune_are_over_before_the_cut(wpm, tune, length, later):
+    """And the band is silent as soon as they begin."""
+    kw = dict(extra=TOGETHER | (0 if tune else DIT_DIT), tune=tune, make=Linked)
+    side, _, when = farewell(wpm, later=later, **kw)
+    whole = farewell(wpm, make=Linked, extra=kw["extra"] & ~TOGETHER, tune=tune, later=later)[0]
+    on = int(48 * when["on"])
+    last = np.flatnonzero(side[:on])[-1] / 48
+    assert last == pytest.approx(length + 14, abs=16) and np.count_nonzero(side[:on]) == pytest.approx(np.count_nonzero(whole[:on]), abs=32)
+    assert 0 <= when["cut"] - says_so(when) < 5 and last < when["cut"] < last + 160
+    assert not when["audible"][960:on].any()
+
+
+def test_without_an_answer_on_its_way_the_cut_comes_all_the_same():
+    """The link is stuck. Then it is over after 0.3 s, and the head goes on by its own clock."""
+    when = farewell(extra=TOGETHER, make=Stuck)[2]
+    assert 290 < when["cut"] < 420 and not any(frame[4] & 4 for *_, frame in when["frames"])
+
+
+def test_other_pictures_and_older_heads_have_stocks_timing():
+    """The answer and the cut after 1 s, the band silent at once."""
+    older = tuple(name for name in MAIN if name != "power-main")
+    for tune in (False, True):
+        ours, old = (dict(farewell(extra=0, tune=tune, patches=p)[2]) for p in (MAIN, older))
+        sound, old_sound = ours.pop("audible"), old.pop("audible")
+        assert ours == old and (sound == old_sound).all() and 1000 <= ours["cut"] < 1030 and not sound[960:48 * 1000].any()
+
+
+def test_it_can_be_switched_on_again():
+    """As after stock's way: the same sound, the same level."""
+    heard = []
+    for extra in (0, TOGETHER):
+        _, _, when = farewell(extra=extra, make=Linked, more=100)
+        after = when["audible"][int(48 * when["on"]) + 48 * 700:]
+        heard.append(np.sqrt((after ** 2).mean()))
+        frame = when["frames"][-1][2]
+        assert len(after) > 4800 and not frame[4] & 4
+    assert heard[0] > 0 and heard[1] == pytest.approx(heard[0], rel=0.1)

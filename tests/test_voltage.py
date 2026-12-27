@@ -11,7 +11,7 @@ from test_keyer import HEAD, MAIN
 from test_volume import Main
 
 WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
-FRAME_MS = 43
+FRAME_MS = 85                                                    # test_power.py has seen it
 SECOND = 1000 // FRAME_MS + 1
 WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "menu-head"))         # the menu needs it
 OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
@@ -41,8 +41,8 @@ def screen(h, data, n):
 def test_the_number_has_its_colour_and_nothing_else_changes(volts, colour):
     data = frame(volts)
     assert data[3] == round(volts * 10)
-    ours, stock = screen(Head(*HEAD), data, 6 * SECOND), Head(*WITHOUT)
-    before = screen(stock, data, 6 * SECOND)
+    ours, stock = screen(Head(*HEAD), data, 10 * SECOND), Head(*WITHOUT)
+    before = screen(stock, data, 10 * SECOND)
     other = screen(stock, data[:3] + bytes([data[3] ^ 0x3F]) + data[4:], 1)
     y, x = np.nonzero((before != other)[:20])                    # that is where stock prints this byte
     assert len(x) >= 10 and x.min() >= 131 and y.max() <= 8
@@ -75,10 +75,10 @@ class Supply:
         return seen
 
 
-def test_it_takes_about_two_seconds_and_comes_back_with_a_margin():
+def test_it_takes_about_four_seconds_and_comes_back_with_a_margin():
     s = Supply()
-    assert s.run(12.6, 5) == [WHITE] and s.run(11.8, 1.9) == [WHITE] and s.run(11.8, 0.3)[-1] == AMBER
-    assert s.run(12.1, 20) == [AMBER] and s.run(12.2, 3) == [AMBER, WHITE]
+    assert s.run(12.6, 5) == [WHITE] and s.run(11.8, 3.8) == [WHITE] and s.run(11.8, 0.5)[-1] == AMBER
+    assert s.run(12.1, 20) == [AMBER] and s.run(12.2, 5) == [AMBER, WHITE]
     assert s.run(11.0, 10) == [WHITE, AMBER, RED]
     assert s.run(11.6, 20) == [RED] and s.run(11.7, 20) == [RED, AMBER] and s.run(13.8, 5) == [AMBER, WHITE]
 
@@ -100,7 +100,7 @@ def test_the_sag_while_transmitting_does_not_count():
     assert s.run(11.2, 0.5) == [WHITE] and s.run(12.3, 5) == [WHITE]                      # still recovering just after
     for _ in range(100):                                         # CW: back to receiving between the letters
         assert s.run(10.8, 0.4, True) == [WHITE] and s.run(11.3, 0.3) == [WHITE]
-    assert s.run(11.7, 4) == [WHITE, AMBER] and s.run(10.6, 10, True) == [AMBER]          # a warning stays while transmitting
+    assert s.run(11.7, 5) == [WHITE, AMBER] and s.run(10.6, 10, True) == [AMBER]          # a warning stays while transmitting
 
 
 def test_the_main_unit_marks_the_frames_of_a_transmission():
