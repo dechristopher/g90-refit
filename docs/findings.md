@@ -48,6 +48,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
 | VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
 | The CW decoder no longer hears our own sidetone, so with QSK off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
+| CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **emulated** only | `G90_{Main,Disp}Unit_v1.115.xgf`, both units needed |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -116,6 +117,7 @@ Two builds had faults that only the radio showed:
 | `0x08080000` to `0x080fffff` | the upper half of the flash, sectors 8 to 11 of 128 KB each. No stock code refers to it (**static**); `voice-main` keeps a message in each. Erasing one stops the processor for 1 to 2 s, and stock has no watchdog that would mind. The link starts itself again (`0x0800709c`) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
+| `0x2000017c` | factor for the sidetone, 0.005, for receiving and transmitting. Stock sets it once, at power-on (`0x0800f038`) |
 | `0x0800561c` | sets the audio chip's line amplifiers, -6 to 29 dB or off: right = speaker and phones (volume, table `0x08017ce4`), left = sidetone (CW volume). `0x08005684` does the same for AUX OUT, which is on in the data modes only and is fed by the same converter channel as the speaker (**static**) |
 | `0x2000d754` | calibration, read from the EEPROM at start-up; *not* the settings, which are at `0x2000d968` (`r8` in the main loop) |
 | `0x200001cc` | factor for the received audio, always 1 in stock (**emulated**: it scales the right channel only) |
@@ -200,8 +202,10 @@ Two builds had faults that only the radio showed:
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting; the sound fades in at power-on |
 | `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
-| `sidetone-main` | main | The sidetone starts and ends along a curve, and can have a warmer sound |
+| `sidetone-main` | main | The sidetone starts and ends along a curve, can have a warmer sound, and can be quieter than the amplifier makes it |
 | `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
+| `cwvolume-head` | head | CW Volume in percent, in 27 steps instead of 15 |
+| `cwvolume-main` | main | Notices the steps between stock's; `sidetone-main` makes them |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
 | `power-head` | head | Moving pictures when switching on and off, and the choices for them and for "dit dit" |
@@ -794,6 +798,26 @@ more. A wide filter meets the limit sooner.
 list of tunes that also has those for power-on and off, and nothing for a new CW tone. It is as loud as the sidetone: the same oscillator
 and amplifier. While the knob turns on, the tone goes on and follows it; stock starts it again for every step, which clicks. There is no
 test tone while you are sending. In stock its end switched the sidetone off until the next dit or dah (all **emulated**).
+
+**CW Volume.** Stock's setting goes from 1, -5 dB of the sidetone's amplifier, to 15, +23 dB, in steps of 2 dB. The owner found 1 "still pretty loud for inside use".
+A first version of V1.115 had 34 steps of 1.5 dB with numbers from 0 to 34, "a weird range", and its lowest steps could hardly be heard. Now it is percent of stock's loudest:
+
+| Now | 5 % | 10 % | 14 % | 25 % | 50 % | 100 % |
+|---|---|---|---|---|---|---|
+| Stock's | | | 1 | 5 | 10, the default | 15 |
+| Amplifier | -20 dB | -9.5 dB | -5 dB | 3 dB | 13 dB | 23 dB |
+
+- A percent is what the ear makes of it, by the usual rule that 10 dB less sound half as loud. Stock's default is 10 dB below its loudest, so it is 50 %.
+- The steps are 1 % up to 10, 2 % up to 20 and then 5 %: 27 of them, and Off. So a click changes the sound by 0.5 to 3 dB everywhere; from 10 % to 5 % in one it would be 10 dB.
+- 5 % is 15 dB below stock's quietest: the voltage at the speaker is less than a fifth.
+- What was set before the update stays exactly as loud, and the menu shows the nearest percent. A factory reset sets 50 %, which is stock's 10.
+- The percents are for KEY after FUNC, for both knobs and for the menu. The test tone, the beeps and the message that is sent by voice follow them, as they did.
+- Below 14 % the amplifier stays at -5 dB and the main unit scales the sidetone, by the factor that stock leaves alone. It takes 16 ms for 1.5 dB, so the tone does not
+  click while the knob turns.
+- Stock's four bits still hold one of its settings, and bits 20 to 23 of settings word `0x50` the rest (`patches/cwvolume.h`). Neither unit's stock firmware uses them, but its factory
+  reset keeps them; ours clears them. An older main unit makes the next step of stock's, so 5 to 14 % all sound like stock's 1.
+
+All of this is **emulated**, from the knob to the samples and the amplifier's register.
 
 **Sidetone.** Stock's sounded a bit harsh to the owner. As the converter gets it, it is a clean sine: its harmonics are 94 dB down, and it is far from
 clipping. But it goes up and down in a straight line, and the corners of that line are heard as a click with each dit. `sidetone-main` makes the tone

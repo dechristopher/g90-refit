@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.114.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.114.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.115.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.115.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.114/`, the last
 pair that was found good on the radio.
@@ -94,7 +94,7 @@ Volume and user define 2:
 18. The volume should be about as loud as before flashing. Turn it down slowly: even steps, almost inaudible at the last one, then
     silence. Turn it up quickly from there: no clicks or bursts louder than where you stop. Try the phones too, carefully.
 19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards. If the
-    sidetone is too quiet, note "CW Volume" in the menu (0 to 15) before changing it.
+    sidetone is too quiet, note "CW Volume" in the menu (50 % is stock's default) before changing it.
 20. FUNC, then hold the volume knob: choose "RF Gain", OK. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
     changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
 21. If you use AUX OUT: in a data mode its level does not change with the volume.
@@ -388,6 +388,15 @@ The decoder and our own keying (V1.114, the main unit only):
 177. The same with a message from memory, and with QSK On into the dummy load.
 178. With the antenna, on a frequency with a CW station: key a few words with QSK Off while it sends. Its letters are not between yours, and
      about a second after your last letter it is in the line again.
+
+CW Volume (V1.115, both units):
+
+179. Before you change it: your keying is as loud as before the update. The menu shows percent now: 14 % for stock's 1 and 50 % for stock's 10.
+180. Turn "CW Volume" down slowly: each click is a little quieter, down to a whisper at 5 %, and then Off. Turn it up again from there: no click or burst, and 100 % is as loud
+     as stock's 15 was. (Carefully with phones.)
+181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. Into the dummy load as well.
+182. Which percent is right for the room? Can you still hear 5 %, and would you need anything quieter?
+     Does 25 % sound about half as loud as 50 %?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -5,7 +5,10 @@
  * third harmonic. It is still stock's oscillator that says when there is a tone and which, so all that uses it is the same: keys and
  * paddles, messages, the editor, the test tone, and the beeps.
  *
- * A new choice plays a sample, dit dah dit, at the pitch of the CW tone. */
+ * A new choice plays a sample, dit dah dit, at the pitch of the CW tone.
+ *
+ * It also makes the part of the CW volume that the amplifier cannot make (cwvolume.h). */
+#include "../cwvolume.h"
 #include "../sidetone.h"
 #include "../zoom.h"
 
@@ -17,6 +20,10 @@
 #define TWO_PI 6.2831853f
 #define TONE ((float *)0x20002f9c)                            /* stock has just made it. It goes out with the CW volume later on */
 #define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
+#define GAIN (*(volatile float *)0x2000017c)                  /* stock multiplies TONE by it, and sets it once at power-on */
+#define STOCK_GAIN 0.005f
+#define HALF_DB_DOWN 0.94406088f
+#define A_LITTLE 1.0072f                                      /* 1/16 dB */
 #define sine ((float (*)(float))0x08010ee1)
 #define copy ((void (*)(const float *, float *, int))0x0800f401)
 
@@ -39,6 +46,23 @@ static int sample(struct state *s)                            /* is there a tone
 }
 
 __attribute__((naked, weak)) void add_to_sidetone(void) { __asm__("nop\n bx lr"); }      /* voice-main puts a branch to its own here */
+
+static void set_volume(int silent)                             /* a step of the knob takes 24 blocks, 16 ms: at once it would click */
+{
+    unsigned word = WORD(CW_VOLUME_WORD);
+    float now = GAIN, wanted = STOCK_GAIN;
+    if (!(word & 15))                                         /* the amplifier is off, or will be in a moment */
+        return;
+    for (int cut = cw_volume_cut(word); cut > 0; cut--)
+        wanted *= HALF_DB_DOWN;
+    if (!silent && now < wanted)
+        now = now * A_LITTLE < wanted ? now * A_LITTLE : wanted;
+    else if (!silent && now > wanted)
+        now = now > wanted * A_LITTLE ? now / A_LITTLE : wanted;
+    else
+        now = wanted;
+    GAIN = now;
+}
 
 /* Replaces the call of copy() after both of stock's loops that make the sidetone, for receiving and for transmitting. */
 void sidetone(const float *from, float *to, int count)
@@ -77,4 +101,5 @@ void sidetone(const float *from, float *to, int count)
         TONE[i] = out;
     }
     add_to_sidetone();
+    set_volume(s->level <= 0);
 }

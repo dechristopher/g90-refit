@@ -60,7 +60,7 @@ BY_BUTTON = ["AGC", "PRE/ATT", "RF Gain", "Noise Blanker", "NB Level", "NB Width
 AT_ONCE = {"AGC": 4, "PRE/ATT": 3, "Tuner": 2, "Compressor": 2, "Split": 2, "CW Decoder": 2, "QSK": 2}         # a press is a step, without the dial
 SWITCHES = "Noise Blanker", "Mic Input", "VOX", "Iambic Mode"                  # a click is the other choice there. In the menu they have two ends
 ENDS = {"RF Gain": ("1 %", "100 %"), "NB Level": ("0", "10"), "NB Width": ("0", "10"), "Speed": ("5 WPM", "50 WPM"), "Dah Ratio": ("2.0", "3.5"),
-        "QSK Time": ("0 ms", "1000 ms"), "CW Tone": ("300 Hz", "1100 Hz"), "CW Volume": ("0", "15"), "Mic Gain": ("0", "20"),
+        "QSK Time": ("0 ms", "1000 ms"), "CW Tone": ("300 Hz", "1100 Hz"), "CW Volume": ("Off", "100 %"), "Mic Gain": ("0", "20"),
         "VOX Gain": ("0", "100"), "Anti-VOX": ("0", "100"), "VOX Delay": ("0.0 s", "2.0 s"), "Power": ("1 W", "20 W"), "SWR Limit": ("1.8", "3.6"),
         "RIT": ("-500 Hz", "500 Hz"), "XIT": ("-500 Hz", "500 Hz"), "Span": ("48 kHz", "1.6 kHz"), "Averaging": ("1", "10")}
 IN_ORDER = [name for name in NAMES if name in BY_BUTTON]

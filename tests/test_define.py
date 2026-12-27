@@ -60,9 +60,9 @@ class Two(Knob):
         return [self.h.read(self.h.word(0x20000014 + 4 * i), 28) for i in range(5)]
 
     @property
-    def cw(self):                                                # tone, volume
+    def cw(self):                                                # tone, volume: stock's part, and the cut
         word = self.h.word(SETTINGS + 0x50)
-        return word >> 4 & 0xFFF, word & 15
+        return word >> 4 & 0xFFF, (word & 15, word >> 20 & 15)
 
     @property
     def passband(self):                                          # width, centre of the filter that is in use, in CW
@@ -160,7 +160,7 @@ def test_xit_from_a_knob_counts_for_the_edge_of_the_band():
 @BOTH
 def test_cw_tone_and_volume(which):
     d = ready(which, TONE)
-    others = d.h.word(SETTINGS + 0x50) >> 16
+    others = d.h.word(SETTINGS + 0x50) >> 16 & ~0xF0
     tone, volume = d.cw
     knob(d, which, 2), knob(d, which, -5)
     assert d.cw == (tone - 30, volume)
@@ -170,11 +170,11 @@ def test_cw_tone_and_volume(which):
     assert d.cw == (1100, volume)
     d = ready(which, VOLUME)
     knob(d, which, -30)
-    assert d.cw == (tone, 0)
+    assert d.cw == (tone, (0, 0))
     knob(d, which, 4)
-    assert d.cw == (tone, 4)
-    knob(d, which, 30)
-    assert d.cw == (tone, 15) and d.h.word(SETTINGS + 0x50) >> 16 == others
+    assert d.cw == (tone, (1, 6))                                # 8 %. test_cwvolume.py has them all
+    knob(d, which, 31)
+    assert d.cw == (tone, (15, 0)) and d.h.word(SETTINGS + 0x50) >> 16 == others
 
 
 @BOTH

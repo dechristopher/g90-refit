@@ -1,0 +1,40 @@
+name = "cwvolume-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "CW volume in percent, finer and down to 15 dB below stock's 1. Needs menu-head after it, cwvolume-main and sidetone-main."
+src = "hook.c"
+
+[[site]]                # CW volume, KEY after FUNC and a knob's function: bl clamp
+addr = 0x0800b644
+old = "06f0acf8"
+bl = "turn_cw_volume"
+
+[[site]]                # and then its way into the settings, which is done already: bic r1,r1,#0xf ...
+addr = 0x0800b64e
+old = "21f00f01"
+new = "00bf00bf"
+
+[[site]]                # ... orr.w r4,r1,r0. Now: mov.w r4,r1
+addr = 0x0800b656
+old = "41ea0004"
+new = "4fea0104"
+
+[[site]]                # and the popup, "CW Volum" and a number
+addr = 0x0800b662
+old = "fef7f7f9"
+bl = "show_cw_volume"
+
+[[site]]                # settings that were never saved: lsrs r3,r3,#0x14; lsls r3,r3,#0x14 keeps the bits of the cut. Now: #0x18
+addr = 0x08010090
+old = "1b0d1b05"
+new = "1b0e1b06"
+
+[[site]]                # the same in the factory reset: lsrs r1,r1,#0x14 ...
+addr = 0x080102d8
+old = "090d"
+new = "090e"
+
+[[site]]                # ... lsls r1,r1,#0x14
+addr = 0x080102dc
+old = "0905"
+new = "0906"

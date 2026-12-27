@@ -1,0 +1,15 @@
+name = "cwvolume-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Notices the steps of the CW volume that cwvolume-head adds. Needs sidetone-main, which makes them."
+src = "hook.c"
+
+[[site]]                # main loop: and r3,r7,#0xf, compared with the CW volume that was set last
+addr = 0x0800bd1a
+old = "07f00f03"
+bl = "cw_volume_now"
+
+[[site]]                # and what the amplifier gets, 2 * r3 - 7: mvn r1,#6; add.w r1,r1,r3,lsl #1. Now: and.w r1,r3,#0xf; lsls r1,r1,#1; subs r1,#7
+addr = 0x0800bd24
+old = "6ff0060101eb4301"
+new = "03f00f0149000739"

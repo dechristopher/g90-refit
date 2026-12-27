@@ -8,7 +8,7 @@
 #define OFFSETS (*(unsigned *)(SETTINGS + RIT_WORD))
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define MEMORY 0x40u                                          /* a memory is selected: stock does not let the dial move it */
-#define TONE (*(unsigned *)(SETTINGS + 0x50))                 /* bits 0-3 CW volume, 4-15 CW tone in Hz */
+#define TONE (*(unsigned *)(SETTINGS + 0x50))                 /* bits 4-15: CW tone in Hz */
 #define REDRAW (*(unsigned *)0x200071a4)
 #define DRAW_FREQUENCY 1u
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
@@ -24,6 +24,7 @@
 
 enum { TUNING = 0, RIT = 3, CW = 9, XIT = 13 };               /* DIAL_FUNCTION */
 int offset_knob(int delta, int which);                        /* xit-head */
+void show_cw_volume(void);                                    /* cwvolume-head */
 
 struct before { int dial, ms; };                              /* the functions called below change both */
 static struct before before(void)
@@ -101,8 +102,10 @@ static int cw(int delta, int page)
     CW_PAGE = (unsigned char)page;
     if (delta)
         stock_cw(delta);
+    else if (page)
+        popup(POPUP_CTX, "CW Tone", "%d", TONE >> 4 & 0xfff);
     else
-        popup(POPUP_CTX, page ? "CW Tone" : "CW Volum", "%d", page ? TONE >> 4 & 0xfff : TONE & 15);
+        show_cw_volume();
     return shown(b, CW);
 }
 static int cw_tone(int delta) { return cw(delta, 1); }

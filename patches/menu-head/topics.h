@@ -128,7 +128,7 @@ static const struct line {
     [QSK_TIME] = {"QSK Time", &stock[HANG_TIME], .help = "How long it waits after\nyour last dit to receive.", .button = "Button: KEY 5 times"},
     [CW_TONE] = {"CW Tone", &stock[TONE_HZ], .help = "Pitch of your keying, and\nof a station tuned right.", .button = "Button: FUNC, KEY 2 times",
         .knob = TURN_TONE},
-    [CW_VOLUME] = {"CW Volume", &stock[TONE_LEVEL], .help = "How loud you hear your\nown keying.", .button = "Button: FUNC, KEY",
+    [CW_VOLUME] = {"CW Volume", &cw_volume, .help = "How loud you hear your\nown keying. Usual: 50 %", .button = "Button: FUNC, KEY",
         .knob = TURN_CW_VOLUME},
     [CW_DECODER] = {"CW Decoder", &stock[DECODER_ON], .help = "Shows CW as text, what you\nhear and what you send.", .button = "Button: hold KEY"},
     [CW_MESSAGE] = {"CW Message", &messages[IN_CW], .help = "Press to write or change:", .tell = about_message, .buttons = holds_for_a_message,
