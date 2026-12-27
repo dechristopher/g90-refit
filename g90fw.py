@@ -139,7 +139,7 @@ def combine(image, patch_dirs):
             code, syms = link(d / spec["src"], spec["unit"], BASE + len(out), known)
             out += code
             known |= syms
-        for site in spec["site"]:
+        for site in spec.get("site", []):
             addr, old, now = site["addr"], bytes.fromhex(site["old"]), image
             if isinstance(addr, str):                                          # a function of a patch before this one
                 addr, now = known[addr] & ~1, out

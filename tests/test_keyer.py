@@ -8,8 +8,8 @@ from emu import SETTINGS, UC_ARM_REG_R10, Head, Machine, build
 from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "cwvolume-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
-        "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "power-head", "dial-head", "license-head",
-        "scroll-head", "vfo-head", "qsk-head", "jack-head", "menu-head", "version-head")
+        "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "daylight-head", "dim-head", "power-head",
+        "dial-head", "license-head", "scroll-head", "vfo-head", "qsk-head", "jack-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "cwvolume-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
@@ -329,7 +329,7 @@ def test_a_press_waits_for_one_element_only_and_not_outside_the_bands():
 
 
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():
-    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 0xF0, 0x08011864, 0x08009518),            # all that is ours in the head
+    for m, addr, size, clear_end, heap in ((Head(*HEAD), PLAY, 0x110, 0x08011864, 0x08009518),            # all that is ours in the head
                                            (Machine(*MAIN), 0x2000DB30, 0x100, 0x0800F244, 0x0800D32C)):
         assert m.word(clear_end) == m.word(heap) == addr + size
         assert m.word(clear_end) % 8 == 0

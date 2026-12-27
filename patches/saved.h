@@ -18,3 +18,12 @@ struct saved {
     } other;
 };
 #define SAVED ((volatile struct saved *)0x20008880)           /* keyer-head makes room here, 0x80 bytes, and notch-head's follows */
+
+/* There is no more room there, so what came later is somewhere else in memory. In the flash it follows. */
+struct newer {
+    unsigned char daylight;                                   /* daylight-head: 1 = on */
+    unsigned char dim_after;                                  /* dim-head: in times[] */
+    unsigned char low_power;                                  /* voltage-head: watts, 0 = no limit */
+    unsigned char unused[5];                                  /* for what comes next */
+};
+#define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's follows, and 16 free bytes */

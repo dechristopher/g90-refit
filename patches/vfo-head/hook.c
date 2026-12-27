@@ -48,7 +48,7 @@ struct lost {                                                 /* what else the o
     unsigned notches : 4, peak : 1;
 };
 #define LOST ((struct lost *)0x2000892c)                      /* 0 after power-on; keyer-head makes room here */
-_Static_assert(0x2000892c + sizeof(struct lost) == 0x20008948, "power-head has the memory after it");
+_Static_assert(0x2000892c + sizeof(struct lost) == (int)NEWER, "saved.h has the memory after it");
 _Static_assert(sizeof(struct other) == 40 && sizeof(struct saved) == 0x80, "notch-head has the memory after it");
 
 enum { SHARED, BASIC, FULL };

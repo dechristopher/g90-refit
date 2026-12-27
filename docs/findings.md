@@ -51,6 +51,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
+| Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
 | A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
 | QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
@@ -157,7 +158,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes) and `dim-head`'s clock (`0x20008950`, 8 bytes). 16 bytes are free. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -367,7 +368,7 @@ changed, and stays as it was for a way back.
 
 Where they are saved: stock erases the 2 KB page of its settings and fills the first 908 bytes. `saved-head` adds ours at `0x0803e400`, in the
 same step, so the flash wears no faster. After a version without it has saved, they read as "never saved". A factory reset leaves them alone,
-as it does the other settings of ours (**emulated**). `patches/saved.h` has room for more.
+as it does the other settings of ours (**emulated**). `patches/saved.h` has room for more: the first 128 bytes are full, and `struct newer` follows them in the flash.
 
 On the scope the notch is a gap in the painted passband, as wide as the filter, with a white line exactly in the middle. Zoomed out the gap is
 narrower than a pixel or two, and only the line is left. A wide one ends at 0 Hz. The line is grey while it does nothing: switched off with its settings open, or out
@@ -701,6 +702,26 @@ to ask the main unit for its text, a letter at a time, which is the wait that st
 A build with all patches of a unit is named after it, `G90_MainUnit_v1.93.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
+**Daylight.** System menu, topic Display (V1.122, `daylight-head`). Everything on the screen passes one of three functions, so two of them can turn the colours round, and every page
+is dark on light, stock's too, without knowing of it. The lightness is turned round and the hue stays: white is black, green stays green. Two corrections make that readable:
+
+- Strong colours also get darker, a pure one to about half. Stock's green has a contrast of 1.4 to 1 on white, and 4.8 to 1 this way. Amber has 5.5, red 10.7 (calculated).
+- Blue counts for a quarter, because it is nearly as dark as black. Without that the empty band in Classic stays dark blue and hides the stations. In all ten palettes stations are
+  dark on a light waterfall now.
+
+Pixels are turned round 40 at a time on the stack, since some come from the flash and stock needs others again. That takes a few ms for each picture (**emulated**). While it is off,
+the three functions do what stock's do. The start-up screen stays dark, because its pictures are made for that. When switching off, the picture that is kept has its light colours
+already, and the CRT collapses in a black tube.
+
+**Dim After.** The same topic: Off, or after 15 s to 10 min without a touch the light goes down to 10 % within a second, which is as low as stock goes (`dim-head`). It is in the timer
+interrupt behind stock's look at the knobs and keys, so it works on every page. A knob, a button, the microphone or a transmission brings the light back in the same half ms, before the
+main loop has seen the key: the first touch does what it always does, and LOCK finds the step of brightness that was there. Practising with QSK off does not count as a touch,
+because the main unit does not tell the head of it. How much power it saves has not been measured.
+
+**Low Batt Power.** System menu, topic System: Off, or 1 to 20 W. From the moment when the voltage turns red the main unit is told no more than that (`voltage-head`; the byte in the
+frame is changed, not the setting). It ends when the voltage is white again, not at amber: a battery recovers a little when less is asked of it, and would go back and forth. As with the
+colours, only receiving counts, so it never changes during a transmission. A window says it once, and POW shows both numbers, as in 20>5W. With "Battery" Off there is no red, and no limit.
+
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
 input. Back on receive, what is left in it drains into the first samples, as a strong false signal at the receiver's centre: one
 pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoomed in, it stayed for up to 0.2 s, longer with AVE.
@@ -1028,9 +1049,9 @@ Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `ke
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
-| Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Backlight |
+| Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
+| System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
 - After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
   and each topic does, too.
@@ -1124,7 +1145,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (2363 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3256 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1150,6 +1171,7 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 
 ## Open
 
+- Daylight in real sun: which palettes are best, and is anything hard to read? Does "Dim After" save enough to be worth it, in mA at the supply?
 - The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:
   examples of what it gets wrong, with speed and band conditions, would show what to work on.

@@ -14,6 +14,7 @@
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 4 CW, 5 CWR */
 #define FRAME_OUT ((unsigned char *)0x20007604)               /* copy of the settings that is about to be sent */
 #define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
+#define POWER_BYTE 0x2c                                       /* of the frame, and of the settings: watts */
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
 #define KEY_USED (*(volatile unsigned char *)0x200071c1)      /* stock: this press has done something, ignore the release */
 
@@ -99,6 +100,8 @@ int keep_voice_pause(int n, int pause)
 
 /* ---- playing ---- */
 
+__attribute__((naked)) void news_code(void) { __asm__("nop\n bx lr"); }        /* voltage-head puts a branch to its own here */
+
 void show(const char *what, int n, const char *text, int ms)
 {
     char title[16];
@@ -137,8 +140,10 @@ unsigned before_keys(void)                                    /* start of every 
     unsigned mic = mic_key(), keys = KEYS;
     int n = PLAY->message;
     const char *trouble = 0;
-    if (!n)
+    if (!n) {
+        news_code();
         return mic;
+    }
     if (!keys)
         PLAY->released = 1;                                   /* the key that started it */
     if (mic || (keys && PLAY->released)) {                    /* any other key only stops the message */
@@ -171,6 +176,7 @@ __attribute__((weak)) unsigned beep_code(void) { return 0; }
 __attribute__((weak)) unsigned noise_code(void) { return 0; }
 __attribute__((weak)) unsigned scroll_code(void) { return 0; }
 __attribute__((weak)) unsigned quick_code(void) { return 0; }
+__attribute__((naked)) unsigned power_code(unsigned watts) { __asm__("nop\n bx lr"); }      /* voltage-head's: the same, or less */
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
 {
@@ -196,6 +202,7 @@ void before_crc(void)                                         /* timer interrupt
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code() | noise_code());
     FRAME_OUT[SCROLL_BYTE] = (unsigned char)scroll_code();
+    FRAME_OUT[POWER_BYTE] = (unsigned char)power_code(FRAME_OUT[POWER_BYTE]);
     crc_reset();
 }
 

@@ -17,7 +17,7 @@ from test_xit import Desk
 CRT, OTHER, STOCK, NOISE, FADE = range(5)                        # the last two: when switching on only
 MORE = SETTINGS + 0x59                                           # menu.h
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
-PIXELS, PICTURE, HIGH, COLOURS = 0x20008948, 0x200097A8, 0x200098C0, 0x2000B4E0
+PIXELS, PICTURE, HIGH, COLOURS = 0x20008968, 0x200097C8, 0x200098C0, 0x2000B4E0
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT, TOGETHER = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8, 0x80
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
@@ -626,7 +626,7 @@ def test_any_choice_can_follow_any_other():
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
     """A pattern in it is still there after a session with menus, lists and the main screen, and the stack stays clear of it."""
     d = desk()
-    free = [(PIXELS, 23 * WIDTH), (PICTURE, 0x58), (HIGH, 45 * WIDTH), (COLOURS, 0x200)]
+    free = [(PIXELS, 23 * WIDTH), (PICTURE, 0x38), (HIGH, 45 * WIDTH), (COLOURS, 0x200)]
     for at, size in free:
         d.h.write(at, b"\xA5" * size)
     d.h.write(KEEPING, b"\0")
@@ -637,10 +637,12 @@ def test_the_memory_for_the_picture_is_used_by_nothing_else():
     assert all(d.h.read(at, size) == b"\xA5" * size for at, size in free) and not d.h.read(KEEPING, 1)[0]
 
 
+@pytest.mark.parametrize("day", [False, True])
 @pytest.mark.parametrize("choice", [CRT, OTHER])
-def test_there_is_room_for_the_stack(choice):
+def test_there_is_room_for_the_stack(choice, day):
     """Down to the colours. The interrupts need up to 400 bytes on top of it."""
     h = busy("all")
+    h.write(0x20008948, bytes([day])), h.call("use_daylight")
     end = COLOURS + 0x200
     h.write(end, b"\xA5" * (0x2000C000 - end))
     choose(h, off=choice)

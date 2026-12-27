@@ -11,7 +11,8 @@ enum setting_number {
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
-    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, LINES
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
+    LOW_POWER, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -57,6 +58,10 @@ static const char *const holds_for_a_message[] = {
 
 /* What cannot be said beforehand, as the green line; 0 = nothing. */
 static const char *why_no_filter(int which, int n, char *room) { return (void)n, (void)room, no_filter(which); }
+static const char *why_no_limit(int which, int n, char *room)
+{
+    return (void)which, (void)n, (void)room, battery_type.now(0) == battery_type.last ? "Set Battery first" : 0;
+}
 static const char *about_message(int which, int n, char *room)
 {
     if (which == BY_VOICE)
@@ -182,6 +187,8 @@ static const struct line {
     [VFO_SCROLL] = {"VFO Scroll", &vfo_scroll, .help = "When you turn the dial,",
         EACH("stations move and leave\nslanted trails below", "stations move, and their\ntrails below are straight",
              "the scope stands still\nuntil you are at its edge", "the scope stands still,\nand jumps at its edge")},
+    [DAYLIGHT] = {"Daylight", &daylight, .help = "Dark on a light screen, to\nread it in bright sun."},
+    [DIM_AFTER] = {"Dim After", &dim_after, .help = "If you touch nothing for\nthis long, the screen dims\nto save power."},
     [PALETTE] = {"Palette", &scope_colours, .help = "Scope and waterfall colors"},
     [DECODER] = {"Decoder", &text_colour, .help = "Color of the decoded CW"},
 
@@ -208,6 +215,7 @@ static const struct line {
         EACH("Nothing", "A tune", "Off: two dits. On: nothing")},
     [BATTERY] = {"Battery", &battery_type, .help = "The voltage changes color\nwhen yours is running low:",
         EACH("amber 12.0 V, red 11.5 V", "amber 11.1 V, red 10.8 V", "amber 12.2 V, red 11.8 V", "it stays white")},
+    [LOW_POWER] = {"Low Batt Power", &low_power, .help = "The most it sends when the\nvoltage has turned red.", .tell = why_no_limit},
     [AUX_IN] = {"AUX IN Volume", &stock[AUX_IN_LEVEL], .help = "For digital modes: sound\nfrom the computer that you\ntransmit. Socket: ACC"},
     [AUX_OUT] = {"AUX OUT Volume", &stock[AUX_OUT_LEVEL], .help = "For digital modes: what\nthe computer hears from\nthe radio. Socket: ACC"},
     [CLOCK] = {"RCLK Tune", &stock[RCLK], .help = "Corrects the radio's clock\nif every station is off by\na few Hz. Normally 0.",
@@ -232,8 +240,9 @@ static const struct topic {
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
-    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, BACKLIGHT),
+    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
-    TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK, FIRMWARE),
+    TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, LOW_POWER, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK,
+          FIRMWARE),
 };
 enum { FAVORITES, TOPICS = sizeof topics / sizeof *topics };

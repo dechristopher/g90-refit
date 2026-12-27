@@ -34,12 +34,12 @@ addr = 0x0800daf4
 old = "05a80008"
 word = "button_pressed"
 
-[[site]]                # start-up: clear RAM up to 0x20008948 instead of 0x20008854 ...
+[[site]]                # start-up: clear RAM up to 0x20008968 instead of 0x20008854 ...
 addr = 0x08011864
 old = "54880020"
-new = "48890020"
+new = "68890020"
 
 [[site]]                # ... and start the heap there instead of at 0x20008858
 addr = 0x08009518
 old = "58880020"
-new = "48890020"
+new = "68890020"

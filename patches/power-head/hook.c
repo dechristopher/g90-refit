@@ -16,6 +16,7 @@
  * The screen cannot be read. So to squeeze it, it is drawn once more, but what goes to the screen is kept in unused memory: a number
  * for the colour of each pixel, and only every other row, because that is what fits. */
 #include "../boot.h"
+#include "../daylight.h"
 #include "../extra.h"
 #include "../menu.h"
 
@@ -112,9 +113,8 @@ unsigned beep_bits(void)                                      /* for the main un
 /* ---- the picture ---- */
 
 enum { WIDTH = 160, HEIGHT = 128, LOW_ROWS = 23, HIGH_ROWS = 45, MOST = 128 };
-#define KEEPING (*(volatile unsigned char *)0x20008876)       /* 0 after power-on; keyer-head makes room here */
-#define LOW ((unsigned char *)0x20008948)                     /* unused, up to filter-head's. Not cleared at start-up */
-#define PICTURE ((struct picture *)0x200097a8)
+#define LOW ((unsigned char *)0x20008968)                     /* unused, up to filter-head's. Not cleared at start-up */
+#define PICTURE ((struct picture *)0x200097c8)
 #define HIGH ((unsigned char *)0x200098c0)                    /* unused, after knob-head's */
 #define COLOURS ((unsigned short *)0x2000b4e0)
 #define TINTED ((unsigned short *)0x2000b5e0)                 /* the same, as they are shown now. The stack has 2.3 KB above it */
@@ -123,7 +123,7 @@ struct picture {
     int x0, x1, y0, x, y;                                     /* the window, and where the next pixel goes */
     unsigned char command, count, given[4];
 };
-_Static_assert(LOW_ROWS * WIDTH <= 0x200097a8 - 0x20008948 && sizeof(struct picture) <= 0x20009800 - 0x200097a8, "filter-head has the memory after it");
+_Static_assert(LOW_ROWS * WIDTH <= 0x200097c8 - 0x20008968 && sizeof(struct picture) <= 0x20009800 - 0x200097c8, "filter-head has the memory after it");
 _Static_assert(HIGH_ROWS * WIDTH <= 0x2000b4e0 - 0x200098c0, "then the colours");
 _Static_assert(LOGO_ROWS + NAME_ROWS + DETAIL_ROWS <= LOW_ROWS + HIGH_ROWS && HEIGHT / 2 <= LOW_ROWS + HIGH_ROWS, "they fit");
 
@@ -140,14 +140,16 @@ static unsigned char *kept(int y)                             /* this row of the
     return 0;
 }
 
+static unsigned short shown(unsigned short colour) { return ON_THE_WAY & TURNED ? by_day(colour) : colour; }
+
 static void keep(int whole)                                   /* from now on nothing goes to the screen */
 {
     *PICTURE = (struct picture){.whole = whole, .colours = 1};
-    COLOURS[0] = 0;
+    COLOURS[0] = shown(0);
     for (int i = 0; i < LOW_ROWS + HIGH_ROWS; i++)
         for (int x = 0; x < WIDTH; x++)
             row(i)[x] = 0;
-    KEEPING = 1;
+    ON_THE_WAY |= KEPT;
 }
 
 static int number(struct picture *p, unsigned short colour)
@@ -198,7 +200,7 @@ static void keep_run(const unsigned short *from, int count, int one)
         n = n < 1 ? 1 : n > count ? count : n;
         for (int i = 0; to && i < n; i++)
             if ((unsigned)(p->x + i) < WIDTH)
-                to[p->x + i] = (unsigned char)number(p, from[one ? 0 : i]);
+                to[p->x + i] = (unsigned char)number(p, shown(from[one ? 0 : i]));
         from += one ? 0 : n;
         count -= n;
         p->x += n;
@@ -208,19 +210,33 @@ static void keep_run(const unsigned short *from, int count, int one)
         }
     }
 }
-void keep_repeat(const unsigned short *from, int count) { keep_run(from, count, 1); }
-void keep_pixels(const unsigned short *from, int count) { keep_run(from, count, 0); }
+void other_repeat(const unsigned short *from, int count)
+{
+    if (ON_THE_WAY & KEPT)
+        keep_run(from, count, 1);
+    else
+        send_repeat_by_day(from, count);
+}
+void other_pixels(const unsigned short *from, int count)
+{
+    if (ON_THE_WAY & KEPT)
+        keep_run(from, count, 0);
+    else
+        send_pixels_by_day(from, count);
+}
 
-/* Entries of those three. If nothing is kept, do the two instructions this replaced and go back. */
-#define ENTRY(name, back, instead) \
+/* Entries of those three. Mostly there is nothing to do: then the two instructions this replaced, and back. mask: a shift that leaves
+ * the bits that count. */
+#define ENTRY(name, mask, back, instead) \
     __attribute__((naked)) void name(void) \
     { \
-        __asm__("ldr r3, =0x20008876\n ldrb r3, [r3]\n cbnz r3, 1f\n ldr r3, =0x40013000\n push {r4}\n ldr pc, =" #back "\n" \
+        __asm__("ldr r3, =0x20008876\n ldrb r3, [r3]\n lsls r3, r3, #" #mask "\n bne 1f\n ldr r3, =0x40013000\n push {r4}\n ldr pc, =" #back "\n" \
                 "1: b " #instead "\n .ltorg"); \
     }
-ENTRY(send_bytes, 0x08013461, keep_bytes)
-ENTRY(send_repeat, 0x080134b1, keep_repeat)
-ENTRY(send_pixels, 0x080134fd, keep_pixels)
+_Static_assert(KEPT == 1 && TURNED == 2, "the shifts");
+ENTRY(send_bytes, 31, 0x08013461, keep_bytes)
+ENTRY(send_repeat, 30, 0x080134b1, other_repeat)
+ENTRY(send_pixels, 30, 0x080134fd, other_pixels)
 
 /* ---- drawing it ---- */
 
@@ -321,7 +337,7 @@ static void crt_off(void)
     SWR_FRAME = 1;
     NEW_FRAME = 1;
     paint_screen();
-    KEEPING = 0;
+    ON_THE_WAY = 0;                                           /* it has its colours already, and around it the tube is black */
     for (int i = 0; i < NO_ANSWER && !(ANSWER & SWITCHED_OFF); i++)           /* that comes with the cut, or after 1 s from an older main unit */
         delay_ms(1);
     time = TICKS;
@@ -527,7 +543,7 @@ static void light_rises(unsigned time)
 int switch_on(int ms)                                         /* replaces a wait of 0.1 s with the logo. How often 10 ms are left to wait */
 {
     unsigned start = TICKS;
-    KEEPING = 0;
+    ON_THE_WAY = 0;
     switch (chosen(ON)) {
     case STOCK: delay_ms(ms); return 100;
     case CRT: crt_on(start); break;
@@ -556,6 +572,7 @@ void leave_logo(void)                                         /* replaces the ca
         }
         RISING = -IN_THE_DARK;
     }
+    use_daylight();                                           /* the start-up pictures are made for a dark screen */
     clear_screen();
 }
 

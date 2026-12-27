@@ -1,8 +1,23 @@
 name = "voltage-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The supply voltage turns amber and then red as the battery runs down. The system menu has the kind of battery. Needs keyer-head."
+about = "The supply voltage turns amber and then red as the battery runs down, and then less power is sent if wanted. The system menu has the kind of battery. Needs keyer-head and saved-head."
 src = "hook.c"
+
+[[site]]                # keyer-head asks how much power the frame may have: nop; bx lr
+addr = "power_code"
+old = "00bf7047"
+b = "allowed_power"
+
+[[site]]                # and once in every pass if there is something to say: nop; bx lr
+addr = "news_code"
+old = "00bf7047"
+b = "tell_news"
+
+[[site]]                # the POW button's window: bl popup, with the number in r3
+addr = 0x0800b556
+old = "fef77dfa"
+bl = "show_power"
 
 [[site]]                # screen update, once for each frame from the main unit: set_colour(white) for the voltage
 addr = 0x0800c22c

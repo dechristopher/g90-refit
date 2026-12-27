@@ -8,19 +8,21 @@
 #define flash_lock ((void (*)(void))0x0800541d)
 #define next_table ((void (*)(void **, int *))0x0800df85)     /* what stock reads next, and how many words */
 
-enum { WORDS = sizeof(struct saved) / 4 };
-_Static_assert(sizeof(struct saved) % 4 == 0 && sizeof(struct saved) <= 0x400, "whole words, up to the end of the page");
+enum { FIRST = sizeof(struct saved) / 4, WORDS = FIRST + sizeof(struct newer) / 4 };
+_Static_assert(sizeof(struct saved) % 4 == 0 && sizeof(struct newer) % 4 == 0 && 4 * WORDS <= 0x400, "whole words, up to the end of the page");
+
+static volatile unsigned *ours(int i) { return i < FIRST ? (volatile unsigned *)SAVED + i : (volatile unsigned *)NEWER + i - FIRST; }
 
 void save_ours(void)                                          /* stock's are written, and the flash is still open */
 {
     for (int i = 0; i < WORDS; i++)
-        flash_word(PLACE + i, ((volatile unsigned *)SAVED)[i]);
+        flash_word(PLACE + i, *ours(i));
     flash_lock();
 }
 
 void load_ours(void **table, int *words)                      /* stock's first 96 bytes have been read, and checked */
 {
     for (int i = 0; i < WORDS; i++)
-        ((volatile unsigned *)SAVED)[i] = PLACE[i];
+        *ours(i) = PLACE[i];
     next_table(table, words);
 }

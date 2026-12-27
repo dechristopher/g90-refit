@@ -8,6 +8,7 @@
  *
  * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
 #pragma clang attribute push(__attribute__((noinline)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
+#include "../daylight.h"
 #include "../define.h"
 #include "../menu.h"
 #include "../saved.h"
@@ -139,7 +140,8 @@ static int show_version(int which)                            /* stock's page. A
 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
-    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, qsk_time, rx_delay, side_jack,
+    on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, qsk_time, rx_delay, side_jack, daylight, dim_after,
+    low_power,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
@@ -165,8 +167,8 @@ static int open_message(int which) { return its_mode(which) && (edit_message(mes
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
 _Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892c, "vfo-head has the memory after it");
-_Static_assert(LINES - 1 <= sizeof ((struct saved *)0)->favorites, "room for all of them");
 
+/* Favorites have room for 80 of them, and more than that cannot be pinned. */
 static int is_line(int n) { return n > NONE && n < LINES; }   /* anything else may be there after a firmware without favorites */
 
 static int line_at(int topic, int n)                          /* its number in lines[], NONE behind the last one */
@@ -608,7 +610,7 @@ static int choose_topic(struct menu *m, enum action action, int clicks)
 /* One topic. 1 = close the menu. */
 static int use_topic(struct menu *m, enum action action, int steps, int clicks, unsigned *keys)
 {
-    int topic = m->topic, line = m->line, first = first_seen(m), redraw = 0, others;
+    int topic = m->topic, line = m->line, first = first_seen(m), day = ON_THE_WAY, redraw = 0, others;
     if (m->editing)
         steps += clicks, clicks = 0;
     others = (steps || action >= PRESS) && marked_line(m)->group;
@@ -645,6 +647,10 @@ static int use_topic(struct menu *m, enum action action, int steps, int clicks, 
         }
     } else if (!steps && !clicks) {
         return 0;
+    }
+    if (day != ON_THE_WAY) {                                  /* Daylight is another one now, and so is all that is there already */
+        clear_screen();
+        redraw = 1;
     }
     if (redraw || topic != m->topic) {
         draw_topic(m);

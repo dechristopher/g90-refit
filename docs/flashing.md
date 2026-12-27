@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.121.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.121.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.122.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.122.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -61,21 +61,25 @@ pair that was found good on the radio.
 
 ## Checks after step 3
 
+Many of these transmit. A dummy load is best for that, but nothing here needs one. On an antenna: use one that is matched for the band (hold TUNE and look at the SWR),
+set "Power" to 1 to 5 W unless the check says otherwise, find a clear frequency where you may send this mode, listen, ask if it is in use, and make your callsign the test
+message. A dit or two at a time is enough for most checks. Leave the frequency if anybody turns up.
+
 1. Hold the filter knob: "User define", choose "FFT Span", OK. The knob now sets the span. (If it was setting the filter, the first
    hold only ends that. Hold it again.)
 2. Tune a steady carrier in CW and zoom in slowly. It should stay on the middle line of the grid (at 48 kHz: just beside it). Repeat in CWR.
 3. Listen for clicks or dropouts at 16, 6.4 and 1.6 kHz, with NB off and then on.
 4. Compare the S-meter at 48 kHz and 1.6 kHz: same reading.
-5. Transmit into a dummy load at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
+5. Transmit at a span of 5 kHz or less, then go back to receive: the picture from before comes back, with no
    extra peak left of the dial, and moves again within a third of a second. Repeat with XIT at -300, and at 48 kHz.
 6. System menu, Receive, "Filter Mode": Simple. Leave the menu, press the filter knob to swap width and centre, and check that the audio follows.
 7. Switch off and on. The span, the filter mode and the filter should all be kept.
 8. Zoom to about 3 kHz on two CW stations and turn RIT. The stations should stand still and the passband slide onto the one you hear.
    The spectrum may smear for a moment while RIT turns. The amber line stays on the dial.
 9. In CW with the antenna on, zoom in from 25 to 1.6 kHz: no dark stripe one pitch from the dial, and no bright one either.
-10. In CW, at 1.6 kHz span, transmit into a dummy load: the carrier is on the amber line.
+10. In CW, at 1.6 kHz span, transmit: the carrier is on the amber line.
 
-CW messages, into a dummy load:
+CW messages:
 
 11. FUNC, then MODE left: the editor opens. Enter a short text, press REP+ a few times, SAVE. Open it again: the text is still there.
 12. Hold MODE left for a second: the message goes out and repeats. Stop it once with the paddle during a letter, once with the paddle
@@ -83,7 +87,7 @@ CW messages, into a dummy load:
 13. FUNC, then MODE right: the text you send with the paddle appears in the editor, with sidetone and without transmitting.
 14. Simple filter in CW: 500 Hz wide: turn Centre all the way down and up. It stops at the ends and stays 500 wide.
 15. Hold MODE left in SSB: nothing happens. Switch off and on: nothing is sent, and the message is still stored.
-16. FUNC, hold the dial, set XIT to +300 at a narrow span: the amber line moves, and into a dummy load the carrier is on it. The label
+16. FUNC, hold the dial, set XIT to +300 at a narrow span: the amber line moves, and when you send the carrier is on it. The label
     under the signal strength says X+300. Set RIT to -200 as well: R-200 X+300. Turn both back to 0: no label.
 17. With the CW decoder on, send with the paddle: the text enters at the right and moves left, whole letters
     only, with some waterfall above it. Received text comes back after a word space.
@@ -93,7 +97,7 @@ Volume and user define 2:
 
 18. The volume should be about as loud as before flashing. Turn it down slowly: even steps, almost inaudible at the last one, then
     silence. Turn it up quickly from there: no clicks or bursts louder than where you stop. Try the phones too, carefully.
-19. Transmit CW into a dummy load at a low volume: the sidetone is as loud as before, and the volume is right afterwards. If the
+19. Transmit CW at a low volume: the sidetone is as loud as before, and the volume is right afterwards. If the
     sidetone is too quiet, note "CW Volume" in the menu (50 % is stock's default) before changing it.
 20. FUNC, then hold the volume knob: choose "RF Gain", OK. Hold the knob: the popup shows RF GAIN, the bar is grey, and the knob
     changes it. Press the knob: it is the volume again, and the speaker or phones sign has not changed. Off and on: still RF Gain.
@@ -103,8 +107,8 @@ Paddle and supply voltage:
 
 22. FUNC, then MODE left, so that nothing is transmitted. Tap single dits and dahs quickly, a little ahead of the sidetone: every tap
     sounds. Hold a paddle: evenly spaced elements, and none too many after letting go. Then squeeze, as you usually do.
-23. The same into a dummy load at your usual speed.
-24. Straight key or bug, into a dummy load or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
+23. The same on the air at your usual speed.
+24. Straight key or bug, on the air or in the message editor: send a row of dits, then the same with "Key Debounce" in the system
     menu at Off, 5 and 10 ms. The dits should be fuller and more even with it.
 25. System menu, System, "Battery": choose LiFePO4, and look again after switching off and on.
 26. With an adjustable supply and LiFePO4 chosen, go down slowly while receiving: amber about four seconds after it shows 11.9 V, red
@@ -117,7 +121,7 @@ CW decoder on the air:
 28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
 29. Zoom to 1.6 kHz with the decoder on, NB on: no clicks or dropouts, and the paddle feels the same.
-30. Send U and R run together, then BK the same way, into a dummy load: they show as underlined UR and BK.
+30. Send U and R run together, then BK the same way (QSK off is enough): they show as underlined UR and BK.
 
 The knobs, in simple filter mode:
 
@@ -139,7 +143,7 @@ The buttons:
 
 After transmitting and at power-on:
 
-39. In CW with the antenna on and a quiet frequency, send a few letters into a dummy load, or on the air. As soon as the sidetone and the
+39. In CW with the antenna on and a quiet frequency, send a few letters. As soon as the sidetone and the
     hang time are over, the noise is as loud as before, with no burst and no gap. The S-meter does not jump. The same with AGC SLOW, and in
     SSB. Then with NB on.
 40. The same with a station on the frequency: it is as loud as before from the first moment.
@@ -156,7 +160,7 @@ Menus and test tone:
 
 44. Change the CW volume, with "CW Volume" on one of the knobs or as you always did: every step sounds a short tone with the pitch of your
     sidetone. The same with the CW tone: you hear each new pitch, and turning quickly gives one tone that slides, without clicks. Do
-    both while sending into a dummy load too: the sidetone goes on.
+    both while sending too: the sidetone goes on.
 45. FUNC, then hold the volume knob: "User define 2: VOL". Turn the volume knob: the bar goes through all functions, one a click. Press it:
     saved, the list is closed, the speaker or phones sign has not changed, and the volume is what it was.
 46. Hold FUNC, go to "Battery", FUNC. Hold FUNC again: "Battery". Off and on: the page of all topics.
@@ -213,7 +217,7 @@ Filter edges and CW edges (V1.95; the first need the head, the last the main uni
 72. FUNC, then hold the volume knob: the list is longer than the screen now, with a bar below the title. Choose "Filter Low". Hold the filter knob:
     "Filter High". Now each knob has its own end. Off and on: both are still there, and so are the filter mode and the filter.
 73. Hold MW, if it still has "Filter Mode": Stock, Simple, Edges, and around again.
-74. CW into a dummy load, slow and at your usual speed: power as before, and the paddle feels the same. If you have a second receiver, tune it 500 to
+74. CW, slow and at your usual speed: power as before, and the paddle feels the same. If you have a second receiver, tune it 500 to
     1000 Hz beside your signal, first with the old main unit's firmware, then with this one: the clicks should be much weaker.
 75. The same with a short hang time and QSK on: the last dit is not cut off, and the receiver is back as fast as always.
 
@@ -222,9 +226,9 @@ Sidetone (V1.96, both units):
 76. FUNC, then MODE left, and send with the paddle: each dit starts and ends softly, without a click. Nothing is transmitted there.
 77. System menu, CW, "Sidetone": each new choice plays an R (dit dah dit) at your CW tone. Compare Soft, Warm and Stock, in phones too.
     Off and on: the choice is still there, and nothing is played at power-on. "Battery" is what it was.
-78. CW into a dummy load, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
+78. CW, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
 
-Clean TX (V1.97, both units; into a dummy load first, LSB or USB):
+Clean TX (V1.97, both units; LSB or USB):
 
 79. System menu, Voice: "Clean TX" On. Set 5 W, talk normally, and watch the power meter: peaks near 5 W, also in the first word after a pause.
     Then 20 W. SWR and supply voltage as always.
@@ -276,16 +280,16 @@ Digital NR and Auto Notch (V1.102, both units):
 107. Listen to a voice and to CW with it on and off: as loud as before, only the noise is gone. Which strength do you like best?
 108. FUNC, then hold a button of your choice: "Digital NR". Hold it: on and off. Press it while the popup shows: the next strength.
 109. Auto Notch On, in LSB or USB. Tune across a carrier, for instance a broadcast station on 40 m in the evening: the whistle vanishes after a moment, and the voice beside it stays.
-110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.6 kHz. Does the waterfall still run smoothly? Then transmit into a dummy load and come back.
+110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.6 kHz. Does the waterfall still run smoothly? Then transmit and come back.
 111. CW with QSK and Digital NR on: the noise comes back between words as before, only quieter.
 
-Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean TX as you usually have it:
+Voice messages (V1.105, both units). Listen first, and with Clean TX as you usually have it:
 
 112. In LSB or USB: FUNC, then MODE left. "VOICE MESSAGE 1", EMPTY. Speak: the meter should reach amber at times, and not red. The microphone gain is in stock's menu.
 113. Hold the microphone's PTT, say a CQ, let go: are the first and the last syllable there, and nothing of the key? Then with REC, and any key to stop. "NOT SAVED YET". PLAY: is it clear, about as loud as a station, and are the keys not in it? Say it again quietly: PLAY is quieter, and so is what goes out.
 114. SAVE. "ONE MOMENT" for a second or two, in which the radio stands still, then "SAVED" and back to the main screen. Does everything run as before?
 115. FUNC, MODE left again: "SAVED" with its length. QUIT. Nothing may transmit while such a page is open, with or without PTT. Hold PTT while it closes: it waits until you let go.
-116. Into the dummy load: hold MODE left for a second. The message goes out and one hears it (the CW volume sets how loud). Listen on another receiver: is it like your live voice? Is its end complete?
+116. On a clear frequency: hold MODE left for a second. The message goes out and one hears it (the CW volume sets how loud). Listen on another receiver: is it like your live voice? Is its end complete?
 117. Send it again and press the microphone's key in the middle: you are live at once, and the radio receives again when you let go. Again, with the paddle, and with any button: it stops.
 118. On the page turn the dial: REPEAT AFTER 5.0s, SAVE. Send it: it comes again until you stop it.
 119. In CW the same keys still send and edit the CW messages, and their texts are still there.
@@ -295,7 +299,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.121. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.122. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -315,7 +319,7 @@ VFO Scroll (system menu, Display), with an antenna, at 10 or 8 kHz span in CW:
      The stations stay sharp while you turn, and what you hear is always under the passband. Turn quickly, too, and back.
 132. Page: at the edge the scope jumps, the passband is in the middle again, and the new part fills within a tenth of a second. No bright row in the waterfall.
 133. Push at 48 kHz: near the edge the outer part of the scope stays empty. That is what the receiver cannot hear from there.
-134. With Push off the middle, transmit into a dummy load: the carrier is on the amber line, the scope does not move, and afterwards the picture is there again.
+134. With Push off the middle, transmit: the carrier is on the amber line, the scope does not move, and afterwards the picture is there again.
      Again with XIT at +300, and in split, with the other VFO on the scope and far away.
 135. Change the band, the span, VFO A/B and the mode: the passband is in the middle or at least on the scope, and nothing old is left in the wrong place.
 136. Push in SSB at 10 kHz and in AM at 32 kHz: the whole passband stays on the scope. SSB at 3.2 kHz or less has no room for that, so it works as Straight.
@@ -357,7 +361,7 @@ Everything in the menu (V1.111, the head only):
 157. CW, CW Message: choose each of the four with VOL, press VOL, change something, SAVE: back in the menu it shows the new text. QUIT does not change it. The same with
      Voice Message in SSB, with PTT and PLAY. Close the menu and send one with the button that the amber line names.
 158. PIN the settings you use most, for instance Speed, Filter Width, Power and CW Message. Is Favorites now quicker than the buttons?
-159. Into the dummy load: Power and VOX in the menu do what they say. Tuner On and Off as with the button.
+159. Power and VOX in the menu do what they say. Tuner On and Off as with the button.
 160. AM and FM: "Notch On" has a mark on each side of the carrier in AM, none in FM. With "License" on, near the end of a segment, FM turns amber earlier than AM.
 
 The knobs in the menu (V1.112, the head only):
@@ -375,7 +379,7 @@ Settings for each VFO (V1.113, the head only):
 168. Set it to Basic. On VFO A set a RIT, a narrow span and a narrow filter, then press A/B: B still has what both had before. Set something else there and go back and
      forth a few times. Filter icon, scope and the RIT sign are right at once, and there is no click or burst of noise that Shared does not have.
 169. Volume, CW tone, speed and power stay the same on both.
-170. Into the dummy load, with split on: set XIT, and the amber line is on the other VFO's frequency plus XIT. Split off: XIT is that of the VFO you listen on.
+170. With split on, and both VFOs on clear frequencies: set XIT, and the amber line is on the other VFO's frequency plus XIT. Split off: XIT is that of the VFO you listen on.
 171. Set it to Full. Notch On on VFO A, Digital NR on VFO B, the noise blanker on one of them, another tuning step: each stays where it was set.
 172. FUNC, A/B: now B is like A in all of that. (Press FUNC again, it stays on.)
 173. Switch off and on: both VFOs have their settings, and notch and peak filter are off.
@@ -385,7 +389,7 @@ The decoder and our own keying (V1.114, the main unit only):
 
 175. CW, QSK Off, no antenna, "CW Decoder" on: send a few words, then wait two seconds. Each letter is in the line once, and nothing follows the last one.
 176. The same with single letters and two seconds between them, slowly and fast, and with a loud and a soft CW Volume.
-177. The same with a message from memory, and with QSK On into the dummy load.
+177. The same with a message from memory, and with QSK On.
 178. With the antenna, on a frequency with a CW station: key a few words with QSK Off while it sends. Its letters are not between yours, and
      about a second after your last letter it is in the line again.
 
@@ -394,7 +398,7 @@ CW Volume (V1.115, both units):
 179. Before you change it: your keying is as loud as before the update. The menu shows percent now: 14 % for stock's 1 and 50 % for stock's 10.
 180. Turn "CW Volume" down slowly: each click is a little quieter, down to a whisper at 5 %, and then Off. Turn it up again from there: no click or burst, and 100 % is as loud
      as stock's 15 was. (Carefully with phones.)
-181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. Into the dummy load as well.
+181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. With QSK on as well.
 182. Which percent is right for the room? Can you still hear 5 %, and would you need anything quieter?
      Does 25 % sound about half as loud as 50 %?
 
@@ -415,7 +419,7 @@ Start-up screen (V1.117; the head is enough if the main unit has V1.116):
 190. The same with each choice of "Power On", and with "Backlight" low and high. In the end it is as bright as before.
 191. Hold any key while the logo is there: it goes on at once, without the fade. FUNC held still asks "Main Reset"; answer NO.
 
-Full power from the first dit (V1.118, the main unit is enough; into a dummy load, CW, 20 W):
+Full power from the first dit (V1.118, the main unit is enough; CW, 20 W, so make it short):
 
 192. Switch the radio off and on. Send one dit, slowly after it a few more, and watch the power meter or a meter in the line: the first is as strong as the others. Up to V1.117 the
      first eight came up one by one.
@@ -423,7 +427,7 @@ Full power from the first dit (V1.118, the main unit is enough; into a dummy loa
 194. Set 5 W after sending at 20 W: the first dit must not kick above 5 W.
 195. Listen on a second receiver, if there is one: the first dit sounds like the others, without a click.
 
-Faster break-in (V1.119, both units; into a dummy load first, then with an antenna and a band that one can hear; QSK on):
+Faster break-in (V1.119, both units; with an antenna and a band that one can hear; QSK on):
 
 196. System menu, CW: "QSK Time" has 0 ms and 50 ms now. 50 ms is what stock's 0 did, and a radio that had 0 shows 50 ms after flashing. "RX Delay" is 53 ms.
 197. Leave both as they are and send with the paddle: everything sounds and feels as before. On a second receiver or with a wattmeter the first dit of a word is as long as the others.
@@ -436,7 +440,7 @@ Faster break-in (V1.119, both units; into a dummy load first, then with an anten
 203. A CW message (hold MODE or BAND) with "QSK Time" 0 ms: the relay stays closed within a letter.
 204. Switch off and on: both settings are still there. USB with PTT: nothing is different after letting go.
 
-A key in the side jack (V1.121, both units; into a dummy load first). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
+A key in the side jack (V1.121, both units; try it with QSK off first: then nothing is sent). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
 cable in it could then key the transmitter:
 
 205. System menu, CW, "Jack Test": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
@@ -451,6 +455,20 @@ cable in it could then key the transmitter:
 214. Pull the plug out while the key is down: the transmitter stops.
 215. Switch off and on with the key plugged in, but not pressed: it works, and "Side Jack" is as you left it.
 216. Unplug the key and set "Side Jack" to CAT. If you use CAT: it works again. So does flashing the head, with any setting.
+
+Sun and battery (V1.122; only the head is new, the main unit has the new number. All three are off after flashing):
+
+217. System menu, Display, "Daylight" On: the menu turns to dark on light at once. EXIT: so has the main screen. Go through CW, SSB, a menu, the message editor and the
+     lists: nothing is left dark, and everything can be read.
+218. Take it into the sun, "Backlight" 100 %: is it easier to read than the dark screen? Try some palettes. All show stations dark on a light waterfall now.
+219. The waterfall and the dial run as smoothly as before, also with the decoder on.
+220. Switch off and on: the start is dark as before, and then the light main screen comes up. The CRT picture collapses from the light screen, in a black tube.
+221. "Dim After" 15 s, and take your hands off: after 15 s the light goes down within a second. Turn the dial by one click: it is bright at once, and the frequency has moved.
+     The same with a button (it does what it always does), with the microphone's PTT or the key, and while the menu is open.
+222. LOCK still goes through its steps of brightness, also right after the light was down.
+223. "Low Batt Power" in System, below "Battery": 5 W. To see it without an empty battery, set "Battery" to Lead-acid with the supply at 11.7 V or less, if yours can be set
+     (not below 11 V). After about 8 s of receiving the voltage is red, and a window says LOW BATT, MAX 5W. POW shows 20>5W if it is set to 20.
+224. Send a dit: the meter shows no more than 5 W. Bring the supply back to 13.8 V: the voltage turns white, and the full power is back.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -16,9 +16,10 @@ import g90fw
 NEXT, PREV, FILTER, MW, AB, PRE, CMP, NB = 0x22, 0x14, 0x102, 0x44, 0x42, 0x14, 0x12, 0x11
 PIN = OPEN = OK = 0x12                                           # the second key below the screen
 EXIT, CLOSE = 0x24, FUNC_KEY                                     # the third one; and FUNC closes the menu from anywhere
-SAVED, FAVORITES = 0x20008880, 0x20008888
+SAVED, FAVORITES, NEWER = 0x20008880, 0x20008888, 0x20008948
 STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
 MORE = SETTINGS + 0x59
+FIRMWARE = 37                                                    # "Version", in the order of topics.h
 MAIN_NUMBER = 0x2000567E                                         # in every frame
 LINES = [(tab, name) for tab, names in TOPICS.items() for name in names]
 FUNCTIONS = [["Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"],
@@ -63,12 +64,12 @@ def stored(d):
     """What a menu can change: stock's words, ours in the settings, and ours beyond them."""
     ram = d.h.read(STORED, 4 * WORDS)
     assert ram == d.h.read(FLASH, 4 * WORDS)
-    return ram, d.h.read(SETTINGS, 0x60), d.h.read(SAVED, 0x80)
+    return ram, d.h.read(SETTINGS, 0x60), d.h.read(SAVED, 0x80), d.h.read(NEWER, 8)
 
 
 def changed(a, b):
     """{address of a byte: its new value}"""
-    return {start + i: y for start, old, new in zip((STORED, SETTINGS, SAVED), a, b) for i, (x, y) in enumerate(zip(old, new)) if x != y}
+    return {start + i: y for start, old, new in zip((STORED, SETTINGS, SAVED, NEWER), a, b) for i, (x, y) in enumerate(zip(old, new)) if x != y}
 
 
 def go(name):
@@ -124,10 +125,11 @@ def test_all_settings():
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
-        [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Backlight", "80 %")],
+        [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Daylight", "Off"), ("Backlight", "80 %"),
+         ("Dim After", "Off")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
-        [("Battery", "LiFePO4"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
+        [("Battery", "LiFePO4"), ("Low Batt Power", "Off"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
          ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))]]
 
 
@@ -232,7 +234,7 @@ def test_the_system_menu_opens_where_it_was_left():
             d.menu(key, dial(1), last, func=func)
             assert line(d) == ("Buttons", "Mic F1")
     end = int.from_bytes(d.h.read(0x08011864, 4), "little")
-    assert end == 0x20008948 >= Head.PLACE + 2 + len(TOPICS)     # start-up clears it
+    assert end == 0x20008968 >= Head.PLACE + 2 + len(TOPICS)     # start-up clears it
 
 
 WALK = sum(([dial(1)] * (len(names) - 1) + [NEXT] for names in list(TOPICS.values())[1:]), [])[:-1]             # through all of them
@@ -389,17 +391,37 @@ def test_favorites_survive_a_power_cycle():
     assert d.h.read(SAVED, 0x58) == before and [l[0] for l in favorites(d).lines] == ["Decoder", "License"]
 
 
+def test_the_newer_settings_survive_a_power_cycle():
+    d = desk()
+    d.system(go("Dim After"), knob(3), CLOSE), d.system(go("Low Batt Power"), knob(7), CLOSE), d.system(go("Daylight"), knob(1), CLOSE)
+    kept, first = d.h.read(NEWER, 8), d.h.read(SAVED, 0x80)
+    assert kept[:3] == bytes([1, 3, 7])
+    d.h.call(0x0800FF44)
+    d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
+    assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
+    assert d.h.read(0x0803E400 + 0x88, 0x40) == b"\xff" * 0x40                 # and nothing beyond them is written
+
+
+def test_after_an_older_firmware_they_are_off():
+    d = desk()
+    d.h.write(0x0803E400 + 0x80, b"\xff" * 8), power_on(d.h)
+    pages = [page(p) for p in d.system(go("Daylight"), dial(2), CLOSE) + d.system(go("Low Batt Power"), CLOSE)]
+    assert [p.lines[p.at] for p in pages] == [("Daylight", "Off"), ("Dim After", "Off"), ("Low Batt Power", "Off")]
+
+
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1]
+    d, names = desk(), [name for _, name in LINES][::-1][1:]      # all but the last, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
-    assert sorted(d.h.read(FAVORITES, len(names))) == list(range(1, len(names) + 1)) and not any(d.h.read(FAVORITES + len(names), 80 - len(names)))
+    assert len(names) == 80 and sorted(d.h.read(FAVORITES, 80) + d.h.read(SAVED + 0x58, 0)) == sorted({*range(1, 82)} - {FIRMWARE})
+    pin(d, "Version")                                            # nothing happens, and nothing behind them changes
+    assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Side Jack"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Low Batt Power"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -445,6 +467,8 @@ def test_nothing_is_written_if_nothing_changed():
     ("Band Stack", 1, {0x2000806C: 1}, "Full"),
     ("RCLK Tune", 7, {0x20008068: 7}, "7 Hz"), ("RCLK Tune", -7, {0x20008068: 249, 0x20008069: 255, 0x2000806A: 255, 0x2000806B: 255}, "-7 Hz"),
     ("Backlight", -3, {0x2000800C: 50}, "50 %"),
+    ("Dim After", 2, {NEWER + 1: 2}, "30 s"), ("Dim After", -1, {NEWER + 1: 6}, "10 min"),
+    ("Low Batt Power", 5, {NEWER + 2: 5}, "5 W"), ("Low Batt Power", 25, {NEWER + 2: 20}, "20 W"),
     ("VFO Scroll", 1, {MORE + 1: 2}, "Straight"), ("VFO Scroll", 2, {MORE + 1: 4}, "Push"), ("VFO Scroll", -1, {MORE + 1: 6}, "Page"),
     ("Palette", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
@@ -622,7 +646,7 @@ def test_a_click_that_comes_with_a_key_counts_first():
     assert [marked(p) for p in seen[5:8]] == [("Battery", "LiFePO4"), ("MW", "Noise Blanker"), ("A/B", "QSK")] and page(seen[7]).pinned == ["A/B"]
     assert topics(seen[8]).at == "Buttons" and page(seen[9]).tab == "System"
     assert d.h.read(STORED, 3) == b"\x08\x03\x02" and d.h.word(0x20007FEC) == 0
-    assert d.h.read(OURS, 1)[0] == 1 << 6                        # Power On, where that topic was left
+    assert d.h.read(NEWER + 2, 1)[0] == 1                        # Low Batt Power, where that topic was left
 
 
 def test_the_samples():

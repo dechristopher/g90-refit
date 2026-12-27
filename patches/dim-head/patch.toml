@@ -1,0 +1,10 @@
+name = "dim-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "The light goes down when nobody touches the radio for a while. Needs saved-head before it and menu-head after it."
+src = "hook.c"
+
+[[site]]                # timer interrupt, after the knobs and keys have been read: the call that counts stock's times down
+addr = 0x08009034
+old = "02f0c6ff"
+bl = "look_for_hands"
