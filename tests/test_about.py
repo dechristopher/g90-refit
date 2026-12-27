@@ -1,4 +1,4 @@
-"""What shows that this is not the stock firmware: the name on the start-up screen, and the Version line of the system menu."""
+"""What shows that this is not the stock firmware: the words on the start-up screen, and the Version line of the system menu."""
 import re
 import struct
 
@@ -8,12 +8,13 @@ from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_R6, Head, Machine
 from test_keyer import HEAD, MAIN
 import g90fw
 
-STOCK, GOLD, WHITE = 2, 0xF6BA41, 0xFFFFFF                                 # the nearest to #f6bc45 that the screen has
+STOCK, GOLD, GRAY, WHITE = 2, 0xF6BA41, 0x949194, 0xFFFFFF                 # the nearest to #f6bc45 and #909090 that the screen has
+LARGE, SMALL = (0x080210AC, 8, 14), (0x08022E34, 6, 8)
 VERSION = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
 
 
-def started(names, callsign="", power_on=0):
-    """The screen, 0xRRGGBB, when the stock start-up routine has drawn it."""
+def started(names, callsign="", power_on=0, then=None):
+    """The screen, 0xRRGGBB, when the stock start-up routine has drawn it, or when it has gone on with another part of it."""
     h = Head(*names)
     h.call(0x08017280), h.call(0x0801720C)                       # the graphics library starts afresh, as after power-on
     h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x08013130, 0x08013114, 0x0800DF84)        # hardware, settings
@@ -21,19 +22,39 @@ def started(names, callsign="", power_on=0):
     if callsign:
         h.write(0x2000587C, struct.pack("<2I", 0xAA, len(callsign)) + callsign.encode() + b"\0")
     h.run_code(0x0800A494, 0x0800A5E0, h.stack)
+    if then:
+        h.call(0x0801720C), h.run_code(*then, h.stack)
     return h.rgb().astype(int) @ [0x10000, 0x100, 1]
 
 
-@pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P"])
-def test_the_name_is_golden_and_nothing_else(callsign):
+def centred(text, font):
+    """These words on an empty screen, one pixel left of the middle if they cannot be in it, as stock does it."""
+    h, (address, width, height) = Head("head"), font
+    h.lcd[:] = 0
+    h.call(0x080153C4, address), h.call(0x080153E0, WHITE)
+    for i, c in enumerate(text):
+        h.call(0x08016F54, ord(c), (159 - width * len(text)) // 2 + width * i, 0)
+    return h.lcd[:height] != 0
+
+
+@pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P", "N0CALL/QRP"])
+def test_the_words_below_the_logo(callsign):
+    """What this firmware is and its version, and never XIEGU. A callsign stays what one sees first."""
     ours, stock = started(HEAD, callsign, STOCK), started(["head"], callsign)
-    name, logo = slice(88, 106), slice(38, 88)
-    assert set(np.unique(stock)) == {0, WHITE} and (stock[name] == WHITE).sum() > 100
-    assert (ours[name] == np.where(stock[name], GOLD, 0)).all()
+    number = "v" + g90fw.number(VERSION)
+    want = np.zeros((128, 160), int)
+    want[24:70] = stock[38:84]                                   # the logo, higher than stock has it
+    want[75:89] = np.where(centred(callsign or "G90 Refit", LARGE), GOLD, 0)
+    want[95:103] = np.where(centred(f"G90 Refit {number}" if callsign else number, SMALL), GRAY, 0)
+    assert (ours == want).all() and (want[:72] == WHITE).sum() > 500 and (want == GOLD).sum() > 150 and (want == GRAY).sum() > 40
     assert all(abs((GOLD >> s & 255) - (0xF6BC45 >> s & 255)) <= 4 for s in (0, 8, 16))
-    ours[name] = stock[name]
-    assert (ours[38:] == stock[38:]).all() and (stock[logo] == WHITE).sum() > 500
-    assert (stock[:38] == WHITE).sum() > 200 and not ours[:38].any()              # "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
+    assert (stock[:38] == WHITE).sum() > 200 and not ours[:24].any()              # "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
+
+
+def test_the_question_of_the_reset_looks_as_in_stock():
+    """It is written with the font and the colour that the start-up screen leaves."""
+    ours, stock = (started(names, "", STOCK, (0x0800A6A8, 0x0800A6C6)) for names in (HEAD, ["head"]))
+    assert (ours == stock).all() and (stock == WHITE).sum() > 200
 
 
 class Link:

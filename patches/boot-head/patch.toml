@@ -1,15 +1,20 @@
 name = "boot-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The name on the start-up screen, XIEGU or your callsign, is golden."
+about = "The start-up screen says G90 Refit instead of XIEGU, and the version. A saved callsign stays."
 src = "hook.c"
+
+[[site]]                # the logo is 14 rows higher, or three lines would not be in the middle: subs r3,#3 becomes subs r3,#17
+addr = 0x0800a5b2
+old = "033b"
+new = "113b"
 
 [[site]]                # the callsign, if there is one
 addr = 0x0800a5ce
 old = "0cf0b9fb"
-bl = "boot_name"
+bl = "boot_words"
 
 [[site]]                # or XIEGU
 addr = 0x0800a5dc
 old = "0cf0b2fb"
-bl = "boot_name"
+bl = "boot_words"

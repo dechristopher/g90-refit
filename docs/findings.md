@@ -48,8 +48,9 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
 | VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
 | The CW decoder no longer hears our own sidetone, so with QSK off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
-| CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **emulated** only | `G90_{Main,Disp}Unit_v1.115.xgf`, both units needed |
-| The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **emulated** only | `G90_{Main,Disp}Unit_v1.116.xgf`, both units needed |
+| CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
+| The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
+| Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -151,7 +152,7 @@ Two builds had faults that only the radio showed:
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008948` up | heap start as `keyer-head` sets it, 240 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) and what `vfo-head` keeps until power-off (`0x2000892c`). `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` are free. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, and `power-head` most of `0x20008948` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every ms: builds and sends the settings, and copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -208,8 +209,8 @@ Two builds had faults that only the radio showed:
 | `cwvolume-head` | head | CW Volume in percent, in 27 steps instead of 15 |
 | `cwvolume-main` | main | Notices the steps between stock's; `sidetone-main` makes them |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
-| `boot-head` | head | The name at power-on, XIEGU or the callsign, is golden |
-| `power-head` | head | Moving pictures when switching on and off, and the choices for them and for "dit dit" |
+| `boot-head` | head | G90 Refit instead of XIEGU at power-on, and the version; a saved callsign stays |
+| `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `dial-head` | head | Fast Dial: more steps a click when the dial is spun |
@@ -542,17 +543,33 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 | Power Off | | Power On | |
 |---|---|---|---|
 | CRT | The screen stands still until the supply is cut. Then it is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
-| Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter: 0.8 s |
-| | | Noise | Static, and piece by piece the logo and the name take its place: 0.55 s |
+| Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter, and the small line: 0.9 s |
+| | | Noise | Static, and piece by piece the logo and the words take its place: 0.55 s |
 | | | Fade in (V1.116) | The logo is there, and the light comes up from dark to what "Backlight" says: 0.7 s |
 | Stock | BYE | Stock | The logo |
 
-- Neither takes longer than stock (**emulated**: 1.15 s after the settings are saved, 1.1 s for the logo). Stock waits anyway: with the logo for 1.1 s, and when switching
-  off for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark (or, with CRT, stands still) and the
+- Switching off takes no longer than in stock (**emulated**: 1.15 s after the settings are saved), because stock waits anyway
+  for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark (or, with CRT, stands still) and the
   head waits as before, up to 3 s.
+- The start-up screen is there for 1.1 s, as in stock, and from V1.117 on for at least 0.7 s when nothing moves any more: 1.6 s in all with "Dish".
 - Any key but POWER still ends the start-up picture at once, and FUNC still leads to stock's reset.
 - The two lines at power-on, "WorkParam=96 Bytes" and "BandGroup=0 Bytes", are gone with every choice.
 - When the supply is cut, nothing plays: there is no time for it, and stock shows no BYE then either.
+
+**Start-up screen (V1.117).** Three parts, in the middle of the screen: the logo, a golden line in large letters, a grey one in small letters.
+
+| | Golden | Grey |
+|---|---|---|
+| No callsign saved | G90 Refit | v1.117 |
+| With a callsign | the callsign | G90 Refit v1.117 |
+
+- Stock shows XIEGU or the callsign. The owner wanted the project's name and the version there. A callsign keeps its place, since they had asked for it in gold before.
+- It is the same with every choice of "Power On", also with Stock, which only means that nothing moves. The logo is 14 rows higher than in stock, for the third line.
+- Then the light goes down in 0.16 s, the main screen is drawn in the dark, and the light comes up on it in 0.24 s. That is also the same with every choice.
+- Stock clears the logo and draws the main screen within 65 ms, in plain sight, with 00.0V and -256dBm until the first frame of the main unit is there. Now the light waits for this
+  frame, but not longer than 0.3 s, so a head without a main unit is not dark. Usually it has long arrived, and it is dark for about 80 ms (all **emulated**).
+- The light rises in the timer interrupt, every ms. The main loop needs 35 ms to paint a frame, and it would rise in steps.
+- With a key held it goes on at once and the light stays on, for stock's reset.
 
 **The moment of the cut (V1.116).** Stock's main unit silences the speaker as soon as it hears that it should switch off (`0x0800c486`), saves its calibration, waits for 1 s (`0x0800c4a0`),
 sets bit 2 in its answer, and switches off the audio amplifier (PC8) and 1 ms later the supply of the radio (PB8). Its processor stays on. So there are two things to hear, 1 s apart: the band
@@ -560,7 +577,7 @@ goes silent, and then comes the click. Up to V1.115 the picture collapsed at the
 
 With CRT the head now sets bit 7 of byte `0x37` in the frames that ask to switch off, and the main unit does it differently: the band goes on, a tune or "dit dit" is played to its end, and there is no second of waiting. It sets the
 answer, waits until a whole frame with it has been sent, and then switches off. The head holds the picture still and collapses it when that frame is there. So sound, click and picture go
-within 5 ms (**emulated**, with the link's real speed), 0.1 to 0.3 s after the 1.5 s for which POWER is held, or up to 0.15 s after the tune. From then on it takes 0.85 s until the screen is dark.
+within 5 ms (**emulated**, with the link's real speed; on the **radio** the owner sees and hears them together), 0.1 to 0.3 s after the 1.5 s for which POWER is held, or up to 0.15 s after the tune. From then on it takes 0.85 s until the screen is dark.
 
 - With Band fade and Stock, or with an older head, the main unit does what stock does, to the millisecond.
 - With an older main unit the picture stands still for 1 s, and then collapses with the click, too, up to 0.1 s after it.

@@ -6,6 +6,7 @@
  *         Dish       the logo sends its waves, then the name appears letter by letter
  *         Noise      static that clears, and the logo is in it
  *         Fade in    the light comes up, and the logo is there
+ *         any        then the light goes down, and comes up again on the main screen
  *
  * They have the time that stock spends waiting, for the main unit when switching off, and with the logo for about as long. CRT waits
  * until the main unit says that it cuts the supply: the screen collapses together with the sound (power-main).
@@ -14,6 +15,7 @@
  *
  * The screen cannot be read. So to squeeze it, it is drawn once more, but what goes to the screen is kept in unused memory: a number
  * for the colour of each pixel, and only every other row, because that is what fits. */
+#include "../boot.h"
 #include "../extra.h"
 #include "../menu.h"
 
@@ -37,7 +39,7 @@
 #define PWM_PERIOD (*(volatile unsigned short *)0x4000082c)
 #define PWM_WIDTH (*(volatile unsigned short *)0x40000840)
 #define DATA_NOT_COMMAND (*(volatile unsigned *)0x4001080c & 8)       /* the pin that tells the screen */
-#define CALLSIGN ((const int *)0x2000587c)                    /* 0xaa if there is one, and its length */
+#define LAST_KEYS (*(volatile unsigned *)0x200071a0)          /* the same, when the start-up or the main loop looked at them last */
 
 #define delay_ms ((void (*)(int))0x0800a465)
 #define show_bye ((void (*)(void))0x08009979)
@@ -45,6 +47,9 @@
 #define paint_screen ((void (*)(void))0x0800c171)             /* all that a new frame changes, and what is marked as changed */
 #define backlight ((void (*)(int))0x08013131)                 /* percent, 10 to 100 */
 #define light ((void (*)(int))0x08013115)                     /* 1 = on, 0 = off */
+#define clear_screen ((void (*)(void))0x0801720d)
+#define main_loop ((void (*)(void))0x0800d2b9)                /* once */
+#define look_at_keys ((void (*)(void))0x080132c1)
 #define window ((void (*)(int, int, int, int))0x080118a5)     /* x0, x1, y0, y1 */
 #define begin ((void (*)(void))0x08011ab1)                    /* the pixels follow, row by row */
 #define pixels ((void (*)(const unsigned short *, int))0x080134f9)
@@ -114,21 +119,32 @@ enum { WIDTH = 160, HEIGHT = 128, LOW_ROWS = 23, HIGH_ROWS = 45, MOST = 128 };
 #define COLOURS ((unsigned short *)0x2000b4e0)
 #define TINTED ((unsigned short *)0x2000b5e0)                 /* the same, as they are shown now. The stack has 2.3 KB above it */
 struct picture {
-    int top, step, rows, colours, last;                       /* every so many rows of the screen from top on */
+    int whole, colours, last;                                 /* 1 = every other row of the screen, 0 = those that the start-up screen has */
     int x0, x1, y0, x, y;                                     /* the window, and where the next pixel goes */
     unsigned char command, count, given[4];
 };
 _Static_assert(LOW_ROWS * WIDTH <= 0x200097a8 - 0x20008948 && sizeof(struct picture) <= 0x20009800 - 0x200097a8, "filter-head has the memory after it");
 _Static_assert(HIGH_ROWS * WIDTH <= 0x2000b4e0 - 0x200098c0, "then the colours");
+_Static_assert(LOGO_ROWS + NAME_ROWS + DETAIL_ROWS <= LOW_ROWS + HIGH_ROWS && HEIGHT / 2 <= LOW_ROWS + HIGH_ROWS, "they fit");
 
 static unsigned char *row(int n) { return n < LOW_ROWS ? LOW + n * WIDTH : HIGH + (n - LOW_ROWS) * WIDTH; }
 
-static void keep(int top, int step, int rows)                 /* from now on nothing goes to the screen */
+static unsigned char *kept(int y)                             /* this row of the screen; 0 if it is empty */
 {
-    struct picture *p = PICTURE;
-    *p = (struct picture){.top = top, .step = step, .rows = rows, .colours = 1};
+    static const struct { unsigned char top, rows; } parts[] = {{LOGO_TOP, LOGO_ROWS}, {NAME_TOP, NAME_ROWS}, {DETAIL_TOP, DETAIL_ROWS}};
+    if (PICTURE->whole)
+        return row(y / 2);
+    for (int i = 0, n = 0; i < 3; n += parts[i++].rows)
+        if (y >= parts[i].top && y < parts[i].top + parts[i].rows)
+            return row(n + y - parts[i].top);
+    return 0;
+}
+
+static void keep(int whole)                                   /* from now on nothing goes to the screen */
+{
+    *PICTURE = (struct picture){.whole = whole, .colours = 1};
     COLOURS[0] = 0;
-    for (int i = 0; i < rows; i++)
+    for (int i = 0; i < LOW_ROWS + HIGH_ROWS; i++)
         for (int x = 0; x < WIDTH; x++)
             row(i)[x] = 0;
     KEEPING = 1;
@@ -177,14 +193,12 @@ static void keep_run(const unsigned short *from, int count, int one)
 {
     struct picture *p = PICTURE;
     for (count &= 0xffff; count > 0;) {
-        int n = p->x1 - p->x + 1, at = p->y - p->top;
+        int n = p->x1 - p->x + 1;
+        unsigned char *to = (unsigned)p->y >= HEIGHT || (p->whole && p->y & 1) ? 0 : kept(p->y);
         n = n < 1 ? 1 : n > count ? count : n;
-        if (at >= 0 && at % p->step == 0 && at / p->step < p->rows) {
-            unsigned char *to = row(at / p->step);
-            for (int i = 0; i < n; i++)
-                if ((unsigned)(p->x + i) < WIDTH)
-                    to[p->x + i] = (unsigned char)number(p, from[one ? 0 : i]);
-        }
+        for (int i = 0; to && i < n; i++)
+            if ((unsigned)(p->x + i) < WIDTH)
+                to[p->x + i] = (unsigned char)number(p, from[one ? 0 : i]);
         from += one ? 0 : n;
         count -= n;
         p->x += n;
@@ -243,18 +257,21 @@ static void tint(int bright, int white)                       /* both of 256: fi
 
 static void squeeze(int height, int white)                    /* the whole picture, so many rows high */
 {
-    const struct picture *p = PICTURE;
     unsigned short line[WIDTH];
-    int y0 = HEIGHT / 2 - height / 2, drawn = -2;
+    int y0 = HEIGHT / 2 - height / 2, drawn = -1;
     tint(256, white);
     window(0, WIDTH - 1, y0, y0 + height - 1);
     begin();
     for (int i = 0; i < height; i++) {
-        int from = (2 * i + 1) * (HEIGHT / 2) / height - p->top, n = from < 0 || from / p->step >= p->rows ? -1 : from / p->step;
-        if (n != drawn)
-            for (int x = 0; x < WIDTH; x++)
-                line[x] = TINTED[n < 0 ? 0 : row(n)[x]];
-        drawn = n;
+        int y = (2 * i + 1) * (HEIGHT / 2) / height;
+        if (y != drawn) {
+            const unsigned char *from = kept(y);
+            for (int x = 0; from && x < WIDTH; x++)
+                line[x] = TINTED[from[x]];
+            for (int x = 0; !from && x < WIDTH; x++)
+                line[x] = TINTED[0];
+        }
+        drawn = y;
         pixels(line, WIDTH);
     }
 }
@@ -299,7 +316,7 @@ static void crt_off(void)
     static const unsigned char lengths[] = {157, 150, 133, 108, 79, 50, 25, 8, 1};
     unsigned time;
     int before = HEIGHT;
-    keep(0, 2, HEIGHT / 2);
+    keep(1);
     draw_labels();
     SWR_FRAME = 1;
     NEW_FRAME = 1;
@@ -329,7 +346,7 @@ static void crt_off(void)
 
 static void shine(int n, int of)                              /* n = of: as bright as stock makes it */
 {
-    PWM_WIDTH = (unsigned short)(PWM_PERIOD * BRIGHTNESS * n * n / (of * of) / 125);
+    PWM_WIDTH = (unsigned short)(PWM_PERIOD * BRIGHTNESS / 125 * n * n / (of * of));
 }
 
 static void band_fade(void)
@@ -379,14 +396,14 @@ void switch_off(void)                                         /* replaces the ca
 
 /* ---- on ---- */
 
-enum { LOGO_TOP = 38, LOGO_ROWS = LOW_ROWS + HIGH_ROWS, NAME_TOP = 89, WAVES = 3 };                         /* the name is below the logo */
-enum { TIME = 1100 };                                         /* ms: as long as stock shows them */
+enum { WAVES = 3, FAINT = 5 };                                /* of the logo; steps in which something comes up */
+enum { TIME = 1100, TO_READ = 700 };                          /* ms: as long as stock shows it, and at least so long when it stands still */
 
-void draw_logo(const void *bitmap, int x, int y)              /* replaces the call for the logo. boot-head draws the name after it */
+void draw_logo(const void *bitmap, int x, int y)              /* replaces the call for the logo. boot-head draws the words after it */
 {
     int choice = chosen(ON);
     if (choice != STOCK && choice != FADE)
-        keep(LOGO_TOP, 1, LOGO_ROWS);
+        keep(0);
     draw_bitmap(bitmap, x, y);
 }
 
@@ -407,7 +424,8 @@ static void crt_on(unsigned time)
     }
 }
 
-/* A part of the logo with its first waves, or of the name up to a column. The newest wave is golden. */
+/* A part of the logo with its first waves, or of the words. The newest wave is golden. */
+enum { WAVES_END = LOGO_TOP + 21 };
 static void draw_part(int x0, int x1, int y0, int y1, int waves, int newest)
 {
     static const unsigned short gold = 30 | 46 << 5 | 8 << 11;                                 /* as the name is, see boot-head */
@@ -415,9 +433,10 @@ static void draw_part(int x0, int x1, int y0, int y1, int waves, int newest)
     window(x0, x1, y0, y1);
     begin();
     for (int y = y0; y <= y1; y++) {
+        const unsigned char *from = kept(y);
         for (int x = x0; x <= x1; x++) {
-            int out = x - y - 16;                             /* across the waves, which run down to the right: 17 to 20, 23 to 27 and 31 to 34 */
-            int wave = y >= 60 || out < 14 ? 0 : out < 22 ? 1 : out < 29 ? 2 : 3, n = row(y - LOGO_TOP)[x];
+            int out = x - y - (LOGO_X - LOGO_TOP) - 2;        /* across the waves, which run down to the right: 17 to 20, 23 to 27 and 31 to 34 */
+            int wave = y >= WAVES_END || out < 14 ? 0 : out < 22 ? 1 : out < 29 ? 2 : 3, n = from ? from[x] : 0;
             line[x - x0] = wave > waves ? 0 : n && wave && wave == newest ? gold : TINTED[n];
         }
         pixels(line, x1 - x0 + 1);
@@ -426,27 +445,34 @@ static void draw_part(int x0, int x1, int y0, int y1, int waves, int newest)
 
 static void dish(unsigned time)
 {
-    enum { X0 = 53, X1 = X0 + 47, Y1 = NAME_TOP - 1 };        /* the logo */
+    enum { X0 = LOGO_X, X1 = X0 + LOGO_WIDTH - 1, Y1 = LOGO_TOP + LOGO_ROWS - 1 };
     enum { SENDING = 60, NAMING = 240 };                      /* ms for each wave, and for the whole name */
-    int letters = CALLSIGN[0] == 0xaa ? CALLSIGN[1] : 5;
+    int letters = CALLSIGN[0] == 0xaa ? CALLSIGN[1] : (int)sizeof PROJECT - 1;
     letters = letters < 1 ? 1 : letters > 19 ? 19 : letters;
     int left = (WIDTH - 1 - 8 * letters) / 2;                 /* as stock centres it */
-    for (int bright = 1; bright <= 5 && !key_down(); bright++) {
-        tint(bright * 256 / 5, 0);
+    for (int bright = 1; bright <= FAINT && !key_down(); bright++) {
+        tint(bright * 256 / FAINT, 0);
         draw_part(X0, X1, LOGO_TOP, Y1, 0, 0);
         time = pace(time, FRAME);
     }
     for (int i = 0; i < 2 * (WAVES + 1) && !key_down(); i++) {
         int waves = i % (WAVES + 1);
-        draw_part(X0 + 27, X1, LOGO_TOP, 59, waves, waves);
+        draw_part(X0 + 27, X1, LOGO_TOP, WAVES_END - 1, waves, waves);
         time = pace(time, SENDING);
     }
-    draw_part(X0 + 27, X1, LOGO_TOP, 59, WAVES, 0);
+    draw_part(X0 + 27, X1, LOGO_TOP, WAVES_END - 1, WAVES, 0);
     for (int i = 0; i < letters && !key_down(); i++) {
-        draw_part(left + 8 * i, left + 8 * i + 7, NAME_TOP, LOGO_TOP + LOGO_ROWS - 1, WAVES, 0);
+        draw_part(left + 8 * i, left + 8 * i + 7, NAME_TOP, NAME_TOP + NAME_ROWS - 1, WAVES, 0);
         time = pace(time, NAMING / letters);
     }
-    draw_part(0, WIDTH - 1, NAME_TOP, LOGO_TOP + LOGO_ROWS - 1, WAVES, 0);
+    draw_part(0, WIDTH - 1, NAME_TOP, NAME_TOP + NAME_ROWS - 1, WAVES, 0);
+    for (int bright = 1; bright <= FAINT; bright++) {
+        if (key_down())
+            bright = FAINT;
+        tint(bright * 256 / FAINT, 0);
+        draw_part(0, WIDTH - 1, DETAIL_TOP, DETAIL_TOP + DETAIL_ROWS - 1, WAVES, 0);
+        time = pace(time, FRAME);
+    }
 }
 
 static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, and each is there or gone by chance */
@@ -464,8 +490,7 @@ static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, 
         window(0, WIDTH - 1, 0, HEIGHT - 1);
         begin();
         for (int y = 0; y < HEIGHT; y++) {
-            int from = y - LOGO_TOP;
-            const unsigned char *logo = from >= 0 && from < LOGO_ROWS ? row(from) : 0;
+            const unsigned char *logo = kept(y);
             unsigned grain = random;                          /* the same ones for both rows */
             for (int x = 0; x < WIDTH; x += 2) {
                 grain = next(grain);
@@ -510,6 +535,45 @@ int switch_on(int ms)                                         /* replaces a wait
     case FADE: light_rises(start); break;
     default: dish(start);
     }
-    int left = (TIME - (int)(TICKS - start)) / 10;
-    return left > 1 ? left : 1;
+    int left = TIME - (int)(TICKS - start);
+    return (left > TO_READ ? left : TO_READ) / 10;            /* a key ends that, too */
+}
+
+/* ---- and from there to the main screen ---- */
+
+/* The light goes down on the start-up screen and comes up again on the main screen. In between the main loop draws all of that, and what the
+ * main unit has sent: without it there would be 00.0V and -256dBm for a moment. */
+enum { DOWN = 16, UP = 240, IN_THE_DARK = 300 };              /* steps of 10 ms; ms; the most ms to wait for the main unit */
+#define RISING (*(volatile short *)0x20008864)                /* up to UP: for so many ms already; below 0: wait; 0, as after power-on: done */
+
+void leave_logo(void)                                         /* replaces the call that clears the screen when it has been shown long enough */
+{
+    if (!LAST_KEYS || LAST_KEYS == POWER_KEY) {               /* somebody at the keys is in a hurry, or wants stock's reset */
+        unsigned time = TICKS;
+        for (int n = DOWN - 1; n >= 0; n--) {
+            shine(n, DOWN);
+            time = pace(time, 10);
+        }
+        RISING = -IN_THE_DARK;
+    }
+    clear_screen();
+}
+
+void main_loop_once(void)                                     /* replaces its call */
+{
+    int heard = ANSWER != 0;                                  /* the main unit's version is in it, too. Stock sets NEW_FRAME once without one */
+    main_loop();
+    if (RISING < 0 && heard)                                  /* so that is painted */
+        RISING = 1;
+}
+
+void each_ms(void)                                            /* timer interrupt; replaces the call of what it ends with */
+{
+    int n = RISING;
+    if (n) {
+        if (n > 0)
+            shine(n, UP);
+        RISING = (short)(n == -1 ? 1 : n == UP ? 0 : n + 1);
+    }
+    look_at_keys();
 }

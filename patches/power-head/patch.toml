@@ -39,6 +39,21 @@ addr = 0x0800a60e
 old = "6423"
 new = "0346"
 
+[[site]]                # start-up screen: the call that clears the screen when the wait is over
+addr = 0x0800a640
+old = "0cf0e4fd"
+bl = "leave_logo"
+
+[[site]]                # main(): the call of the main loop
+addr = 0x08009414
+old = "03f050ff"
+bl = "main_loop_once"
+
+[[site]]                # timer interrupt, every ms: the call that looks at the keys
+addr = 0x0800902c
+old = "0af048f9"
+bl = "each_ms"
+
 [[site]]                # the function that sends bytes to the screen, commands too
 addr = 0x0801345c
 old = "104b10b4"

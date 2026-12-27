@@ -94,10 +94,10 @@ def busy(what):
 
 def kept(h):
     """What squeeze() has to work with, as a picture."""
-    top, step, rows, colours, _ = struct.unpack("<5i", h.read(PICTURE, 20))
-    pixels = np.frombuffer(h.read(PIXELS, 23 * WIDTH) + h.read(HIGH, (rows - 23) * WIDTH), "u1").reshape(rows, WIDTH)
-    assert 0 < pixels.max() + 1 <= colours <= 128
-    return np.frombuffer(h.read(COLOURS, 2 * colours), "<u2")[pixels], slice(top, top + rows * step, step)
+    whole, colours, _ = struct.unpack("<3i", h.read(PICTURE, 12))
+    pixels = np.frombuffer(h.read(PIXELS, 23 * WIDTH) + h.read(HIGH, 41 * WIDTH), "u1").reshape(64, WIDTH)
+    assert whole == 1 and 0 < pixels.max() + 1 <= colours <= 128
+    return np.frombuffer(h.read(COLOURS, 2 * colours), "<u2")[pixels], slice(0, HEIGHT, 2)
 
 
 def keep_only(h):
@@ -352,13 +352,15 @@ def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0, 
     if mark:
         h.write(mark, b"\xA5" * (h.stack - mark))
     run(h, START_UP, CLEAR)
-    return dict(frames=c.frames, end=c.ms, last=h.lcd.copy(), h=h, width=width, lit=lit, width_at_logo=at_logo[0])
+    return dict(frames=c.frames, end=c.ms, last=h.lcd.copy(), h=h, width=width, lit=lit, width_at_logo=at_logo[0], clock=c)
 
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P", "N0CALL/QRP"])
-def test_all_of_them_end_with_the_logo_and_the_name(callsign):
+def test_all_of_them_end_with_the_logo_and_the_words(callsign):
     stock = started(STOCK, callsign)
     assert len(stock["frames"]) == 1 and (stock["last"] != 0).sum() > 600
+    lit = np.flatnonzero(stock["last"].any(1))
+    assert (lit[0], lit[-1]) == (25, 101)                        # in the middle: 25 empty rows above, 26 below
     for choice in (CRT, OTHER, NOISE, FADE):
         r = started(choice, callsign)
         if choice == FADE:                                       # it does not move, and has its own test
@@ -366,15 +368,18 @@ def test_all_of_them_end_with_the_logo_and_the_name(callsign):
             continue
         assert (r["last"] == stock["last"]).all() and len(r["frames"]) > 10
         assert not r["h"].read(KEEPING, 1)[0]
-        settled = next(t for t, f in r["frames"] if (f == stock["last"]).all())
-        assert settled < 850                                     # and there is time to look at it
 
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL"])
-def test_starting_takes_as_long_as_in_stock(callsign):
+def test_there_is_time_to_read_it(callsign):
+    """At least 0.7 s when nothing moves any more, and no less in all than stock's 1.1 s."""
     stock = started(STOCK, callsign, ("head",))["end"]
     for choice in range(5):
-        assert started(choice, callsign)["end"] == pytest.approx(stock, abs=25)
+        r = started(choice, callsign)
+        ready = r["width"][-1][0] if choice == FADE else next(t for t, f in r["frames"] if (f == r["last"]).all())
+        assert r["end"] - ready > 690 and stock - 25 < r["end"] < 1680
+        if choice in (CRT, STOCK):
+            assert r["end"] == pytest.approx(stock, abs=25)
 
 
 @pytest.mark.parametrize("choice", [CRT, OTHER, NOISE, FADE])
@@ -391,25 +396,32 @@ def test_a_line_opens():
     assert all(a < b for a, b in zip(high[6:10], high[7:11])) and max(high) > 80
 
 
-@pytest.mark.parametrize("callsign,left", [("", 59), ("W1AW/P", 55), ("N0CALL", 55), ("N0CALL/QRP", 39)])
-def test_the_dish_sends_and_then_the_name_comes(callsign, left):
-    """left: where stock begins to write it."""
-    count = len(callsign or "XIEGU")
+@pytest.mark.parametrize("callsign,left", [("", 43), ("W1AW/P", 55), ("N0CALL", 55), ("N0CALL/QRP", 39)])
+def test_the_dish_sends_and_then_the_words_come(callsign, left):
+    """left: where stock would begin to write the name."""
+    letters = (callsign or "G90 Refit").replace(" ", "")
+    logo, name, detail = slice(0, 72), slice(72, 92), slice(92, 128)
     final = started(OTHER, callsign)["last"]
     frames = [f for _, f in started(OTHER, callsign)["frames"]]
-    gold = np.bincount(final[89:].ravel())[1:].argmax() + 1
-    waves = [int((f[:89] == gold).sum()) for f in frames]
-    assert (final[:89] == gold).sum() == 0 and sum(w > 0 for w in waves) == 6
+    gold = np.bincount(final[name].ravel())[1:].argmax() + 1
+    waves = [int((f[logo] == gold).sum()) for f in frames]
+    assert (final[logo] == gold).sum() == 0 and sum(w > 0 for w in waves) == 6
     sent = [w for w in waves if w]
     assert sent[:3] == sent[3:] and sent[0] < sent[1] < sent[2]
-    lit = [int((f[:89] != 0).sum()) for f in frames]
+    lit = [int((f[logo] != 0).sum()) for f in frames]
     sending = [n for n, w in zip(lit, waves) if w]
     assert lit[-1] == max(lit) and sending[0] < sending[1] < sending[2] == lit[-1] and sending[:3] == sending[3:]          # one more each time
-    name = [int(f[89:].any(0).sum()) for f in frames]
-    grows = [n for n in name if n]
-    assert not any(n for n, w in zip(name, waves) if w) and grows == sorted(set(grows)) and len(grows) == count
-    for n, f in enumerate(frames[-count:]):                      # a letter at a time, and each of them whole
-        assert (f[89:, :left + 8 * n + 8] == final[89:, :left + 8 * n + 8]).all() and not f[89:, left + 8 * n + 8:].any()
+    columns = [int(f[name].any(0).sum()) for f in frames]
+    grows = sorted(set(columns) - {0})
+    assert columns == sorted(columns) and not any(n for n, w in zip(columns, waves) if w) and len(grows) == len(letters)
+    writing = [f for f in frames if f[name].any() and not f[detail].any()]
+    assert len(writing) == len(letters)
+    for f, end in zip(writing, (n for n, c in enumerate(callsign or "G90 Refit", 1) if c != " ")):       # a letter at a time, and each of them whole
+        assert (f[name, :left + 8 * end] == final[name, :left + 8 * end]).all() and not f[name, left + 8 * end:].any()
+    small = [f[detail] for f in frames if f[detail].any()]       # then the small line comes up, all of it
+    assert len(small) == 5 and all(((f != 0) == (final[detail] != 0)).all() for f in small) and (small[-1] == final[detail]).all()
+    greens = [int(f.max() >> 5 & 63) for f in small]
+    assert greens == sorted(set(greens))
 
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL/QRP"])
@@ -424,13 +436,13 @@ def test_the_noise_clears_and_the_logo_is_in_it(callsign):
     there = [float((f == final)[~back].mean()) for f in frames]
     assert there[0] < 0.02 and there[-1] == 1 and there[8] > 0.3 and np.corrcoef(there, noisy)[0, 1] < -0.99
     for f in frames[:12]:                                        # static has no pattern: not across, not down, and below not from one to the next
-        grains = f[:36:2, ::2].astype(int) >> 5 & 63             # above the logo, by their green
-        assert (f[:36:2, ::2] == f[1:36:2, 1::2]).all()
+        grains = f[:24:2, ::2].astype(int) >> 5 & 63             # above the logo, by their green
+        assert (f[:24:2, ::2] == f[1:24:2, 1::2]).all()
         for a, b in ((grains[:, 1:], grains[:, :-1]), (grains[1:], grains[:-1]), (grains[:, 2:], grains[:, :-2])):
             assert abs(np.corrcoef(a.ravel(), b.ravel())[0, 1]) < 0.12
-        red, blue = f[:36] & 31, f[:36] >> 11
+        red, blue = f[:24] & 31, f[:24] >> 11
         assert red.max() <= blue.max() <= 24                     # a cold grey, and not glaring
-    greens = [(f[:36:2, ::2].astype(int) >> 5 & 63).ravel() for f in frames[:12]]
+    greens = [(f[:24:2, ::2].astype(int) >> 5 & 63).ravel() for f in frames[:12]]
     assert all(abs(np.corrcoef(a, b)[0, 1]) < 0.12 for a, b in zip(greens, greens[1:]))
 
 
@@ -458,6 +470,121 @@ def test_the_others_have_their_light_at_once():
 def test_a_key_makes_it_light_at_once(after):
     r = started(FADE, "N0CALL", key=(0x101, after), bright=80)
     assert r["width"][-1][1] == 999 * 80 // 125 and r["end"] < max(after, 100) + 70
+
+
+# ---- and from there to the main screen ----
+
+MAIN_SCREEN, LOOP, ONE_PASS, KEYS_EVERY_MS, WIDTH_OF_LIGHT, LAST_KEYS = 0x0800A7E6, 0x08009414, 0x0800D2B8, 0x080132C0, 0x40000840, 0x200071A0
+DARK = 300
+
+
+def light(h):
+    return struct.unpack("<H", h.read(WIDTH_OF_LIGHT, 2))[0]
+
+
+def frame(h, n):
+    """What the link does with one from the main unit."""
+    h.write(0x200056A8, LEVELS[n].astype("<u2").tobytes()), h.write(0x20005678, struct.pack("<III", 0x3000A0C8, 0x01810010, 0))
+    h.write(NEW_FRAME, b"\1")
+
+
+@functools.cache
+def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True):
+    """Every ms from the end of the start-up screen on, in the interrupt that comes then: (ms, light, screen). data: when the first frame comes."""
+    r = started.__wrapped__(choice, "N0CALL", bright=bright)
+    h, c, seen = r["h"], r["clock"], []
+    h.returns(0, 0x0800597C, KEYS_EVERY_MS)
+    h.write(LAST_KEYS, last_keys)
+    start, waits, n, inside = c.ms, [], 0, []
+
+    def interrupt(_):
+        if not inside:
+            inside.append(1)
+            h.interrupt("each_ms", stack=h.u.reg_read(UC_ARM_REG_SP) - 0x100 & ~7)
+            seen.append((c.ms - start, light(h), h.lcd.copy()))
+            inside.clear()
+
+    c.then = interrupt
+    h.u.hook_add(UC_HOOK_CODE, lambda *_: waits.append(c.ms - start), begin=0x0801720C, end=0x0801720C)
+    if data == 0:
+        frame(h, 0)
+    run(h, CLEAR, MAIN_SCREEN)
+    now = lambda: c.ms - start
+    passes = calls(h, ONE_PASS)
+    while now() < waits[0] + DARK + 400:
+        if data is not None and now() >= data + 85 * n:
+            frame(h, n)
+            n += 1
+        if loops:
+            run(h, LOOP, LOOP + 4)
+        h.u.reg_write(UC_ARM_REG_SP, h.stack)
+        c.add(1000)
+    assert not loops or len(passes) > 100
+    c.then = lambda ms: None
+    return dict(seen=seen, cleared=waits[0], h=h, logo=r["last"])
+
+
+@pytest.mark.parametrize("choice,bright", [(CRT, 80), (OTHER, 80), (STOCK, 45), (NOISE, 100), (FADE, 10)])
+def test_it_fades_to_the_main_screen(choice, bright):
+    """Down on the start-up screen, up on a main screen that is complete, and nothing changes at once in between."""
+    r, full = leaving(choice, bright), 999 * bright // 125
+    before = [(ms, w) for ms, w, _ in r["seen"] if ms < r["cleared"] - 1]
+    after = [(ms, w, f) for ms, w, f in r["seen"] if ms > r["cleared"] + 1]
+    assert 140 < r["cleared"] < 175 and before[0][1] > 0.8 * full and before[-1][1] <= 0.01 * full + 1
+    assert all(a >= b and a - b < 0.13 * full + 1 for (_, a), (_, b) in zip(before, before[1:]))
+    assert all((f == r["logo"]).all() for ms, _, f in r["seen"] if ms < r["cleared"] - 1)
+    dark = [ms for ms, w, _ in after if not w]
+    assert dark[-1] - r["cleared"] < 120                         # what the head needs to draw the main screen, and the first steps
+    lit = [(ms, w) for ms, w, _ in after if w]
+    assert all(a <= b for (_, a), (_, b) in zip(lit, lit[1:])) and lit[-1][1] == full
+    done = next(ms for ms, w in lit if w == full)
+    assert done < 500 and (bright < 20 or 190 < done - lit[0][0]) and done - lit[0][0] < 245
+    assert all(b - a <= 0.05 * full + 1 for (_, a), (_, b) in zip(lit, lit[1:]))
+    half = next(w for ms, w in lit if ms > (lit[0][0] + done) / 2)
+    assert 0.15 * full <= half <= 0.45 * full + 1                # to the eye that is about half
+
+
+@pytest.mark.parametrize("data", [0, 260, 400, None])
+def test_the_light_waits_for_the_main_unit_but_not_for_long(data):
+    """Or one would see 00.0V and -256dBm, which stock shows until the first frame is there."""
+    r = leaving(data=data)
+    empty = leaving(data=None)["seen"][-1][2]                    # what a head shows that hears nothing
+    dark = [ms for ms, w, _ in r["seen"] if ms > r["cleared"] + 1 and not w][-1] - r["cleared"]
+    first = next(f for ms, w, f in r["seen"] if ms > r["cleared"] + 1 and w)
+    volts, dbm = np.s_[:12, 118:], np.s_[76:88, 100:]
+    if data is None:
+        assert DARK < dark < DARK + 40 and (first[volts] == empty[volts]).all()
+    else:
+        assert dark < max(120, data - r["cleared"] + 60) and (first[volts] != empty[volts]).any() and (first[dbm] != empty[dbm]).any()
+    assert r["seen"][-1][1] == 639
+
+
+def test_the_light_does_not_depend_on_the_main_loop():
+    """A menu, say, is a loop of its own. The interrupt goes on in it."""
+    r = leaving(data=None, loops=False)
+    assert DARK < next(ms for ms, w, _ in r["seen"] if ms > r["cleared"] + 1 and w) - r["cleared"] < DARK + 40
+    assert r["seen"][-1][1] == 639
+
+
+@pytest.mark.parametrize("key,fades", [(0, True), (0x200, True), (0x101, False), (0x21, False)])
+def test_with_a_key_down_it_goes_on_at_once(key, fades):
+    """As in stock, and the light stays for the question of its reset. POWER is still down when it was held to switch on."""
+    r = leaving(last_keys=key)
+    widths = {w for _, w, _ in r["seen"]}
+    assert (0 in widths and r["cleared"] > 140) if fades else (widths == {639} and r["cleared"] < 5)
+
+
+def test_then_the_light_is_left_alone():
+    """Backlight can be set again, and the keys are looked at every ms as before."""
+    h = leaving.__wrapped__(STOCK)["h"]
+    h.write(WIDTH_OF_LIGHT, struct.pack("<H", 123))
+    writes, looks, passes = [], calls(h, KEYS_EVERY_MS), calls(h, ONE_PASS)
+    h.u.hook_add(UC_HOOK_MEM_WRITE, lambda *a: writes.append(a), begin=WIDTH_OF_LIGHT, end=WIDTH_OF_LIGHT + 1)
+    for _ in range(400):
+        h.call("each_ms")
+    for _ in range(20):
+        run(h, LOOP, LOOP + 4)
+    assert light(h) == 123 and not writes and len(looks) == 400 and len(passes) == 20
 
 
 def test_a_choice_that_only_exists_for_switching_on_is_crt_when_switching_off():
