@@ -6,7 +6,7 @@ the patches came about is in the git history.
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-26
+## Status on 2026-12-27
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| CW Focus: a screen of its own for CW, with a tall waterfall, two lines of large text, icons for what is on, and small windows and the filter as cards over the waterfall (V1.123) | **emulated** only | `G90_MainUnit_v1.123.xgf` and `G90_DispUnit_v1.123.xgf` |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
 | A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
 | QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
@@ -113,7 +114,7 @@ Two builds had faults that only the radio showed:
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
-| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27. Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
+| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24 and `qsk.h` the 12 before them. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
@@ -157,8 +158,12 @@ Two builds had faults that only the radio showed:
 | `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
 | `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
+| `0x0800c170` | paints the main screen, with every pass of the main loop (`0x0800d66c`), once when the antenna tuner starts, and in the pages where a memory is chosen: what a bit of `0x200071a4` asks for, and the scope and waterfall if `0x20000334` says that there is a new frame |
+| `0x0800bcc0` | draws all of the main screen again, after a menu for example. `0x08009a54` makes the small window (title in `r3`, the value is in `0x20000270` already), `0x08009b30` the filter icon, which also closes that window |
+| `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
+| `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`) what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes) and `dim-head`'s clock (`0x20008950`, 8 bytes). 16 bytes are free. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -168,7 +173,7 @@ Two builds had faults that only the radio showed:
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
 | `0x08008db0` | power-on check: any window that is not the stock width is put back to stock |
 | `0x0800955c` | spectrum painter: grid, passband, trace, text; edges at `x = Hz/300 + 80`, only called from `0x0800c2ee` |
-| `0x0800a398` | waterfall: 15 rows of 160 pixels in a ring at `0x20005a5c`, the newest at `0x200001f8`. A level is 0 to 36; ten times that is the place in the table of 384 colours at `0x0801f1d4` |
+| `0x0800a398` | waterfall: 15 rows of 160 pixels in a ring at `0x20005a5c`, the newest at `0x200001f8`. A level is 0 to 36; ten times that is the place in the table of 384 colours at `0x0801f1d4`. That ring (4,800 bytes) and the scope's levels and peaks from `0x20006dc8` on (640 bytes) are only used while stock's main screen is there, and `0x0800bcc0` clears them first. `cwview-head` has them for itself meanwhile |
 | `0x080153e0` | sets the colour to draw with, `0xBBGGRR`; the top byte is transparency. The text and the lines of the scope are all set with it, just before they are drawn |
 | `0x20008129` | 1 = the next line that a menu draws clears rows 24 to 95 first. Stock needs it for the Version page |
 | `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. Opened from `0x08010f18` (hold FUNC) and `0x08010fb4` ("User define" of the filter knob); `menu-head` replaces both. Name, unit, names, type, address of the value, lowest and highest are in an entry, in this order. Only "LCD BL" does something at once (`0x08013130`, the light) |
@@ -722,6 +727,31 @@ because the main unit does not tell the head of it. How much power it saves has 
 frame is changed, not the setting). It ends when the voltage is white again, not at amber: a battery recovers a little when less is asked of it, and would go back and forth. As with the
 colours, only receiving counts, so it never changes during a transmission. A window says it once, and POW shows both numbers, as in 20>5W. With "Battery" Off there is no red, and no limit.
 
+**CW Focus.** System menu, topic CW: Off or On (V1.123, `cwview-head`). In CW and CWR the main screen is another one, the other modes keep stock's. Off is what a radio has after
+flashing, and then every pixel is as in V1.122 (**emulated**).
+
+- Left: tiles. QSK and RIT/XIT are always there. Below the line are five more out of 14: first what is easy to forget (amber: attenuator, AGC off, split, lock, a message that is
+  sent again and again, a low battery, no license here), then what is on (green), then what has been on and is off again (dimmed), the latest first. A tile keeps its place while it is shown.
+- Top: VFO, mode, speed, filter width and voltage, then the frequency. Next to it signal strength, or power and SWR, and below that RIT, XIT or the frequency where it sends with split.
+- The thin line below the frequency shows how far the station is from the CW tone, up to 100 Hz to either side, and "TUNED" within 5 Hz. For that the head asks the main unit in every
+  frame what CW Auto Tune asks once. The answer needs half a second after the dial has moved, so the head keeps the station as a frequency, and the mark goes along with the dial at once.
+  Beyond 500 Hz, or 2.5 s after the last answer, it is empty.
+- Middle: the waterfall, with the scope's 160 columns in 129; of two that fall together the stronger one is seen. The bar above is the passband, and dots mark its edges.
+  49 rows are about 4 s, 73 without the decoder 6 s.
+- Bottom: two lines of 16 characters, white or as "Decoder" says for what is received, amber for our own. A word that does not fit goes to the next line as a whole.
+- Right: the S-meter with the highest value lately, or power and beside it SWR.
+
+Stock's small windows, the volume and the filter are cards over the waterfall. A bar shows where the value is between its limits, and begins in the middle for one that can be negative.
+The filter's card has its shape while the knob turns, and for 2.5 s after that: both of stock's filters with what they share, the peak filter's bump, the notch as a gap, and the two edges in Hz.
+
+How it works: `paint_view()` takes the place of stock's painter and compares everything with what is on the screen, so a pass without a new frame takes 0.3 ms and one with it 9 to 13 ms,
+where stock needs 41 to 49 (**emulated**). Its memory is what stock's waterfall and scope have while they are shown. The pages where a memory is chosen print into stock's screen, so they get it back
+for that time.
+
+The line of text in the frame has the last 27 characters and not how many are new, so "EE EE" after "EE" could not be told from the same frame again. So an asked main unit now
+counts them in its reply, five bits, and seven more say which of the latest are our own keying. A frame that is being sent must not change, or its checksum is wrong, so the
+reply waits for the end of it. With a main unit from before V1.123 the text still runs, but repeated characters can be lost, and what is sent is only known by the transmitter.
+
 **The false carrier after transmitting.** The stock DC filter (`0x08008d8c`) also runs while transmitting, on the microphone
 input. Back on receive, what is left in it drains into the first samples, as a strong false signal at the receiver's centre: one
 pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoomed in, it stayed for up to 0.2 s, longer with AVE.
@@ -1045,7 +1075,7 @@ Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `ke
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Message |
+| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
@@ -1145,7 +1175,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3256 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3455 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1171,6 +1201,8 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 
 ## Open
 
+- CW Focus: can the text be read from where one operates, are 2.5 s right for the filter's card, and is the tuning line steady on real signals with fading and neighbours?
+- The head has 14 KB of flash left, 6 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.
 - Daylight in real sun: which palettes are best, and is anything hard to read? Does "Dim After" save enough to be worth it, in mA at the supply?
 - The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:

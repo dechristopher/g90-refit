@@ -9,7 +9,7 @@ from screen import page
 
 HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "cwvolume-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
         "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "daylight-head", "dim-head", "power-head",
-        "dial-head", "license-head", "scroll-head", "vfo-head", "qsk-head", "jack-head", "menu-head", "version-head")
+        "dial-head", "license-head", "cwview-head", "scroll-head", "vfo-head", "qsk-head", "jack-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
     "sidetone-main", "cwvolume-main", "voice-main", "power-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
@@ -873,13 +873,14 @@ def test_stack_stays_clear_of_our_ram():
     """Fill the free RAM with a pattern, use the editor and the main screen, and see how far down the stack went."""
     h = Head(*HEAD)
     h.stack = 0x2000BFF8
-    h.write(0x20008900, b"\xa5" * 0x3600)
+    free_from = 0x20008968
+    h.write(free_from, b"\xa5" * (0x2000BF00 - free_from))
     edit(h, 1, [*typed("CQ"), SAVE])
     h.spectrum([5] * 160)
-    free = h.read(0x20008900, 0x3600)
-    assert free[0xFA0:0xFAC] != b"\xa5" * 12                     # where the scope is, for VFO Scroll
-    deepest = next(i for i, b in enumerate(free) if b != 0xA5 and not 0xFA0 <= i < 0xFAC)
-    assert deepest > 0x2000, hex(0x20008900 + deepest)
+    free, scope = h.read(free_from, 0x2000BF00 - free_from), range(0x200098A0, 0x200098AC)
+    assert h.read(scope[0], len(scope)) != b"\xa5" * len(scope)  # where the scope is, for VFO Scroll
+    deepest = next(at for at, b in enumerate(free, free_from) if b != 0xA5 and at not in scope)
+    assert deepest > 0x2000A900, hex(deepest)
 
 
 # ---- sent keying in the line of the CW decoder ----

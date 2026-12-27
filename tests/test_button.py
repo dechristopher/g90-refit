@@ -386,7 +386,7 @@ def test_the_menu_of_the_volume_knob_leaves_the_buttons_alone():
 
 
 def test_without_the_button_patch_a_held_button_does_nothing():
-    d = Plain(*(name for name in HEAD if name not in ("button-head", "menu-head")))
+    d = Plain(*(name for name in HEAD if name not in ("button-head", "cwview-head", "scroll-head", "menu-head")))
     before, picture = d.h.read(SETTINGS, 0x60), d.h.lcd.copy()
     for key in BUTTONS:
         d.hold(key)

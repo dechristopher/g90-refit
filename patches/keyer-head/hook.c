@@ -6,6 +6,7 @@
 #include "../keyer.h"
 #include "../menu.h"
 #include "../extra.h"
+#include "../station.h"
 #include "../messages.h"
 #include "../voice.h"
 
@@ -313,6 +314,8 @@ void message_text(int n, char *text, int size)
     text[i] = 0;
 }
 
+enum { COUNT_AT = HEARD + HEARD_COUNT };
+
 int edit_message(int n)                                       /* FUNC, then MODE or BAND */
 {
     if (edit_voice(n))
@@ -320,7 +323,8 @@ int edit_message(int n)                                       /* FUNC, then MODE
     struct store s;
     struct message *m = &s.message[n - 1];
     int cell = 0, caret, held = 0, saving = 0;
-    unsigned last = KEYS, heard = REPLY >> HEARD;
+    unsigned last = KEYS, heard = REPLY;                      /* that may still be about a station, see station.h */
+    ASKING = 0;
     load(&s);
     caret = m->length;
 
@@ -346,9 +350,11 @@ int edit_message(int n)                                       /* FUNC, then MODE
     PLAY->page = CW_PAGE;
 
     for (;;) {
-        unsigned key = KEYS, act = 0, now = REPLY >> HEARD, keyed = ((now >> HEARD_COUNT) - (heard >> HEARD_COUNT)) & 31;
+        unsigned key = KEYS, act = 0, now = REPLY, keyed = ((now >> COUNT_AT) - (heard >> COUNT_AT)) & 31;
         int dial = turned(2), knob = turned(1), length = m->length;
         delay_ms(1);
+        if (is_reply(heard) || is_reply(now))
+            keyed = 0;
         if (key != last)
             act = key, held = 0;
         else if ((key == 0x11 || key == 0x12 || key == 0x24) && ++held >= 500 && held % 100 == 0)
@@ -373,7 +379,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
             m->text[--m->length] = 0;
         }
         if (keyed)
-            caret = insert_keyed(m, caret, now, keyed);
+            caret = insert_keyed(m, caret, now >> HEARD, keyed);
         if (act == 0x12 && m->pause > 0)
             m->pause--;
         if (act == 0x24 && m->pause < 60)

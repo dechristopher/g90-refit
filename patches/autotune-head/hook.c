@@ -15,7 +15,6 @@
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define MEMORY 0x40u
 #define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
-#define ASKING (*(volatile unsigned char *)0x20008875)        /* 0 after power-on; keyer-head makes room here */
 #define delay_ms ((void (*)(int))0x0800a465)
 #define format ((int (*)(char *, const char *, ...))0x0801baed)
 enum { PATIENCE = 1500 };                                     /* ms. It takes 0.1 s, or 0.7 s if the dial has just moved */
@@ -35,6 +34,7 @@ int auto_tune(void)
     int hz, by, rit = (short)OFFSETS;
     if ((MODE & ~1) != 4)
         return say("CW ONLY");
+    REPLY = REPLY & ~ANSWER;                                  /* cwview-head asks all the time, and that one may be from before the last click */
     ASKING = 1;
     for (int ms = 0; ms < PATIENCE && !(answer & ANSWER); ms++) {
         delay_ms(1);

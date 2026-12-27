@@ -23,6 +23,7 @@
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
 #define REPLY (*(volatile unsigned *)0x2000d7f8)              /* stock only uses bit 30 */
+#define FRAME_ON_ITS_WAY (*(volatile unsigned *)0x2000d74c == 1)              /* to the head, REPLY in it */
 #define LINK_LOST (*(volatile unsigned char *)0x2000d752)     /* no good frame from the head for 0.6 s */
 #define SWITCHED (*(volatile unsigned char *)0x20005ae8)      /* 1 when the main loop has switched over to transmit, 0 when it is back */
 #define TRANSMITS (SWITCHED && REPLY >> 30 & 1)               /* that bit is set before it switches over, and cleared before it switches back */
@@ -78,6 +79,7 @@ struct side {                                                 /* the jack on the
     unsigned short apart;                                     /* ms that none has been closed, PAUSE at most */
     unsigned char silent, kind;                               /* ms since the last message, 255 at most; 1 + a mode, 0 = there is no key */
     unsigned char lag, uses;                                  /* ms that all of it comes later; bits: the jacks that the keyer listens to */
+    unsigned short taken;                                     /* not the jack's, but here is room: characters for the line of text, see station.h */
 };
 enum { BACK = 1, SIDE = 2, LOST = 110, LEAST = 2 };           /* uses; the head says it every 20 ms while a contact is closed, else every 128; */
                                                               /* lag: another message may just have been on its way */
@@ -348,7 +350,7 @@ static void listen(struct ear *e, const struct keyer *k, int straight)
 /* Main loop, instead of the stock function that takes a received character. What the stock decoder makes of our own keying, or of the
  * gaps in it, is dropped, until a word space has passed. decoder-main does not listen while we transmit, but takes its time: what
  * it still prints then was heard before, so it goes first. */
-int decoded(void *decoder, char *c)
+static int next_character(void *decoder, char *c, int *own)
 {
     struct ear *e = &PLAY->ear;
     if (!LINE[0])                                             /* start with it full: stock swaps two characters when it gets there */
@@ -363,12 +365,22 @@ int decoded(void *decoder, char *c)
     if (e->out != e->in) {
         *c = e->text[e->out % sizeof e->text];
         e->out++;
+        *own = 1;
         return 1;
     }
     while (stock_decoded(decoder, c))
         if (!e->down && !e->count && e->ms >= 7 * e->dit)
             return 1;
     return 0;
+}
+
+int decoded(void *decoder, char *c)
+{
+    int own = 0, one = next_character(decoder, c, &own);
+    unsigned t = PLAY->side.taken;
+    if (one)
+        PLAY->side.taken = (unsigned short)(((t + 1) & TAKEN_BITS) | (((t >> (OWN - TAKEN)) << 1 | (unsigned)own) & OWN_BITS) << (OWN - TAKEN));
+    return one;
 }
 
 static void record(struct keyer *k)
@@ -384,6 +396,15 @@ static void record(struct keyer *k)
 }
 
 __attribute__((weak)) unsigned station(void) { return 0; }    /* decoder-main puts a branch to its own here */
+
+/* The head may ask all the time, and the answer changes often. A frame that is on its way must not change, or it does not count. */
+static unsigned about_text(void)
+{
+    if (FRAME_ON_ITS_WAY)
+        return REPLY & 0xffffff0;
+    unsigned answer = station();
+    return (answer ? answer : NOT_YET << STATION) | (unsigned)PLAY->side.taken << TAKEN;
+}
 __attribute__((weak)) unsigned voice_message(unsigned word) { return (void)word, 0; }         /* voice-main, too. 0 = it is not about one */
 
 void keyer(struct keyer *k)                                   /* every ms, just after a new frame may have been taken */
@@ -457,7 +478,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     listen(&p->ear, k, straight);
     k->mode = backs_mode;
     k->paddle = backs_paddle;
-    state = spoken ? spoken : p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? station() : p->ear.heard << HEARD);
+    state = spoken ? spoken : p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? about_text() : p->ear.heard << HEARD);
     if ((REPLY & 0xfffffff) != state)
         REPLY = (REPLY & ~0xfffffffu) | state;
 }

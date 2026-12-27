@@ -62,11 +62,12 @@ int pixels(int hz)                                            /* a distance: to 
     return (x < 0 ? x - span : x + span) / (2 * span);
 }
 
-int scope_x(int hz)                                           /* the column where a pitch is now; for notch-head */
+int scope_at(int hz, int offset)                              /* the column where a pitch is with so much RIT; for cwview-head */
 {
-    hz = mirrored(vfo(0)[9]) * hz + rit_now();
+    hz = mirrored(vfo(0)[9]) * hz + offset;
     return to_scale() ? column(hz - dial_now()) : 80 + hz / 300;              /* stock's rounding, as it has the passband */
 }
+int scope_x(int hz) { return scope_at(hz, rit_now()); }       /* the same as it is now; for notch-head */
 
 /* ---- what is drawn ---- */
 

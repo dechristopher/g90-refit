@@ -27,7 +27,7 @@
 
 /* ---- volume ---- */
 
-static int step(void)
+int volume_step(void)                                         /* 0 to VOLUME_STEPS; cwview-head shows it, too */
 {
     int stock = VOLUME & 255, below = 2 * (28 - amplifier_db(stock)) + volume_cut(VOLUME);          /* half dB */
     return !stock ? 0 : stock > 28 ? VOLUME_STEPS : VOLUME_STEPS - (below + 1) / 3;
@@ -35,7 +35,7 @@ static int step(void)
 
 int change_volume(int delta)                                  /* replaces the stock function, which the microphone keys use too */
 {
-    int new = step(), stock = 0, code = 0;
+    int new = volume_step(), stock = 0, code = 0;
     clamp(&new, delta, 0, VOLUME_STEPS);
     if (new) {
         int half_db = 56 - 3 * (VOLUME_STEPS - new);
@@ -59,7 +59,7 @@ int change_volume(int delta)                                  /* replaces the st
 
 void draw_volume(void)                                        /* where stock draws up to 28 lines, next to the speaker or phones sign */
 {
-    int end = LEFT + (WIDTH * step() + VOLUME_STEPS / 2) / VOLUME_STEPS;
+    int end = LEFT + (WIDTH * volume_step() + VOLUME_STEPS / 2) / VOLUME_STEPS;
     set_colour(USER ? 0x808080 : 0xffffff);
     if (end > LEFT)
         fill(LEFT, 15, end - 1, 20);

@@ -257,10 +257,18 @@ static void draw(int hz, int half)
     fill(x, 0, x, 35);
 }
 
+int notch_place(int *hz, int *half)                            /* 1 = to be shown: its pitch, and half its width or 0 if it is off */
+{
+    int m = mode(SETTINGS);
+    *hz = pitch(SETTINGS);
+    *half = is_on(m) && possible(*hz) ? notch_hz[width(m)] / 2 : 0;
+    return m != 6 && NOTCH->pitch[group(m)] && (is_on(m) || DIAL_FUNCTION == NOTCH_DIAL);                     /* a pitch in FM is not a place there */
+}
+
 int notch_lines(void)                                          /* the passband is drawn, the trace is next: a gap in the one, a line in it */
 {
-    int m = mode(SETTINGS), hz = pitch(SETTINGS), half = is_on(m) && possible(hz) ? notch_hz[width(m)] / 2 : 0;
-    if (m == 6 || !NOTCH->pitch[group(m)] || !(is_on(m) || DIAL_FUNCTION == NOTCH_DIAL))                    /* a pitch in FM is not a place there */
+    int m = mode(SETTINGS), hz, half;
+    if (!notch_place(&hz, &half))
         return 0;
     draw(hz, half);
     if (m == 7)

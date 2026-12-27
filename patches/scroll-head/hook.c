@@ -41,6 +41,8 @@ static void move(unsigned short *row, int by, unsigned short empty)           /*
     }
 }
 
+int view_moves(int was, int place);                           /* cwview-head: 1 = it has done that with its own waterfall */
+
 /* The scope for the dial and the passband as they are now. What is on it goes along, unless the span has changed. */
 static void follow(void)
 {
@@ -65,7 +67,7 @@ static void follow(void)
                 place = left < first ? was - (first - left) : right > last ? was + (right - last) : was;
         }
     }
-    if (way != CENTER && known && place != was) {
+    if (way != CENTER && known && place != was && !view_moves(was, place)) {
         unsigned short empty = lcd_colour(waterfall_colour(0));
         move(LEVELS, place - was, 0);
         for (int i = 0; i < ROWS; i++)

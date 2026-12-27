@@ -310,7 +310,7 @@ class Head(Machine):
               "Noise": ["Digital NR", "Noise Blanker", "NB Level", "NB Width", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow",
                         "Peak Filter", "Peak Width"],
               "CW": ["Speed", "Key Type", "Side Jack", "Jack Test", "Iambic Mode", "Dah Ratio", "Key Debounce", "QSK", "QSK Time", "RX Delay", "CW Tone", "CW Volume",
-                     "Sidetone", "CW Decoder", "CW Message"],
+                     "Sidetone", "CW Decoder", "CW Focus", "CW Message"],
               "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
               "Transmit": ["Power", "SWR Limit", "Tuner", "Split", "License"], "Tuning": ["RIT", "XIT", "VFO A/B", "Fast Dial", "Band Stack"],
               "Display": ["Span", "Averaging", "VFO Scroll", "Palette", "Decoder", "Daylight", "Backlight", "Dim After"],

@@ -1,0 +1,55 @@
+name = "cwview-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "CW Focus: a screen of its own for CW, with large decoded text, a tall waterfall, a tuning line, icons, and windows that open over the waterfall. Goes after license-head and the patches whose settings it shows, and before scroll-head and menu-head."
+src = "hook.c"
+
+[[site]]                # the function that paints the main screen: push.w {r4-r6,r8-fp,lr}
+addr = 0x0800c170
+old = "2de9704f"
+b = "paint_screen_or_view"
+
+[[site]]                # the one that draws what never changes on it: mvn r0,#0xff000000, before the first word
+addr = 0x0800bd66
+old = "6ff07f40"
+b = "labels_or_view"
+
+[[site]]                # small window: the only copy of the finished picture to the screen
+addr = 0x08009b12
+old = "0af0a5fd"
+bl = "window_made"
+
+[[site]]                # filter icon: the same
+addr = 0x08009d60
+old = "0af07efc"
+bl = "icon_made"
+
+[[site]]                # a value is changed and kept between its limits: mov ip,r0; ldr r0,[r0]
+addr = 0x080117a0
+old = "84460068"
+b = "keep_between"
+
+[[site]]                # antenna tuner: print("TUNING...")
+addr = 0x0800cba8
+old = "0af0f4f8"
+bl = "print_tuning"
+
+[[site]]                # the transmitter cannot be used: print("TX ERROR ") ...
+addr = 0x0800d81a
+old = "09f0bbfa"
+bl = "print_error"
+
+[[site]]                # ... and print("         "), four times
+addr = 0x0800d834
+old = "09f0aefa"
+bl = "print_no_error"
+
+[[site]]                # choosing a memory: push.w {r4-r6,r8-fp,lr}
+addr = 0x0800cc98
+old = "2de9704f"
+b = "memory_to_use"
+
+[[site]]                # choosing where to save one: the same
+addr = 0x0800cef6
+old = "2de9704f"
+b = "memory_to_save"

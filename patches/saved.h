@@ -24,6 +24,7 @@ struct newer {
     unsigned char daylight;                                   /* daylight-head: 1 = on */
     unsigned char dim_after;                                  /* dim-head: in times[] */
     unsigned char low_power;                                  /* voltage-head: watts, 0 = no limit */
-    unsigned char unused[5];                                  /* for what comes next */
+    unsigned char cw_view;                                    /* cwview-head: 1 = on */
+    unsigned char unused[4];                                  /* for what comes next */
 };
-#define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's follows, and 16 free bytes */
+#define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */

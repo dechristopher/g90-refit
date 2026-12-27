@@ -14,7 +14,7 @@ from test_volume import Main
 WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
 FRAME_MS = 85                                                    # test_power.py has seen it
 SECOND = 1000 // FRAME_MS + 1
-WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "menu-head"))         # the menu needs it
+WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "cwview-head", "scroll-head", "menu-head"))         # the menu needs it
 OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
 LIFEPO4, LI_ION, LEAD, OFF = range(4)
 CLOSE = 0x21

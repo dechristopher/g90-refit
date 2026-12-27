@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.122.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.122.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.123.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.123.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. CW Focus works with an older main unit, but its text can miss repeated characters until both have V1.123. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-27-v1.121/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-27-v1.122/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -299,7 +299,7 @@ Voice messages (V1.105, both units). Listen first, and with Clean TX as you usua
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.122. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.123. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -469,6 +469,25 @@ Sun and battery (V1.122; only the head is new, the main unit has the new number.
 223. "Low Batt Power" in System, below "Battery": 5 W. To see it without an empty battery, set "Battery" to Lead-acid with the supply at 11.7 V or less, if yours can be set
      (not below 11 V). After about 8 s of receiving the voltage is red, and a window says LOW BATT, MAX 5W. POW shows 20>5W if it is set to 20.
 224. Send a dit: the meter shows no more than 5 W. Bring the supply back to 13.8 V: the voltage turns white, and the full power is back.
+
+CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency for the checks that send, or QSK off where it says so):
+
+225. System menu, CW, "CW Focus" On, then EXIT in CW: the new screen. Go to USB: the usual one. Back to CW and CWR: the new one again. Menus and lists look as before.
+226. Sit where you operate: can you read the text, the tiles and the numbers? The spectrum moves smoothly, and the dial feels no slower than before.
+227. Let the filter knob set the filter and turn it: a card over the waterfall shows the shape and its two edges in Hz, and goes away 2.5 s after the last turn. Is that long enough?
+     With the peak filter on there is a bump, with the notch a gap.
+228. Turn the volume. Press POW, KEY and the others with a small window and turn the dial: each is a card, with a bar if it has a range, and the S-meter stays free.
+229. Tune slowly over a CW station: the mark on the line below the frequency goes towards the middle, and says TUNED when the pitch is your CW Tone. Turn away by one click: it follows at once.
+     Between stations it is empty. If it jumps about on a real band, tell me when.
+230. RIT, then XIT, then both: one tile, and the numbers below the signal strength. Split: SPL, and where it sends.
+231. Switch NB, NR, PRE, the peak filter and the notch on and off: a tile comes, turns green, and is dimmed when it is off again. LOCK, ATT and AGC off are amber.
+232. QSK off: send with the paddle. Your text comes in amber, each character once, also EE and TTT. A word that does not fit goes to the next line as a whole.
+233. With QSK on, at low power: the same, with power and SWR in place of the signal strength. After it the received text goes on in its own colour.
+234. Follow a contact for some minutes: is anything doubled or missing that the old screen would have had?
+235. Tune the antenna: a card says so until it is done. Choose a memory and save one: the usual screen is there for that time, then the new one comes back.
+236. "VFO Scroll" on Push or Page, "License" and "Daylight" with it: stations stay straight lines while the dial turns, the red dashes are there, and it can be read in the sun.
+237. Switch off and on in CW: the picture that collapses is the new screen, and it is there again after the start.
+238. "CW Focus" Off: everything looks as it did in V1.122.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

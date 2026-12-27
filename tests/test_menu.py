@@ -120,7 +120,8 @@ def test_all_settings():
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
         [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
-         ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Message", "1")],
+         ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
+         ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
@@ -394,6 +395,7 @@ def test_favorites_survive_a_power_cycle():
 def test_the_newer_settings_survive_a_power_cycle():
     d = desk()
     d.system(go("Dim After"), knob(3), CLOSE), d.system(go("Low Batt Power"), knob(7), CLOSE), d.system(go("Daylight"), knob(1), CLOSE)
+    d.system(go("CW Focus"), knob(1), CLOSE)
     kept, first = d.h.read(NEWER, 8), d.h.read(SAVED, 0x80)
     assert kept[:3] == bytes([1, 3, 7])
     d.h.call(0x0800FF44)
@@ -405,23 +407,24 @@ def test_the_newer_settings_survive_a_power_cycle():
 def test_after_an_older_firmware_they_are_off():
     d = desk()
     d.h.write(0x0803E400 + 0x80, b"\xff" * 8), power_on(d.h)
-    pages = [page(p) for p in d.system(go("Daylight"), dial(2), CLOSE) + d.system(go("Low Batt Power"), CLOSE)]
-    assert [p.lines[p.at] for p in pages] == [("Daylight", "Off"), ("Dim After", "Off"), ("Low Batt Power", "Off")]
+    pages = [page(p) for p in d.system(go("Daylight"), dial(2), CLOSE) + d.system(go("Low Batt Power"), CLOSE) + d.system(go("CW Focus"), CLOSE)]
+    assert [p.lines[p.at] for p in pages] == [("Daylight", "Off"), ("Dim After", "Off"), ("Low Batt Power", "Off"), ("CW Focus", "Off")]
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][1:]      # all but the last, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][2:]      # all but the last two, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
-    assert len(names) == 80 and sorted(d.h.read(FAVORITES, 80) + d.h.read(SAVED + 0x58, 0)) == sorted({*range(1, 82)} - {FIRMWARE})
+    pinned = set(d.h.read(FAVORITES, 80))
+    assert len(names) == len(pinned) == 80 and len(LINES) == 82 and pinned < {*range(1, 83)} - {FIRMWARE}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
     assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Low Batt Power"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["CW Focus"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -469,6 +472,7 @@ def test_nothing_is_written_if_nothing_changed():
     ("Backlight", -3, {0x2000800C: 50}, "50 %"),
     ("Dim After", 2, {NEWER + 1: 2}, "30 s"), ("Dim After", -1, {NEWER + 1: 6}, "10 min"),
     ("Low Batt Power", 5, {NEWER + 2: 5}, "5 W"), ("Low Batt Power", 25, {NEWER + 2: 20}, "20 W"),
+    ("CW Focus", 1, {NEWER + 3: 1}, "On"), ("CW Focus", -1, {NEWER + 3: 0}, "Off"),
     ("VFO Scroll", 1, {MORE + 1: 2}, "Straight"), ("VFO Scroll", 2, {MORE + 1: 4}, "Push"), ("VFO Scroll", -1, {MORE + 1: 6}, "Page"),
     ("Palette", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),

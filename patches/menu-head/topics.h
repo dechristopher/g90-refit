@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
-    LOW_POWER, LINES
+    LOW_POWER, CW_VIEW, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -141,6 +141,7 @@ static const struct line {
     [CW_VOLUME] = {"CW Volume", &cw_volume, .help = "How loud you hear your\nown keying. Usual: 50 %", .button = "Button: FUNC, KEY",
         .knob = TURN_CW_VOLUME},
     [CW_DECODER] = {"CW Decoder", &stock[DECODER_ON], .help = "Shows CW as text, what you\nhear and what you send.", .button = "Button: hold KEY"},
+    [CW_VIEW] = {"CW Focus", &cw_view, .help = "A screen made for CW: big\ntext, waterfall and icons.\nOther modes look as usual."},
     [CW_MESSAGE] = {"CW Message", &messages[IN_CW], .help = "Press to write or change:", .tell = about_message, .buttons = holds_for_a_message,
         .open = open_message},
     [KEY_DEBOUNCE] = {"Key Debounce", &key_debounce, .help = "For a straight key or bug.\nRaise it if your dits are\nbroken up. Not for paddles"},
@@ -235,7 +236,7 @@ static const struct topic {
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
     TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, JACK_TEST, IAMBIC, DAH_RATIO,
-          KEY_DEBOUNCE, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_MESSAGE),
+          KEY_DEBOUNCE, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),

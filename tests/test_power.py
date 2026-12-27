@@ -489,12 +489,13 @@ def frame(h, n):
 
 
 @functools.cache
-def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True):
-    """Every ms from the end of the start-up screen on, in the interrupt that comes then: (ms, light, screen). data: when the first frame comes."""
+def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
+    """Every ms from the end of the start-up screen on, in the interrupt that comes then: (ms, light, screen). data: when the first frame comes;
+    view: CW Focus."""
     r = started.__wrapped__(choice, "N0CALL", bright=bright)
     h, c, seen = r["h"], r["clock"], []
     h.returns(0, 0x0800597C, KEYS_EVERY_MS)
-    h.write(LAST_KEYS, last_keys)
+    h.write(LAST_KEYS, last_keys), h.write(0x2000894B, bytes([view]))
     start, waits, n, inside = c.ms, [], 0, []
 
     def interrupt(_):

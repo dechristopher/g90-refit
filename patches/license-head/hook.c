@@ -114,18 +114,23 @@ int licensed(int class, int mode, int hz)
 enum { DASH = 3, GAP = 2 };                                   /* rows. The waterfall has 15, so the dashes go round without a seam */
 #define BOUNDARY 0x4040ff
 
-static void mark(int away, int row)                           /* row of the ring; -1 = on the scope */
+typedef void draw(int x, int row);                            /* the column on the scope, and the row that boundaries() is called with */
+
+static void in_a_row(int x, int row) { HISTORY[row][x] = lcd_colour(BOUNDARY); }
+static void from_top_to_bottom(int x, int row)
 {
-    int x = away < -30000 || away > 30000 ? -1 : column(away);
-    if (x < 0 || x > 159)
-        return;
-    if (row >= 0)
-        HISTORY[row][x] = lcd_colour(BOUNDARY);
-    for (int y = 0; row < 0 && y < 36; y += DASH + GAP)
+    for (int y = row; y < 36; y += DASH + GAP)
         vline(x, y, y + DASH - 1);
 }
 
-static void boundaries(int row)
+static void mark(int away, draw *line, int row)
+{
+    int x = away < -30000 || away > 30000 ? -1 : column(away);
+    if (x >= 0 && x <= 159)
+        line(x, row);
+}
+
+void boundaries(draw *line, int row)                          /* cwview-head has its own waterfall */
 {
     int class = license_now(0);
     const struct vfo *v = VFO(VFO_IN_USE ^ (SPLIT ? 1 : 0));  /* the one that transmits */
@@ -137,29 +142,29 @@ static void boundaries(int row)
         const struct segment *e = i / 2 < COUNT(bands) ? &bands[i / 2] : &emissions[i / 2 - COUNT(bands)];
         int hz = (i & 1 ? e->to : e->from) * 1000;
         if (covered(class, s->kind, hz - 1, hz - 1) != covered(class, s->kind, hz + 1, hz + 1))
-            mark(hz - dial, row);
+            mark(hz - dial, line, row);
     }
     if (class == TECHNICIAN || s->kind == AM_FM)
         return;
-    mark(5351500 - dial, row);
-    mark(5366500 - dial, row);
+    mark(5351500 - dial, line, row);
+    mark(5366500 - dial, line, row);
     for (unsigned i = 0; i < COUNT(channels) && (s->above || s->kind == CW); i++) {
         int half = s->kind == CW ? NEAR + s->above : 1400;
-        mark(channels[i] * 1000 - half - dial, row);
-        mark(channels[i] * 1000 + half - dial, row);
+        mark(channels[i] * 1000 - half - dial, line, row);
+        mark(channels[i] * 1000 + half - dial, line, row);
     }
 }
 
 void on_the_scope(void)                                       /* zoom-head: the grid and the passband are drawn, the other lines not yet */
 {
     set_colour(BOUNDARY);
-    boundaries(-1);
+    boundaries(from_top_to_bottom, 0);
 }
 
 void on_the_waterfall(int row)                                /* decoder-head has made this row */
 {
     if (row % (DASH + GAP) < DASH)
-        boundaries(row);
+        boundaries(in_a_row, row);
 }
 
 void newest_row(void) { on_the_waterfall(NEWEST); }
