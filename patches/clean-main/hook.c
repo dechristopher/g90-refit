@@ -4,11 +4,14 @@
  * it is 288 samples, 6 ms, along a curve that starts and ends level. From 10 to 90 % it takes 3.0 ms, stock 3.3. The length of a dit at
  * half its height is the same. Stock's own code goes on counting, in 288 steps now; patch.toml has them.
  *
+ * CW power: full from the first dit on (carrier.h).
+ *
  * SSB, also from a computer: a leveller, a look-ahead limiter and a power control that keeps still in pauses (limiter.h). "Clean TX" in the
  * system menu turns these off, and then all is stock's. Stock's protection stays as it is: it takes the drive back within a block, also
  * for a bad match and a low supply. The envelope is never above FULL, and both gains together are 1 at most, as in stock, but for some ms
  * while the gain is found. */
 #include "limiter.h"
+#include "carrier.h"
 #include "../clean.h"
 #include "../sidetone.h"
 #include "../zoom.h"
@@ -18,16 +21,18 @@
 #define FIRST 79
 #define MODE (*(volatile unsigned char *)0x200001ca)          /* 0 LSB, 1 L-D, 2 USB, 3 U-D; the digital modes are odd */
 #define SENT ((float *)0x200056f8)                            /* 32 I and Q that go to the transmitter */
-struct control {                                              /* stock's power control */
+struct control {                                              /* stock's power control. A bad match is in power, a low supply in supply */
     volatile unsigned char working, unused[7];
-    volatile float power, unused2[2], wanted, unused3[3], gain, unused4[3], match, unused5[4], scale, unused6, most;          /* W, dB, dB, ... */
+    volatile float power, unused2[2], wanted, unused3[3], gain, unused4[3], supply, unused5[4], scale, unused6, most;          /* W, dB, dB, ... */
 };
 #define CONTROL ((struct control *)0x20002010)
-_Static_assert(__builtin_offsetof(struct control, gain) == 0x24 && __builtin_offsetof(struct control, match) == 0x34 &&
+_Static_assert(__builtin_offsetof(struct control, gain) == 0x24 && __builtin_offsetof(struct control, supply) == 0x34 &&
                __builtin_offsetof(struct control, scale) == 0x48 && __builtin_offsetof(struct control, most) == 0x50, "as in stock");
 
 #define S ((struct limiter *)0x2002c700)                      /* unused SRAM, after notch-main's. Not cleared at start-up */
 #define MAGIC 0x434c4e31u
+#define F ((struct finder *)0x2002dc80)                       /* after decoder-main's station finder */
+_Static_assert(sizeof(struct finder) <= 0x380, "voice-main has the memory from 0x2002e000 on");
 #define MOST 0.971348f                                        /* stock's gain at 0 dB */
 #define LOUD 2.5f                                             /* 8 dB into the limiter: about as loud as stock */
 
@@ -58,12 +63,30 @@ void speech(void)                                             /* SSB: its I and 
         gain = guess(s, c->gain, wanted);
         room = s->level > 1 ? s->level : 1;
     } else {
-        gain = c->gain + learn(s, c->power * c->match * c->scale, wanted);
+        gain = c->gain + learn(s, c->power * c->supply * c->scale, wanted);
         room = MOST / s->factor;
     }
     c->gain = gain < 0 ? gain : 0;
     limit(s, SENT, MODE & 1 ? 1 : LOUD, room);
     s->busy = 1;
+}
+
+static void carrier(int flat)                                 /* CW, once for each block, with the key down or up */
+{
+    struct finder *f = F;
+    struct control *c = CONTROL;
+    int first = MUTED == FIRST;
+    if (f->magic != MAGIC) {
+        for (unsigned *p = (unsigned *)f; p < (unsigned *)(f + 1); p++)
+            *p = 0;
+        f->magic = MAGIC;
+        f->band = -1;
+    }
+    if (first) {                                              /* the frame has VFO A, 16 bytes on VFO B, which of them, and split */
+        int vfo = (WORD(0x34) >> 16 ^ WORD(0x24) >> 1) & 1;
+        f->next = band_of(WORD(4 + 16 * vfo));
+    }
+    c->gain = find(f, c->gain, c->power * c->supply * c->scale, c->wanted < c->most ? c->wanted : c->most, first, flat, f->next);
 }
 
 /* Replaces "vldr s14, [r5, #0x2c]", where stock is about to raise the gain because there is too little power: s14 is how much of the
@@ -80,7 +103,8 @@ _Static_assert(__builtin_offsetof(struct limiter, busy) == 4, "raise() has its a
 void scale(float factor)                                      /* stock's gain, in all modes: no longer in one step from block to block */
 {
     struct limiter *s = state();
-    float now = s->off || MUTED == FIRST || s->factor < 0 ? factor : s->factor, step = (factor - now) * (1.0f / BLOCK);
+    int cw = (MODE & 6) == 4, flat = SENT[0] > FLAT && SENT[2 * BLOCK - 2] > FLAT;
+    float now = (s->off && !cw) || MUTED == FIRST || s->factor < 0 ? factor : s->factor, step = (factor - now) * (1.0f / BLOCK);
     for (float *x = SENT; x < SENT + 2 * BLOCK; x += 2) {
         now += step;
         x[0] *= now;
@@ -88,6 +112,8 @@ void scale(float factor)                                      /* stock's gain, i
     }
     s->factor = factor;
     s->busy = 0;
+    if (cw)
+        carrier(flat);
 }
 
 /* Replaces the loop that multiplied by s14. After it stock loads every register anew that a function may change. */

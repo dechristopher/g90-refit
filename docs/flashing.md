@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.117.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.117.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.118.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.118.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.117. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.118. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -414,6 +414,14 @@ Start-up screen (V1.117; the head is enough if the main unit has V1.116):
 189. The screen goes dark softly, and the main screen comes up softly. It has the right voltage and a live spectrum from the first moment that it can be seen. Is the fade too slow or too fast?
 190. The same with each choice of "Power On", and with "Backlight" low and high. In the end it is as bright as before.
 191. Hold any key while the logo is there: it goes on at once, without the fade. FUNC held still asks "Main Reset"; answer NO.
+
+Full power from the first dit (V1.118, the main unit is enough; into a dummy load, CW, 20 W):
+
+192. Switch the radio off and on. Send one dit, slowly after it a few more, and watch the power meter or a meter in the line: the first is as strong as the others. Up to V1.117 the
+     first eight came up one by one.
+193. The same after changing the power to 5 W and back, after going to USB and back, after holding TUNE, and on another band.
+194. Set 5 W after sending at 20 W: the first dit must not kick above 5 W.
+195. Listen on a second receiver, if there is one: the first dit sounds like the others, without a click.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

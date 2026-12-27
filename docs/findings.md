@@ -51,6 +51,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
+| CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -110,7 +111,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to CW Auto Tune bits 4 to 14 and 27. Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
@@ -943,7 +944,20 @@ or the picture gets slow on the radio, this is the first suspect.
 
 **The first dits.** Stock's power control starts 40 dB down after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
-through long pauses, so it is only the first word after such a change. In SSB Clean TX starts from a good guess instead (V1.97); in CW nothing has been changed.
+through long pauses, so it is only the first word after such a change. In SSB Clean TX starts from a good guess instead (V1.97).
+
+From V1.118 on `clean-main` does it for CW, too (`carrier.h`), with Clean TX on or off:
+
+- The gain that a band needed is remembered, for each of the ten bands as stock divides them for its filters, until the radio is switched off. The next start is 1 dB below it,
+  and 4 ms after the edge, when the power is known, the rest is added: full power 12 to 18 ms after the press instead of in the eighth dit.
+- On a band that has not been used since power-on it measures in the first dit: up in steps of 6 dB until the sensor shows 0.5 W, then all the way but 1 dB, at 2 dB in
+  a block. That takes 20 to 36 ms, depending on how much gain the amplifier has (**emulated** with 700 to 12,000 W for full scale).
+- After that it is all stock's control again, and in a word of its own nothing is different. Stock also takes back what is too much, a bad match and a low supply, as before:
+  with the antenna gone after a good start there is no more power than from stock (**emulated**).
+- With an amplifier that cannot give what is set, stock's gain goes on up to its end. The next start is where more gain began to be no use.
+- Stock keeps the gain when one changes the band. Now a band that is known gets its own.
+- TUNE sends its carrier in AM at 5 W, so nothing of this is in it.
+- The dit in which the power comes up is 73 dB down from 1 to 2 kHz beside the carrier, the others 92, stock's 58.
 
 **System menu.** Hold FUNC. Stock shows one of its lines at a time. Since V1.110 ours has ten topics, and in each a list of settings that scrolls
 (`menu-head`; V1.93 to V1.109 had five pages, with SAVE and EXIT):
@@ -1131,7 +1145,7 @@ That was the plan, with a limiter that was told the gain of the amplifier. The o
 
 What stays stock's: everything that takes power back. Too much power, a bad match and a low supply still lower the gain within the same block. When the
 antenna or the supply goes bad in the middle of a word, stock comes down from 90 to 13 to 15 W of drive and ours from 30 to 5 W, in the same time. A weak
-microphone gets no more than stock's highest gain, but for some ms up to 3 dB more while the gain is found. CW, AM, FM and TUNE keep stock's control.
+microphone gets no more than stock's highest gain, but for some ms up to 3 dB more while the gain is found. AM, FM and TUNE keep stock's control, and CW does after its first dit (V1.118, see Break-in).
 With Clean TX off, what is sent in SSB, AM and FM is stock's to the bit.
 
 Set to 20 W, 5 s of a computer voice through the whole emulated radio. The amplifier would give 4000 W for full scale and ends at 30 W:

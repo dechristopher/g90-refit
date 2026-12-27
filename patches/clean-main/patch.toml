@@ -1,6 +1,6 @@
 name = "clean-main"
 unit = "main"
-about = "Cleaner transmitting: curved CW edges of 6 ms, and for SSB a look-ahead limiter and steady power control, unless clean-head says no."
+about = "Cleaner transmitting: curved CW edges of 6 ms, full CW power from the first dit, and for SSB a look-ahead limiter and steady power control, unless clean-head says no."
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
 src = "hook.c"
 

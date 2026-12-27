@@ -315,13 +315,10 @@ def test_the_radio_does_what_the_core_does(mode):
     assert beside(ours[24000:], 6000, 12000) < beside(stock[24000:], 6000, 12000) - 6
 
 
-@pytest.mark.parametrize("mode,close", [(CW, -45), (FM, -45), (AM, -32)])
-def test_the_other_modes_keep_stocks_control(mode, close):
-    """Only the steps of the gain from block to block are slopes now. AM has the largest, while its power comes up."""
-    def sent(names, off):
-        r = sender(names, mode, off)
-        if mode != CW:
-            return r.talk(WORDS[:24000])
+def test_in_cw_the_setting_makes_no_difference():
+    """Its power control is in test_carrier.py."""
+    def sent(off):
+        r = sender(mode=CW, off=off)
         r.mic, r.sent = np.zeros(1 << 18), []
         for _ in range(5):
             r.paddle = 0xFF
@@ -330,12 +327,17 @@ def test_the_other_modes_keep_stocks_control(mode, close):
             r.passes(6)
         z, gain, _ = zip(*r.sent)
         return np.concatenate(z), np.array(gain)
-    (a, gain), (b, gain0) = sent(MAIN, 0), sent(MAIN, OFF)
+    (a, gain), (b, gain0) = sent(0), sent(OFF)
+    assert np.abs(b).max() > 0.05 and (a == b).all() and (gain == gain0).all()
+
+
+@pytest.mark.parametrize("mode,close", [(FM, -45), (AM, -32)])
+def test_the_other_modes_keep_stocks_control(mode, close):
+    """Only the steps of the gain from block to block are slopes now. AM has the largest, while its power comes up."""
+    (a, gain), (b, gain0), (c, gain1) = (sender(names, mode, off).talk(WORDS[:24000]) for names, off in ((MAIN, 0), (MAIN, OFF), (("main",), 0)))
     assert len(a) == len(b) and np.abs(b).max() > 0.05 and np.abs(gain - gain0).max() < 0.02
     assert 0 < np.abs(a - b).max() < 10 ** (close / 20) * np.abs(b).max()
-    if mode != CW:                                               # its edges are clean-main's, too, on or off
-        c, gain1 = sent(("main",), 0)
-        assert (c == b).all() and (gain0 == gain1).all()
+    assert (c == b).all() and (gain0 == gain1).all()
 
 
 @pytest.mark.parametrize("fault", ["match", "supply"])
