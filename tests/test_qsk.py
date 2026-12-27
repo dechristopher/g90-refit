@@ -360,18 +360,19 @@ def frames(link, ms=1200):
 
 
 def test_from_the_head_to_the_main_unit():
+    usual = 6 << 7 | 3 << 4                                      # stuck.h: 10 min and 10 s
     link = Link({1: ("CQ CQ CQ", 0)})
     seen = frames(link)
     ours = [w for w in seen if w >> 24 == CONFIG]
-    assert 2 <= len(ours) <= 5 and len(seen) > 18 and all(w == config() for w in ours) and link.main.word(QUICK + 8) == 0
+    assert 2 <= len(ours) <= 5 and len(seen) > 18 and all(w == config() | usual << 10 for w in ours) and link.main.word(QUICK + 8) == usual
     link.head.write(MORE, struct.pack("<H", 1 << 12 | 5 << 13))
     frames(link, 700)
-    assert link.main.word(QUICK + 8) == 1 | 5 << 1
+    assert link.main.word(QUICK + 8) == 1 | 5 << 1 | usual
     link.head.write(PLAY + 4, b"\1")                             # the editor
     assert {w >> 24 for w in frames(link)[1:]} == {30}
     link.head.write(PLAY + 4, b"\0")
     link.hold(1)                                                 # and a message
-    assert link.playing == 1 and all(w >> 29 for w in frames(link)[1:]) and link.main.word(QUICK + 8) == 1 | 5 << 1
+    assert link.playing == 1 and all(w >> 29 for w in frames(link)[1:]) and link.main.word(QUICK + 8) == 1 | 5 << 1 | usual
 
 
 # ---- the head ----

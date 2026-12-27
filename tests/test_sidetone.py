@@ -283,7 +283,7 @@ def test_nothing_is_heard_at_power_on():
         assert not r.take()[0].any() and r.word(STATE + 4) == WARM
         x, = parts(dits(r, 6)[0])
         assert np.abs(x).max() == pytest.approx(np.abs(expected(2880, 600, WARM)).max(), rel=0.01)
-    assert r.word(0x0800F244) == STATE + 24                      # start-up clears up to here
+    assert r.word(0x0800F244) == STATE + 24 + 0x20               # start-up clears it, and stuck-main's behind it
 
 
 def test_stocks_loop_for_receiving():

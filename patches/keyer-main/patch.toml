@@ -9,15 +9,15 @@ addr = 0x0800ae04
 old = "03f00ef9"
 bl = "keyer"
 
-[[site]]                # start-up: clear RAM up to 0x2000dc30 instead of 0x2000db2c ...
+[[site]]                # start-up: clear RAM up to 0x2000dc50 instead of 0x2000db2c ...
 addr = 0x0800f244
 old = "2cdb0020"
-new = "30dc0020"
+new = "50dc0020"
 
 [[site]]                # ... and start the heap there instead of at 0x2000db30
 addr = 0x0800d32c
 old = "30db0020"
-new = "30dc0020"
+new = "50dc0020"
 
 [[site]]                # main loop: the CW decoder's next character
 addr = 0x0800c42c

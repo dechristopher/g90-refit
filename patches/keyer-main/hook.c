@@ -67,6 +67,7 @@ struct paddles {
     unsigned char open[2], closed[2];                         /* ms; closed only counts a new press */
     unsigned char waiting;                                    /* a bit for each paddle: pressed, but its element has not begun */
     unsigned char debounce;                                   /* ms, for a straight key */
+    unsigned char stuck;                                      /* a bit for each contact that is not listened to: 0-1 on the back, 2-3 on the side */
     unsigned contact;                                         /* its last 32 ms, latest in bit 0, 1 = closed; short breaks are filled in */
 };
 struct late {                                                 /* the keying on its way to the transmitter */
@@ -99,7 +100,7 @@ struct play {
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
 _Static_assert((int)&OWN_DIT == 0x2000db30 + __builtin_offsetof(struct play, ear.dit), "decoder-main looks at these two");
 _Static_assert((int)&OWN_REST == 0x2000db30 + __builtin_offsetof(struct play, ear.ms), "and at this");
-_Static_assert(sizeof(struct play) <= 0x100 - 24 - sizeof(struct quick), "patch.toml reserves 0x100, sidetone-main and qsk.h have the end");
+_Static_assert(sizeof(struct play) <= 0x100 - 24 - sizeof(struct quick), "patch.toml reserves 0x120: then come qsk.h, sidetone-main and stuck-main");
 
 static unsigned message_key(void) { return PLAY->down; }
 
@@ -159,21 +160,24 @@ static void side_jack(struct side *s)
     }
     s->apart = (s->past[0] | s->past[1]) << 16 ? 0 : s->apart < PAUSE ? s->apart + 1 : PAUSE;
 }
-unsigned side_contacts(void)                                  /* as any_pin(). voice-main asks, too */
-{
-    const struct side *s = &PLAY->side;
-    return (s->past[0] >> s->lag & 1) | (s->past[1] >> s->lag & 1) << 1;
-}
+static unsigned side_pin(const struct side *s) { return (s->past[0] >> s->lag & 1) | (s->past[1] >> s->lag & 1) << 1; }
+static unsigned back_pin(void) { return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2); }
 
-static unsigned any_pin(void) { return (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2); }
+__attribute__((weak)) unsigned stuck(unsigned contacts, unsigned known) { return (void)contacts, (void)known, 0; }     /* stuck-main's */
+static unsigned find_stuck(const struct side *s)              /* what the head has not told us is not open for certain */
+{
+    return stuck(back_pin() | side_pin(s) << 2, s->kind && s->silent < LOST ? 15 : 3);
+}
+unsigned side_contacts(void) { return side_pin(&PLAY->side) & ~(unsigned)PLAY->paddles.stuck >> 2; }           /* voice-main asks, too */
+static unsigned back_contacts(void) { return back_pin() & ~(unsigned)PLAY->paddles.stuck; }
 static unsigned any_paddle(void)                              /* stock's is dead outside the amateur bands */
 {
-    return (PLAY->side.uses & BACK ? any_pin() : 0) | (PLAY->side.uses & SIDE ? side_contacts() : 0);
+    return (PLAY->side.uses & BACK ? back_contacts() : 0) | (PLAY->side.uses & SIDE ? side_contacts() : 0);
 }
 static unsigned both_paddles(void)                            /* instead of stock's */
 {
     unsigned side = PLAY->side.uses & SIDE && TRANSMIT_ALLOWED && !LINK_LOST ? side_contacts() : 0;
-    return (PLAY->side.uses & BACK ? stock_paddle() : 0) | side;
+    return (PLAY->side.uses & BACK ? stock_paddle() & back_contacts() : 0) | side;
 }
 
 static void forget(struct paddles *p)
@@ -416,10 +420,11 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     unsigned (*backs_paddle)(void) = k->paddle;
 
     side_jack(&p->side);
+    p->paddles.stuck = (unsigned char)find_stuck(&p->side);
     choose_jack(k);
     k->paddle = both_paddles;
     straight = k->mode == STRAIGHT;
-    p->touched = p->running && (stock_paddle() | side_contacts()) ? p->touched + 1 : 0;      /* also the jack that the keyer does not listen to */
+    p->touched = p->running && ((stock_paddle() & back_contacts()) | side_contacts()) ? p->touched + 1 : 0;    /* also the jack that is not in use */
     if (number != p->number || (p->running && (p->touched > 2 || (mode & ~1u) != 4 || !TRANSMIT_ALLOWED || LINK_LOST))) {
         p->left = p->down ? (int)k->dit : 0;                  /* do not run the last element into the first one of the paddle */
         p->down = p->lead = p->code = 0;

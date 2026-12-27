@@ -273,7 +273,7 @@ def test_the_editor_and_messages_have_the_word_as_before():
     m.write(FRAME + 0x58, struct.pack("<I", 0)), m.write(FRAME + EXTRA, b"\0")
     assert ask() == plain
     m.write(REPLY, struct.pack("<I", 0xF0000005)), ask()
-    assert m.word(REPLY) & 0xFFFFFFFF == 0xF0000000 | plain      # stock's bits stay
+    assert m.word(REPLY) & 0xFFFFFFFF == 0xC0000000 | plain      # stock's bits stay; the two below them are stuck-main's
 
 
 def test_our_own_signal_does_not_count():

@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
-    LOW_POWER, CW_VIEW, LINES
+    LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -145,6 +145,7 @@ static const struct line {
     [CW_MESSAGE] = {"CW Message", &messages[IN_CW], .help = "Press to write or change:", .tell = about_message, .buttons = holds_for_a_message,
         .open = open_message},
     [KEY_DEBOUNCE] = {"Key Debounce", &key_debounce, .help = "For a straight key or bug.\nRaise it if your dits are\nbroken up. Not for paddles"},
+    [STUCK_KEY] = {"Stuck Key", &stuck_key, .help = "If your key stays down for\nthis long, sending stops\nuntil you let it go."},
     [SIDETONE] = {"Sidetone", &sidetone_sound, .help = "How your own keying sounds\nto you. Not on the air.",
         EACH("Smooth, without clicks", "Smooth and fuller", "Xiegu's, a bit harsher")},
 
@@ -167,6 +168,7 @@ static const struct line {
     [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC",
         .group = 1},
     [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
+    [TIME_LIMIT] = {"TX Limit", &time_limit, .help = "The longest you can talk\nor send data in one go. It\nstops a mic that is stuck."},
     [LICENSE] = {"License", &license, .help = "The frequency turns amber\nwhere this US class may\nnot send. It only warns."},
 
     [RIT] = {"RIT", &offsets[0], .help = "Moves what you hear. You\nstill send on the dial.", .button = "Button: hold DIAL", .knob = TURN_RIT,
@@ -236,10 +238,10 @@ static const struct topic {
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
     TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, JACK_TEST, IAMBIC, DAH_RATIO,
-          KEY_DEBOUNCE, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
+          KEY_DEBOUNCE, STUCK_KEY, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
-    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, LICENSE),
+    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),

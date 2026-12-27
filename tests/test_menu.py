@@ -119,12 +119,13 @@ def test_all_settings():
              ("Filter Center", "---"), ("Filter Low", "---"), ("Filter High", "---")],
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
-        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"), ("QSK", "On"),
+        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"),
+         ("Stuck Key", "10 s"), ("QSK", "On"),
          ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
          ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
-        [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("License", "Off")],
+        [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Daylight", "Off"), ("Backlight", "80 %"),
          ("Dim After", "Off")],
@@ -395,36 +396,37 @@ def test_favorites_survive_a_power_cycle():
 def test_the_newer_settings_survive_a_power_cycle():
     d = desk()
     d.system(go("Dim After"), knob(3), CLOSE), d.system(go("Low Batt Power"), knob(7), CLOSE), d.system(go("Daylight"), knob(1), CLOSE)
-    d.system(go("CW Focus"), knob(1), CLOSE)
+    d.system(go("CW Focus"), knob(1), CLOSE), d.system(go("Stuck Key"), knob(2), CLOSE), d.system(go("TX Limit"), knob(-9), CLOSE)
     kept, first = d.h.read(NEWER, 8), d.h.read(SAVED, 0x80)
-    assert kept[:3] == bytes([1, 3, 7])
+    assert kept[:6] == bytes([1, 3, 7, 1, 5, 1])
     d.h.call(0x0800FF44)
     d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
     assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
     assert d.h.read(0x0803E400 + 0x88, 0x40) == b"\xff" * 0x40                 # and nothing beyond them is written
 
 
-def test_after_an_older_firmware_they_are_off():
+@pytest.mark.parametrize("left", (b"\xff" * 8, bytes(8)))
+def test_after_an_older_firmware_they_are_as_usual(left):
     d = desk()
-    d.h.write(0x0803E400 + 0x80, b"\xff" * 8), power_on(d.h)
-    pages = [page(p) for p in d.system(go("Daylight"), dial(2), CLOSE) + d.system(go("Low Batt Power"), CLOSE) + d.system(go("CW Focus"), CLOSE)]
-    assert [p.lines[p.at] for p in pages] == [("Daylight", "Off"), ("Dim After", "Off"), ("Low Batt Power", "Off"), ("CW Focus", "Off")]
+    d.h.write(0x0803E400 + 0x80, left), power_on(d.h)
+    pages = [page(p) for name in ("Daylight", "Dim After", "Low Batt Power", "CW Focus", "Stuck Key", "TX Limit") for p in d.system(go(name), CLOSE)]
+    assert [p.lines[p.at][1] for p in pages] == ["Off"] * 4 + ["10 s", "10 min"]
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][2:]      # all but the last two, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][4:]      # all but the last four, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
     pinned = set(d.h.read(FAVORITES, 80))
-    assert len(names) == len(pinned) == 80 and len(LINES) == 82 and pinned < {*range(1, 83)} - {FIRMWARE}
+    assert len(names) == len(pinned) == 80 and len(LINES) == 84 and pinned < {*range(1, 85)} - {FIRMWARE}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
     assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["CW Focus"])])
+                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["TX Limit"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -473,6 +475,8 @@ def test_nothing_is_written_if_nothing_changed():
     ("Dim After", 2, {NEWER + 1: 2}, "30 s"), ("Dim After", -1, {NEWER + 1: 6}, "10 min"),
     ("Low Batt Power", 5, {NEWER + 2: 5}, "5 W"), ("Low Batt Power", 25, {NEWER + 2: 20}, "20 W"),
     ("CW Focus", 1, {NEWER + 3: 1}, "On"), ("CW Focus", -1, {NEWER + 3: 0}, "Off"),
+    ("Stuck Key", 1, {NEWER + 4: 4}, "20 s"), ("Stuck Key", -2, {NEWER + 4: 1}, "Off"), ("Stuck Key", 9, {NEWER + 4: 6}, "60 s"),
+    ("TX Limit", -1, {NEWER + 5: 5}, "5 min"), ("TX Limit", -5, {NEWER + 5: 1}, "Off"), ("TX Limit", 9, {NEWER + 5: 9}, "30 min"),
     ("VFO Scroll", 1, {MORE + 1: 2}, "Straight"), ("VFO Scroll", 2, {MORE + 1: 4}, "Push"), ("VFO Scroll", -1, {MORE + 1: 6}, "Page"),
     ("Palette", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),

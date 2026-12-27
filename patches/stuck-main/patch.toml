@@ -1,0 +1,15 @@
+name = "stuck-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Stops transmitting when a key or a PTT is stuck. Needs keyer-main before it, and stuck-head for the limits."
+src = "hook.c"
+
+[[site]]                # keyer-main, every ms, with the contacts of both jacks: movs r0,#0; bx lr
+addr = "stuck"
+old = "00207047"
+b = "stuck_contacts"
+
+[[site]]                # main loop, who wants to transmit: ands r0,r3,#0x7e
+addr = 0x0800bf28
+old = "13f07e00"
+bl = "allowed_hook"

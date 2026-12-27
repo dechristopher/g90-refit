@@ -6,7 +6,8 @@
  * The debounce time is where it always is.
  *
  *   bit 10      QSK Time 0 really is 0
- *   bits 11-13  RX Delay, in rx_delay_ms[] */
+ *   bits 11-13  RX Delay, in rx_delay_ms[]
+ *   bits 14-20  see stuck.h */
 #pragma once
 #define CONFIG_PART 16
 #define CONFIG_EVERY 8                                        /* and that is two times a second */

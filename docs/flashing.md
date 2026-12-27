@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.124.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.124.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.125.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.125.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. CW Focus works with an older main unit, but its text can miss repeated characters until both have V1.123. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. CW Focus works with an older main unit, but its text can miss repeated characters until both have V1.123. Stuck Key and TX Limit need both from V1.125 on; with only the main unit, a key that is down at power-on is ignored, and nothing else. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-27-v1.122/`, the last
 pair that was found good on the radio.
@@ -299,7 +299,7 @@ Voice messages (V1.105, both units). Listen first, and with Clean TX as you usua
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.124. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.125. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -493,6 +493,19 @@ New space on the scope (V1.124; the main unit is enough):
 
 239. "VFO Scroll" on Push. Span 4 kHz, then widen it to 8 kHz, and turn the dial by some 10 kHz in one direction: the waterfall fills up to the edge, and stays filled when you stop.
      Do it five times or so, also with 1.6 to 5 kHz, and with Straight and Page. Before, about every second time the new part stayed black.
+
+Stuck key and PTT (V1.125, both units. After flashing they are on: 10 s and 10 min):
+
+240. System menu, CW, "Stuck Key" 5 s, and QSK off, so that nothing is sent. Hold the straight key or the bug down: after 5 s the tone stops, and a window says KEY STUCK. Let go and send on
+     as usual. The same with each side of the paddle.
+241. Send for some minutes the way you always do, also long rows of dits with the bug: the window never comes.
+242. Hold the key down and switch the radio on: no tone, and the window. Let go: it works. The same with a key in the side jack, and with PTT: PTT STUCK.
+243. Hold the key in one jack down until it is ignored, and send with the one in the other jack.
+244. QSK on, 1 W, a clear frequency: hold the key down. The transmitter goes off after 5 s. Give your call.
+245. Transmit, "TX Limit" 1 min. USB, 1 W, Mic Gain 0, and do not speak: so hardly anything is sent. Hold PTT: after 50 s a window counts down from 10, then the radio receives, and TX LIMIT STOPPED
+     stays until you let go. Press PTT again: it transmits, and a short press shows no window. Set Mic Gain back.
+246. With digital modes: a normal transmission is not cut. WSPR needs 2 min or more.
+247. Set both to what you like. Off is stock's behaviour.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

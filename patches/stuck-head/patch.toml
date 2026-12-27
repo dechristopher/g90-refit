@@ -1,0 +1,10 @@
+name = "stuck-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Stuck Key and TX Limit for the menu, and a window when one of them stops the transmitter. Needs keyer-head and saved-head before it, qsk-head and menu-head after it, and stuck-main."
+src = "hook.c"
+
+[[site]]                # main loop: which keys are down. ldr r2,[r2]; ldr r6,=0x200071a0
+addr = 0x0800d2ca
+old = "12686a4e"
+bl = "keys_hook"

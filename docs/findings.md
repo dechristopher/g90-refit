@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Stuck Key and TX Limit: a key or a PTT that stays down does not keep the transmitter on (V1.125) | **emulated** only | `G90_MainUnit_v1.125.xgf` and `G90_DispUnit_v1.125.xgf`, both units needed |
 | With Straight, Push and Page the scope also fills with what the dial reaches after zooming out (V1.124). The owner saw the waterfall stay empty with Push | **emulated**: both units, before and after | `G90_MainUnit_v1.124.xgf`; the head only has the new number |
 | CW Focus: a screen of its own for CW, with a tall waterfall, two lines of large text, icons for what is on, and small windows and the filter as cards over the waterfall (V1.123) | **emulated** only | `G90_MainUnit_v1.123.xgf` and `G90_DispUnit_v1.123.xgf` |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
@@ -115,10 +116,10 @@ Two builds had faults that only the radio showed:
 | `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
-| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
+| `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 256 bytes, of which `sidetone-main` has the last 24 and `qsk.h` the 12 before them. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
-| `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `noise-main` uses `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
 | `0x20003028` | blocks until the sound is let through after switching over, 80 at first |
@@ -164,7 +165,7 @@ Two builds had faults that only the radio showed:
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
 | `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -192,6 +193,7 @@ Two builds had faults that only the radio showed:
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key; waits with the first element for the antenna relay |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
 | `qsk-head` | head | QSK Time with a real 0, and RX Delay |
+| `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
@@ -1074,6 +1076,25 @@ Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `ke
 - Jack Test is the page of V1.120 with other numbers: a contact that closes less than 10 ms after it has opened has bounced, anything else is a press. Nothing is sent
   while it is open, whatever the setting.
 
+**Stuck key.** Stock transmits for as long as anything asks it to: a paddle under a book, a microphone between two cushions, a computer that has crashed with PTT on.
+Other makers have two remedies. K1EL's keyers stop after 128 dits or dahs in a row (**reported**, K45 manual), and most radios limit the length of a transmission: Kenwood's TM-281 to 3, 5
+or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or not at all (**reported**, manuals). Since V1.125 the G90 has both (`stuck-main`, `stuck-head`, `patches/stuck.h`; all of it **emulated**):
+
+- "Stuck Key" (topic CW): Off, 5, 10, 20, 30 or 60 s, 10 at first. It is for the paddles and the straight key in both jacks. A contact that has been closed for that long without a
+  break is ignored until it has been open for 11 ms, so a bounce is no release. Each of the four contacts counts alone: the other jack goes on, and so do the CW messages. Counting dits as K1EL does would leave
+  out the straight key. Sending is never taken for it, because every gap starts the count again; tested with 5 to 60 WPM and the 5 s limit. The sidetone stops too, also with QSK off,
+  so one can try it without transmitting. Whoever holds the key down to tune an amplifier needs a longer time, or lets go once.
+- A contact that has been closed since power-on is ignored from the start, before the head has said anything. For the side jack that begins when the head has told about it: until then it only looks
+  open. The microphone's key is treated the same way, by the head. A mono plug in a jack for a paddle, which holds one side down, is found like this, and the other side works.
+- "TX Limit" (topic Transmit): Off, 1, 2, 3, 5, 10, 15, 20 or 30 min, 10 at first. It is for all that is not the keyer: the microphone's key, CAT, the ACC socket and VOX. For the last 10 s a window
+  counts down, then the transmitter goes off, until everything that asked for it has let go. Every new press starts from zero. CW does not count: with a slow QSK the transmitter stays on through a long
+  over, and nothing is stuck. TUNE does not count either, it ends by itself.
+- The main unit does the counting, in its timer interrupt, so it also ends when the main loop of the head hangs while its interrupt keeps sending "PTT is down". The head only has to let go of the
+  microphone's key and of CAT, or it would go on showing that it transmits. CAT then has to ask again.
+- The windows are KEY STUCK, PTT STUCK and TX LIMIT, for 4 s; the first two come back every 30 s, and TX LIMIT STOPPED stays until PTT is up.
+- With an older head the main unit only ignores what has been closed since power-on. The two limits would be there without a way to switch them off.
+- Not covered: a contact that opens for more than 11 ms again and again, as with a loose plug or with RF in the cable.
+
 **System menu.** Hold FUNC. Stock shows one of its lines at a time. Since V1.110 ours has ten topics, and in each a list of settings that scrolls
 (`menu-head`; V1.93 to V1.109 had five pages, with SAVE and EXIT):
 
@@ -1082,9 +1103,9 @@ Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `ke
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
+| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
-| Transmit | Power, SWR Limit, Tuner, Split, License |
+| Transmit | Power, SWR Limit, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
@@ -1182,7 +1203,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3462 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3600 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

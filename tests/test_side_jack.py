@@ -443,6 +443,9 @@ def test_it_stops_a_voice_message(recorded, contact):  # noqa: F811
     r.say(SEND, pause=2), r.passes(30)
     assert r.transmitting and r.answer[3]
     told = Told(r, 1)
+    for _ in range(40):                                          # it has not been closed since power-on
+        told(0), r.call(0x0800ADD8)
+    assert r.answer[3]
     for _ in range(30):
         told(contact), r.call(0x0800ADD8)
     r.passes(3)

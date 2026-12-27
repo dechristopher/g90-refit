@@ -1,7 +1,7 @@
 name = "qsk-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "QSK Time with a real 0 besides stock's 50 ms, and RX Delay for the menu. Needs keyer-head before it, menu-head after it, and keyer-main and settle-main."
+about = "QSK Time with a real 0 besides stock's 50 ms, and RX Delay for the menu. Needs keyer-head and stuck-head before it, menu-head after it, and keyer-main and settle-main."
 src = "hook.c"
 
 [[site]]                # keyer-head asks for the part of the frame that is for this: movs r0,#0; bx lr

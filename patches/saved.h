@@ -25,6 +25,7 @@ struct newer {
     unsigned char dim_after;                                  /* dim-head: in times[] */
     unsigned char low_power;                                  /* voltage-head: watts, 0 = no limit */
     unsigned char cw_view;                                    /* cwview-head: 1 = on */
-    unsigned char unused[4];                                  /* for what comes next */
+    unsigned char stuck_key, time_limit;                      /* stuck-head: 1 + the choice, 0 = the usual one */
+    unsigned char unused[2];                                  /* for what comes next */
 };
 #define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */
