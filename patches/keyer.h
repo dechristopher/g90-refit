@@ -45,5 +45,9 @@ static const unsigned char morse[64] = {
 enum {
     OPEN = 0x4f50454e,                         /* listening */
     ENDING,                                    /* we have started to transmit: it is still printing what came before */
-    SHUT,                                      /* that is done. OPEN again when we have not transmitted for 0.3 s */
+    SHUT,                                      /* that is done. OPEN again after 0.3 s, and when it cannot be a gap between our words */
 };
+
+/* Our own keying as keyer-main hears it, in ms: its dit, and how long ago the key last moved, 60000 at most. */
+#define OWN_DIT (*(volatile int *)0x2000dba0)
+#define OWN_REST (*(volatile unsigned short *)0x2000dba4)

@@ -47,6 +47,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Everything that was only on buttons is in the menu as well, with the button in its help; AM and FM are no longer mixed up (V1.111) | **emulated** only | `G90_DispUnit_v1.111.xgf`, the head only after V1.109 or V1.110 |
 | In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
 | VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
+| The CW decoder no longer hears our own sidetone, so with QSK off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
@@ -601,9 +602,27 @@ instruction timings). The longest it holds up the main loop is 0.4 ms.
 
 The main loop takes one character at a time (`0x0800cbdc`) and adds it to a line of 27 that goes to the head. `keyer-main` puts
 what the keyer sends into the same line: paddle, straight key and messages, not the editor. The new decoder does not listen
-while the radio transmits, nor for 0.3 s after, so gaps in our own keying add nothing. When we start to transmit it finishes the last
-letters first, and only then does our own text follow. With QSK off, received characters are dropped while keying and for seven dits
-after. Stock swaps two characters, once, when the line is first full; `keyer-main` avoids that by starting with 27 spaces.
+while the radio transmits or the sidetone sounds, nor for 0.3 s and 8 dits after, so gaps in our own keying add nothing. When we start to
+key it finishes the last letters first, and only then does our own text follow. Stock swaps two characters, once, when the line is first
+full; `keyer-main` avoids that by starting with 27 spaces.
+
+**The last letter twice.** With QSK off and no antenna the owner saw the last letter again, or one like it (2026-12-26). With QSK off the radio
+does not transmit, so the receiver goes on while one keys. The receiver turns a signal f Hz below its centre into a tone of f Hz. So
+if a trace of the sidetone gets into the converter for I and Q, it comes out exactly at the CW tone, where the decoder listens best. What
+the decoder made of it was dropped, but only until 7 dits after the last element, and a letter appears 0.6 to 0.8 s after its end. The
+last one came too late to be dropped.
+
+- With the sidetone of the whole firmware led back into its receiver 20 to 60 dB lower, "RK" became "RKK"; at 80 dB lower, near the
+  noise, "RKEEE" (**emulated**). The real radio leaks, too: with V1.113 and CW Volume at its lowest the doubled letters were gone (**radio**).
+- The antenna is not the cause, but it can hide it: noise from the band covers a weak trace.
+- Now the decoder gets silence while the sidetone sounds, whatever makes it: keys, test tones, the sample of a new sidetone.
+  CW Auto Tune hears through the same receiver, so our own tone is not a station for it any more.
+- The receiver was also on again 0.3 s after an element, which is shorter than the gap between words below about 28 WPM. Letters of a
+  station got in between our own words, with QSK on as well. Now it waits for 8 dits (2 s at most, if tuning up with a straight key has
+  misled the keyer about our speed).
+- And when it was on for less than about 0.5 s, the noise was measured with half of the samples still silent, so it seemed low, and noise
+  became letters: with three gaps of 0.2 s, in 612 of 800 cases (simulated). Now the measuring waits until all of them are received: 0
+  of 8000. An answer that begins at once is read as well as before.
 
 Stock centres the line, so it grows both ways, and 27 characters of 6 pixels do not fit on 160. `decoder-head` shows the last 25,
 entering at the right, with 5 pixels free at either end. The bar is 10 rows high instead of 15, and the newest 11 rows of the

@@ -7,7 +7,9 @@
  * The same signal tells CW Auto Tune where the nearest station is, up to 500 Hz from the tone (finder.h, station.h).
  *
  * The text goes into the ring that stock's own decoder writes, and on from there as in stock. While we transmit nothing is
- * received, so the decoder is given silence then: that brings out the last letters, before the first ones of our own keying. */
+ * received, so the decoder is given silence then: that brings out the last letters, before the first ones of our own keying.
+ * With QSK off we hear ourselves: the receiver goes on, and a trace of the sidetone gets into it, just where the decoder listens. So it
+ * does the same whenever there is a sidetone, and nothing of that gets in. */
 static inline float root(float v)
 {
     __asm__("vsqrt.f32 %0, %1" : "=t"(v) : "t"(v));
@@ -17,6 +19,7 @@ static inline float root(float v)
 #define cosine ((float (*)(float))0x08010f69)
 static char meaning(unsigned code);
 #include "../prosign.h"
+#include "../sidetone.h"
 #include "../station.h"
 #include "../zoom.h"
 #include "decoder.h"
@@ -36,12 +39,13 @@ static char meaning(unsigned code);
 enum {
     PER_PASS = 4,                                             /* samples. A pass takes far less than 2 ms, except when it draws */
     SILENCE = 640,                                            /* samples until the last letter is out, and the next is a new transmission */
-    BACK = 3600,                                              /* 12 kHz samples: gaps in our own keying are shorter */
+    BACK = 3600,                                              /* 12 kHz samples: it stays shut at least that long */
+    OUR_WORDS = 8, SLOWEST = 240,                             /* dits: gaps between our own words are shorter; ms: the longest dit */
 };
 struct state {
     unsigned tone, edges;                                     /* set up for these */
     unsigned silence;                                         /* samples still to come */
-    volatile unsigned idle;                                   /* received since we transmitted, at 12 kHz */
+    volatile unsigned idle;                                   /* received since we keyed, at 12 kHz */
     struct front front;
     struct decoder decoder;
 };
@@ -76,7 +80,7 @@ static void wide(complex z)
 void heard(float audio)
 {
     if (RECEIVER == OPEN)
-        received(&S->front, audio);
+        received(&S->front, SIDETONE > 0 ? 0 : audio);        /* turn() may see that a little later */
     else
         S->idle++;
 }
@@ -113,6 +117,8 @@ static void search(unsigned tone, unsigned edges)             /* main loop */
 
 unsigned station_answer(void) { return RECEIVER ? SEARCH->answer : 0; }              /* keyer-main asks, every ms while the head does */
 
+static int among_our_words(void) { int dit = OWN_DIT; return OWN_REST < OUR_WORDS * (dit < SLOWEST ? dit : SLOWEST); }
+
 void turn(void)                                               /* every pass of the main loop */
 {
     struct state *s = S;
@@ -139,14 +145,14 @@ void turn(void)                                               /* every pass of t
         s->edges = edges;
         allow(d, (float)((edges & 255) + 1) * 50 - (float)tone, (float)((edges >> 8) + 1) * 50 - (float)tone);
     }
-    if (TRANSMITTING) {
+    if (TRANSMITTING || SIDETONE > 0) {
         s->idle = 0;
         if (RECEIVER == OPEN) {
             RECEIVER = ENDING;
             s->silence = SILENCE;
             d->text.any = 1;                                  /* a space between our text and the answer */
         }
-    } else if (RECEIVER == SHUT && s->idle >= BACK) {
+    } else if (RECEIVER == SHUT && s->idle >= BACK && !among_our_words()) {
         resume(&SEARCH->finder);
         RECEIVER = OPEN;
     }

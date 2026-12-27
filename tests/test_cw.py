@@ -13,11 +13,12 @@ import numpy as np
 import pytest
 import test_keyer
 from emu import ROOT, UC_ARM_REG_S0, UC_HOOK_CODE
-from test_keyer import CODES, DECODER, FRAME, MAIN, Line
+from test_keyer import CODES, DECODER, FRAME, LINE, MAIN, Line
+from test_sidetone import WARM, Ear, choose, ear, samples
 from test_volume import Main
 
 FS, TONE = 12000, 700
-RECEIVER, STATE = 0x2000D390, 0x20021000
+RECEIVER, STATE, SIDETONE = 0x2000D390, 0x20021000, 0x2000DC2C
 OPEN = 0x4F50454E
 HOST = """
 #include <math.h>
@@ -54,6 +55,18 @@ void hear(struct both *b, const float *x, int n, char *out)
     }
     *out = 0;
 }
+/* Noise, then so often a gap in our own keying that is heard, and then the rest: what comes out of that? */
+void again(struct both *b, const float *x, int before, int gaps, int gap, int n, char *out)
+{
+    for (int i = 0; i < before; i++) { received(&b->f, x[i]); while (decode(&b->d, &b->f, 0)) {} }
+    for (; gaps >= 0; gaps--) {
+        b->d.text.any = 1;
+        for (int i = 0; i < 640 * 24; i++) { received(&b->f, 0); while (decode(&b->d, &b->f, 1)) {} }
+        for (int i = 0; gaps && i < gap; i++) { received(&b->f, x[before++]); while (decode(&b->d, &b->f, 0)) {} }
+    }
+    b->d.text.out = b->d.text.in;
+    hear(b, x + before, n - before, out);
+}
 void search(float tone, float from, float to, const float *x, int n, int *out)       /* out: {found, hz} every 384 samples, 0 = not yet */
 {
     static struct finder w;
@@ -79,6 +92,7 @@ def host():
     lib = ctypes.CDLL(str(folder / "host.dylib"))
     lib.start.restype, lib.start.argtypes = ctypes.c_void_p, [ctypes.c_float] * 3 + [ctypes.c_uint]
     lib.hear.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p]
+    lib.again.argtypes = [ctypes.c_void_p] * 2 + [ctypes.c_int] * 4 + [ctypes.c_char_p]
     lib.search.argtypes = [ctypes.c_float] * 3 + [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
     return lib
 
@@ -264,6 +278,25 @@ def test_runs_for_days(at):
     assert decode(x, at=at) == decode(x, at=2**20) and errors(message(6), decode(x, at=at)) <= 4
 
 
+def after_keying(x, gaps=0, ms=0):
+    """What is printed when x begins with 3 s of noise and then we send, with so many gaps of so many ms in which the receiver is on."""
+    x, out = np.ascontiguousarray(x, "<f4"), ctypes.create_string_buffer(1000)
+    host().again(host().start(TONE, -100, 100, 0), x.ctypes.data, 3 * FS, gaps, ms * 12, len(x), out)
+    return out.value.decode()
+
+
+@pytest.mark.parametrize("ms", [100, 200, 400, 750])
+def test_noise_is_still_noise_after_our_own_keying(ms):
+    """Half silence in what the noise is measured by made letters of it, up to three times out of four."""
+    assert {after_keying(np.random.default_rng(seed).normal(size=9 * FS), 3, ms) for seed in range(60)} == {""}
+
+
+def test_an_answer_that_comes_at_once():
+    for seed in range(20):
+        x = sent("N0CALL UR 5NN", 16 + seed % 12, seed, offset=8 * seed - 80, lead=3.05, tail=1.5)
+        assert after_keying(with_noise(x, 6, seed)).strip() == "N0CALL UR 5NN"
+
+
 # ---- in the firmware ----
 
 class Receiver(Main):
@@ -301,6 +334,8 @@ class Receiver(Main):
                 self.write(buffer, raw[i:i + 32].tobytes())
             self.write(0x20001EA8, struct.pack("<4I", *self.BUFFERS))
             self.interrupt(0x0800880C)
+            if i // 32 % 3:                                      # a block is 2/3 ms
+                self.interrupt(0x0800ADD8)
             for _ in range(turns if "turn" in self.syms else 0):
                 self.call("turn")
             self.text += self.ring()
@@ -381,8 +416,121 @@ def test_stops_listening_when_the_firmware_itself_transmits():
         assert m.transmitting == transmitting and m.word(RECEIVER) in state
     m.key(0, False), m.passes()
     assert m.word(RECEIVER) != OPEN                              # not at once: it could be a gap in our keying
-    m.feed(np.zeros(48000 // 2))
+    m.feed(np.zeros(48000 * 7 // 10))                           # 8 dits of 80 ms
     assert m.word(RECEIVER) == OPEN
+
+
+class Leaky(Air):
+    """With QSK off the receiver goes on while we key, and gets a trace of the sidetone, exactly at the CW tone."""
+    pass_ms = 1
+
+    def run(self, ms, paddle=0):
+        for _ in range(ms):
+            now = len(self.log)
+            own = (self.log[-1][0] if self.log else 0) * np.cos(2 * np.pi * TONE * np.arange(12 * now, 12 * now + 12) / FS)
+            part = self.audio[12 * now:12 * now + 12]
+            part[:] = (part.view("<f4") + own * 3e-4).astype("<f4").view("<u4")
+            self.stalled = (now + 1) % self.pass_ms > 0
+            super().run(1, paddle)
+            self.m.write(SIDETONE, struct.pack("<f", self.log[-1][0]))
+            for _ in range(0 if self.stalled else self.pass_ms // 8):                     # so it does not fall behind
+                self.m.call("turn")
+
+
+@pytest.mark.parametrize("wpm,qsk", [(8, 0), (8, 1), (13, 0), (13, 1), (28, 0)])
+def test_nothing_gets_between_our_own_words(wpm, qsk):
+    """Neither from ourselves nor from a station that goes on meanwhile. Slow gaps between words are longer than the 0.3 s after keying."""
+    a = Leaky(np.tile(sent("EISH5 TEST DE W4XYZ ", 25, lead=0, tail=0.3, offset=40), 6), wpm=wpm, qsk=qsk, hang=0)
+    a.run(2500), a.paddles("CQ DE K1ABC", wpm)
+    assert a.line.strip().endswith(" CQ DE K1ABC") and a.line.strip().startswith("ISH5")
+    a.run(8 * 1200 // wpm + 2500)
+    assert " CQ DE K1ABC " in a.line and a.line.split("K1ABC ")[1].strip()        # and then it is heard again
+
+
+def test_a_busy_main_loop_sees_the_sidetone_too_late():
+    """Drawing takes up to 60 ms, longer than a dit. What the receiver hears until then does not get into the decoder at all."""
+    a = Leaky(wpm=30, qsk=0)
+    a.pass_ms = 60
+    a.run(1500)
+    for text in "E", "I", "T", "A":
+        a.paddles(text, 30), a.run(2500)
+    assert a.line.split() == ["E", "I", "T", "A"]
+
+
+@pytest.mark.parametrize("wpm,ms", [(8, 1200), (20, 480), (40, 300)])
+def test_listens_again_after_a_gap_between_words(wpm, ms):
+    a = Leaky(wpm=wpm, qsk=0)
+    a.run(300), a.paddles("E", wpm), a.run(1)
+    a.log.clear()                                                # paddles() has waited for 7 dits
+    shut = 7 * 1200 // wpm
+    while a.m.word(RECEIVER) != OPEN:
+        a.run(1)
+        shut += 1
+    assert abs(shut - max(ms, 7 * 1200 // wpm)) <= 6, shut
+
+
+def test_tuning_up_with_a_straight_key_does_not_make_it_deaf():
+    """Ten seconds and three are no dah and dit of an operator, but the keyer takes them for that. Two seconds are the most it waits."""
+    a = Leaky(mode=0, qsk=0)
+    a.pass_ms = 100                                              # saves time
+    a.run(9000, 1), a.run(200), a.run(3000, 1)
+    a.pass_ms = 1
+    a.run(1800)
+    assert a.m.word(RECEIVER) != OPEN
+    a.run(200)
+    assert a.m.word(RECEIVER) == OPEN
+
+
+class Whole(Ear):
+    """The whole main unit with QSK off. A part of what it gives to the sidetone's amplifier comes back into its receiver."""
+    part, tone = 0, np.zeros(32)
+
+    def antenna(self, n):
+        return super().antenna(n) + self.part * self.tone
+
+    def block(self):
+        super().block()
+        self.tone = samples(self.read(self.BUFFERS[0], 256))[:, 0]
+
+    def spend(self, ms):
+        for _ in range(ms // 10):
+            self.passes(5, 2), self.write(0x2000BC78, struct.pack("<I", 1001))          # stock asks for a letter every 1000 passes
+            assert not self.transmitting
+
+    def send(self, text, dit=60):
+        for c in text:
+            for e in CODES[c]:
+                self.paddle = 1
+                self.spend(dit if e == "." else 3 * dit)
+                self.paddle = 0
+                self.spend(dit)
+            self.spend(2 * dit)
+
+    @property
+    def line(self):
+        return self.read(LINE, 27).decode().strip()
+
+
+def whole(part):
+    r = ear(way="off", hz=TONE, make=Whole)
+    r.settings[0xC], r.settings[0xD], r.settings[0x26] = 950 // 50 - 1, 450 // 50 - 1, r.settings[0x26] | 0x10        # the decoder is on
+    r.heard, r.part = None, part
+    r.spend(200)
+    return r
+
+
+@pytest.mark.parametrize("part", [0.1, 1e-3, 1e-4])
+def test_with_qsk_off_nothing_is_decoded_twice(part):
+    """The owner saw the last letter again, or one like it: 0.6 s after its end, when what comes from the receiver is no longer dropped."""
+    r = whole(part)
+    r.send("RK"), r.spend(1200)
+    assert r.line == "RK" and r.word(RECEIVER) == OPEN
+
+
+def test_the_sample_of_a_sidetone_is_not_decoded_either():
+    r = whole(1e-2)
+    choose(r, WARM), r.spend(2000)
+    assert r.line == ""
 
 
 def test_hears_the_answer():

@@ -49,14 +49,14 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.113.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
-| 3 | `build/G90_DispUnit_v1.113.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.114.xgf` | Spectrum, audio, S-meter, paddle, transmit into a dummy load |
+| 3 | `build/G90_DispUnit_v1.114.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
 only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. Otherwise either unit also works with the other one's older version.
 
-To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.112/`, the last
+To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-26-v1.114/`, the last
 pair that was found good on the radio.
 
 ## Checks after step 3
@@ -295,7 +295,7 @@ Voice messages (V1.105, both units). **Into a dummy load first**, and with Clean
 Which firmware is it?
 
 122. At power-on the name under the logo, XIEGU or your callsign, is golden.
-123. System menu, System, "Version": V1.113. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.114. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -380,6 +380,14 @@ Settings for each VFO (V1.113, the head only):
 172. FUNC, A/B: now B is like A in all of that. (Press FUNC again, it stays on.)
 173. Switch off and on: both VFOs have their settings, and notch and peak filter are off.
 174. Is the choice right for you: is something shared that you would like to have separate, or the other way round?
+
+The decoder and our own keying (V1.114, the main unit only):
+
+175. CW, QSK Off, no antenna, "CW Decoder" on: send a few words, then wait two seconds. Each letter is in the line once, and nothing follows the last one.
+176. The same with single letters and two seconds between them, slowly and fast, and with a loud and a soft CW Volume.
+177. The same with a message from memory, and with QSK On into the dummy load.
+178. With the antenna, on a frequency with a CW station: key a few words with QSK Off while it sends. Its letters are not between yours, and
+     about a second after your last letter it is in the line again.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -63,6 +63,8 @@ struct play {
     struct paddles paddles;
 };
 #define PLAY ((struct play *)0x2000db30)                      /* patch.toml moves the heap up, so start-up clears this too */
+_Static_assert((int)&OWN_DIT == 0x2000db30 + __builtin_offsetof(struct play, ear.dit), "decoder-main looks at these two");
+_Static_assert((int)&OWN_REST == 0x2000db30 + __builtin_offsetof(struct play, ear.ms), "and at this");
 _Static_assert(sizeof(struct play) <= 0x100 - 24, "patch.toml reserves this much, and sidetone-main has the end of it");
 
 static unsigned message_key(void) { return PLAY->down; }

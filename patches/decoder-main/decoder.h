@@ -91,6 +91,7 @@ struct decoder {
     complex twiddle[FFT / 2];
 
     unsigned done;                                            /* samples used */
+    unsigned heard_on;                                        /* the latest of them that are from the receiver, without a break */
     int from, to;                                             /* bins that may be tuned to */
     float loud[CLIP_WAIT / 2];
     complex x[FFT];
@@ -496,18 +497,20 @@ static void compare(struct decoder *d)                        /* which speed fit
         d->ngaps = 0;
 }
 
-/* One sample further; 0 = there is none. While frozen, tuning and noise stay as they are: the samples are not from the receiver. */
+/* One sample further; 0 = there is none. While frozen, tuning and noise stay as they are: the samples are not from the receiver. That goes on
+ * until none of them are left in what tune_in() looks at. Half silence would make the noise seem low, and then noise becomes letters. */
 static int decode(struct decoder *d, struct front *f, int frozen)
 {
     if (d->done == f->in)
         return 0;
     unsigned n = ++d->done, hop = n % HOP;
+    d->heard_on = frozen ? 0 : d->heard_on + 1;
     if (n % 4 == 0)
         limit(d, f, n);
     if (n < CLIP_WAIT + FFT)
         return 1;
     n -= CLIP_WAIT;
-    if (n % HOP == 0 && !frozen)
+    if (n % HOP == 0 && d->heard_on >= CLIP_WAIT + FFT)
         tune_in(d, f, n);
     if (n < TUNE_WAIT + SMOOTH + 1)
         return 1;

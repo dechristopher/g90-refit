@@ -28,6 +28,7 @@ struct state {
 };
 #define S ((struct state *)0x2000dc18)                        /* the end of what keyer-main reserves. Start-up clears it */
 _Static_assert(sizeof(struct state) == 24, "keyer-main leaves this much");
+_Static_assert((int)&SIDETONE == 0x2000dc18 + __builtin_offsetof(struct state, level), "decoder-main looks at it");
 
 static int sample(struct state *s)                            /* is there a tone in it now? */
 {

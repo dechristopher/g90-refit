@@ -40,9 +40,9 @@ class Ear(Radio):
         return audio[:, 0], audio[:, 1], np.concatenate(sent), np.array(on), np.array(transmitting)
 
 
-def ear(sound=SOFT, names=MAIN, hz=600, volume=8, way=1, mode=CW):
+def ear(sound=SOFT, names=MAIN, hz=600, volume=8, way=1, mode=CW, make=Ear):
     """way: the QSK time in units of 0.1 s, or QSK is "off", or the "editor" for messages is open. These two only make sidetone."""
-    r = Ear.__new__(Ear)
+    r = make.__new__(make)
     keep, test_settle.MAIN = test_settle.MAIN, names
     try:
         Radio.__init__(r, mode=mode)
