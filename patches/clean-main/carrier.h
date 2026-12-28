@@ -6,9 +6,11 @@
  * After that, all is up to stock's control again, and at any time it takes back what is too much, at once, also for a bad match. */
 enum { BANDS = 10, SETTLES = 6, TRIES = 3 };                  /* the power comes some blocks after what was sent: 4 ms */
 #define FLAT 0.749f                                           /* a carrier has 0.75, but at its edges */
-#define NO_GAIN (-39.0f)                                      /* dB. Stock starts at -40 */
+#define NO_GAIN (-39.0f)                                      /* dB. Stock starts at -40, and may have changed it already */
+#define LEAST_GAIN (-60.0f)                                   /* dB. Stock never went below -40, which is too much for 0.1 W with a good amplifier */
 #define SENSED 0.5f                                           /* W: for less than that the sensor is not good */
 #define UP 6.0f                                               /* dB at a time, until there is that much */
+#define CAREFUL 3.0f                                          /* the same, for less than 1 W */
 #define STEP 2.0f                                             /* dB in a block */
 #define SPARE 1.0f                                            /* dB below what should be right */
 
@@ -30,7 +32,7 @@ static int band_of(unsigned hz)                               /* as stock divide
 }
 
 /* The new gain, once for each block, after this one has got its own. power is in W, with what stock adds to it for a bad match and a low supply. */
-static float find(struct finder *f, float gain, float power, float wanted, int first, int flat, int band)
+static float find(struct finder *f, float gain, float power, float wanted, int first, int flat, int band, float up)
 {
     struct known *known = &f->known[band];
     float got = decibels(1 + 1000 * power), less = wanted - got;
@@ -38,7 +40,7 @@ static float find(struct finder *f, float gain, float power, float wanted, int f
         float amplifier = !known->amplifier || wanted < known->wanted - 0.5f ? known->highest : known->amplifier;
         if (amplifier > 0 && (gain < NO_GAIN || band != f->band)) {
             gain = wanted - amplifier - SPARE;
-            gain = gain > 0 ? 0 : gain > -40 ? gain : -40;
+            gain = gain > 0 ? 0 : gain > LEAST_GAIN ? gain : LEAST_GAIN;
         }
         f->band = band;
         f->wanted = wanted;
@@ -62,7 +64,7 @@ static float find(struct finder *f, float gain, float power, float wanted, int f
     if (power > SENSED && got - gain > known->highest)
         known->highest = got - gain;
     if (!f->sure && !(less < 0.3f || gain >= 0 || f->tries == TRIES || got < f->least)) {
-        f->left = power < SENSED && less > UP ? UP : less > 3 ? less - SPARE : less;
+        f->left = power < SENSED && less > up ? up : less > 3 ? less - SPARE : less;
         if (power > SENSED) {
             f->least = got + f->left * 0.5f;                  /* or it is at its end */
             f->tries++;

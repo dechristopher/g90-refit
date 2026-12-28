@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.133.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.133.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.134.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.134.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -546,6 +546,15 @@ V1.133 (both units). It transmits 2 W, so listen on the band first, and give you
 270. With "License" set to your class, the curve has a gap where you may not send.
 271. Transmit, "SWR Sweep": a press of a knob opens the same page, and EXIT leads back to the menu.
 272. TUNE still tunes as before.
+
+V1.134 (both units). On a clear frequency, and with your callsign:
+
+273. POW, then turn down: ... 2, 1, 0.5W, 0.2W, 0.1W, and no further. Transmit, "Power" in the menu has the same steps. Off and on again: it is still there.
+274. 5 W, some dits, and then 0.5, 0.2 and 0.1 W with some dits each. If you have a second receiver, WebSDR or a friend who hears you: 10, 14 and 17 dB weaker than at 5 W.
+275. On that receiver, at 0.1 W: is there anything but your signal, a carrier while the key is up, hum, a hiss around it? That cannot be calculated.
+276. Back to 5 W: full power at once, and no more than before.
+277. CW Focus: at 0.2 W it shows "0.2W" while you send, and no SWR.
+278. FT8 or voice at 0.5 W, if you use them.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

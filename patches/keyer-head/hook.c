@@ -8,6 +8,7 @@
 #include "../extra.h"
 #include "../station.h"
 #include "../messages.h"
+#include "../milliwatt.h"
 #include "../voice.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -176,6 +177,7 @@ __attribute__((weak)) unsigned ask_code(void) { return 0; }
 __attribute__((weak)) unsigned beep_code(void) { return 0; }
 __attribute__((weak)) unsigned noise_code(void) { return 0; }
 __attribute__((weak)) unsigned scroll_code(void) { return 0; }
+__attribute__((naked)) unsigned less_code(void) { __asm__("movs r0, #0\n bx lr"); }          /* milliwatt-head puts a branch here */
 __attribute__((weak)) unsigned quick_code(void) { return 0; }
 __attribute__((naked)) unsigned power_code(unsigned watts) { __asm__("nop\n bx lr"); }      /* voltage-head's: the same, or less */
 
@@ -203,6 +205,7 @@ void before_crc(void)                                         /* timer interrupt
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code() | noise_code());
     FRAME_OUT[SCROLL_BYTE] = (unsigned char)scroll_code();
+    FRAME_OUT[MILLIWATT_BYTE] = (unsigned char)less_code();
     FRAME_OUT[POWER_BYTE] = (unsigned char)power_code(FRAME_OUT[POWER_BYTE]);
     crc_reset();
 }

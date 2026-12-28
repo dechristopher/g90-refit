@@ -10,7 +10,7 @@
 enum {
     UP_DOWN, F1, F2, LIGHT_LEVEL, AUX_IN_LEVEL, AUX_OUT_LEVEL, RCLK, BANDS,                         /* stock's system menu */
     AGC_SPEED, PRE_ATT, RF_LEVEL, SQL_LEVEL, NB_ON, NB_LEVEL, NB_WIDTH, WPM, KEY, MODE_A_B, RATIO, BREAK_IN_ON, TONE_HZ,
-    DECODER_ON, MIC_LEVEL, LINE_IN, CMP_ON, VOX_ON, VOX_LEVEL, VOX_ANTI, VOX_TIME, WATTS, SWR_THR, SPLIT_ON, TUNER_ON, AVE,
+    DECODER_ON, MIC_LEVEL, LINE_IN, CMP_ON, VOX_ON, VOX_LEVEL, VOX_ANTI, VOX_TIME, SWR_THR, SPLIT_ON, TUNER_ON, AVE,
     FIELDS
 };
 void refit(void);                                             /* filter-head: the CW tone is another one now */
@@ -64,7 +64,6 @@ static const struct field {
     [VOX_LEVEL] = {SETTINGS + 0x28, 0, 7, NUMBER},
     [VOX_ANTI] = {SETTINGS + 0x28, 7, 7, NUMBER},
     [VOX_TIME] = {SETTINGS + 0x28, 14, 5, NUMBER, .point = 1, .unit = " s"},
-    [WATTS] = {SETTINGS + 0x2c, 0, 8, NUMBER, .low = 1, .unit = " W"},
     [SWR_THR] = {SETTINGS + 0x50, 16, 4, .step = 1, .times = 2, .plus = 18, .point = 1},
     [SPLIT_ON] = {SETTINGS + 0x24, 1, 1, NUMBER, NAMES("Off", "On"), .apply = new_split},
     [TUNER_ON] = SWITCH(5),
@@ -114,7 +113,7 @@ static const struct setting stock[FIELDS] = {
     FIELD(BANDS, 1), FIELD(AGC_SPEED, 3), FIELD(PRE_ATT, 2), FIELD(RF_LEVEL, 99), FIELD(SQL_LEVEL, 9), FIELD(NB_ON, 1), FIELD(NB_LEVEL, 10),
     FIELD(NB_WIDTH, 10), FIELD(WPM, 45), FIELD(KEY, 2), FIELD(MODE_A_B, 1), FIELD(RATIO, 15), FIELD(BREAK_IN_ON, 1),
     FIELD(TONE_HZ, 80), FIELD(DECODER_ON, 1), FIELD(MIC_LEVEL, 20), FIELD(LINE_IN, 1), FIELD(CMP_ON, 1), FIELD(VOX_ON, 1),
-    FIELD(VOX_LEVEL, 100), FIELD(VOX_ANTI, 100), FIELD(VOX_TIME, 20), FIELD(WATTS, 19), FIELD(SWR_THR, 9), FIELD(SPLIT_ON, 1), FIELD(TUNER_ON, 1),
+    FIELD(VOX_LEVEL, 100), FIELD(VOX_ANTI, 100), FIELD(VOX_TIME, 20), FIELD(SWR_THR, 9), FIELD(SPLIT_ON, 1), FIELD(TUNER_ON, 1),
     FIELD(AVE, 9)};
 
 /* ---- RIT and XIT, which share a word (zoom.h), and the span ---- */

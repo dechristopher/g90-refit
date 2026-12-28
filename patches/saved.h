@@ -27,6 +27,6 @@ struct newer {
     unsigned char cw_view;                                    /* cwview-head: 1 = on */
     unsigned char stuck_key, time_limit;                      /* stuck-head: 1 + the choice, 0 = the usual one */
     unsigned char volume;                                     /* vfo-head: 1 + the step of the VFO that is not in use; else it is not known */
-    unsigned char unused;                                     /* for what comes next */
+    unsigned char less_power;                                 /* milliwatt-head: which one below 1 W, 0 = none (milliwatt.h) */
 };
 #define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */

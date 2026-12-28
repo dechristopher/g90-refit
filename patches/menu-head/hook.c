@@ -7,7 +7,7 @@
  * topics.h has all settings and texts.
  *
  * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
-#pragma clang attribute push(__attribute__((noinline)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
+#pragma clang attribute push(__attribute__((noinline, minsize)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
 #include "../daylight.h"
 #include "../define.h"
 #include "../menu.h"
@@ -172,7 +172,7 @@ static int show_version(int which)                            /* stock's page. A
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
-    low_power, cw_view, stuck_key, time_limit,
+    low_power, cw_view, stuck_key, time_limit, sent_power,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */

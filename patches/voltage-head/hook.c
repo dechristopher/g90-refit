@@ -14,6 +14,7 @@
 
 #include "../menu.h"
 #include "../messages.h"
+#include "../milliwatt.h"
 #include "../saved.h"
 
 #define VOLTS (*(const unsigned char *)0x2000567b)            /* in tenths, as shown */
@@ -90,7 +91,9 @@ void tell_news(void)                                          /* every pass of t
 void show_power(void *ctx, const char *title, const char *number, int watts)                   /* the window of the POW button */
 {
     int allowed = (int)allowed_power((unsigned)watts);
-    if (allowed < watts)
+    if (watts == 1 && less_than_1_w())
+        popup(ctx, title, "0.%dW", tenths_of_a_watt[less_than_1_w()]);
+    else if (allowed < watts)
         popup(ctx, title, "%d>%dW", watts, allowed);
     else
         popup(ctx, title, number, watts);

@@ -4,7 +4,7 @@
  * it is 288 samples, 6 ms, along a curve that starts and ends level. From 10 to 90 % it takes 3.0 ms, stock 3.3. The length of a dit at
  * half its height is the same. Stock's own code goes on counting, in 288 steps now; patch.toml has them.
  *
- * CW power: full from the first dit on (carrier.h).
+ * CW power: full from the first dit on (carrier.h). Less than 1 W: milliwatt.h.
  *
  * SSB, also from a computer: a leveller, a look-ahead limiter and a power control that keeps still in pauses (limiter.h). "Clean TX" in the
  * system menu turns these off, and then all is stock's. Stock's protection stays as it is: it takes the drive back within a block, also
@@ -35,6 +35,8 @@ _Static_assert(__builtin_offsetof(struct control, gain) == 0x24 && __builtin_off
 _Static_assert(sizeof(struct finder) <= 0x380, "voice-main has the memory from 0x2002e000 on");
 #define MOST 0.971348f                                        /* stock's gain at 0 dB */
 #define LOUD 2.5f                                             /* 8 dB into the limiter: about as loud as stock */
+
+#include "milliwatt.h"
 
 static struct limiter *state(void)                            /* for every block that is transmitted */
 {
@@ -82,11 +84,10 @@ static void carrier(int flat)                                 /* CW, once for ea
         f->magic = MAGIC;
         f->band = -1;
     }
-    if (first) {                                              /* the frame has VFO A, 16 bytes on VFO B, which of them, and split */
-        int vfo = (WORD(0x34) >> 16 ^ WORD(0x24) >> 1) & 1;
-        f->next = band_of(WORD(4 + 16 * vfo));
-    }
-    c->gain = find(f, c->gain, c->power * c->supply * c->scale, c->wanted < c->most ? c->wanted : c->most, first, flat, f->next);
+    if (first)
+        f->next = band_now();
+    float power = c->power * c->supply * c->scale, wanted = c->wanted < c->most ? c->wanted : c->most;
+    c->gain = find(f, c->gain, power, wanted, first, flat, f->next, tenths() < 10 ? CAREFUL : UP);
 }
 
 /* Replaces "vldr s14, [r5, #0x2c]", where stock is about to raise the gain because there is too little power: s14 is how much of the
@@ -105,11 +106,16 @@ void scale(float factor)                                      /* stock's gain, i
     struct limiter *s = state();
     int cw = (MODE & 6) == 4, flat = SENT[0] > FLAT && SENT[2 * BLOCK - 2] > FLAT;
     float now = (s->off && !cw) || MUTED == FIRST || s->factor < 0 ? factor : s->factor, step = (factor - now) * (1.0f / BLOCK);
+    float less = weaker(), least = 9, top = 0;
     for (float *x = SENT; x < SENT + 2 * BLOCK; x += 2) {
         now += step;
-        x[0] *= now;
-        x[1] *= now;
+        x[0] *= now * less;
+        x[1] *= now * less;
+        float size = x[0] * x[0] + x[1] * x[1];
+        least = size < least ? size : least;
+        top = size > top ? size : top;
     }
+    note(low_state(), least, top);
     s->factor = factor;
     s->busy = 0;
     if (cw)

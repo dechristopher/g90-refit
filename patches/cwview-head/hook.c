@@ -17,6 +17,7 @@
 #include "../filter.h"
 #include "../menu.h"
 #include "../messages.h"
+#include "../milliwatt.h"
 #include "../notch.h"
 #include "../peak.h"
 #include "../prosign.h"
@@ -360,7 +361,8 @@ static void corner(struct state *s)
     char t[16];
     int rit = (short)OFFSETS, xit = xit_of(OFFSETS), split = FLAGS & SPLIT && !ON_AIR, away = s->away;
     if (ON_AIR) {
-        int tenths = s->power.value;
+        int less = less_than_1_w(), tenths = less ? tenths_of_a_watt[less] : s->power.value;               /* the sensor sees too little then */
+        tenths += !less && tenths >= 6 && tenths < 12;        /* stock's formula makes 0.9 of a real 1 W */
         if (tenths < 100)
             format(t, "%d.%dW", tenths / 10, tenths % 10);
         else
@@ -368,7 +370,7 @@ static void corner(struct state *s)
         at_the_right(F_STRENGTH, t, 12, 14, &large, AMBER);
         tenths = 10 + s->swr * 682 / 1000;
         format(t, "SWR %d.%d", tenths / 10, tenths % 10);
-        at_the_right(F_ROW_1, t, ROW_1, 8, &small, tenths > 30 ? RED : AMBER);
+        at_the_right(F_ROW_1, less ? "" : t, ROW_1, 8, &small, tenths > 30 ? RED : AMBER);
     } else {
         int db = s->signal.value, over = (db - S9 + 5) / 10 * 10;
         format(t, over > 0 ? "S9+%d" : "S%d", over > 0 ? over : least((db + 7) / 6, 9));

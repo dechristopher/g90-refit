@@ -163,7 +163,7 @@ static const struct line {
         .buttons = holds_for_a_message, .open = open_message},
     [CLEAN_TX] = {"Clean TX", &clean_tx, .help = "Keeps loud words from\nspreading onto stations\nnext to you."},
 
-    [POWER] = {"Power", &stock[WATTS], .help = "20 W need 13.8 V or more.\nAM sends a quarter of it.", .button = "Button: POW", .knob = TURN_POWER},
+    [POWER] = {"Power", &sent_power, .help = "20 W need 13.8 V or more.\nAM sends a quarter of it.", .button = "Button: POW", .knob = TURN_POWER},
     [SWR_LIMIT] = {"SWR Limit", &stock[SWR_THR], .help = "It warns you above this:\nthe antenna does not match", .button = "Button: POW 2 times"},
     [SWR_SWEEP] = {"SWR Sweep", &sweep_line, .help = "Shows at which frequencies\nyour antenna is good.", .button = "Button: hold POW",
         .open = open_sweep},

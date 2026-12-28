@@ -241,7 +241,7 @@ def test_tune_up_and_the_other_modes_do_not_use_it():
     r = radio(mode=AM)
     r.write(FOUND, b"\xaa" * 0x200)
     r.talk(np.zeros(9600))
-    assert r.read(FOUND, 0x200) == b"\xaa" * 0x200
+    assert r.read(FOUND, 0x100) == b"\xaa" * 0x100               # behind it is what belongs to the power below 1 W, for all modes
 
 
 def test_the_first_dit_is_as_narrow_as_the_others():

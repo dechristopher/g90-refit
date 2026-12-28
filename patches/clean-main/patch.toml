@@ -38,3 +38,18 @@ bl = "raise"
 addr = 0x08009cbe
 old = "d3ed007a"
 b = "scaled"
+
+[[site]]                # power control, it has worked out the power: vstr s15,[r5,#8]
+addr = 0x08009b52
+old = "c5ed027a"
+bl = "power_is"
+
+[[site]]                # set_power(): vmov.f32 s15,#0.5, which is added to the setting
+addr = 0x0800aa86
+old = "f6ee007a"
+b = "one_watt"
+
+[[site]]                # power control: the least gain, -40.0 -> -60.0 dB. Only the two comparisons with it use this number
+addr = 0x08009e94
+old = "000020c2"
+new = "000070c2"

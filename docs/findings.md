@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| 0.5, 0.2 and 0.1 W, and a real 1 W (V1.134) | **emulated** only | `G90_MainUnit_v1.134.xgf` and `G90_DispUnit_v1.134.xgf`, both units needed |
 | SWR sweep: hold POW, and the SWR of the antenna is drawn over a whole band, or as a table of all bands (V1.133) | **emulated** only | `G90_MainUnit_v1.133.xgf` and `G90_DispUnit_v1.133.xgf`, both units needed |
 | The ends of the license segments stand still in CW Focus; the SWR as a number; the Version page says which commit a release is from (V1.132) | **emulated** only | `G90_DispUnit_v1.132.xgf`; the main unit only has the new number |
 | The test pages, the tuner's log and the tool for it are gone, and with them 8.5 KB in the main unit and 3.4 KB in the head (V1.131) | **emulated** only | `G90_MainUnit_v1.131.xgf` and `G90_DispUnit_v1.131.xgf` |
@@ -126,7 +127,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 8 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` and, for the SWR sweep, `0x20010000` to `0x20011000` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 8 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` and, for the SWR sweep, `0x20010000` to `0x20011000` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20` and its power below 1 W `0x2002dd80` to `0x2002ddf0`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
@@ -233,12 +234,13 @@ Two builds had faults that only the radio showed:
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting, and after CW as early as RX Delay says; the sound fades in at power-on |
-| `clean-main` | main | CW starts and ends each element along a curve instead of a straight line |
+| `clean-main` | main | CW starts and ends each element along a curve instead of a straight line; full power from the first dit; the limiter for SSB; less than 1 W |
 | `sidetone-main` | main | The sidetone starts and ends along a curve, can have a warmer sound, and can be quieter than the amplifier makes it |
 | `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
 | `cwvolume-head` | head | CW Volume in percent, in 27 steps instead of 15 |
 | `cwvolume-main` | main | Notices the steps between stock's; `sidetone-main` makes them |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
+| `milliwatt-head` | head | 0.5, 0.2 and 0.1 W as settings |
 | `boot-head` | head | G90 Refit instead of XIEGU at power-on, and the version; a saved callsign stays |
 | `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
@@ -766,6 +768,24 @@ because the main unit does not tell the head of it. How much power it saves has 
 frame is changed, not the setting). It ends when the voltage is white again, not at amber: a battery recovers a little when less is asked of it, and would go back and forth. As with the
 colours, only receiving counts, so it never changes during a transmission. A window says it once, and POW shows both numbers, as in 20>5W. With "Battery" Off there is no red, and no limit.
 
+**Power below 1 W** (V1.134). After 1 W come 0.5, 0.2 and 0.1 W: with POW, with "PO Level" on a knob, and in the menu under Transmit. There is no attenuator in it, so the
+receiver is as it was. And 1 W is a real one now: stock adds 0.5 W to every setting, and its formula for the sensor is off at the low end, so its 1 W was about 1.4 to 1.6 W. The ARRL measured
+1.4 W on theirs (QST, March 2020). The other settings are as before.
+
+- Stock's byte for the power stays 1, and byte 3 of the head's frame says which one it is (`milliwatt.h`; stock's main unit goes by the checksum of a frame and never reads that byte). An older main
+  unit would send 1 W, so with one of those the head stops at 1 W.
+- The control of the power, stock's and ours, goes on as for 1 W, in all modes, and everything is made 3, 7 or 10 dB weaker after that (`clean-main`, `milliwatt.h` there).
+- The sensor of the radio is of little use so far down: 103 steps of its converter for 0.5 W, 15 for 0.2 W, 3 for 0.1 W, with a noise of about one. But the amplifier is nearly
+  linear there. So with every steady carrier of 0.4 to 6 W, in any mode, the main unit notes how much power a sample of a certain size makes on this band, and keeps that until the radio is switched off. Below 1 W it goes by that.
+- **Emulated**, with the sensor as it was measured: after some CW at 5 W on the band, all three are within 5 %, or 9 % with a sensor that has shifted as by a change of temperature. On a band
+  that has not been used since power-on, 0.1 W is 0.075 to 0.12 W from the second dit on, and for some ms of the first one up to 0.24 W. With speech there, peaks are up to 4 dB too strong at first.
+- Stock's gain never went below -40 dB. With a good amplifier that is not little enough, so it is -60 dB now.
+- TUNE sends 5 W and the SWR sweep 2 W, whatever is set. Keep that in mind with something behind the radio that only takes 0.1 W.
+- There is no SWR below 1 W: what comes back is less than the sensor can see. The number and CW Focus leave it out.
+- What only another receiver can tell: how far below the signal the leak of the oscillator, hum and noise are. They stay where they are when the signal gets weaker. The limit in the US is
+  43 dB for what is outside the signal (47 CFR 97.307 (d)).
+- The battery lasts hardly longer: the bias of the amplifier stays, and the ARRL measured 2.1 A at the lowest power.
+
 **CW Focus.** System menu, topic CW: Off or On (V1.123, `cwview-head`). In CW and CWR the main screen is another one, the other modes keep stock's. Off is what a radio has after
 flashing, and then every pixel is as in V1.122 (**emulated**).
 
@@ -1167,7 +1187,7 @@ V1.126 they are Break-In and BK Delay here, in the menu, in stock's windows for 
 microphone's key was held; with PTT at the ACC socket it did. The delay line waits until the radio transmits, and asked bit 30 of the frame to the head, which stock leaves alone for the microphone's
 key. A test had set that bit by hand. Now it asks `0x2000bcb0`, which the main loop sets for everyone, and `test_ptt.py` lets the main loop do it, beside stock.
 
-**The first dits.** Stock's power control starts 40 dB down after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
+**The first dits.** Stock's power control starts 40 dB down (since V1.134 it can go down to 60) after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
 through long pauses, so it is only the first word after such a change. In SSB Clean TX starts from a good guess instead (V1.97).
 
@@ -1342,7 +1362,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3762 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3834 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

@@ -244,7 +244,7 @@ class Sender(Radio):
             x = np.clip(np.stack([z.real, z.imag], 1).ravel() * 2**31, -2**31, 2**31 - 1).astype(np.int64) & 0xFFFFFFFF
             self.write(buffer, (x >> 16 | (x & 0xFFFF) << 16).astype("<u4").tobytes())
         self.write(0x20001EA8, struct.pack("<4I", *self.BUFFERS))
-        count = int(min(4095, self.volts / 8.05664e-4))
+        count = self.steps(self.volts)
         self.write(0x200016A2, struct.pack("<3H", count, int(count * self.reflected), self.supply))
         if self.reflected:                                       # what its 1 ms timer finds out
             self.write(0x2000D694, struct.pack("<f", (1 + self.reflected) / (1 - self.reflected)))
@@ -256,7 +256,14 @@ class Sender(Radio):
             self.sent.append((z, struct.unpack("<f", self.read(CONTROL + 0x1C, 4))[0], self.transmitting))
         for p in self.small_signal * np.abs(z) ** 2:
             p /= np.sqrt(1 + (p / self.ends_at) ** 2)
-            self.volts = max((np.sqrt(12.25 + 28 * p) - 3.5) / 14, self.volts * np.exp(-1 / 48))
+            self.volts = max(self.sensor_shows(p), self.volts * np.exp(-1 / 48))
+
+    def sensor_shows(self, watts):
+        """In V, as stock thinks that it does."""
+        return (np.sqrt(12.25 + 28 * watts) - 3.5) / 14
+
+    def steps(self, volts):
+        return int(min(4095, volts / 8.05664e-4))
 
     def talk(self, mic, before=None, after=0.0):
         """Press the microphone key, say this, and let go. (what is sent, dB of gain for each block)"""

@@ -1,5 +1,7 @@
 /* The SWR as a number, above stock's bar for it: "SWR 1.7" while the radio transmits and for 2 s after that, else only "SWR". meter-main has
  * worked it out (it knows the sensors), and CW Focus has a number of its own. */
+#include "../milliwatt.h"
+
 #define SWR (*(const volatile unsigned char *)0x2000567a)     /* from the main unit: (SWR - 1) * 14.66, 44 is 4.0 or more */
 #define ON_AIR (*(const volatile unsigned char *)0x200071c7)
 #define TICKS (*(const volatile unsigned *)0x200055d4)        /* of half a ms */
@@ -29,7 +31,9 @@ unsigned swr_number(void)                                     /* once for each f
     struct number *n = NUMBER;
     unsigned now = TICKS / 64, tenths = 10 + (SWR * 100u + 73) / 147;
     char room[12];
-    if (ON_AIR)
+    if (less_than_1_w())
+        tenths = 0;                                           /* there is too little to measure */
+    else if (ON_AIR)
         n->since = (unsigned short)now;
     else
         tenths = (unsigned short)(now - n->since) < STAYS ? n->tenths : 0;    /* the last one, or the word alone */
