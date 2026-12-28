@@ -58,7 +58,7 @@ const struct { unsigned stock[13]; int (*own[2])(int); } dial_functions = {
     {0x0800affd, 0x0800b519, 0x0800ba6d, 0x0800ab45, 0x0800b34d, 0x0800b419, 0x0800b2a5, 0x0800b091, 0x0800b0d1, 0x0800b615,
      0x0800b73d, 0x0800b8a9, 0x0800b209}, {xit_knob, notch_dial}};
 
-static void boxed_x(int x, int y)                             /* XIT's own sign, because the font has none */
+void boxed_x(int x, int y)                                    /* XIT's own sign, because the font has none; usual-head uses it too */
 {
     fill(x, y, x + 4, y + 6);
     set_colour(0);

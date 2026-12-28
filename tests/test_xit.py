@@ -234,7 +234,10 @@ def stock(rit):
     return label(("head",), rit, 0)
 
 
-@pytest.mark.parametrize("patches", [("colour-head", "xit-head"), HEAD])
+OLD_LOOK = tuple(n for n in HEAD if n != "usual-head")           # which gives them colours: test_usual.py
+
+
+@pytest.mark.parametrize("patches", [("colour-head", "xit-head"), OLD_LOOK])
 def test_label(patches):
     column = lambda x: x - 90
     digits, sign = slice(column(134), column(160)), slice(column(128), column(133))
@@ -254,4 +257,5 @@ def test_label(patches):
 
 
 def test_no_label_while_transmitting():                          # stock uses that line for ALC then
-    assert (label(HEAD, 250, -300, transmit=True) == label(("head",), 0, 0, transmit=True)).all()
+    assert (label(OLD_LOOK, 250, -300, transmit=True) == label(("head",), 0, 0, transmit=True)).all()
+    assert (label(HEAD, 250, -300, transmit=True) == label(HEAD, 0, 0, transmit=True)).all()

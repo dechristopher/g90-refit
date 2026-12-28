@@ -12,7 +12,8 @@ struct saved {
         unsigned char zoom : 4, last_zoom : 4;                /* in span_hz[] */
         unsigned char average : 4, blanker : 1, reduce : 1, amount : 2;
         unsigned char second : 5, auto_notch : 1, peak : 2;
-        unsigned char step : 3, listens : 1, sends : 1, : 3;  /* the VFO that the settings in use belong to; sends: XIT */
+        unsigned char step : 3, listens : 1, sends : 1, returns : 3;          /* the VFO that the settings in use belong to; sends: XIT. returns:
+                                                               * dial-head, not the VFO's: 1 to 3, else it is stock's */
         unsigned char chosen : 2, separate : 2, scroll : 3, : 1;              /* in the menu, and what is done; 1 + enum scroll, else not known */
         unsigned char side_jack, hand;                        /* jack-head: what it is for; the last Key Type that was a paddle. Not the VFO's */
     } other;

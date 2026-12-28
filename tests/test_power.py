@@ -48,7 +48,7 @@ class Clock:
 
     def window(self, uc, *_):
         x0, x1, y0, y1 = (uc.reg_read(UC_ARM_REG_R0 + i) for i in range(4))
-        if (x0, x1, y0 + y1) == (0, WIDTH - 1, HEIGHT - 1):
+        if (x0, x1) == (0, WIDTH - 1) and y0 + y1 in (HEIGHT - 1, HEIGHT):                       # HEIGHT: an odd number of rows
             self.keep()
 
     def wait(self, ms):

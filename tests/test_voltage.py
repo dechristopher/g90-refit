@@ -14,7 +14,8 @@ from test_volume import Main
 WHITE, AMBER, RED = 0xFFFFFF, 0x00BFFF, 0x4040FF
 FRAME_MS = 85                                                    # test_power.py has seen it
 SECOND = 1000 // FRAME_MS + 1
-WITHOUT = tuple(p for p in HEAD if p not in ("voltage-head", "cwview-head", "tuner-head", "scroll-head", "vfo-head", "menu-head"))         # the menu needs it
+OLD_LOOK = tuple(p for p in HEAD if p != "usual-head")          # which moves it: test_usual.py
+WITHOUT = tuple(p for p in OLD_LOOK if p not in ("voltage-head", "cwview-head", "tuner-head", "scroll-head", "vfo-head", "menu-head"))    # it needs it
 OURS = SETTINGS + 0x5C                                           # a byte each for the filter mode, the battery and the debounce time
 LIFEPO4, LI_ION, LEAD, OFF = range(4)
 CLOSE = 0x21
@@ -42,7 +43,7 @@ def screen(h, data, n):
 def test_the_number_has_its_colour_and_nothing_else_changes(volts, colour):
     data = frame(volts)
     assert data[3] == round(volts * 10)
-    ours, stock = screen(Head(*HEAD), data, 10 * SECOND), Head(*WITHOUT)
+    ours, stock = screen(Head(*OLD_LOOK), data, 10 * SECOND), Head(*WITHOUT)
     before = screen(stock, data, 10 * SECOND)
     other = screen(stock, data[:3] + bytes([data[3] ^ 0x3F]) + data[4:], 1)
     y, x = np.nonzero((before != other)[:20])                    # that is where stock prints this byte

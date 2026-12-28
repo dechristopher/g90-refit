@@ -1,0 +1,194 @@
+/* Details of the usual screen, head unit V1.81, for all who do not use CW Focus:
+ *
+ *   TX             a red tile in the line at the top as long as the radio transmits, where stock has SQL while it receives with squelch
+ *   small windows  the value large and its unit small, and a bar that shows where it is between its limits
+ *   filter         what the knob changes is on light blue, instead of a > before it
+ *   scope          the numbers on it have a thin black outline, no zeros in front, and end where the scope does. The boxes R and X have the colours
+ *                  of the lines that they are about: light blue where one hears, amber where one sends
+ *   voltage        two columns further to the left, away from the edge, and 9.8V instead of 09.8V
+ *
+ * The grey zero of 07.030.00 is license-head's, which has the colours of the digits. */
+#pragma clang attribute push(__attribute__((minsize)), apply_to = function)
+#include "../colours.h"
+#include "../milliwatt.h"
+#include "../zoom.h"
+
+#define ON_AIR (*(const volatile unsigned char *)0x200071c7)
+#define SHOWN (*(volatile unsigned char *)0x200098ba)         /* unused, after meter-head's: TX is there. Not cleared at start-up */
+#define SQUELCH (*(const unsigned char *)0x20005819)
+#define SQL ((const void *)0x08020e84)                        /* 18 x 8 */
+#define WINDOW_TEXT ((const char *)0x20000270)
+#define OFFSETS (*(const unsigned *)(0x200057ec + RIT_WORD))
+
+#define print ((void (*)(const char *, int, int))0x08016d95)
+#define print_char ((void (*)(int, int, int))0x08016f55)
+#define print_next ((void (*)(int))0x08016f51)                /* a character, behind the last one */
+#define print_number ((void (*)(int, int, int))0x080152cb)    /* the same. How many characters; how many of them behind the point */
+#define print_in ((void (*)(const char *, const short *, int))0x08016d8b)     /* a rectangle */
+#define set_font ((void (*)(const void *))0x080153c5)
+#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
+#define set_background ((void (*)(unsigned))0x080153dd)
+#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
+#define draw_bitmap ((void (*)(const void *, int, int))0x08016bad)
+#define format ((int (*)(char *, const char *, ...))0x0801baed)
+#define SMALL_FONT ((const void *)0x08022e34)
+enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, RED = 0x4040ff, AMBER = 0x00bfff, LIGHT_BLUE = 0xffcc66, PITCH = 6, LARGE_PITCH = 8 };
+void draw_value(const char *value, int x0, int x1, int y);    /* cwview-head: 14 rows */
+void draw_bar(int part, int middle, int x1, int y);           /* 6 rows */
+void boxed_x(int x, int y);                                   /* xit-head: in the present colour, which is another one after that */
+
+static int length(const char *s)
+{
+    int n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+
+/* ---- TX ---- */
+
+/* The place in the line at the top that stock has for SQL. Squelch is about receiving, so TX can have it as long as the radio transmits. All the
+ * other signs have theirs. */
+__attribute__((used)) static void tx_or_squelch(void)
+{
+    int on = SHOWN;
+    set_colour(on ? RED : BLACK);
+    fill(41, 1, 58, 10);
+    set_colour(WHITE);
+    if (on) {
+        set_font(SMALL_FONT);
+        set_background(RED);
+        print("TX", 44, 2);
+        set_background(BLACK);
+    } else if (SQUELCH) {
+        draw_bitmap(SQL, 41, 2);
+    }
+}
+void usual_pass(void)                                         /* cwview-head, every pass, before stock paints its screen */
+{
+    int on = ON_AIR != 0;
+    if (SHOWN == on)
+        return;
+    SHOWN = (unsigned char)on;
+    tx_or_squelch();
+}
+/* 0x0800c4ea, stock paints that line: instead of its sign, and on behind it */
+__attribute__((naked)) void squelch_painter(void) { __asm__("bl tx_or_squelch\n ldr pc, =0x0800c50b\n .ltorg"); }
+
+/* ---- the small windows, and the label of the filter icon ---- */
+
+enum { WIDE = 54, HIGH = 29 };                                /* of the picture in memory that stock draws both into, and shows when it is ready */
+
+void usual_window(const char *title, int part, int middle)    /* instead of what stock has drawn there */
+{
+    enum { X1 = WIDE - 3 };                                   /* its last two columns are the edge of the screen */
+    int x = X1 + 1 - PITCH * length(title);
+    set_colour(BLACK);
+    fill(0, 0, WIDE - 1, HIGH - 1);
+    set_font(SMALL_FONT);
+    set_background(BLACK);
+    set_colour(GREEN);
+    print(title, x < 0 ? 0 : x, 1);
+    const char *number = WINDOW_TEXT;                         /* "SWR 1.2": large, behind a small word */
+    while (*number && !(*number == ' ' && number[1] >= '0' && number[1] <= '9'))
+        number++;
+    if (*number) {
+        int from = X1 - 1 - LARGE_PITCH * length(number + 1);
+        print(WINDOW_TEXT, from - 2 - PITCH * (number - WINDOW_TEXT), 9 + 5);                 /* all of it. The number is painted over */
+        draw_value(number + 1, from, X1, 9);
+    } else {
+        draw_value(WINDOW_TEXT, 0, X1, 9);
+    }
+    if (part <= 42)
+        draw_bar(part, middle, X1, HIGH - 6);
+}
+
+void filter_label(const char *text, const short *where, int how)
+{
+    if (*text != '>') {
+        print_in(text, where, how);
+        return;
+    }
+    text += 2;
+    int wide = PITCH * length(text), x = (WIDE - wide) / 2;
+    set_colour(LIGHT_BLUE);
+    fill(x - 2, 1, x + wide, 9);
+    set_colour(BLACK);
+    set_background(LIGHT_BLUE);
+    print(text, x, 2);
+    set_background(BLACK);
+}
+
+/* ---- the scope ---- */
+
+struct spectrum {                                             /* signal: dBm; power: tenths of a watt; alc: of 255 */
+    unsigned char gap[5], transmit;
+    short gap2[11];
+    int signal, power, gap3[2], alc;
+};
+_Static_assert(__builtin_offsetof(struct spectrum, signal) == 0x1c && __builtin_offsetof(struct spectrum, alc) == 0x2c, "as in stock");
+enum { END = 158, ROW_1 = 1, ROW_2 = 9 };
+
+static int outlined(const char *text, int end, int y, unsigned ink)           /* returns where it begins */
+{
+    int x = end - PITCH * length(text);
+    set_colour(BLACK);
+    for (int i = -1; i <= 1; i += 2) {
+        print(text, x + i, y);
+        print(text, x, y + i);
+    }
+    set_colour(ink);
+    print(text, x, y);
+    return x;
+}
+static int offset(int hz, int end, int is_xit, int alone)     /* one of them, and its box in front of it. alone: the box and no number */
+{
+    char t[8];
+    unsigned ink = is_xit ? AMBER : LIGHT_BLUE;
+    format(t, hz > 0 ? "+%d" : "%d", hz);
+    int x = (alone ? end : outlined(t, end, ROW_2, ink)) - PITCH;
+    set_colour(BLACK);
+    fill(x - 1, ROW_2 - 1, x + 5, ROW_2 + 7);
+    set_colour(ink);
+    if (is_xit)
+        boxed_x(x, ROW_2);
+    else
+        print_char(0xae, x, ROW_2);                           /* stock's own sign for RIT */
+    return x;
+}
+
+__attribute__((used)) static void numbers(const struct spectrum *s)
+{
+    char t[16];
+    unsigned ink = trace_colour();
+    if (s->transmit) {
+        int less = less_than_1_w(), tenths = less ? tenths_of_a_watt[less] : s->power;
+        tenths += !less && tenths >= 6 && tenths < 12;        /* stock's formula makes 0.9 of a real 1 W */
+        format(t, "%d.%d W", tenths / 10, tenths % 10);
+        outlined(t, END, ROW_1, ink);
+        format(t, "ALC %d", s->alc * 100 / 255);
+        outlined(t, END, ROW_2, ink);
+        return;
+    }
+    int rit = (short)OFFSETS, xit = xit_of(OFFSETS), end = END;
+    format(t, "%d dBm", s->signal);
+    outlined(t, END, ROW_1, ink);
+    if (xit)
+        end = offset(xit, end, 1, 0) - (rit == xit ? 0 : 5);
+    if (rit)
+        offset(rit, end, 0, rit == xit);
+}
+/* 0x08009774, where stock is about to print them: movs r1,#1; movs r0,#0x74. r4 is what to draw. It goes on behind all of its numbers. */
+__attribute__((naked)) void scope_numbers(void) { __asm__("mov r0, r4\n bl numbers\n ldr pc, =0x0800979b\n .ltorg"); }
+
+/* ---- the voltage ---- */
+
+void volts(int tenths, int width, int decimals)               /* at the place that stock has set */
+{
+    if (tenths < 100) {
+        print_next(' ');
+        width--;
+    }
+    print_number(tenths, width, decimals);
+}
+#pragma clang attribute pop

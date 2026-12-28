@@ -162,8 +162,10 @@ def test_grid_and_labels_stay_where_they_are():
             h.spectrum(np.zeros(160, int))
     assert (off.lcd[:SCOPE + 29] == on.lcd[:SCOPE + 29]).all()   # five sections; the trace, at 0, tints the last row above it
     assert np.flatnonzero(on.lcd[SCOPE:TOP, 5]).tolist() == [0, 6, 12, 18, 24, 29, 30]                # 29 is that tint
-    label = on.lcd[SCOPE:, 94:158] == GREEN
-    assert np.flatnonzero(label[:30].any(axis=1)).max() == 15    # the last row of the lower one
+    grey = on.lcd[SCOPE, 5]
+    label = (on.lcd[SCOPE:SCOPE + 24, 94:158] != 0) & (on.lcd[SCOPE:SCOPE + 24, 94:158] != grey)
+    label &= ~np.isin(np.arange(94, 158), [x for x in range(94, 158) if label[17:, x - 94].any()])               # the lines for RIT and XIT
+    assert np.flatnonzero(label.any(axis=1)).max() == 15         # the last row of the lower one
 
 
 def test_noise_stays_below_the_labels():

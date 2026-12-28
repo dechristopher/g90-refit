@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.138.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.138.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.139.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.139.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -576,6 +576,16 @@ V1.138 (the head is enough if the main unit has V1.137):
 289. CW Focus: press the filter knob and wait. The corner has the filter as long as you do nothing else, and the width at the top blinks. Too much, too slow, or right?
 290. Turn the volume while the filter is there: it comes back after a moment. Turn the dial: the signal strength is back, the width at the top is steady, and the knob still sets the filter.
 291. On both screens: press the filter knob, then POW, and wait 20 s. Turn the filter knob: it sets the filter, and the frequency stays. Hold the knob: now it is for User define again.
+
+V1.139 (the head is enough if the main unit has V1.137), all without CW Focus:
+
+292. Send a few words of CW at low power: TX in red at the top, in the middle of the signs. Between words it stays as long as Break-In keeps the radio transmitting. Does it flicker, or bother you?
+293. System menu, Receive, Squelch: turn it up until SQL is there, at the top. Transmit: TX instead. Receive: SQL is back.
+294. POW, KEY, NB, the filter and the volume: is the small window easy to read from where you sit, and does the bar help?
+295. System menu, Tuning, Dial Returns: 3 s. Press POW and wait: the dial tunes again after 3 s. Back to 15 s, press POW, and send: 3 s after the last turn of the dial it tunes again.
+296. RIT and XIT, one and then both: the box R is light blue as its line, X amber. A strong signal behind the numbers: can you read them?
+297. 40 m or 80 m: the zero in front is grey. Is it too dark, or too bright? Then the same with Daylight.
+298. Press the filter knob: its label is on light blue until you hold the knob.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

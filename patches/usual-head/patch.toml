@@ -1,0 +1,40 @@
+name = "usual-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "Details of the usual screen: a sign while it transmits, larger values in the small windows, tidy numbers on the scope. Goes after cwview-head, which asks for them."
+src = "hook.c"
+
+[[site]]                # cwview-head, every pass while the usual screen is there: nop; bx lr
+addr = "usual_screen_passes"
+old = "00bf7047"
+b = "usual_pass"
+
+[[site]]                # the line at the top, where the sign for squelch is about to be drawn: ldrb.w r0,[r5,#0x2d]
+addr = 0x0800c4ea
+old = "95f82d00"
+b = "squelch_painter"
+
+[[site]]                # the same, a small window is to be shown: nop; bx lr
+addr = "usual_screen_window"
+old = "00bf7047"
+b = "usual_window"
+
+[[site]]                # filter icon, its label is ready: print it into a rectangle
+addr = 0x08009d56
+old = "0df018f8"
+bl = "filter_label"
+
+[[site]]                # scope, before the level in dBm: movs r1,#1; movs r0,#0x74
+addr = 0x08009774
+old = "01217420"
+b = "scope_numbers"
+
+[[site]]                # the voltage, where it begins: movs r0,#0x83
+addr = 0x0800c238
+old = "8320"
+new = "8120"
+
+[[site]]                # its number: four characters, one behind the point
+addr = 0x0800c246
+old = "09f040f8"
+bl = "volts"

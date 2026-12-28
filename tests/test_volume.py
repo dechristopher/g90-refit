@@ -11,7 +11,9 @@ from test_xit import DIAL, FUNC_KEY, Desk
 
 VOL, OK, BACK, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
-WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head", "tuner-head", "cwview-head",
+OLD_LOOK = tuple(name for name in HEAD if name != "usual-head")     # the usual screen as stock draws it: for comparing
+WITHOUT = tuple(name for name in OLD_LOOK if name not in ("define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head",
+                                                         "tuner-head", "cwview-head",
                                                      "scroll-head", "vfo-head", "menu-head"))
 
 
@@ -359,7 +361,7 @@ def test_every_step_shows_in_the_bar():
 
 
 def test_nothing_else_on_the_screen_has_moved():
-    ours, stock = Knob(), Desk(*WITHOUT)
+    ours, stock = Knob(*OLD_LOOK), Desk(*WITHOUT)
     for d in (ours, stock):
         d.press(VOL)
         d.h.spectrum(np.full(160, 3))

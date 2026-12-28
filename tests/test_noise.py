@@ -391,7 +391,7 @@ def bits_of(d):
 
 
 def shows(d, title, text):
-    return (d.filter_icon == d.popup(title, text)).all()
+    return d.shows(title, text)
 
 
 @pytest.mark.parametrize("key,mode", [(CMP, USB), (PRE, CW), (CMP, AM)])
@@ -452,7 +452,7 @@ def test_the_sign_says_what_is_at_work():
     assert n.any() and notch.any() and both.any() and (n != notch).any() and n.sum() + notch.sum() < 1.2 * both.sum()
     assert (cw == n).all() and not data.any() and not off.any()
     assert not both[:, 0].all() and (both[1:7, 0] & both[1:7, 14]).all()                     # 2 columns away from the AGC and from the voltage
-    assert not plain[2:10, 112:114].any() and not plain[2:10, 129:131].any()
+    assert not plain[2:10, 112:114].any()
 
 
 def test_what_a_radio_has_that_never_saved_it_and_what_is_kept():

@@ -381,35 +381,42 @@ static void read_out(struct state *s, enum readout what)
     s->readout_until = TICKS + BEAT;
 }
 
-static void large_value(const char *t)                        /* a number is large, and its unit small behind it. Words are as large as they fit */
+void draw_value(const char *t, int x0, int x1, int y)         /* a number is large, and its unit small behind it. Words are as large as they fit */
 {
-    int n = 0, digits_ = 0, wide = CORNER_END + 1 - CORNER, all = length(t);
+    int n = 0, digits_ = 0, wide = x1 + 1 - x0, all = length(t);
     for (; t[n] == '-' || t[n] == '+' || t[n] == '.' || (t[n] >= '0' && t[n] <= '9'); n++)
         digits_ += t[n] >= '0';
     const char *unit = t + n + (t[n] == ' ');
+    box(x0, y, x1, y + large.height - 1, BLACK);
     if (digits_ && ((*unit | 32) >= 'a' || *unit == '%') && *unit) {
         char number[12];
-        int x = CORNER_END + 1 - small.width * length(unit), from = x - large.width * n;
-        if (!news(F_STRENGTH, hash(t, GREEN)))
-            return;
+        int x = x1 + 1 - small.width * length(unit), from = x - large.width * n;
         copied(number, t, n + 1);
-        box(CORNER, ROW_0, CORNER_END, ROW_0 + large.height - 1, BLACK);
-        put(number, from - (from > CORNER), ROW_0, &large, GREEN, BLACK);
-        put(unit, x, ROW_0 + 5, &small, GREEN, BLACK);
-    } else {
-        at_the_right(F_STRENGTH, t, ROW_0, 14, all * large.width <= wide ? &large : all * small.width <= wide ? &small : &tiny, GREEN);
+        put(number, from - (from > x0), y, &large, GREEN, BLACK);
+        put(unit, x, y + 5, &small, GREEN, BLACK);
+    } else if (*t) {
+        const struct font *f = all * large.width <= wide ? &large : all * small.width <= wide ? &small : &tiny;
+        put(t, x1 + 1 - f->width * all, y, f, GREEN, BLACK);
     }
+}
+void draw_bar(int part, int middle, int x1, int y)
+{
+    int x = x1 - BAR - 1, from = middle ? BAR / 2 : 0;
+    box(x, y + 2, x1, y + 3, FRAME_COLOUR);
+    box(x + least(from, part), y + 2, x + most(from, part), y + 3, GREEN);
+    box(x + part, y, x + part + 1, y + 5, WHITE);
+}
+static void large_value(const char *t)
+{
+    if (news(F_STRENGTH, hash(t, GREEN)))
+        draw_value(t, CORNER, CORNER_END, ROW_0);
 }
 static void small_bar(int part, int middle)
 {
-    enum { X = CORNER_END - BAR - 1, Y = ROW_2 + 3 };
-    int from = middle ? BAR / 2 : 0;
     if (!news(F_ROW_2, 1 + (unsigned)(part << 1 | middle)))   /* never 0, which is what has not been drawn */
         return;
     box(CORNER, ROW_2, CORNER_END, ROW_2 + 7, BLACK);
-    box(X, Y, CORNER_END, Y + 1, FRAME_COLOUR);
-    box(X + least(from, part), Y, X + most(from, part), Y + 1, GREEN);
-    box(X + part, Y - 2, X + part + 1, Y + 3, WHITE);
+    draw_bar(part, middle, CORNER_END, ROW_2 + 1);
 }
 
 static int is_reading_out(struct state *s)                    /* 1 = the corner is taken */
@@ -1054,17 +1061,23 @@ static int draw_card(struct state *s, struct rectangle *r)    /* where it is, wi
 
 /* ---- what stock draws by itself ---- */
 
+/* usual-head puts branches here. Without it they do nothing. */
+__attribute__((naked, weak)) void usual_screen_passes(void) { __asm__("nop\n bx lr"); }
+__attribute__((naked, weak)) void usual_screen_window(const char *title, int part, int middle) { __asm__("nop\n bx lr"); }
+
 /* The small window is in memory now, and the memory is still what is drawn into. So this only remembers what it says. */
 void window_text(int handle, int x, int y, const char *title)
 {
     struct state *s = STATE;
+    int part = VIEW->fresh ? VIEW->part : NO_BAR;             /* the value that has just been changed is the one in the window */
     if (!VIEW->shown) {
+        usual_screen_window(title, part, VIEW->fresh == 2);   /* it draws into the picture, too */
         show_picture(handle, x, y);
         return;
     }
     copied(s->title, title, sizeof s->title);
     copied(s->value, WINDOW_TEXT, sizeof s->value);
-    s->part = VIEW->fresh ? VIEW->part : NO_BAR;              /* the value that has just been changed is the one in the window */
+    s->part = (unsigned char)part;
     s->middle = VIEW->fresh == 2;
     s->popup = NEW;
     read_out(s, WINDOW);
@@ -1216,8 +1229,11 @@ int paint_view(void)                                          /* every pass of t
             main_screen();                                    /* and view_instead() sees that it is not wanted */
         }
     }
-    if (!now)
+    if (!now) {
+        v->fresh = 0;
+        usual_screen_passes();
         return 0;
+    }
 
     first = !s->begun;
     if (new_frame) {

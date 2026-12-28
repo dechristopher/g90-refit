@@ -165,7 +165,7 @@ def state(d):
 
 
 def shows(d, text):
-    return (d.filter_icon == d.popup("PEAK", text)).all()
+    return d.shows("PEAK", text)
 
 
 @pytest.mark.parametrize("mode", [CW, CWR])
@@ -317,7 +317,8 @@ def icon(d, on, width=80):
 
 @pytest.mark.parametrize("simple", [0, 1])
 def test_a_spike_in_the_filter_icon(simple):
-    plain = Plain(*(n for n in HEAD if n not in ("peak-head", "autotune-head", "button-head", "cwview-head", "tuner-head", "scroll-head", "vfo-head", "menu-head")))
+    plain = Plain(*(n for n in HEAD if n not in ("peak-head", "autotune-head", "button-head", "cwview-head", "usual-head",
+                                               "tuner-head", "scroll-head", "vfo-head", "menu-head")))
     plain.h.write(SETTINGS + 0x5C, bytes([simple])), plain.h.call("mode_chosen", 0), plain.h.call(0x0800BCC0), plain.passes(2)
     plain.h.spectrum(np.full(160, 3))
     d = Desk(simple=simple)

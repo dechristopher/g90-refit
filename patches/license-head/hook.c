@@ -113,6 +113,7 @@ int licensed(int class, int mode, int hz)
 
 enum { DASH = 3, GAP = 2 };                                   /* rows. The waterfall has 15, so the dashes go round without a seam */
 #define BOUNDARY 0x4040ff
+#define GREY 0x606060
 
 typedef void draw(int x, int row);                            /* the column on the scope, and the row that boundaries() is called with */
 
@@ -195,9 +196,13 @@ void check_license(void)                                      /* with every pass
 }
 
 static unsigned colour_of(int y) { return colours[COLOURS >> (y > 20 ? 2 : 0) & 3]; }
-void ink(int y) { set_colour(colour_of(y)); }
+void ink(int y, int digit, unsigned hz)                       /* the zero in front of 7 MHz is there, but does not count */
+{
+    set_colour(digit == 6 && hz < 10000000 ? GREY : colour_of(y));
+}
 void paper(int y) { set_background(colour_of(y)); }
 
-/* In the routine for both frequencies, where the row is in r6: white for the digits, for the dots, and for the box of the digit that is tuned. */
-__attribute__((naked)) void digit_ink(void) { __asm__("mov r0, r6\n b ink"); }
+/* In the routine for both frequencies, where the row is in r6, which digit it is in r11, from the last one on, and the frequency in r9: white for the
+ * digits, for the dots, and for the box of the digit that is tuned. */
+__attribute__((naked)) void digit_ink(void) { __asm__("mov r0, r6\n mov r1, r11\n mov r2, r9\n b ink"); }
 __attribute__((naked)) void digit_paper(void) { __asm__("mov r0, r6\n b paper"); }

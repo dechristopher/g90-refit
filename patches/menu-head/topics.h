@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -179,6 +179,7 @@ static const struct line {
         .digits = 3, .first = 2},
     [FAST_DIAL] = {"Fast Dial", &fast_dial, .help = "Spin the dial quickly and\neach click tunes further.",
         EACH("Every click the same", "Up to 4 times as far", "Up to 8 times as far", "Up to 16 times as far")},
+    [DIAL_RETURNS] = {"Dial Returns", &dial_returns, .help = "How long POW, KEY and such\nkeep the dial. 3 s on air.\nRIT, XIT and notch: 15 s."},
     [VFO_A_B] = {"VFO A/B Split", &vfo_a_b, .help = "The A/B key switches:",
         EACH("frequency, mode, PRE/ATT,\nAGC. All else is shared", "also volume, RIT, XIT,\nspan, averaging, filters",
              "all of Basic, plus notch,\npeak, noise, step, scroll")},
@@ -244,7 +245,7 @@ static const struct topic {
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, LICENSE),
-    TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, and the BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
+    TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, and the BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, DIAL_RETURNS, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, LOW_POWER, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK,

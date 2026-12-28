@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Usual screen: TX in red while it transmits, large values with a bar in the small windows, tidy numbers on the scope, light blue for what the filter knob changes, a grey zero before 7.030. Dial Returns: how soon the dial tunes again (V1.139) | **emulated** only | `G90_DispUnit_v1.139.xgf`; the main unit only has the new number |
 | The filter knob is for the filter until it is held, whatever else is done meanwhile; in CW Focus the filter stays in the corner while it is edited, and its width at the top blinks (V1.138) | **emulated** only | `G90_DispUnit_v1.138.xgf`; the main unit only has the new number |
 | CW Focus shows what has just been changed in the corner for 0.75 s, and nothing covers the waterfall any more; the antenna tuner says whether it has matched, and the SWR (V1.137) | **emulated** only | `G90_MainUnit_v1.137.xgf` and `G90_DispUnit_v1.137.xgf`, both units needed for the SWR |
 | In CW Focus every card goes away 1.5 s after the last change, and the corner says what the dial or the volume knob is for as long as it is not for its own; the volume knob is for the volume again after that time (V1.136) | **emulated** only | `G90_DispUnit_v1.136.xgf`; the main unit only has the new number |
@@ -179,7 +180,7 @@ Two builds had faults that only the radio showed:
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
 | `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`, `usual-head` the one at `0x200098ba`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -213,6 +214,7 @@ Two builds had faults that only the radio showed:
 | `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
 | `tuner-main` | main | The tuner's search, and the measuring for the SWR sweep (`patches/sweep.h`) |
 | `meter-head` | head | The SWR as a number above its bar, while the radio transmits and for 2 s after that |
+| `usual-head` | head | Details of the usual screen: TX, the small windows, the numbers on the scope, the filter's label |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
@@ -249,7 +251,7 @@ Two builds had faults that only the radio showed:
 | `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
-| `dial-head` | head | Fast Dial: more steps a click when the dial is spun |
+| `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like |
 | `license-head` | head | The frequency turns amber outside the segments of a US license |
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
@@ -830,6 +832,23 @@ how it went: the SWR in green up to 2.0, else in amber, and MATCHED below it, or
 In CW Focus nobody took the function from the volume knob when its 15 s were over, up to V1.135. The next small window, whatever it was, gave it back to the knob, and that changed the span instead of the
 volume. The usual screen looks for that with every pass, and CW Focus does since V1.136.
 
+**The usual screen** (`usual-head`, V1.139) has its details tidied for those who do not use CW Focus. Everything is where stock has it.
+
+- TX, white on red, in the line at the top as long as the radio transmits. The signs of stock in that line are at columns 2 to 9 (PRE, ATT), 12 to 19 (NB), 22 to 29 (tuner), 33 to 38 (compressor),
+  41 to 58 (SQL), 61 to 79 (VOX) and 83 to 112 (AGC), the voltage begins at 132, and ours for noise reduction is at 118 to 124. No place is left for one more, so TX has that of SQL, which is only there with
+  squelch, and squelch is only about receiving. SQL is back with reception (`0x0800c4ea` draws it, byte `0x2d` of the settings is the level).
+- The small windows have the value in large digits and the unit small, as in the corner of CW Focus, and a bar that shows where it is between its limits. Something like ON or OFF has no bar.
+  After TUNE the SWR is large, below MATCHED.
+- While the filter knob is for the filter, what it changes is black on light blue. Stock puts a > in front of it, which moves the text.
+- The numbers on the scope have a black outline, one pixel wide, so that they can be read in front of a strong signal. No zeros in front: "-80 dBm" and "ALC 0", stock has "-080dBm" and "ALC:000". They end two pixels
+  before the edge.
+- R and X, the boxes in front of RIT and XIT, have the colours of the two dotted lines on the scope: light blue where the radio hears, amber where it sends. If both offsets are the same, one number has both boxes.
+- The zero in front of a frequency below 10 MHz is grey, on both screens, so that 7.030 stands out and nothing moves (`license-head`).
+- The voltage ends two pixels before the edge, and below 10 V it is "9.8V" instead of "09.8V".
+
+The outlines cost 2 ms, and up to 3 ms with RIT and XIT, of the 85 ms from one frame to the next (**emulated**).
+
+
 How it works: `paint_view()` takes the place of stock's painter and compares everything with what is on the screen, so a pass without a new frame takes 0.3 ms and one with it 9 to 13 ms,
 where stock needs 41 to 49 (**emulated**). Its memory is what stock's waterfall and scope have while they are shown. The pages where a memory is chosen print into stock's screen, so they get it back
 for that time.
@@ -1294,8 +1313,8 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
 | CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
-| Transmit | Power, SWR Limit, Tuner, Split, TX Limit, License |
-| Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Band Stack |
+| Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, License |
+| Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
@@ -1368,6 +1387,10 @@ Medium or High (`dial-head`).
 - The speed is measured over the last 128 ms. The frequency moves in whole steps, so its last digits stay what they were, and never more than 10 kHz a click,
   unless the step itself is larger.
 - Only tuning gets faster: not RIT, XIT, memories, or anything else that the dial can set.
+
+**Dial Returns.** After POW, KEY, NB and the like the dial is for that setting, in stock until 15 s after its last click, and whoever wants to tune has to wait or to press the dial. System menu, topic
+Tuning: 3, 5, 10 or 15 s (stock, and what a radio starts with), since V1.139 (`dial-head`). While the radio transmits it is 3 s with every choice, so that the dial tunes when the over ends, and one can still turn the power or
+the speed while sending. RIT, XIT and the notch keep their 15 s: they are set by ear, with pauses.
 - How many clicks a turn of the real dial has is not known here, so the three strengths are a first guess.
 
 **License.** System menu, topic Transmit: Off, Technician, General, Advanced or Extra (`license-head`). The frequency is amber where the FCC's tables do not let that class
@@ -1393,7 +1416,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4005 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4075 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

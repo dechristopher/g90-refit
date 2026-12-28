@@ -45,6 +45,10 @@ class Desk(Two):
         self.h.lcd[:] = now[1]
         return want
 
+    def shows(self, title, text):
+        """Is this in the small window? A bar below it is another matter: test_usual.py."""
+        return bool((self.filter_icon[:22] == self.popup(title, text)[:22]).all())
+
 
 def on(key, n, **kw):
     return Desk(*[n if k == key else 0 for k in BUTTONS], **kw)
@@ -74,7 +78,7 @@ def test_each_one_changes_its_own_setting_and_says_so(key):
         for title, text, want in states * 2:
             d.hold(key)
             assert {i: v & 3 if i == 0x3D else v for i, v in changed(d, before).items()} == want
-            assert (d.filter_icon == d.popup(title, text)).all()
+            assert d.shows(title, text)
         assert d.stock == []                                               # letting go did not write a memory or swap the VFOs
 
 
@@ -100,7 +104,7 @@ def test_the_windows_of_the_key_button_have_the_new_names():
     d = Desk(BREAK_IN)
     for page, turn, title, text in ((3, 1, "Break-In", "OFF"), (3, 1, "Break-In", "ON"), (4, 1, "BK Delay", "300 ms"), (4, -1, "BK Delay", "200 ms")):
         d.h.write(0x20006D1D, bytes([page])), d.h.call(0x0800BA6C, turn), d.passes(2)
-        assert (d.filter_icon == d.popup(title, text)).all()
+        assert d.shows(title, text)
 
 
 @pytest.mark.parametrize("mode", range(8))
@@ -111,7 +115,7 @@ def test_sideband(mode):
     for want in (other, mode):
         d.hold(MW)
         assert d.h.read(MODE, 1)[0] == want and d.h.read(MODE + 16, 1)[0] == mode           # the other VFO keeps its own
-        assert (d.filter_icon == d.popup("MODE", MODES[want])).all()
+        assert d.shows("MODE", MODES[want])
         while by_button.h.read(MODE, 1)[0] != want:
             by_button.press(0x28)                                          # the MODE button
         d.wait(3100)
@@ -146,16 +150,16 @@ def test_rit_and_xit_off_and_back(key, rit, xit):
     for _ in range(2):
         d.hold(key)
         assert (d.rit, d.xit) == (0, 0) and set(changed(d, before)) <= {0x54, 0x55, 0x56, 0x57}
-        assert (d.filter_icon == d.popup("RIT/XIT", "OFF")).all() and (d.screen[70:85] == plain).all()          # no label, one line
+        assert d.shows("RIT/XIT", "OFF") and (d.screen[70:85] == plain).all()          # no label, one line
         d.hold(key)
         assert d.settings == before
-        assert (d.filter_icon == d.popup("RIT/XIT", "ON")).all() and (d.screen[70:85] == screen).all()
+        assert d.shows("RIT/XIT", "ON") and (d.screen[70:85] == screen).all()
 
 
 def test_only_the_latest_offsets_come_back():
     d = Desk(OFFSETS)
     d.hold(MW)
-    assert (d.rit, d.xit) == (0, 0) and (d.filter_icon == d.popup("RIT/XIT", "OFF")).all()       # nothing to bring back
+    assert (d.rit, d.xit) == (0, 0) and d.shows("RIT/XIT", "OFF")       # nothing to bring back
     set_offsets(d, 100, -200)
     d.hold(MW), set_offsets(d, -30, 0), d.hold(MW)
     assert (d.rit, d.xit) == (0, 0)
@@ -168,7 +172,7 @@ def test_what_stock_leaves_beside_a_rit_of_0_is_not_an_offset():
     d.h.write(SETTINGS + 0x54, 0xFFFF0000)
     for _ in range(3):
         d.hold(MW)
-        assert (d.rit, d.xit) == (0, 0) and (d.filter_icon == d.popup("RIT/XIT", "OFF")).all()
+        assert (d.rit, d.xit) == (0, 0) and d.shows("RIT/XIT", "OFF")
 
 
 def test_the_dial_tunes_after_a_reset_while_it_was_setting_rit():
@@ -196,9 +200,9 @@ def test_span_wide_and_back(key):
     before = d.settings
     for _ in range(2):
         d.hold(key)
-        assert changed(d, before) == {0x58: 0, 0x5F: 51} and (d.filter_icon == d.popup("SPAN", "48 kHz")).all()
+        assert changed(d, before) == {0x58: 0, 0x5F: 51} and d.shows("SPAN", "48 kHz")
         d.hold(key)
-        assert changed(d, before) == {0x5F: 51} and (d.filter_icon == d.popup("SPAN", "4 kHz")).all()
+        assert changed(d, before) == {0x5F: 51} and d.shows("SPAN", "4 kHz")
     d.h.write(ZOOM, 55), d.hold(key), d.hold(key)
     assert d.h.word(ZOOM) == 55
 
@@ -208,7 +212,7 @@ def test_span_goes_to_5_khz_if_it_has_never_been_narrow(last):
     d = Desk(SPAN)
     d.h.write(LAST_ZOOM, bytes([last]))
     d.hold(MW)
-    assert d.h.word(ZOOM) == 50 and (d.filter_icon == d.popup("SPAN", "5 kHz")).all()
+    assert d.h.word(ZOOM) == 50 and d.shows("SPAN", "5 kHz")
     d.hold(MW)
     assert d.h.word(ZOOM) == 0 and d.h.read(LAST_ZOOM, 1) == b"\x32"
 
@@ -264,9 +268,9 @@ def test_what_the_buttons_start_with(stored):
     d.hold(PRE)
     assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 50}              # span wide and back
     d.hold(CMP)
-    assert (d.filter_icon == d.popup("PEAK", "80 Hz")).all()
+    assert d.shows("PEAK", "80 Hz")
     d.hold(NB_KEY)
-    assert d.h.word(0x200071B0) == 14 and (d.filter_icon == d.popup("NOTCH", "OFF")).all()
+    assert d.h.word(0x200071B0) == 14 and d.shows("NOTCH", "OFF")
 
 
 @KEYS
@@ -394,7 +398,8 @@ def test_the_menu_of_the_volume_knob_leaves_the_buttons_alone():
 
 
 def test_without_the_button_patch_a_held_button_does_nothing():
-    d = Plain(*(name for name in HEAD if name not in ("button-head", "cwview-head", "tuner-head", "scroll-head", "vfo-head", "menu-head")))
+    d = Plain(*(name for name in HEAD if name not in ("button-head", "cwview-head", "usual-head", "tuner-head",
+                                                     "scroll-head", "vfo-head", "menu-head")))
     before, picture = d.h.read(SETTINGS, 0x60), d.h.lcd.copy()
     for key in BUTTONS:
         d.hold(key)

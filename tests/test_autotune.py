@@ -157,7 +157,7 @@ def keyed(text="CQ CQ DE N0CALL N0CALL K", wpm=24, seed=1):
 
 
 def shows(b, text):
-    return (b.d.filter_icon == b.d.popup("CW TUNE", text)).all()
+    return b.d.shows("CW TUNE", text)
 
 
 @pytest.mark.parametrize("mode,tone,away", [(CW, 700, 130), (CW, 700, -170), (CWR, 700, 130), (CWR, 700, -170), (CW, 500, 90), (CWR, 1000, -200)])

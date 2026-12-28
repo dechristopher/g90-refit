@@ -94,7 +94,8 @@ class Radio(Desk):
         rgb = self.h.rgb().astype(int) @ [1, 0x100, 0x10000]
         seen = []
         for place in (TOP, BELOW):
-            colour, = set(np.unique(rgb[place])) - {0}
+            grey = lambda c: all(abs((c >> s & 255) - 0x60) < 9 for s in (0, 8, 16))             # the zero in front
+            colour, = {c for c in np.unique(rgb[place]).tolist() if c and not grey(c)}
             seen.append(min((WHITE, AMBER, RED), key=lambda c: sum(abs((c >> s & 255) - (int(colour) >> s & 255)) for s in (0, 8, 16))))
         return tuple(seen)
 
@@ -183,7 +184,9 @@ def test_off_is_what_a_radio_has_and_stock_to_the_pixel():
                 h.write(FLAGS, h.word(FLAGS) & ~SPLIT | split), h.write(REDRAW, 7)
                 h.spectrum(np.full(160, 3))
                 pictures.append(h.lcd[12:52, 23:97].copy())
-            assert (pictures[0] == pictures[1]).all() and pictures[0].any()
+            zero = pictures[0] == 0x630C                         # grey, the one in front
+            assert zero.any() == (hz < 10_000_000) and set(np.unique(pictures[1][zero]).tolist()) <= {0xFFFF}
+            assert (pictures[0] == pictures[1])[~zero].all() and pictures[0].any()
     for junk in (5, 6, 7):                                       # licenses that do not exist
         r = Radio(junk)
         r.tune(7_010_000, CW)

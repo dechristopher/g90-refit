@@ -201,7 +201,7 @@ def test_around_the_picture_the_tube_is_black():
 
 
 def test_painting_takes_little_longer():
-    """The main unit sends a frame every 85 ms, and painting one takes 35 ms in stock."""
+    """The main unit sends a frame every 85 ms, and painting one takes 35 ms in stock. The outlines of the numbers take 2 ms."""
     took = []
     for on in (False, True):
         h = busy("all")
@@ -211,4 +211,4 @@ def test_painting_takes_little_longer():
         start = clock.us
         h.spectrum(LEVELS[1])
         took.append((clock.us - start) / 1000)
-    assert took[0] < 45 and took[1] - took[0] < 12, took
+    assert took[0] < 47 and took[1] - took[0] < 12, took

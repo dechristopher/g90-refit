@@ -319,7 +319,7 @@ def test_the_settings_one_after_the_other():
     """As for the noise blanker: hold, the dial changes, a press goes on, and after the last one the dial tunes again."""
     d = Desk()
     start, icon = d.freq, d.filter_icon
-    shows = lambda title, text: (d.filter_icon == d.popup(title, text)).all()
+    shows = lambda title, text: d.shows(title, text)
     assert sent(d) is None
     d.hold(NB_KEY)
     assert shows("NOTCH", "OFF") and dials(d) and sent(d) is None
@@ -399,11 +399,11 @@ def test_it_can_be_switched_by_one_button():
     d = Desk(on_pre=9)
     for want in ("ON", "OFF", "ON"):
         d.hold(PRE)
-        assert (d.filter_icon == d.popup("NOTCH", want)).all() and not dials(d) and (sent(d) == (900, 100)) == (want == "ON")
+        assert d.shows("NOTCH", want) and not dials(d) and (sent(d) == (900, 100)) == (want == "ON")
     d.h.write(SETTINGS + 9, bytes([USB]))                        # the one for CW is on
     for want in ("ON", "OFF", "ON"):
         d.hold(PRE)
-        assert (d.filter_icon == d.popup("NOTCH", want)).all() and (sent(d) == (1000, 200)) == (want == "ON")
+        assert d.shows("NOTCH", want) and (sent(d) == (1000, 200)) == (want == "ON")
 
 
 @pytest.mark.parametrize("mode,low,high", [(CW, 450, 950), (CWR, 450, 950), (USB, 300, 3000), (LSB, 300, 3000), (U_D, 100, 3100), (AM, 50, 3000),
@@ -413,7 +413,7 @@ def test_the_pitch_stays_where_something_is_heard(mode, low, high):
     d.hold(NB_KEY), d.turn(1)
     assert sent(d) == ((900, 100) if mode in (CW, CWR) else (1000, 200))
     d.press(NB_KEY), d.turn(-700)
-    assert sent(d)[0] == low and (d.filter_icon == d.popup("N PITCH", f"{low} Hz")).all()
+    assert sent(d)[0] == low and d.shows("N PITCH", f"{low} Hz")
     d.turn(700)
     assert sent(d)[0] == high
 
@@ -465,7 +465,7 @@ def test_off_while_the_carrier_cannot_be_heard_and_back_with_it():
         assert sent(d) == (want and (want, 200))
     d.h.write(SETTINGS + 4, struct.pack("<I", home + 100_000))
     d.hold(NB_KEY), d.press(NB_KEY)
-    assert (d.filter_icon == d.popup("N PITCH", "---")).all()
+    assert d.shows("N PITCH", "---")
     d.turn(-1)                                                   # the dial fetches it
     assert sent(d) == (3000 if sent(d)[0] > 1000 else 300, 200)
 
@@ -639,7 +639,7 @@ def test_what_an_older_version_has_saved_goes_on(cw, other, last):
         go(d, 0), d.turn(1)
         assert sent(d)[1] == width
         d.press(NB_KEY), d.press(NB_KEY), d.press(NB_KEY)
-        assert (d.filter_icon == d.popup("N FOLLOW", follow)).all()
+        assert d.shows("N FOLLOW", follow)
         d.press(NB_KEY), d.passes(3)
     assert saved(d) == [None] * 4 and d.h.read(OURS + 2, 2) == bytes([other << 6 | cw << 4 | 7, last])
     go(d, 1), d.turn(-1), d.hold(NB_KEY)                         # in AM. From now on it is in the new place
@@ -663,9 +663,9 @@ def test_the_mode_may_change_while_they_are_open():
     go(d, 1), d.turn(5)
     assert saved(d)[1][0] == 1050
     d.press(MODE), d.passes(2)
-    assert mode_of(d) == L_D and (d.filter_icon == d.popup("N PITCH", "1000 Hz")).all() and dials(d) and saved(d)[2] is None
+    assert mode_of(d) == L_D and d.shows("N PITCH", "1000 Hz") and dials(d) and saved(d)[2] is None
     d.press(MODE_UP), d.passes(2)
-    assert mode_of(d) == USB and (d.filter_icon == d.popup("N PITCH", "1050 Hz")).all()
+    assert mode_of(d) == USB and d.shows("N PITCH", "1050 Hz")
     d.wait(28_000)
     assert dials(d)
     d.wait(2_100), d.passes(3)
@@ -675,9 +675,9 @@ def test_the_mode_may_change_while_they_are_open():
     assert not dials(d) and (d.filter_icon == icon).all()        # closed: nothing appears
     go(d, 1)
     d.h.write(SETTINGS + 9, bytes([CW])), d.turn(1)
-    assert (d.filter_icon == d.popup("N PITCH", "910 Hz")).all() and [s and s[0] for s in saved(d)] == [910, 1050, None, None]
+    assert d.shows("N PITCH", "910 Hz") and [s and s[0] for s in saved(d)] == [910, 1050, None, None]
     d.press(NB_KEY)
-    assert (d.filter_icon == d.popup("N WIDTH", "100 Hz")).all()
+    assert d.shows("N WIDTH", "100 Hz")
 
 
 def test_the_other_settings_in_the_same_bytes_leave_it_alone():
@@ -909,4 +909,4 @@ def test_the_menu_shows_what_the_button_has_set():
     d.menu(FUNC_KEY, ("go", "Digital NR"), *[("dial", 1)] * 6, 0x21, func=False)
     assert (saved(d), d.h.read(STATE, 0x18), sent(d)) == before  # looking at them changes nothing
     d.hold(NB_KEY)
-    assert (d.filter_icon == d.popup("NOTCH", "ON")).all()
+    assert d.shows("NOTCH", "ON")

@@ -49,7 +49,8 @@ class Focus(Two):
         reply |= self.playing
         h = self.h
         h.write(0x200056A8, np.asarray(self.levels, "<u2").tobytes()), h.write(0x20005688, b"\0" * 4)
-        h.write(0x20005678, struct.pack("<BBBBHHI", d["signal"], d["power"], d["swr"], d["volts"], 0x20 * bool(self.tx), self.version,
+        h.write(0x20005678, struct.pack("<BBBBHHI", d["signal"], d["power"], d["swr"], d["volts"],
+                                        0x20 * bool(self.tx) | d.get("alc", 0) << 8, self.version,
                                         reply | (1 << 30 if self.tx else 0)))
         h.write(0x2000568C, self.line.rjust(27).encode("latin1") + b"\0"), h.write(0x200071C7, bytes([bool(self.tx)]))
         h.write(0x20000334, b"\1")

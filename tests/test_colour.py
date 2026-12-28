@@ -38,7 +38,8 @@ def light(rgb):
 
 @pytest.mark.parametrize("colours", [0, 0xFF, 0x0F, 0xF0, 0x9A])
 def test_without_a_choice_everything_looks_like_stock(colours):
-    ours, stock = head(colours), head(patches=("zoom-head",))    # which adds the amber line, and changes no colour
+    old_look = tuple(n for n in HEAD if n != "usual-head")       # which has colours for RIT and XIT
+    ours, stock = head(colours, patches=old_look), head(patches=("zoom-head",))      # which adds the amber line, and changes no colour
     assert (ours.lcd[SCOPE:] == stock.lcd[SCOPE:]).all() and len(np.unique(ours.lcd[STOCK_TOP:])) > 20
     with_text, usual = head(colours, True), head(0, True)
     assert (with_text.lcd == usual.lcd).all()
@@ -80,8 +81,8 @@ def test_only_the_scope_changes(n):
     a, b = usual.rgb()[SCOPE:STOCK_TOP], ours.rgb()[SCOPE:STOCK_TOP]
     label = (a[:16, 90:] == GREEN).all(axis=2)
     colour = b[:16, 90:][label]
-    assert label.sum() > 150 and (colour == colour[0]).all()     # dBm, RIT and XIT are as bright as the trace ...
-    for line in (AMBER, LIGHT_BLUE):                             # ... and the lines keep their colours
+    assert label.sum() > 70 and (colour == colour[0]).all()      # the signal strength is as bright as the trace ...
+    for line in (AMBER, LIGHT_BLUE):                             # ... and RIT, XIT and their lines keep their colours
         at = np.abs(a.astype(int) - line).sum(axis=2) < 40
         assert at.sum() > 5 and (a[at] == b[at]).all()
         assert np.abs(b[at].astype(int) - colour[0]).sum(axis=1).min() > 60
