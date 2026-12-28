@@ -127,7 +127,8 @@ def test_all_settings():
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("SWR Sweep", "Open"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B Split", "Off"), ("Fast Dial", "Off"), ("Dial Returns", "15 s"), ("Band Stack", "HAM")],
-        [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Recenter", "Off"), ("Palette", "Classic"), ("Decoder", "Auto"),
+        [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Recenter", "Off"), ("Palette", "Classic"), ("Contrast", "Stock"),
+         ("Decoder", "Auto"),
          ("Daylight", "Off"), ("Backlight", "80 %"), ("Dim After", "Off")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "Break-In"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
@@ -406,9 +407,9 @@ def test_the_newer_settings_survive_a_power_cycle():
     d = desk()
     d.system(go("Dim After"), knob(3), CLOSE), d.system(go("Low Batt Power"), knob(7), CLOSE), d.system(go("Daylight"), knob(1), CLOSE)
     d.system(go("CW Focus"), knob(1), CLOSE), d.system(go("Stuck Key"), knob(2), CLOSE), d.system(go("TX Limit"), knob(-9), CLOSE)
-    d.system(go("Recenter"), knob(2), CLOSE)
+    d.system(go("Recenter"), knob(2), CLOSE), d.system(go("Contrast"), knob(1), CLOSE)
     kept, first = d.h.read(NEWER, 8), d.h.read(SAVED, 0x80)
-    assert kept[:6] == bytes([1, 3, 7, 1, 5, 0x21])
+    assert kept[:6] == bytes([1, 3, 7, 1, 0xB5, 0x21])
     d.h.call(0x0800FF44)
     d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
     assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
@@ -425,19 +426,19 @@ def test_after_an_older_firmware_they_are_as_usual(left):
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][6:]      # all but the last six, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][7:]      # all but the last seven, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
     pinned = set(d.h.read(FAVORITES, 80))
-    assert len(names) == len(pinned) == 80 and len(LINES) == 86 and pinned < {*range(1, 88)} - {FIRMWARE, WAS_JACK_TEST}
+    assert len(names) == len(pinned) == 80 and len(LINES) == 87 and pinned < {*range(1, 89)} - {FIRMWARE, WAS_JACK_TEST}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
     assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["Recenter"])])
+                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["Contrast"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -486,7 +487,8 @@ def test_nothing_is_written_if_nothing_changed():
     ("Dim After", 2, {NEWER + 1: 2}, "30 s"), ("Dim After", -1, {NEWER + 1: 6}, "10 min"),
     ("Low Batt Power", 5, {NEWER + 2: 5}, "5 W"), ("Low Batt Power", 25, {NEWER + 2: 20}, "20 W"),
     ("CW Focus", 1, {NEWER + 3: 1}, "On"), ("CW Focus", -1, {NEWER + 3: 0}, "Off"),
-    ("Stuck Key", 1, {NEWER + 4: 4}, "20 s"), ("Stuck Key", -2, {NEWER + 4: 1}, "Off"), ("Stuck Key", 9, {NEWER + 4: 6}, "60 s"),
+    ("Stuck Key", 1, {NEWER + 4: 0xF4}, "20 s"), ("Stuck Key", -2, {NEWER + 4: 0xF1}, "Off"), ("Stuck Key", 9, {NEWER + 4: 0xF6}, "60 s"),
+    ("Contrast", 1, {NEWER + 4: 0xDF}, "Medium"), ("Contrast", 2, {NEWER + 4: 0xEF}, "High"),
     ("TX Limit", -1, {NEWER + 5: 0xF5}, "5 min"), ("TX Limit", -5, {NEWER + 5: 0xF1}, "Off"), ("TX Limit", 9, {NEWER + 5: 0xF9}, "30 min"),
     ("Recenter", 1, {NEWER + 5: 0x1F}, "3 s"), ("Recenter", 9, {NEWER + 5: 0x3F}, "10 s"),
     ("VFO Scroll", 1, {MORE + 1: 2}, "Straight"), ("VFO Scroll", 2, {MORE + 1: 4}, "Push"), ("VFO Scroll", -1, {MORE + 1: 6}, "Page"),
@@ -671,7 +673,7 @@ def test_a_click_that_comes_with_a_key_counts_first():
 
 def test_the_samples():
     """The page shows what the colours look like on its line, and only there."""
-    plain, scope, fire, decoder, white, back = desk().system(go("VFO Scroll"), dial(2), knob(3), dial(1), knob(2), dial(-3), CLOSE)
+    plain, scope, fire, decoder, white, back = desk().system(go("VFO Scroll"), dial(2), knob(3), dial(2), knob(2), dial(-4), CLOSE)
     assert (plain[82:] == back[82:]).all() and len(page(plain).help) == 3
     for p in (scope, fire, decoder, white):
         assert p[98:110].any() and not p[92:98].any() and not p[110:112].any() and not p[98:110, :16].any() and not p[98:110, 144:].any()
@@ -733,7 +735,7 @@ def test_the_list_of_a_user_define(name):
         assert choices(d.menu(key, knob(0), EXIT, func=name != "KNOB")[0])[2:4] == (every[start], every[start])
 
 
-LISTS = {"Palette": 10, "Decoder": 8, "Mic Up/Dn": 3, "License": 5} | {name: count for name, count in CHOICES.items() if count > 2}
+LISTS = {"Palette": 10, "Contrast": 3, "Decoder": 8, "Mic Up/Dn": 3, "License": 5} | {name: count for name, count in CHOICES.items() if count > 2}
 
 
 @pytest.mark.parametrize("name", LISTS)

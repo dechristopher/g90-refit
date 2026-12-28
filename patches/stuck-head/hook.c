@@ -33,9 +33,9 @@ static void choose(int which, int n)
     if (which)
         NEWER->time_limit = (unsigned)(n + 1) & 15;
     else
-        NEWER->stuck_key = (unsigned char)(n + 1);
+        NEWER->stuck_key = (unsigned)(n + 1) & 15;
 }
-_Static_assert(LIMIT_CHOICES < 15, "15 is what was never saved");
+_Static_assert(LIMIT_CHOICES < 15 && STUCK_CHOICES < 15, "15 is what was never saved");
 static const char *name(int which, int n, char *room)
 {
     const struct kind *k = &kinds[which];

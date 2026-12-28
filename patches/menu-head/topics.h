@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -197,6 +197,7 @@ static const struct line {
     [DAYLIGHT] = {"Daylight", &daylight, .help = "Dark on a light screen, to\nread it in bright sun."},
     [DIM_AFTER] = {"Dim After", &dim_after, .help = "If you touch nothing for\nthis long, the screen dims\nto save power."},
     [PALETTE] = {"Palette", &scope_colours, .help = "Scope and waterfall colors"},
+    [CONTRAST] = {"Contrast", &contrast, .help = "Makes weak signals clearer"},
     [DECODER] = {"Decoder", &text_colour, .help = "Color of the decoded CW"},
 
     [KNOB] = {"KNOB", &knob_settings[0], .help = "Hold the filter knob, then\nturn it. Press: filter.",
@@ -247,7 +248,7 @@ static const struct topic {
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, and the BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, DIAL_RETURNS, BAND_STACK),
-    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, RECENTER, PALETTE, DECODER, DAYLIGHT,
+    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, RECENTER, PALETTE, CONTRAST, DECODER, DAYLIGHT,
           BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, LOW_POWER, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK,

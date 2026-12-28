@@ -178,14 +178,14 @@ def page(picture):
         white = np.flatnonzero(picture[12:82, 159] == WHITE)
         bar = int(white[0]), int(white[-1]) + 1
         assert len(white) == bar[1] - bar[0] and len(set(picture[12:82, 159].tolist())) == 2
-    sample = lines and lines[at][0] in ("Palette", "Decoder")
+    sample = lines and lines[at][0] in ("Palette", "Contrast", "Decoder")
     return Page(here, lines, at, digit, keys(picture), helped(picture, 1 if sample else 3), bar, pinned, editing)
 
 
-LARGE_LISTS = {"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "VFO Scroll": 4,
+LARGE_LISTS = {"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "Contrast": 3, "VFO Scroll": 4,
                "VFO A/B Split": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3,
                "ON/OFF Beep": 3, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3}
-SILENT = ("License", "Mic Up/Dn")                                # what their choices mean needs no more words
+SILENT = ("License", "Mic Up/Dn", "Contrast")                                # what their choices mean needs no more words
 
 
 def choices(picture):

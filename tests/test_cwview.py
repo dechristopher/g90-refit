@@ -519,12 +519,31 @@ def test_it_falls_by_a_row_with_every_frame_and_the_stronger_one_is_seen():
     for y in range(1, 73, 2):
         want = np.zeros(129, int)
         for x, level in enumerate(rows[-1 - y]):
-            want[squeezed(x)] = max(want[squeezed(x)], (int(level) * 14 + 17) // 35)
+            want[squeezed(x)] = max(want[squeezed(x)], min(range(15), key=lambda n: (abs(int(level) - SHADES[n]), -n)))
         for x, code in enumerate(want):
             if x not in (62, 63, 64, 65, 66):
                 assert colours.setdefault(code, int(fall(d, 119)[y, x])) == fall(d, 119)[y, x], (x, y)
     assert len(set(colours.values())) == len(colours) == 14 or len(colours) == 15
     whole(d)
+
+
+SHADES = [0, 4, 6, 8, 9, 10, 11, 12, 13, 15, 18, 21, 25, 30, 35]    # levels: each one where the noise ends and weak stations begin
+
+
+@pytest.mark.parametrize("contrast", (0, 2))
+def test_its_shades_are_close_together_where_the_noise_ends(contrast):
+    """The colour of each level is that of the usual screen, or of one close to it for strong stations."""
+    d, plain = Focus(decoder=False), Focus(0, decoder=False)
+    for each in d, plain:
+        each.h.write(0x20008948 + 4, bytes([contrast << 4])), each.h.write(0x200071A4, struct.pack("<i", -1))
+    for level in range(36):
+        for each in d, plain:
+            each.levels = np.full(160, level)
+            each.frame(8)
+        near = min(SHADES, key=lambda n: (abs(level - n), -n))
+        assert abs(level - near) <= (0 if 8 <= level <= 13 else 2)
+        if level == near:
+            assert d.picture[47, 25] == plain.picture[114, 5]
 
 
 def test_its_colors_are_those_of_the_palette():
@@ -1446,7 +1465,10 @@ def test_daylight():
     d.hear("CQ CQ DE K1ABC"), d.volume(1), d.frame()
     night = d.picture
     d.h.write(0x20008948, b"\1"), d.h.call("use_daylight"), d.h.write(STATE, b"\0"), d.h.call(0x0800C170)
-    assert (d.picture == by_day(night.reshape(-1)).reshape(night.shape)).all()
+    day, own = by_day(night.reshape(-1)).reshape(night.shape), np.zeros(night.shape, bool)
+    own[46:, 19:148] = True                                      # the waterfall and the text have colours of their own: test_colour.py
+    assert (d.picture == day)[~own].all() and ((d.picture[96:] == 0xFFFF) == (day[96:] == 0xFFFF)).all()
+    assert (d.picture[96:, 19:148] != 0xFFFF).sum() > 100        # the same letters
 
 
 @pytest.mark.parametrize("decoder,busy", [(True, ""), (False, ""), (True, "filter"), (True, "sending")])

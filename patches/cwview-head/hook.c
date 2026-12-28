@@ -557,7 +557,8 @@ static void tuning_line(struct state *s)
 
 /* ---- the waterfall ---- */
 
-enum { SHADES = 15, HIGHEST = 35 };                           /* 14 of them between nothing and the strongest */
+enum { SHADES = 15 };
+static const unsigned char shades[SHADES] = {0, 4, 6, 8, 9, 10, 11, 12, 13, 15, 18, 21, 25, 30, 35};    /* levels: close together where noise ends */
 
 static int code_at(const unsigned char *row, int x) { return row[x / 2] >> (x & 1) * 4 & 15; }
 static void set_code(unsigned char *row, int x, int code)
@@ -588,7 +589,9 @@ static void new_row(struct state *s)
     for (int x = 0; x < WIDE; x++)
         set_code(RING[n], x, 0);
     for (int i = 0; i < 160; i++) {                           /* what falls into the same column: the stronger one */
-        int x = squeezed(i), code = (least(NEW_LEVELS[i], HIGHEST) * (SHADES - 1) + HIGHEST / 2) / HIGHEST;
+        int x = squeezed(i), code = 0;
+        while (code < SHADES - 1 && 2 * NEW_LEVELS[i] >= shades[code] + shades[code + 1])
+            code++;                                           /* the nearest */
         if (code > code_at(RING[n], x))
             set_code(RING[n], x, code);
     }
@@ -646,7 +649,7 @@ static void waterfall(const struct state *s, const struct places *p, const struc
     int bottom = TOP + (FLAGS & DECODING ? SHORT : LONG) - 1;
     unsigned short colours[SHADES];
     for (int i = 0; i < SHADES; i++)
-        colours[i] = lcd_colour(waterfall_colour(i * 10 * HIGHEST / (SHADES - 1)));
+        colours[i] = lcd_colour(waterfall_colour(10 * shades[i]));
     waterfall_part(s, p, colours, LEFT, TOP, RIGHT, card->y0 - 1);
     waterfall_part(s, p, colours, LEFT, card->y0, card->x0 - 1, card->y1);
     waterfall_part(s, p, colours, card->x1 + 1, card->y0, RIGHT, card->y1);

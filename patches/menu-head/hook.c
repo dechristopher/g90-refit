@@ -172,7 +172,7 @@ static int show_version(int which)                            /* stock's page. A
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
-    low_power, cw_view, stuck_key, time_limit, sent_power, dial_returns, recenter,
+    low_power, cw_view, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
@@ -313,7 +313,7 @@ static void draw_choice(const struct list *l, int n)
 
 static void describe(const struct list *l)                    /* the marked choice */
 {
-    int top = LIST_TOP + 13 * l->rows + 5, y = HELP;
+    int top = LIST_TOP + (l->seen == 1 ? 15 : 13) * l->rows + 5, y = HELP;
     show_sample(l->setting, top);                             /* so 10 choices at most with a sample */
     if (!l->line->each || l->seen > 1 || l->rows > 5)
         return;

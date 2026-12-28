@@ -119,17 +119,18 @@ def editor(d):
     yield from seen
 
 
-@pytest.mark.parametrize("pages", [main_screen, menus, lists, editor])
-def test_every_page_is_the_same_in_other_colours(pages):
+@pytest.mark.parametrize("pages,own", [(main_screen, range(76, 128)), (menus, range(78, 112)), (lists, ()), (editor, ())])
+def test_every_page_is_the_same_in_other_colours(pages, own):
+    """own: the rows of scope and waterfall, and of the samples of their colours. There Daylight has some of its own: test_colour.py."""
     seen = []
     for on in (False, True):
         d = desk()
         day(d.h, on), d.h.call(MAIN_SCREEN)
-        d.h.write(NEWER, b"\0")                                   # so that its own line says the same
+        d.h.write(NEWER, b"\0"), d.h.write(NEWER + 4, b"\x80")    # so that its own line says the same, and that of Contrast
         seen.append([picture.copy() for picture in pages(d)])
     assert len(seen[0]) == len(seen[1]) >= 3
     for dark, light in zip(*seen):
-        assert (light == by_day(dark)).all() and (light != dark).mean() > 0.9
+        assert set(np.flatnonzero((light != by_day(dark)).any(axis=1)).tolist()) <= set(own) and (light != dark).mean() > 0.9
 
 
 def test_the_menu_turns_round_at_once():

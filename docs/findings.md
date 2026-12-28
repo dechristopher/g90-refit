@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Contrast for the waterfall, on the dark screen and in Daylight; Daylight has its own colours for Classic, the trace and the grid (V1.143). The owner asked for it | **emulated** only | `G90_DispUnit_v1.143.xgf`; the main unit only has the new number |
 | New pages for the SWR sweep: a filled curve with a cursor, and all bands as tiles, with few words (V1.142). The owner found the old ones "very text-heavy" | **emulated**: both units | `G90_DispUnit_v1.142.xgf`; the main unit only has the new number |
 | Recenter: with Push and Page the scope glides back when the dial has rested, so that the passband is in the middle again (V1.141). The owner's idea | **emulated**: both units | `G90_DispUnit_v1.141.xgf`; the main unit only has the new number |
 | In CW Focus the name of a setting goes together with its value; nothing of the SWR page is left on the usual screen (V1.140). The owner saw both | **emulated**: the page stayed there, and does not any more | `G90_DispUnit_v1.140.xgf`; the main unit only has the new number |
@@ -239,7 +240,7 @@ Two builds had faults that only the radio showed:
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
 | `vfo-head` | head | VFO A/B Split: exchanges the settings that each VFO has for itself when the VFO changes |
 | `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), the lists of choices, and the page of the SWR sweep (`sweep.h`). The settings themselves are described in the patches they belong to (`patches/menu.h`) |
-| `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
+| `colour-head` | head | Palettes and contrast for the scope and the waterfall, what Daylight needs there, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting, and after CW as early as RX Delay says; the sound fades in at power-on |
@@ -770,6 +771,15 @@ is dark on light, stock's too, without knowing of it. The lightness is turned ro
 - Strong colours also get darker, a pure one to about half. Stock's green has a contrast of 1.4 to 1 on white, and 4.8 to 1 this way. Amber has 5.5, red 10.7 (calculated).
 - Blue counts for a quarter, because it is nearly as dark as black. Without that the empty band in Classic stays dark blue and hides the stations. In all ten palettes stations are
   dark on a light waterfall now.
+
+Scope and waterfall have some colours of their own there since V1.143 (`colour-head`). Classic, turned round, had a dark teal for the empty band; now it goes from white over blue and purple to dark red. The
+trace is as dark as text, and covers what is behind it instead of being half transparent, and the grid is a light gray.
+
+**Contrast.** The same topic: Stock, Medium or High (V1.143, `colour-head`). The main unit takes the mean of all levels as the noise and puts it at 8 of 36, on every band, with 1 % of it above 12. So one curve
+is right everywhere: High shows level 8 as if it were 0.8, and 12.6 as if it were 14. What is between noise and a weak station gets most of the colours, and from level 32 on nothing changes. The dark screen and
+Daylight have a choice each. The first begins with Stock, which is stock's picture to the pixel, Daylight with High. Only the waterfall changes, not the scope. The choices are in the byte that has Stuck Key.
+
+CW Focus keeps 15 shades for each point of its waterfall. Up to V1.142 they were 2.5 levels apart; now each level from 8 to 13 has its own, and those for strong stations are 3 to 5 apart.
 
 Pixels are turned round 40 at a time on the stack, since some come from the flash and stock needs others again. That takes a few ms for each picture (**emulated**). While it is off,
 the three functions do what stock's do. The start-up screen stays dark, because its pictures are made for that. When switching off, the picture that is kept has its light colours
@@ -1327,7 +1337,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
-| Display | Span, Averaging, VFO Scroll, Recenter, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
+| Display | Span, Averaging, VFO Scroll, Recenter, Palette, Contrast and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
@@ -1428,7 +1438,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4123 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4164 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
