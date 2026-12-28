@@ -19,7 +19,7 @@ EXIT, CLOSE = 0x24, FUNC_KEY                                     # the third one
 SAVED, FAVORITES, NEWER = 0x20008880, 0x20008888, 0x20008948
 STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
 MORE = SETTINGS + 0x59
-FIRMWARE = 37                                                    # "Version", in the order of topics.h
+FIRMWARE, WAS_JACK_TEST = 37, 77                                 # "Version", in the order of topics.h; a page that is gone
 MAIN_NUMBER = 0x2000567E                                         # in every frame
 LINES = [(tab, name) for tab, names in TOPICS.items() for name in names]
 FUNCTIONS = [["Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"],
@@ -119,13 +119,13 @@ def test_all_settings():
              ("Filter Center", "---"), ("Filter Low", "---"), ("Filter High", "---")],
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
-        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"),
+        [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"),
          ("Stuck Key", "10 s"), ("Break-In", "On"),
          ("BK Delay", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
          ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
-        [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Tuner Test", "Open"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
+        [("Power", "1 W"), ("SWR Limit", "3.0"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Daylight", "Off"), ("Backlight", "80 %"),
          ("Dim After", "Off")],
@@ -423,19 +423,19 @@ def test_after_an_older_firmware_they_are_as_usual(left):
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][5:]      # all but the last five, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][3:]      # all but the last three, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
     pinned = set(d.h.read(FAVORITES, 80))
-    assert len(names) == len(pinned) == 80 and len(LINES) == 85 and pinned < {*range(1, 86)} - {FIRMWARE}
+    assert len(names) == len(pinned) == 80 and len(LINES) == 83 and pinned < {*range(1, 85)} - {FIRMWARE, WAS_JACK_TEST}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
     assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 1, len(LINES), 0]) + b"\xff" * 77, ["Tuner Test"])])
+                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["TX Limit"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)

@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.130.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.130.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.131.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.131.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -443,10 +443,7 @@ Faster break-in (V1.119, both units; with an antenna and a band that one can hea
 A key in the side jack (V1.121, both units; try it with Break-In off first: then nothing is sent). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
 cable in it could then key the transmitter:
 
-205. System menu, CW, "Jack Test": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
-206. Press the dit paddle, then the dah paddle, or the straight key: which contact turns green at which one? Is it the same every time, and open at once when you let go?
-207. Send ten slow dits by hand: "10 presses". Slap the paddle: the bounces rise, and the presses by one each time.
-208. EXIT with the key held down: the page stays and asks you to unplug it. Unplug the key, then EXIT.
+205. to 208. were about a page for tests, which is gone again. Plug the key into the jack on the side of the head, the one for flashing.
 209. "Side Jack" to Paddle, then plug the paddle in: each paddle sends the same as in the jack on the back, also after changing "Key Type" from Paddle L to Paddle R.
 210. Send a call or two at your usual speed, with Break-In on and off: the rhythm is as on the back. On a second receiver no element is short.
 211. A key in each jack, one after the other and then both at once: two paddles work as one.
@@ -516,16 +513,12 @@ Break-In (V1.126, both units; low power on a clear frequency for 249 to 251). Xi
 250. The same with Break-In On, and let go of PTT in the middle of a word: the rest of it goes out, too.
 251. Break-In On without PTT: everything is as before.
 
-Tuner (V1.130, both units). Tuning transmits 5 W, as it always did, and TUNE does not look at the band limits: look at the dial first. Listen, choose a clear frequency, and give your call:
+Tuner (V1.131, both units). Tuning transmits 5 W, as it always did, and TUNE does not look at the band limits: look at the dial first. Listen, choose a clear frequency, and give your call:
 
 252. Hold TUNE on a band where the antenna needs it. TUNING... is there for half a second or so, and then the radio receives. Send something at low power: is the SWR as low as before, or lower?
 253. Hold TUNE there again, and once more after switching off and on: the same. A short press of TUNE only puts the tuner in, with what is saved.
 254. Try all bands that you use. Where is it worse than before, or takes more than a second?
-255. System menu, Transmit, "Tuner Test": the numbers of the last tune. Hold TUNE there for a second: it tunes in both ways, and the columns New and Xiegu's show which one was better. It transmits for
-     2 to 10 s, and the result is saved. EXIT goes back to the menu. "~1.1" means that the sensors see nothing any more, and the number is calculated.
-     "Antenna: 43-29j ohms" and "Its SWR" are about the antenna with its feed line, without the tuner. With a dipole, minus says too short or below its resonance, but a feed line of any length changes
-     that: when you trim an antenna, go by the SWR. A normal TUNE is enough for new numbers.
-256. Outside the ham bands holding TUNE there says "Not in a ham band.", and nothing is sent.
+255. and 256. were about a page for tests, which is gone again.
 257. CW Focus: the card ANTENNA TUNER is there as long as it tunes.
 
 More of V1.130:
@@ -536,21 +529,6 @@ More of V1.130:
 261. "VFO Scroll" on Push, span 32 kHz: turn down by 30 kHz. The scope is full from edge to edge, and stays so. The passband stops earlier than before, about 34 pixels from the edge. At 48 kHz it hardly leaves the middle.
 
 If it finds no match, a small window says so, and what was saved before stays. Do not take the antenna off to see that: tuning without one is hard on the transmitter.
-
-## What the tuner does, on a computer
-
-The main unit sends a log of each tune out of the COMM jack on the back. With it we can find out what the coils, capacitors, relays and sensors really are, and make the search better.
-
-1. Switch the radio on, and only then plug the cable into the COMM jack. The manual warns that switching on with the cable in can start an update.
-2. `uv run tools/tunerlog.py record` on the Mac, in this folder. It finds the cable, and says "The radio is there" within a second or two. It only listens.
-3. System menu, Transmit, "Tuner Test". Hold TUNE for a second, and wait for the numbers. Each test is also a line on the Mac.
-4. Do that on three bands or more, high and low ones, for example 40, 20 and 10 m. An antenna that is not matched there tells more than a good one.
-5. Ctrl-C ends it. The file is in `logs/`. Unplug the cable before you switch off.
-
-`uv run tools/tunerlog.py parts logs/FILE` shows what the parts are, and what the SWR really was. Normal tunes are in the log, too.
-
-Without a computer at hand: the radio keeps the last two tests, or about twelve tunes, until it is switched off. Plug the cable in later, start `record`, and press SEND on the page Tuner Test. If lines were damaged
-on the way, SEND helps as well.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

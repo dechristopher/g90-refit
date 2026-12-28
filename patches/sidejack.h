@@ -16,7 +16,7 @@ struct jack_message { unsigned word, inverse; };
 enum { JACK_MS = 14, JACK_KIND = 28 };
 #define JACK_MASK ((1u << JACK_MS) - 1)
 
-/* The head's side of it, in jack-head. The page that tests a key (menu-head) counts for itself what it sees. */
+/* The head's side of it, in jack-head. */
 enum { FOR_CAT, FOR_PADDLE, FOR_STRAIGHT_KEY };               /* the setting */
 struct jack {
     unsigned short past[2];                                   /* as in the message */
@@ -25,7 +25,6 @@ struct jack {
     unsigned char line : 3, news : 1, half : 1, seen_open : 2;           /* line: ticks until something else may be sent; half: of a ms */
     unsigned char told;                                       /* ticks since the last message, 255 at most */
     unsigned char is_key;                                     /* the pins are inputs, and CAT is off */
-    volatile unsigned char testing;                           /* menu-head: its page is open */
 };
 #define JACK ((struct jack *)0x20008866)                      /* 0 after power-on; keyer-head makes room here */
 _Static_assert(sizeof(struct jack) <= 0x20008874 - 0x20008866, "peak-head has the next byte");

@@ -162,15 +162,13 @@ static const struct setting messages[2] = {{IN_CW, 3, message_now, choose_messag
 static int its_mode(int which) { return which == BY_VOICE ? VOICE_MODE(MODE) : (MODE & ~1) == 4; }
 static int open_message(int which) { return its_mode(which) && (edit_message(message_now(which) + 1), 1); }
 
-#include "jack.h"
-#include "tuner.h"
 #include "topics.h"
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
 _Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892c, "vfo-head has the memory after it");
 
 /* Favorites have room for 80 of them, and more than that cannot be pinned. */
-static int is_line(int n) { return n > NONE && n < LINES; }   /* anything else may be there after a firmware without favorites */
+static int is_line(int n) { return n > NONE && n < LINES && n != WAS_JACK_TEST; }   /* anything else may be there after a firmware without favorites */
 
 static int line_at(int topic, int n)                          /* its number in lines[], NONE behind the last one */
 {

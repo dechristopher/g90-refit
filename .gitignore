@@ -8,5 +8,5 @@ __pycache__/
 # the owner's radio settings, with a callsign
 settings.txt
 
-# what tools/tunerlog.py records
+# what the tuner said on the COMM jack, V1.127 to V1.130
 logs/

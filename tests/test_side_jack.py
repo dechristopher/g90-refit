@@ -371,16 +371,6 @@ def test_a_straight_key_with_a_mono_plug():
     assert len(key) == 2 and 80 < key[0][0] < 100
 
 
-def test_while_the_page_is_open_nothing_is_sent():
-    r = Rig(CAT)
-    r.h.write(0x20008873, b"\1")
-    r.run(2)
-    assert is_key(r)
-    assert r.run(300, side=[(20, 200, LEFT)]) == ([], [])
-    r.h.write(SIDE, bytes([STRAIGHT]))
-    assert r.run(300, side=[(20, 200, LEFT)]) == ([], []) and {n for _, n in r.started} == {0x60}
-
-
 # ---- what else listens to a key ----
 
 class Told:

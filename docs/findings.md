@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| The test pages, the tuner's log and the tool for it are gone, and with them 8.5 KB in the main unit and 3.4 KB in the head (V1.131) | **emulated** only | `G90_MainUnit_v1.131.xgf` and `G90_DispUnit_v1.131.xgf` |
 | SWR meter that knows the sensors; Key Debounce for paddles, too, and rebounds are no new press; own volume for each VFO; Push shows nothing that the receiver does not hear (V1.130) | **emulated** only | `G90_MainUnit_v1.130.xgf` and `G90_DispUnit_v1.130.xgf`, both units needed for the scope and the VFOs |
 | The tuner knows the sensors at low frequencies and the largest coil better, stops when nothing can match, and the page shows the antenna itself (V1.129) | **radio**: 0.15 to 0.22 s on nine bands, 1.02 to 1.24 by calculation from 40 to 10 m and about 1.5 on 80 m, as good as these parts can do. On 160 m it says that there is no match, and stock's search does not find one either | `G90_MainUnit_v1.129.xgf` and `G90_DispUnit_v1.129.xgf` |
 | The tuner calculates with the real parts and sensors, from the log of a radio, and aims at the middle of what the sensors cannot see (V1.128) | **radio**: 0.17 to 0.20 s on seven bands, on five of them clearly better than stock's search. It failed on 80 m, where only stock's found a match | `G90_MainUnit_v1.128.xgf` and `G90_DispUnit_v1.128.xgf`. The search is in the main unit |
@@ -123,7 +124,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `tuner-main` uses `0x2000f000` to `0x20014800` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 8 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
@@ -143,7 +144,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e214` | antenna tuner, once for every frame from the head: bit 5 of settings word `0x24` puts it in or out. For each 100 kHz there is a tuning in the EEPROM |
 | `0x080073d4` | sends the word at `0x20001ed0` to the relays: bits 0 to 7 and 8 to 15 the tuner's two banks, 16 to 21 the band filter, 22 tuner in, 23 its side |
 | `0x0800c05a` | tune-up (TUNE held): transmits at 5 W while `0x0800deb0` tries the relays. Its result goes to the head in the two lowest bits of the frame's second word: 1 done, 2 it tunes, 3 failed. Only 1 is saved, by `0x0800de98` |
-| `0x080144cc` | where all that stock prints goes to the COMM jack (USART1, 115200 baud, 8N1): a page with its state, once a second. It waits for each byte. `tuner-main` sends its log there with DMA2 stream 7, which stock does not use |
+| `0x080144cc` | where all that stock prints goes to the COMM jack (USART1, 115200 baud, 8N1): a page with its state, once a second. It waits for each byte. DMA2 stream 7 could do that, and stock does not use it: V1.127 to V1.130 sent a log that way |
 | `0x080084f0` | loads a band-pass chosen by the CW tone. Only the transmit code uses it: on receive the audio is flat over the whole width that is set, also with a tone of 300 Hz (**emulated**) |
 
 ## Head unit V1.81
@@ -202,8 +203,8 @@ Two builds had faults that only the radio showed:
 | `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
-| `tuner-main` | main | The tuner's search, its log on the COMM jack, and the answers for the page Tuner Test |
-| `tuner-head` | head | TUNE is over as soon as the main unit has finished, and says "No match" if there is none. The page itself is in `menu-head` |
+| `tuner-main` | main | The tuner's search |
+| `tuner-head` | head | TUNE is over as soon as the main unit has finished, and says "No match" if there is none |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
@@ -650,7 +651,7 @@ firmware is silent.
 How the units talk about the peak filter, CW Auto Tune, "dit dit", noise reduction and Auto Notch: byte `0x37` of the head's frame, between the number of the VFO and the next word. Stock's main unit never reads it, in no mode, and nothing on
 stock's head sets it (`patches/extra.h`). Two places that looked free were not. Bits 16 to 19 of word `0x30` are `volume-head`'s; a test for the
 peak filter noticed. And word `0x4c` is the value for writing the calibration: a request in word `0x48` puts it into the main unit's table at `0x2000d754`. Leave that one alone.
-The page Tuner Test asks in word `0x48`, too: stock knows the kinds 0 to 3 in its four highest bits, and bit 31, and the page is kind 4 (`patches/tuner.h`). The answer is the fourth word of the main unit's frame.
+Word `0x48` has room for more: stock knows the kinds 0 to 3 in its four highest bits, and bit 31. Until V1.130 kind 4 asked for the numbers of the tuner.
 
 **CW decoder.** Stock's takes a dit to be 80 ms and compares with the tops of the marks, and its filter is narrow. So it needs a clean
 signal of about 18 to 22 WPM within 20 Hz of the CW tone. `decoder-main` replaces it; how it works is at the top of
@@ -853,18 +854,9 @@ eight at the first try, 80 m at 1.45, where 1.43 is the best that these parts ca
 TUNE on the head used to take 1.2 s at least, because stock waits for a second before it looks. `tuner-head` looks as soon as it has begun, so a usual tune takes about half a second in all, with stock's own pauses. With an older
 main unit all is as in stock.
 
-**Tuner Test** (`menu-head/tuner.h`, topic Transmit). It shows what the last tune did: SWR, time, relays that moved, and the setting as L/C, coils and capacitors as 0 to 255, with "a" if the
-capacitors are at the antenna and "t" at the transmitter. With "~" the SWR is calculated, because the sensors see nothing there. Below that is what it takes the antenna for, with its own SWR, as without a tuner in between (until V1.128 it was the SWR through the empty tuner, which is worse on the higher bands), and how long it
-waits for relays. So the page also helps with trimming an antenna. Holding TUNE there does more than usual: ours
-first, then each part alone and eight settings around the best one, four of them again with 2 W, and then stock's search on the same antenna, for the second column. The better one is saved. That transmits for
-2.5 s with a usual antenna and up to 10 s.
-
-**The log.** After each tune all of it goes out of the main unit's COMM jack: every reading with its setting, and forward and reflected voltage every half ms, so it shows the relays move. Usually
-that is 1.5 KB, 0.15 s, and 8 to 9 KB for a test. The last 18 KB are kept until power-off, two tests or some twelve tunes, and SEND on the page sends them again. The lines look like
-`$R,...*5A`, and the two last digits show if one was damaged (`tuner-main/log.h`). Stock's page with its state waits meanwhile.
-
-`tools/tunerlog.py` reads it on a computer: `record` writes it to a file, `show` has a line for each tune, and `parts` works out the coils, the capacitors and the sensors, and what the SWR really
-was. The more tunes on different bands, the better. What it finds belongs into `search.h`. It only listens and never sends anything.
+**How it was measured, and how to do that again.** V1.127 to V1.130 had a page "Tuner Test" and sent a log out of the main unit's COMM jack after each tune: every reading with its setting, and both sensors
+every half ms. `tools/tunerlog.py` worked out the parts and the sensors from that. All of it is gone since V1.131, because it had done its job. For a radio whose parts are others, build V1.130 from the
+history, record tests on three or more bands, and put what `parts` prints into `patches/tuner-main/search.h`, `patches/sensors.h` and `tests/antenna.py`.
 
 **The SWR on the screen** (V1.130, `meter-main`, `patches/sensors.h`). Stock takes the plain ratio of the two sensors, without the 0.18 V that their diodes need, so it shows too little. All **emulated**, with
 sensors as they were measured:
@@ -882,7 +874,7 @@ sensors as they were measured:
 - On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
 
 **TUNE does not look at the band limits.** The owner wants it to stay so. Stock's TUNE transmits 5 W on any frequency (**static**: neither the head's routine at `0x0800cb50` nor the main unit asks for the permission in bit 17 of settings word
-`0x24`). Ours is the same, except on the page Tuner Test, which says "Not in a ham band." and sends nothing.
+`0x24`). Ours is the same.
 
 **The line when the tuner goes in or out.** It is not transmitted. A short press of TUNE only sends the relays new words: no transmit pin
 and no sample for the transmitter changes, in stock and in ours (**emulated**). But the receiver keeps running, and a small DC step on I and Q
@@ -1197,8 +1189,7 @@ Since V1.121 a key there sends (`sidejack.h` for the two units, `jack-head`, `ke
 - Without a message for 110 ms the main unit takes the key for open, so a cable that is pulled out of the head does not leave the transmitter on.
 - The head sends these messages only to a main unit with V1.121 or later. An older one would lose frames.
 - Stock's receiver starts anew when nothing has come for 10 ms, and that could swallow a message. While there is a key at the side it stays ready.
-- Jack Test is the page of V1.120 with other numbers: a contact that closes less than 10 ms after it has opened has bounced, anything else is a press. Nothing is sent
-  while it is open, whatever the setting.
+- V1.120 to V1.130 had a page "Jack Test" that counted presses and bounces.
 
 **Stuck key.** Stock transmits for as long as anything asks it to: a paddle under a book, a microphone between two cushions, a computer that has crashed with PTT on.
 Other makers have two remedies. K1EL's keyers stop after 128 dits or dahs in a row (**reported**, K45 manual), and most radios limit the length of a transmission: Kenwood's TM-281 to 3, 5
@@ -1227,9 +1218,9 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
+| CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
-| Transmit | Power, SWR Limit, Tuner, Tuner Test, Split, TX Limit, License |
+| Transmit | Power, SWR Limit, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
@@ -1327,7 +1318,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3739 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3677 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1355,7 +1346,7 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 
 - CW Focus: can the text be read from where one operates, are 2.5 s right for the filter's card, and is the tuning line steady on real signals with fading and neighbours?
 - Does the SWR meter agree with another one now, at 5 and at 20 W?
-- The head has 10 KB of flash left, 4 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.
+- The head has 13 KB of flash left, 6 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.
 - Daylight in real sun: which palettes are best, and is anything hard to read? Does "Dim After" save enough to be worth it, in mA at the supply?
 - The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:

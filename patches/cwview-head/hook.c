@@ -24,7 +24,6 @@
 #include "../scroll.h"
 #include "../sidejack.h"
 #include "../station.h"
-#include "../tuner.h"
 #include "../volume.h"
 #include "tiles.h"
 
@@ -1121,11 +1120,7 @@ static void print_or_card(const char *text, int x, int y, const char *title, con
     notice(STATE, title, value);
     draw_card(STATE, &r);
 }
-void print_tuning(const char *text, int x, int y)
-{
-    if (!TUNER_PAGE_OPEN)
-        print_or_card(text, x, y, TUNING_CARD);
-}
+void print_tuning(const char *text, int x, int y) { print_or_card(text, x, y, TUNING_CARD); }
 void print_error(const char *text, int x, int y) { print_or_card(text, x, y, "TRANSMIT", "TX ERROR"); }        /* four times */
 void print_no_error(const char *text, int x, int y)
 {

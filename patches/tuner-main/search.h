@@ -1,4 +1,4 @@
-/* Which antenna it is, and which coils and capacitors match it. hook.c has the radio: sample(), move_relays(), and the notes for the log.
+/* Which antenna it is, and which coils and capacitors match it. hook.c has the radio: sample() and move_relays().
  *
  * The tuner is a row of 8 coils from the transmitter to the antenna, and 8 capacitors to ground on one end of it or the other.
  *
@@ -43,7 +43,7 @@ struct search {
     float coil, capacitor, error;                             /* what the parts are, times what we think; how badly the readings fit to it */
     float possible;                                           /* the least that can come back with any setting, by calculation */
     float zero[2];                                            /* what the sensors show without power, in steps of the converter */
-    unsigned last;                                            /* what the relays were told last */
+    unsigned last, began;                                     /* what the relays were told last; CYCLES when it did */
     int settle, lessons;                                      /* so many samples after that they have moved, and how often that was seen */
     int lost;                                                 /* readings in a row without any power */
 };
@@ -328,11 +328,10 @@ static float reflection(float forward, float back)
 }
 static float level(float m) { return m < 0 ? 0 : m < 1 ? m : 1; }              /* to compare: all that is blind is the same */
 
-static float look(unsigned word, int take, char why)          /* sets the relays, and measures */
+static float look(unsigned word, int take)                    /* sets the relays, and measures */
 {
     float f[LONGEST], b[LONGEST], forward = 0, back = 0, m;
     int n = 0, moves = word != SEARCH->last, wait = !moves ? 0 : SEARCH->lessons < 2 ? most(SLOW, SEARCH->settle) : SEARCH->settle, arrived = 0;
-    note_look(word, why, wait);
     if (moves)
         move_relays(word), SEARCH->last = word;
     while (n < LONGEST) {
@@ -358,7 +357,6 @@ static float look(unsigned word, int take, char why)          /* sets the relays
     forward /= (float)take, back /= (float)take;
     m = reflection(forward, back);
     SEARCH->lost = forward < LITTLE ? SEARCH->lost + 1 : 0;
-    note_result(forward, back, m);
     return m;
 }
 
@@ -377,7 +375,7 @@ static void keep(unsigned word, float m)
     draw_line(&SEARCH->lines[SEARCH->count], word);
     SEARCH->seen[SEARCH->count++] = (struct reading){word, m, 1 / (sure * sure)};
 }
-static float read(unsigned word, char why)                    /* each setting only once */
+static float read(unsigned word)                              /* each setting only once */
 {
     const struct reading *known = seen(word);
     float m;
@@ -385,7 +383,7 @@ static float read(unsigned word, char why)                    /* each setting on
         return known->m;
     if (SEARCH->count == READINGS || SEARCH->lost >= GIVE_UP)
         return 1;
-    m = look(word, TAKE, why);
+    m = look(word, TAKE);
     keep(word, m);
     return m;
 }
@@ -423,13 +421,13 @@ static void step_around(unsigned word)                        /* small steps, bu
     static const signed char ways[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
     unsigned side = word & AT_ANTENNA;
     int at[2] = {(int)(word & COILS), (int)(word >> CAPACITORS_AT & COILS)}, step[2] = {most(1, at[0] / 8), most(1, at[1] / 8)};
-    float m = level(read(word, 'r'));
+    float m = level(read(word));
     while (m > 0 && SEARCH->count < MOST_STEPS && SEARCH->lost < GIVE_UP) {
         int better = 0, smallest = step[0] == 1 && step[1] == 1;
         for (int way = 0; way < (smallest && !better ? 8 : 4) && m > 0; way++) {
             for (;;) {                                        /* on as long as it helps */
                 int l = least(255, most(0, at[0] + ways[way][0] * step[0])), c = least(255, most(0, at[1] + ways[way][1] * step[1]));
-                float now = level(read(setting(l, c, side), 'r'));
+                float now = level(read(setting(l, c, side)));
                 if (now >= m - 0.002f)
                     break;
                 m = now, at[0] = l, at[1] = c, better = 1;
@@ -460,7 +458,7 @@ static void by_calculation(void)                              /* tries what the 
         SEARCH->possible = m;
         if (judged(best_seen()) < m + 0.01f || seen(word) || (turn > 2 && judged(best_seen()) > NOTHING_THERE))
             break;
-        read(word, 'a');
+        read(word);
     }
 }
 
@@ -469,17 +467,17 @@ static int no_better(float m)                                 /* than this, with
     return SEARCH->error < FITS && m < SEARCH->possible + 0.06f;
 }
 
-static enum how find(int saved, unsigned *word)               /* saved: the setting for this frequency, or -1 */
+static unsigned find(int saved)                               /* saved: the setting for this frequency, or -1 */
 {
     float l = 50 / SEARCH->omega, c = 1 / (SEARCH->omega * 50e-6f), best;      /* uH and pF that are 50 ohms */
     int coils[2] = {number_for(SEARCH->coils, COILS_UH, l * 0.7f), number_for(SEARCH->coils, COILS_UH, l)};
     int some[2] = {number_for(SEARCH->capacitors, CAPACITORS_PF, c * 0.7f), number_for(SEARCH->capacitors, CAPACITORS_PF, c)};
     unsigned probes[] = {setting(0, some[0], 0), setting(coils[0], 0, 0), setting(coils[1], some[1], 0), setting(coils[1], some[1], AT_ANTENNA)};
-    read(0, 'b');
+    read(0);
     if (saved > 0)
-        read((unsigned)saved, 's');
+        read((unsigned)saved);
     for (unsigned i = 0; i < sizeof probes / sizeof *probes; i++)
-        read(probes[i], 'p');
+        read(probes[i]);
     by_calculation();
     /* The readings do not fit to our parts, or it cannot be matched any better. */
     int nothing = judged(best_seen()) > NOTHING_THERE && SEARCH->error < FITS;
@@ -492,17 +490,15 @@ static enum how find(int saved, unsigned *word)               /* saved: the sett
         if (judged(best_seen()) < FAIR || (turn && judged(best_seen()) > NOTHING_THERE))
             break;
         fit();
-        *word = aim(&m);
-        if (!seen(*word))
-            step_around(*word);
+        unsigned word = aim(&m);
+        if (!seen(word))
+            step_around(word);
         if (SEARCH->count == was)
             break;
     }
-    *word = best_seen();
-    best = judged(*word) + AS_GOOD;
+    unsigned word = best_seen();
+    best = judged(word) + AS_GOOD;
     if (judged(0) < (best + AS_GOOD > GOOD_ALREADY ? best + AS_GOOD : GOOD_ALREADY))
-        *word = 0;
-    else if (saved > 0 && judged((unsigned)saved) < best)
-        *word = (unsigned)saved;
-    return !*word ? THROUGH : (int)*word == saved ? FROM_MEMORY : CALCULATED;
+        return 0;
+    return saved > 0 && judged((unsigned)saved) < best ? (unsigned)saved : word;
 }

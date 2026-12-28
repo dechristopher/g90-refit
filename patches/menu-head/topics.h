@@ -4,15 +4,15 @@
  * present choice does, and in amber which button gets there without the menu. A setting that shows colours has one line, because the
  * colours need the rest. Write for somebody who has never seen the setting, and say something that is worth reading for somebody who has. */
 
-/* Favorites are saved by these numbers: new ones go last. */
+/* Favorites are saved by these numbers: new ones go last, and WAS_JACK_TEST is one that is no more. */
 enum setting_number {
     NONE, FILTER_MODE, DIGITAL_NR, AUTO_NOTCH, NOTCH, NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH, KEY_DEBOUNCE, SIDETONE,
     CLEAN_TX, LICENSE, FAST_DIAL, BAND_STACK, BACKLIGHT, VFO_SCROLL, PALETTE, DECODER, KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2,
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
-    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
-    LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, TUNER_TEST, LINES
+    VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -128,8 +128,6 @@ static const struct line {
         EACH("straight key or bug", "paddle", "paddle, sides swapped")},
     [SIDE_JACK] = {"Side Jack", &side_jack, .help = "What the side jack is for:",
         EACH("a computer, for CAT", "a second paddle. Set this\nbefore you plug it in", "a straight key or bug. Set\nthis before you plug it in")},
-    [JACK_TEST] = {"Jack Test", &jack_test, .help = "Counts the presses and\nbounces of a key in the\nside jack. Sends nothing.",
-        .open = test_side_jack},
     [IAMBIC] = {"Iambic Mode", &stock[MODE_A_B], .help = "You squeeze and let go:", .button = "Button: KEY 3 times",
         EACH("it finishes what it sends", "it adds one dit or dah")},
     [DAH_RATIO] = {"Dah Ratio", &stock[RATIO], .help = "A dah is as long as this\nmany dits. Usual: 3.0", .button = "Button: KEY 6 times"},
@@ -170,8 +168,6 @@ static const struct line {
     [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC",
         .group = 1},
     [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
-    [TUNER_TEST] = {"Tuner Test", &jack_test, .help = "Shows how well it tuned.\nHold TUNE there to compare\nit with Xiegu's own way.",
-        .open = test_tuner},
     [TIME_LIMIT] = {"TX Limit", &time_limit, .help = "The longest you can talk\nor send data in one go. It\nstops a mic that is stuck."},
     [LICENSE] = {"License", &license, .help = "The frequency turns amber\nwhere this US class may\nnot send. It only warns."},
 
@@ -241,11 +237,11 @@ static const struct topic {
           FILTER_LOW, FILTER_HIGH),
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
-    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, JACK_TEST, IAMBIC, DAH_RATIO,
+    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, IAMBIC, DAH_RATIO,
           KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
-    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, TUNER_TEST, SPLIT, TIME_LIMIT, LICENSE),
+    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),

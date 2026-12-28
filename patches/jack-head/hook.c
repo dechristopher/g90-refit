@@ -124,12 +124,12 @@ void link(void)                                               /* timer interrupt
 {
     struct jack *j = JACK;
     int kind = kind_now(0);
-    use_pins(j, kind || j->testing);
+    use_pins(j, kind);
     if (j->is_key)
         look(j, JACK_CLOSED, kind == FOR_STRAIGHT_KEY ? 2 : 3);
     else
         j->past[0] = j->past[1] = j->news = j->seen_open = 0;
-    if (j->is_key && kind && !j->testing && main_unit_knows())
+    if (j->is_key && kind && main_unit_knows())
         tell(j, kind);
     stock_link();
 }

@@ -1,7 +1,6 @@
 /* TUNE, head unit V1.81. Stock waits for a whole second before it looks whether the main unit has finished. tuner-main often needs less than a
  * fifth of that. And stock never says that there is no match, as its own search always has one. */
 #include "../define.h"
-#include "../tuner.h"
 
 #define STATE (*(const volatile unsigned *)0x2000567c & 3)    /* second word of the main unit's frame: 1 done, 2 it tunes, 3 it did not work */
 enum { TUNES = 2, FAILED = 3 };
@@ -18,15 +17,9 @@ void wait_until_it_tunes(int most)                            /* ms */
     }
 }
 
-void paint_meanwhile(void)                                    /* not over the test page */
-{
-    if (!TUNER_PAGE_OPEN)
-        paint_screen();
-}
-
 static __attribute__((used)) void tell(void)
 {
-    if (!STARTED || STATE != FAILED || TUNER_PAGE_OPEN)       /* not started: then it is about an earlier time */
+    if (!STARTED || STATE != FAILED)                          /* not started: then it is about an earlier time */
         return;
     paint_screen();                                           /* stock has just asked for all of it again, and that would go over the window */
     brief_popup("Tuner", "No match");
