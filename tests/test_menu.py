@@ -126,7 +126,7 @@ def test_all_settings():
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
         [("Power", "1 W"), ("SWR Limit", "3.0"), ("SWR Sweep", "Open"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
-        [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
+        [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B Split", "Off"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Daylight", "Off"), ("Backlight", "80 %"),
          ("Dim After", "Off")],
         [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "Break-In"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
@@ -263,7 +263,7 @@ def test_every_line_of_the_help_fits():
     assert len(texts) > 150 and all(0 < len(part) <= 26 and part == part.strip() for part in parts)
 
 
-CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B": 3,
+CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B Split": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
            "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}

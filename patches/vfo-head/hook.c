@@ -1,8 +1,8 @@
-/* "VFO A/B" in the system menu, head unit V1.81: what VFO A and B have separately.
+/* "VFO A/B Split" in the system menu, head unit V1.81: what VFO A and B have separately.
  *
- * In stock that is the frequency, the mode, preamp and attenuator, and the AGC. That is Shared, and what a radio has that never saved it. With
+ * In stock that is the frequency, the mode, preamp and attenuator, and the AGC. That is Off, and what a radio has that never saved it. With
  * Basic each VFO also has its own volume, RIT, XIT, span, AVE and filters, with Full its own notch, peak filter, Digital NR, Auto Notch,
- * noise blanker and tuning step as well.
+ * noise blanker, tuning step and VFO Scroll as well.
  *
  * Every setting stays where it always was, so nothing that shows, changes or sends one has to know about this. There it belongs to the VFO that
  * is in use, and what the other one has is kept in saved.h. When the VFO changes, the two are exchanged. Only XIT belongs to the VFO that
@@ -11,8 +11,8 @@
 #include "../menu.h"
 #include "../notch.h"
 #include "../saved.h"
+#include "../scroll.h"
 #include "../volume.h"
-#include "../zoom.h"
 
 #define SETTINGS ((volatile unsigned char *)0x200057ec)
 #define VFO_B (SETTINGS[0x36] & 1)
@@ -55,8 +55,8 @@ struct lost {                                                 /* what else the o
 _Static_assert(0x2000892c + sizeof(struct lost) == (int)NEWER, "saved.h has the memory after it");
 _Static_assert(sizeof(struct other) == 40 && sizeof(struct saved) == 0x80, "notch-head has the memory after it");
 
-enum { SHARED, BASIC, FULL };
-static int known(unsigned how) { return how > FULL ? SHARED : (int)how; }     /* 3: never saved */
+enum { OFF, BASIC, FULL };
+static int known(unsigned how) { return how > FULL ? OFF : (int)how; }     /* 3: never saved */
 
 /* ---- the settings in use, and those that are kept ---- */
 
@@ -107,6 +107,7 @@ static void keep_rest(struct other *o, struct lost *l)
     o->blanker = (SETTINGS[0x24] & BLANKER) != 0;
     o->blanking = BLANKING;
     o->step = STEP & 7;
+    o->scroll = (MORE->scroll + 1) & 7;
 }
 static void use_rest(const struct other *o, const struct lost *l)
 {
@@ -124,6 +125,8 @@ static void use_rest(const struct other *o, const struct lost *l)
     SETTINGS[0x24] = (unsigned char)((SETTINGS[0x24] & ~BLANKER) | (o->blanker ? BLANKER : 0));
     BLANKING = o->blanking;
     STEP = o->step;
+    if (o->scroll && o->scroll <= SCROLLS)                    /* else Full was chosen with a firmware that did not have this */
+        MORE->scroll = (unsigned char)(o->scroll - 1) & 3;
     if (DIAL_FUNCTION == NOTCH_DIAL)                          /* its settings are open, and they were the other VFO's */
         DIAL_MS = 0;
 }
@@ -183,7 +186,7 @@ void follow_vfo(void)
         exchange_xit();
     o->listens = listens & 1;
     o->sends = sends & 1;
-    if (how == SHARED && wanted)                              /* what is separate from now on starts out the same */
+    if (how == OFF && wanted)                                 /* what is separate from now on starts out the same */
         keep_basic(o), keep_offsets();
     if (how < FULL && wanted == FULL)
         keep_rest(o, LOST);
@@ -216,9 +219,9 @@ void after_reset(void) { keep_all(), save_settings(); }       /* stock's setting
 
 static int separate_now(int which) { return (void)which, known(OTHER->chosen); }
 static void choose_separate(int which, int n) { (void)which, OTHER->chosen = (unsigned)n & 3; }     /* follow_vfo() when the menu leaves the line: */
-static const char *separate_name(int which, int n, char *room)                  /* on the way past Shared nothing must be lost */
+static const char *separate_name(int which, int n, char *room)                  /* on the way past Off nothing must be lost */
 {
-    static const char names[][7] = {"Shared", "Basic", "Full"};
+    static const char names[][6] = {"Off", "Basic", "Full"};
     return (void)which, (void)room, names[n];
 }
 const struct setting vfo_a_b = {0, FULL, separate_now, choose_separate, separate_name, 0};

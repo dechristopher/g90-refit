@@ -1,4 +1,4 @@
-"""VFO A/B in the system menu: what each VFO has for itself, and what they share."""
+"""VFO A/B Split in the system menu: what each VFO has for itself, and what they share."""
 import functools
 import random
 import struct
@@ -15,7 +15,7 @@ from test_xit import DIAL, FUNC_KEY
 from unicorn import UC_HOOK_MEM_WRITE
 from unicorn.arm_const import UC_ARM_REG_PRIMASK
 
-SHARED, BASIC, FULL, NEVER = range(4)
+OFF, BASIC, FULL, NEVER = range(4)
 AB, AGC, LOCK, FILTER, NB_KEY, KEY_PRE = 0x42, 0x24, 0x81, 0x102, 0x11, 0x14
 SAVED, STATE, OTHER, LOST = 0x20008880, 0x20008900, 0x20008880 + 88, 0x2000892C
 NEWER_VOLUME = 0x20008948 + 6
@@ -30,12 +30,12 @@ IN_BASIC = {"span": (SETTINGS + 0x58, 1, None), "span before Span Wide": (SETTIN
             "filters": None, "volume": None}
 IN_FULL = {"notch, saved": (SAVED, 8, None), "notch": (STATE, 24, None), "notch on": (STATE + 24, 1, None), "peak on": (0x20008874, 1, None),
            "peak width": (SETTINGS + 0x5C, 1, 0x0C), "NR": (SETTINGS + 0x59, 1, 0xE0), "auto notch": (SETTINGS + 0x5A, 1, 1), "NB": (FLAGS, 1, 0x10),
-           "NB level and width": (SETTINGS + 0x2E, 1, None), "step": (SETTINGS + 0x34, 1, None)}
+           "NB level and width": (SETTINGS + 0x2E, 1, None), "step": (SETTINGS + 0x34, 1, None), "scroll": (SETTINGS + 0x5A, 1, 6)}
 ALL = OFFSETS | SENDS | IN_BASIC | IN_FULL
 
 
 def separate(how):
-    return {SHARED: {}, NEVER: {}, BASIC: OFFSETS | SENDS | IN_BASIC, FULL: ALL}[how]
+    return {OFF: {}, NEVER: {}, BASIC: OFFSETS | SENDS | IN_BASIC, FULL: ALL}[how]
 
 
 def filters(d):
@@ -100,7 +100,8 @@ def any_value(name, r):
             "notch on": lambda: bytes([r.randrange(16)]), "peak on": lambda: bytes([r.randrange(2)]),
             "peak width": lambda: bytes([r.randrange(4) << 2]), "NR": lambda: bytes([r.randrange(8) << 5]),
             "auto notch": lambda: bytes([r.randrange(2)]), "NB": lambda: bytes([r.randrange(2) << 4]),
-            "NB level and width": lambda: bytes([r.randint(0, 10) << 4 | r.randint(0, 10)]), "step": lambda: bytes([r.randrange(5)])}[name]()
+            "NB level and width": lambda: bytes([r.randint(0, 10) << 4 | r.randint(0, 10)]), "step": lambda: bytes([r.randrange(5)]),
+            "scroll": lambda: bytes([r.randrange(4) << 1])}[name]()
 
 
 def having(how, mode=None):
@@ -143,7 +144,7 @@ def mirror(d):
 
 # ---- all of it against a model ----
 
-@pytest.mark.parametrize("how", [SHARED, BASIC, FULL, NEVER])
+@pytest.mark.parametrize("how", [OFF, BASIC, FULL, NEVER])
 @pytest.mark.parametrize("seed", range(4))
 def test_any_order(how, seed):
     """Changes, the A/B key, split and A=B, as they come. Each VFO has its own of what is separate, XIT that of the VFO that sends."""
@@ -182,14 +183,14 @@ def test_any_order(how, seed):
         assert {k: v for k, v in now.items() if v != want[k]} == {}, (n, act)
 
 
-@pytest.mark.parametrize("how", [SHARED, NEVER, BASIC, FULL])
+@pytest.mark.parametrize("how", [OFF, NEVER, BASIC, FULL])
 def test_nothing_else_changes(how):
     """Power, CW, microphone, compressor and all the rest are the same for both."""
     d = having(how)
     r = random.Random(1)
     for name in ALL:
         put(d, name, any_value(name, r))
-    beside = {0x24: 0x04, 0x59: 0x1F, 0x5A: 0x06, 0x5C: 0xF1, 0x5F: 0x80}                           # bits that are something else's
+    beside = {0x24: 0x04, 0x59: 0x1F, 0x5A: 0xF8, 0x5C: 0xF1, 0x5F: 0x80}                           # bits that are something else's
     for at, bits in beside.items():
         d.h.write(SETTINGS + at, bytes([d.h.read(SETTINGS + at, 1)[0] | bits]))
     mask = np.zeros(0x60, bool)
@@ -397,20 +398,20 @@ def test_an_interrupt_cannot_come_in_between(by):
 
 # ---- choosing it ----
 
-def test_passing_shared_in_the_menu_loses_nothing():
+def test_passing_off_in_the_menu_loses_nothing():
     d = having(FULL)
     d.hold(DIAL), d.turn(80), d.press(AB)
-    seen = d.system(go("VFO A/B"), knob(-2), knob(1), knob(1), CLOSE)
-    assert [marked(p) for p in seen] == [("VFO A/B", n) for n in ("Full", "Shared", "Basic", "Full")]
+    seen = d.system(go("VFO A/B Split"), knob(-2), knob(1), knob(1), CLOSE)
+    assert [marked(p) for p in seen] == [("VFO A/B Split", n) for n in ("Full", "Off", "Basic", "Full")]
     assert d.rit == 0
     d.press(AB)
     assert d.rit == 80
-    d.system(go("VFO A/B"), knob(-2), dial(1), dial(-1), knob(2), CLOSE)             # but this was a decision
+    d.system(go("VFO A/B Split"), knob(-2), dial(1), dial(-1), knob(2), CLOSE)             # but this was a decision
     d.press(AB)
     assert d.rit == 80
 
 
-@pytest.mark.parametrize("start", [NEVER, SHARED])
+@pytest.mark.parametrize("start", [NEVER, OFF])
 @pytest.mark.parametrize("split", [0, 1])
 def test_they_start_out_the_same(start, split):
     r, d = random.Random(3), having(start)
@@ -419,34 +420,63 @@ def test_they_start_out_the_same(start, split):
     for name in ALL:
         put(d, name, any_value(name, r))
     want = settings(d)
-    d.system(go("VFO A/B"), knob(1), CLOSE), d.press(AB)
+    d.system(go("VFO A/B Split"), knob(1), CLOSE), d.press(AB)
     assert settings(d) == want
     new = any_value("NR", r), any_value("notch, saved", r)
     put(d, "NR", new[0]), put(d, "notch, saved", new[1])         # in Basic, so both have it when Full begins
     want |= {"NR": new[0], "notch, saved": new[1]}
-    d.system(go("VFO A/B"), knob(1), CLOSE), d.press(AB)
+    d.system(go("VFO A/B Split"), knob(1), CLOSE), d.press(AB)
     assert settings(d) == want
     put(d, "NR", any_value("NR", random.Random(8)))
     d.press(AB)
     assert settings(d) == want
 
 
-def test_back_to_shared_keeps_what_is_in_use():
+def test_back_to_off_keeps_what_is_in_use():
     d = having(FULL)
     d.hold(DIAL), d.turn(80), d.press(DIAL), d.press(AB), d.hold(DIAL), d.turn(-20), d.press(DIAL)
-    d.system(go("VFO A/B"), knob(-2), CLOSE)
+    d.system(go("VFO A/B Split"), knob(-2), CLOSE)
     assert d.rit == -20
     d.press(AB)
     assert d.rit == -20
 
 
 def test_the_line_in_the_menu():
-    seen = [page(p) for p in desk().system(go("VFO A/B"), knob(1), knob(1), CLOSE)]
-    assert [p.lines[p.at] for p in seen] == [("VFO A/B", n) for n in ("Shared", "Basic", "Full")] and {p.tab for p in seen} == {"Tuning"}
+    seen = [page(p) for p in desk().system(go("VFO A/B Split"), knob(1), knob(1), CLOSE)]
+    assert [p.lines[p.at] for p in seen] == [("VFO A/B Split", n) for n in ("Off", "Basic", "Full")] and {p.tab for p in seen} == {"Tuning"}
     assert [[t for t, _ in p.help] for p in seen] == [
-        ["Each VFO keeps its own:", "frequency, mode, PRE/ATT", "and AGC"],
-        ["Each VFO keeps its own:", "also volume, RIT, XIT,", "span, averaging, filters"],
-        ["Each VFO keeps its own:", "all that, and notch, peak,", "noise and tuning step"]]
+        ["The A/B key switches:", "frequency, mode, PRE/ATT,", "AGC. All else is shared"],
+        ["The A/B key switches:", "also volume, RIT, XIT,", "span, averaging, filters"],
+        ["The A/B key switches:", "all of Basic, plus notch,", "peak, noise, step, scroll"]]
+
+
+@pytest.mark.parametrize("how,others,mine", [(OFF, "Push", "Page"), (BASIC, "Push", "Page"), (FULL, "Center", "Push")])
+def test_vfo_scroll_in_the_menu(how, others, mine):
+    """Push for A, then Page for B. With Full B has not noticed the first, and A not the second."""
+    d = having(how)
+
+    def scroll(clicks=0):
+        return marked(d.system(go("VFO Scroll"), knob(clicks), CLOSE)[-1])[1]
+    assert scroll(2) == "Push"
+    d.press(AB)
+    assert scroll() == others and scroll(1 if others == "Push" else 3) == "Page"
+    d.press(AB)
+    assert scroll() == mine
+
+
+@pytest.mark.parametrize("junk", (0, 5, 6, 7))
+@pytest.mark.parametrize("way", range(4))
+def test_the_scroll_of_a_radio_that_had_full_before(junk, way):
+    """Nobody has written these bits then. What is set stays, and from then on each has its own."""
+    d = having(FULL)
+    put(d, "scroll", bytes([way << 1]))
+    d.h.write(OTHER + 37, bytes([d.h.read(OTHER + 37, 1)[0] & 15 | junk << 4]))
+    d.press(AB)
+    assert get(d, "scroll") == bytes([way << 1])
+    put(d, "scroll", bytes([(way ^ 1) << 1])), d.press(AB)
+    assert get(d, "scroll") == bytes([way << 1])
+    d.press(AB)
+    assert get(d, "scroll") == bytes([(way ^ 1) << 1])
 
 
 def test_the_volume():
@@ -563,14 +593,14 @@ def test_power_off_and_on(vfo, split):
 
 
 def test_what_an_older_firmware_leaves():
-    """It erases the page and does not write ours, so all bits are 1. That is Shared, whatever VFO is in use."""
+    """It erases the page and does not write ours, so all bits are 1. That is Off, whatever VFO is in use."""
     d = having(FULL)
     d.hold(DIAL), d.turn(80), d.press(DIAL), d.press(AB)
     d.h.write(OTHER, b"\xff" * 40), d.passes()
     before = settings(d)
     d.press(AB)
     assert settings(d) == before
-    assert marked(d.system(go("VFO A/B"), CLOSE)[0]) == ("VFO A/B", "Shared")
+    assert marked(d.system(go("VFO A/B Split"), CLOSE)[0]) == ("VFO A/B Split", "Off")
 
 
 def test_a_factory_reset_is_for_both():
@@ -588,12 +618,12 @@ def test_a_factory_reset_is_for_both():
     assert active(d) == 0 and (d.rit, a["NB"], a["averaging"], a["NB level and width"]) == (0, b"\0", b"\x10", b"\x50")
     d.press(AB)
     assert settings(d) == a
-    assert marked(d.system(go("VFO A/B"), CLOSE)[0]) == ("VFO A/B", "Full")          # as all the settings of ours
+    assert marked(d.system(go("VFO A/B Split"), CLOSE)[0]) == ("VFO A/B Split", "Full")          # as all the settings of ours
 
 
 # ---- CAT ----
 
-@pytest.mark.parametrize("how", [SHARED, BASIC, FULL])
+@pytest.mark.parametrize("how", [OFF, BASIC, FULL])
 def test_the_cat_changes_the_vfo(how):
     """Command 07 B0. An interrupt runs it, and the next pass of the main loop does the rest."""
     d = having(how)
@@ -601,4 +631,4 @@ def test_the_cat_changes_the_vfo(how):
     d.h.write(0x20009000, b"\xB0\xFD"), d.h.call(0x080072D4, 0x20009000, 0x20009010, 0x20009020, 0x20009030)
     assert active(d) == 1 and d.rit == 80
     d.passes(1)
-    assert d.rit == (80 if how == SHARED else 0)
+    assert d.rit == (80 if how == OFF else 0)

@@ -388,7 +388,7 @@ struct menu {
 static const struct line *marked_line(const struct menu *m) { return &lines[line_at(m->topic, m->line)]; }
 
 static void use_choices(struct menu *m)                       /* not on the way to them: past Stock the filters would lose what was set, */
-{                                                             /* and past Shared the other VFO */
+{                                                             /* and past Off the other VFO */
     follow_vfo();
     if ((OUR_BYTES[0] ^ m->filter_mode) & 3)
         mode_chosen(0);

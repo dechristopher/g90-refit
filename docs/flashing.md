@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.134.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.134.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.135.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.135.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -321,7 +321,7 @@ VFO Scroll (system menu, Display), with an antenna, at 10 or 8 kHz span in CW:
 133. Push at 48 kHz: near the edge the outer part of the scope stays empty. That is what the receiver cannot hear from there.
 134. With Push off the middle, transmit: the carrier is on the amber line, the scope does not move, and afterwards the picture is there again.
      Again with XIT at +300, and in split, with the other VFO on the scope and far away.
-135. Change the band, the span, VFO A/B and the mode: the passband is in the middle or at least on the scope, and nothing old is left in the wrong place.
+135. Change the band, the span, the VFO and the mode: the passband is in the middle or at least on the scope, and nothing old is left in the wrong place.
 136. Push in SSB at 10 kHz and in AM at 32 kHz: the whole passband stays on the scope. SSB at 3.2 kHz or less has no room for that, so it works as Straight.
 137. With NB and Digital NR on, at 1.6 kHz with Push: no clicks or dropouts while you turn, and the paddle feels the same.
 
@@ -375,9 +375,9 @@ The knobs in the menu (V1.112, the head only):
 
 Settings for each VFO (V1.113, the head only):
 
-167. System menu, Tuning, "VFO A/B": Shared. A/B changes the frequency, the mode, PRE/ATT and the AGC, and nothing else, as always.
+167. System menu, Tuning, "VFO A/B Split": Off. A/B changes the frequency, the mode, PRE/ATT and the AGC, and nothing else, as always.
 168. Set it to Basic. On VFO A set a RIT, a narrow span and a narrow filter, then press A/B: B still has what both had before. Set something else there and go back and
-     forth a few times. Filter icon, scope and the RIT sign are right at once, and there is no click or burst of noise that Shared does not have.
+     forth a few times. Filter icon, scope and the RIT sign are right at once, and there is no click or burst of noise that Off does not have.
 169. Volume, CW tone, speed and power stay the same on both.
 170. With split on, and both VFOs on clear frequencies: set XIT, and the amber line is on the other VFO's frequency plus XIT. Split off: XIT is that of the VFO you listen on.
 171. Set it to Full. Notch On on VFO A, Digital NR on VFO B, the noise blanker on one of them, another tuning step: each stays where it was set.
@@ -525,7 +525,7 @@ More of V1.130:
 
 258. With an antenna that does not match, tuner off, 5 W on a clear frequency: the SWR on the screen should agree with another meter, from about 1.5 up. After TUNE it is 1.0. In CW it stays between the elements.
 259. Your paddle: send the way that gave extra elements. System menu, CW, "Key Debounce" is for paddles, too, now: if some are left, try 8 or 10 ms. And is anything missing when you are quick?
-260. Tuning, "VFO A/B" on Basic: another volume on each VFO, and A/B: the volume and its bar change at once, also after switching off and on. In CW Focus no card comes up for it.
+260. Tuning, "VFO A/B Split" on Basic: another volume on each VFO, and A/B: the volume and its bar change at once, also after switching off and on. In CW Focus no card comes up for it.
 261. "VFO Scroll" on Push, span 32 kHz: turn down by 30 kHz. The scope is full from edge to edge, and stays so. The passband stops earlier than before, about 34 pixels from the edge. At 48 kHz it hardly leaves the middle.
 
 If it finds no match, a small window says so, and what was saved before stays. Do not take the antenna off to see that: tuning without one is hard on the transmitter.
@@ -555,6 +555,13 @@ V1.134 (both units). On a clear frequency, and with your callsign:
 276. Back to 5 W: full power at once, and no more than before.
 277. CW Focus: at 0.2 W it shows "0.2W" while you send, and no SWR.
 278. FT8 or voice at 0.5 W, if you use them.
+
+V1.135 (the head is enough if the main unit has V1.134; it only has the new number):
+
+279. System menu, Tuning: the setting is called "VFO A/B Split" now, with Off, Basic and Full, and it is still what you had set. Is it clear what each of them does?
+280. On Full: "VFO Scroll" on Push for VFO A, then A/B, and Page or Center for VFO B. Each keeps its own, also after switching off and on.
+281. The VFOs on two bands, A/B a few times: the waterfall begins anew with Straight, Push and Page, and nothing of the other band is left in it.
+282. On Off or Basic, VFO Scroll is the same for both, as before.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

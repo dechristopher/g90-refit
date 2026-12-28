@@ -313,7 +313,7 @@ class Head(Machine):
                      "Sidetone", "CW Decoder", "CW Focus", "CW Message"],
               "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
               "Transmit": ["Power", "SWR Limit", "SWR Sweep", "Tuner", "Split", "TX Limit", "License"],
-              "Tuning": ["RIT", "XIT", "VFO A/B", "Fast Dial", "Band Stack"],
+              "Tuning": ["RIT", "XIT", "VFO A/B Split", "Fast Dial", "Band Stack"],
               "Display": ["Span", "Averaging", "VFO Scroll", "Palette", "Decoder", "Daylight", "Backlight", "Dim After"],
               "Buttons": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"],
               "System": ["Battery", "Low Batt Power", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Version"]}

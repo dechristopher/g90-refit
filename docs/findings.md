@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| With "VFO A/B Split" on Full each VFO has its own VFO Scroll; that setting was "VFO A/B" with "Shared", and is "VFO A/B Split" with "Off" now (V1.135) | **emulated** only | `G90_DispUnit_v1.135.xgf`; the main unit only has the new number |
 | 0.5, 0.2 and 0.1 W, and a real 1 W (V1.134) | **emulated** only | `G90_MainUnit_v1.134.xgf` and `G90_DispUnit_v1.134.xgf`, both units needed |
 | SWR sweep: hold POW, and the SWR of the antenna is drawn over a whole band, or as a table of all bands (V1.133) | **emulated** only | `G90_MainUnit_v1.133.xgf` and `G90_DispUnit_v1.133.xgf`, both units needed |
 | The ends of the license segments stand still in CW Focus; the SWR as a number; the Version page says which commit a release is from (V1.132) | **emulated** only | `G90_DispUnit_v1.132.xgf`; the main unit only has the new number |
@@ -228,7 +229,7 @@ Two builds had faults that only the radio showed:
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
-| `vfo-head` | head | VFO A/B: exchanges the settings that each VFO has for itself when the VFO changes |
+| `vfo-head` | head | VFO A/B Split: exchanges the settings that each VFO has for itself when the VFO changes |
 | `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), the lists of choices, and the page of the SWR sweep (`sweep.h`). The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
@@ -250,7 +251,7 @@ Two builds had faults that only the radio showed:
 | `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
 
 **Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
-covers all bands and, unless "VFO A/B" says otherwise, both VFOs, and it survives power-off.
+covers all bands and, unless "VFO A/B Split" says otherwise, both VFOs, and it survives power-off.
 
 **Grid.** Up to V1.106 there were 40 spans, and as stock has a line every 20 pixels, most lines were an odd number of Hz apart: 937.5 at 7.5 kHz.
 Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of ten apart, and a whole number of pixels.
@@ -270,7 +271,8 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
 - What is saved is 0 for 48 kHz and 41 to 55 for the others, because 1 to 39 were the old spans. After an update from V1.106 or before the span is 48 kHz once,
   also when "Span Wide" goes back to the last one: then it is 5 kHz.
 
-**VFO Scroll.** In the system menu, topic Display: what the scope and the waterfall do when the dial turns. Kept with the other settings.
+**VFO Scroll.** In the system menu, topic Display: what the scope and the waterfall do when the dial turns. Kept with the other settings, for each VFO
+if "VFO A/B Split" is Full.
 
 | Choice | The dial | Older rows of the waterfall |
 |---|---|---|
@@ -293,6 +295,7 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
   example, steps of 8 never meet a multiple of 64 again. Then no note was ever renewed, and only what had been heard right after the zoom counted. That happened in half of all cases
   to 5, 6.4 and 8 kHz, and in up to 7 of 8 to wider spans, but there one has to turn further to see it. Zooming in never did it, and another zoom could end it. The count now begins
   at 0 with each such change. 270 looks at both units after random changes of span, dial, band and RIT found no other hole (**emulated**).
+- With two VFOs that scroll in different ways, the other VFO's signals leave the waterfall when it changes, but not where the new one has Center: there they stay and move down, as in stock.
 - With Push and Page the grid stands still too, at frequencies in round numbers. The other two keep the dial on its middle line.
 - While the radio transmits on a frequency that is on the scope, the carrier is drawn where it belongs, and the scope stays. Otherwise, as in split to somewhere else,
   the scope shows the carrier in the middle for that time, as with Center, and nothing in the waterfall moves.
@@ -389,7 +392,7 @@ without a turn.
 
 **One for each kind of mode** (V1.109): CW, SSB, data, and AM with FM. Each has all four settings of its own, so a notch for a whistle in SSB is not in the
 way in CW, and is there again after going back. When MODE is pressed with the settings open, the value in the popup is the one of the new mode.
-All bands share them, and both VFOs unless "VFO A/B" is Full.
+All bands share them, and both VFOs unless "VFO A/B Split" is Full.
 
 In AM and FM it always stays at its pitch: a whistle there is the difference between two carriers, and tuning does not change it. When the
 carrier is tuned out of what can be heard the notch does nothing, and N PITCH says `---`; tuned back, it is there again.
@@ -524,21 +527,22 @@ centered on the CW tone: with a tone of 390 Hz and a filter from 90 to 540 Hz it
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
 line for ALC while transmitting, so there is no label then.
 
-**VFO A/B.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC.
+**VFO A/B Split.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC. Until V1.134 the
+setting was called "VFO A/B", and Off was "Shared". It has nothing to do with "Split", which transmits on the other VFO.
 
 | Choice | Each VFO has its own |
 |---|---|
-| Shared | as in stock. What a radio has that never saved it |
+| Off | as in stock, all else is shared. What a radio has that never saved it |
 | Basic | also the volume (V1.130), RIT, XIT, span, averaging, and the filters of all modes |
-| Full | also notch, peak filter, Digital NR, Auto Notch, noise blanker with level and width, and the digit that the dial tunes |
+| Full | also notch, peak filter, Digital NR, Auto Notch, noise blanker with level and width, the digit that the dial tunes, and VFO Scroll (V1.135) |
 
 - Everything else is always shared: power, CW tone and speed, the keyer, microphone, compressor, squelch, and Filter Mode, which says how the filter knob
   works.
 - RIT is that of the VFO one listens on, XIT that of the VFO that transmits. So with split on, the sign under the signal strength has RIT of the one and XIT of the
   other, and switching split changes XIT. Stock does the same with the mode: it transmits in that of the other VFO.
 - FUNC, A/B (A=B) copies all of it to the other VFO, with split its XIT, too.
-- When it goes from Shared to Basic or Full, both VFOs start with what is set at that moment. Back to Shared, the settings in use stay and the
-  other VFO's are gone. Going past Shared in the menu does nothing: a choice is put to use when another line is marked or the menu closes.
+- When it goes from Off to Basic or Full, both VFOs start with what is set at that moment. Back to Off, the settings in use stay and the
+  other VFO's are gone. Going past Off in the menu does nothing: a choice is put to use when another line is marked or the menu closes.
 - The button for RIT/XIT and Span Wide remember for each VFO what they go back to. Notch and peak filter are off after power-on on both VFOs.
 - An open notch setting closes when the VFO changes with Full, because its value was the other VFO's.
 - A factory reset gives both VFOs stock's defaults. The choice itself stays, as the other settings of ours do.
@@ -547,7 +551,7 @@ How it works: every setting stays in the place where stock or our patches have i
 to the VFO in use. The other VFO's settings are packed into 40 bytes next to our other saved ones (`patches/saved.h`), and are exchanged with it when the VFO
 changes. The A/B key does that in one go with interrupts off, for less than 50 us (**emulated**), so the main unit never gets the frequency of
 one VFO with the filter of the other. CAT, split and the menu can change the VFO or who transmits in other places; the main loop looks for that in every
-pass. After a change by CAT one frame can still have the old settings, for up to 0.1 s. An older head leaves all bits of the 40 bytes 1, which is Shared.
+pass. After a change by CAT one frame can still have the old settings, for up to 0.1 s. An older head leaves all bits of the 40 bytes 1, which is Off.
 
 **Peak filter.** In CW and CWR only. Everything but the CW tone gets quieter, down to a sixth (-15.6 dB), but does not vanish as it would with a narrow
 filter. So a station can be heard on its own, and one still notices when somebody calls beside it. The station itself stays exactly as it is.
@@ -1264,7 +1268,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, TX Limit, License |
-| Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
+| Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
@@ -1362,7 +1366,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3834 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3859 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

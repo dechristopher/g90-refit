@@ -611,18 +611,44 @@ def test_no_room_for_the_passband(way):
         assert s.look() == near(s.hz, 55) and s.h.call("place_code") == 128
 
 
+def waterfall(s, seed=1):
+    """Fills it, and returns a function for what became of it after the next picture: (its rows without the new one, the same ones before)."""
+    rows = np.random.default_rng(seed).integers(1, 65536, (15, 160)).astype("<u2")
+    s.h.write(HISTORY, rows.tobytes())
+
+    def after():
+        now, new = np.frombuffer(s.h.read(HISTORY, 15 * 320), "<u2").reshape(15, 160), (s.h.read(NEWEST, 1)[0] + 1) % 15
+        return tuple(np.delete(part, new, 0) for part in (now, rows))
+    return after
+
+
 @pytest.mark.parametrize("way", [STRAIGHT, PUSH, PAGE])
 def test_a_new_span_or_way_starts_in_the_middle(way):
     s = Scope(PUSH, 48)
     s.look(), s.set(hz=HOME + 2500), s.look()
     s.h.write(MORE, struct.pack("<H", way << 9))
     s.set(code=48 if way != PUSH else 47)
-    rows = np.random.default_rng(1).integers(0, 65536, 15 * 160).astype("<u2").tobytes()
-    s.h.write(HISTORY, rows)
-    s.look()
+    after, was = waterfall(s), s.place
+    by = s.look() - was
     assert abs(s.place - near(s.hz, s.code)) <= 1
-    now, row = s.h.read(HISTORY, 15 * 320), (s.h.read(NEWEST, 1)[0] + 1) % 15
-    assert all(now[320 * n:320 * n + 320] == rows[320 * n:320 * n + 320] for n in range(15) if n != row)           # they are of another scale
+    now, before = after()
+    if way == PUSH:
+        assert (now == before).all()                             # they are of another scale
+    else:
+        assert 0 < by < 160 and (now[:, :160 - by] == before[:, by:]).all() and len(np.unique(now[:, 160 - by:])) == 1
+
+
+@pytest.mark.parametrize("ways", [(CENTER, STRAIGHT), (CENTER, PUSH), (STRAIGHT, PUSH), (PUSH, PAGE), (PAGE, STRAIGHT), (PUSH, CENTER)])
+def test_the_other_vfo_with_another_way(ways):
+    """With Full each VFO has its own. What A has heard is not in the waterfall of B, unless B has Center, which is stock."""
+    s = Scope(ways[0], 48)
+    s.look(), s.set(hz=HOME + 1500), s.look()
+    after = waterfall(s)
+    s.set(hz=7_030_000), s.h.write(MORE, struct.pack("<H", ways[1] << 9))
+    s.look()
+    now, before = after()
+    assert abs(s.place - near(s.hz, 48)) <= 1
+    assert (now == before).all() if ways[1] == CENTER else len(np.unique(now)) == 1
 
 
 @pytest.mark.parametrize("way", [STRAIGHT, PUSH, PAGE])

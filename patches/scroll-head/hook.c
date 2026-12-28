@@ -45,12 +45,13 @@ static void move(unsigned short *row, int by, unsigned short empty)           /*
 
 int view_moves(int was, int place);                           /* cwview-head: 1 = it has done that with its own waterfall */
 
-/* The scope for the dial and the passband as they are now. What is on it goes along, unless the span has changed. */
+/* The scope for the dial and the passband as they are now. What is on it goes along, unless the span has changed. Another way starts in the middle:
+ * it can come from the menu, or with the other VFO, which may be on another band. */
 static void follow(void)
 {
     volatile struct scope *s = SCOPE;
     int way = MORE->scroll, zoom = zoom_of(SETTINGS[ZOOM_WORD]), step = step_of(zoom), was = s->place, middle = place_of(dial(), step);
-    int known = s->magic == SCOPE_MAGIC && s->way == way && s->zoom == zoom, stands = 0, place = middle;
+    int same = s->magic == SCOPE_MAGIC && s->zoom == zoom, known = same && s->way == way, stands = 0, place = middle;
     if (way == PUSH || (way == PAGE && span_hz[zoom] <= 32000)) {
         /* All that is drawn has to stay in view: the dial, the passband, and where the radio transmits, unless that is the other VFO's. */
         int mode = vfo()[9], pitch = *(const unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff, to_dial = dial_offset(mode, pitch);
@@ -73,7 +74,7 @@ static void follow(void)
             place = least(hears + most_away, most(hears - most_away, place));
         }
     }
-    if (way != CENTER && known && place != was && !view_moves(was, place)) {
+    if (way != CENTER && same && place != was && !view_moves(was, place)) {
         unsigned short empty = lcd_colour(waterfall_colour(0));
         move(LEVELS, place - was, 0);
         for (int i = 0; i < ROWS; i++)
