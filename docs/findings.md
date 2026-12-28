@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| The head compiled for size: 14.6 KB smaller, and it does the same (V1.144) | **emulated** only | `G90_DispUnit_v1.144.xgf`; the main unit only has the new number |
 | Contrast for the waterfall, on the dark screen and in Daylight; Daylight has its own colours for Classic, the trace and the grid (V1.143). The owner asked for it | **emulated** only | `G90_DispUnit_v1.143.xgf`; the main unit only has the new number |
 | New pages for the SWR sweep: a filled curve with a cursor, and all bands as tiles, with few words (V1.142). The owner found the old ones "very text-heavy" | **emulated**: both units | `G90_DispUnit_v1.142.xgf`; the main unit only has the new number |
 | Recenter: with Push and Page the scope glides back when the dial has rested, so that the passband is in the middle again (V1.141). The owner's idea | **emulated**: both units | `G90_DispUnit_v1.141.xgf`; the main unit only has the new number |
@@ -110,6 +111,10 @@ Two builds had faults that only the radio showed:
   reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), and
   so did a message (**radio**, later that day).
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
+- Room in the head (V1.144). Our patches for it had grown to 95.6 KB, and 3 KB of flash were left. Compiled with `-Oz` instead of `-O2` they need 81 KB. Painting a picture takes as long as before: 43.4 instead of
+  43.5 ms on the usual screen, 15.8 instead of 15.6 ms in CW Focus, at most 0.6 ms more with Daylight, and the timer interrupt is two instructions shorter (**emulated**). Most of that time is
+  stock's graphics library and the pixels on their way. Other ways, not used yet: 1.6 KB of stock's code are never reached any more (the SWR scanner and a part of the menu), and patches begin at multiples of 16,
+  which wastes 0.2 KB. The main unit has room, and its audio interrupt has no time to spare, so that stays `-O2`.
 - How large ours are, version by version, and what is left: `docs/sizes.md`. The build tool refuses an image that would reach `0x0803c800` in the head, where flashing
   has erased but the settings come soon after, or `0x08080000` in the main unit, where the voice messages are. Whether the main unit's bootloader takes an image of
   more than 289,488 bytes is not known.
@@ -1466,7 +1471,6 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 
 - CW Focus: can the text be read from where one operates, are 2.5 s right for the filter's card, and is the tuning line steady on real signals with fading and neighbours?
 - Does the SWR meter agree with another one now, at 5 and at 20 W?
-- The head has 13 KB of flash left, 6 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.
 - Daylight in real sun: which palettes are best, and is anything hard to read? Does "Dim After" save enough to be worth it, in mA at the supply?
 - The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.
 - The new CW decoder, the voltage colours and the battery setting on the radio. Real bands are messier than the simulated ones:

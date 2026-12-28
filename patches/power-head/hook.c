@@ -144,7 +144,10 @@ static unsigned short shown(unsigned short colour) { return ON_THE_WAY & TURNED 
 
 static void keep(int whole)                                   /* from now on nothing goes to the screen */
 {
-    *PICTURE = (struct picture){.whole = whole, .colours = 1};
+    for (unsigned i = 0; i < sizeof(struct picture); i++)
+        ((unsigned char *)PICTURE)[i] = 0;
+    PICTURE->whole = whole;
+    PICTURE->colours = 1;
     COLOURS[0] = shown(0);
     for (int i = 0; i < LOW_ROWS + HIGH_ROWS; i++)
         for (int x = 0; x < WIDTH; x++)

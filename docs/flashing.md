@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.143.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.143.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.144.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.144.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -610,6 +610,10 @@ V1.143 (the head is enough if the main unit has V1.137):
 308. Daylight on, in real sun if you can: is the waterfall white with dark stations, and is the trace of the scope easy to see? Look at a weak station that you can just hear.
 309. System menu, Display, Contrast: with Daylight it says High. Try Medium. Daylight off: it says Stock there, and has a choice of its own. Try High on a noisy band and on a quiet one.
 310. CW Focus: do weak stations show better in the waterfall, also with Stock?
+
+V1.144 (the head is enough if the main unit has V1.137):
+
+311. All of the head's code has been compiled in another way, and should do the same. Use it as always for a while: knobs, menus, both screens, sending CW, switching off and on. Is anything slower or different?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

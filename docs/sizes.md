@@ -2,7 +2,7 @@
 
 In bytes, made by `uv run g90fw.py sizes`. An image is filled up to a multiple of 16. Free is what is left of the
 flash that an image may use, from `0x08004000` on. After that come the settings and the CW messages in the head, and the
-voice messages in the main unit.
+voice messages in the main unit. Since V1.144 the head's patches are compiled for size (`-Oz`) instead of for speed (`-O2`).
 
 ## Head unit: 231,424 bytes, up to `0x0803c800`
 
@@ -70,6 +70,7 @@ voice messages in the main unit.
 | V1.141 | 226,832 | +704 | +94,176 | 4,592 (2 %) |
 | V1.142 | 227,616 | +784 | +94,960 | 3,808 (2 %) |
 | V1.143 | 228,304 | +688 | +95,648 | 3,120 (1 %) |
+| V1.144 | 213,680 | -14,624 | +81,024 | 17,744 (8 %) |
 
 ## Main unit: 507,904 bytes, up to `0x08080000`
 
@@ -137,3 +138,4 @@ voice messages in the main unit.
 | V1.141 | 229,520 | +0 | +52,656 | 278,384 (55 %) |
 | V1.142 | 229,520 | +0 | +52,656 | 278,384 (55 %) |
 | V1.143 | 229,520 | +0 | +52,656 | 278,384 (55 %) |
+| V1.144 | 229,520 | +0 | +52,656 | 278,384 (55 %) |

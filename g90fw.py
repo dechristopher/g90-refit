@@ -62,7 +62,9 @@ def unit_of(image):
 
 CC = {"head": ["--target=thumbv7m-none-eabi", "-mcpu=cortex-m3", "-mfloat-abi=soft"],
       "main": ["--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]}
-CFLAGS = ["-std=c11", "-O2", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables",
+OPTIMIZE = {"head": "-Oz", "main": "-O2"}                 # small in the head: it is as fast (docs/sizes.md), and room is short there
+LIBRARY = {"head": {"__aeabi_memcpy": 0x0801BC25}, "main": {}}                # what the compiler may ask for by itself: stock's memmove
+CFLAGS = ["-std=c11", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables",
           "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
 SOURCE = re.compile(rb"([0-9a-f]{7,12}|local [0-9a-f]{6}|local), from V1\.81\0")               # what version-head and version-main show
 
@@ -74,7 +76,7 @@ def link(path, unit, start, known, source):
     Hooks get flash only: writable data is refused, so any RAM a hook uses is an explicit address in its source."""
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / "hook.o"
-        flags = [*CC[unit], *(CFLAGS if path.suffix == ".c" else []), f'-DBUILT_FROM="{source}"']
+        flags = [*CC[unit], *([OPTIMIZE[unit], *CFLAGS] if path.suffix == ".c" else []), f'-DBUILT_FROM="{source}"']
         if subprocess.run(["clang", *flags, "-c", str(path), "-o", str(obj)]).returncode:
             die(f"{path} does not compile")
         elf = obj.read_bytes()
@@ -137,7 +139,7 @@ def branch(src, dst, link):
 def combine(image, patch_dirs, source="local"):
     """Apply patches to a stock image. Every site states the bytes it expects, and overlapping sites are refused. Returns the new image
     and {symbol: address} of the added code. source: for the Version page, the commit or "local" and some digits."""
-    out, taken, known = bytearray(image), {}, {}
+    out, taken, known = bytearray(image), {}, dict(LIBRARY[unit_of(image)])
     for d in map(Path, patch_dirs):
         spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
         if "src" in spec:
@@ -226,7 +228,7 @@ def sizes():
     """All releases as Markdown."""
     text = ["# Firmware sizes", "", "In bytes, made by `uv run g90fw.py sizes`. An image is filled up to a multiple of 16. Free is what is left of the",
             "flash that an image may use, from `0x08004000` on. After that come the settings and the CW messages in the head, and the",
-            "voice messages in the main unit."]
+            "voice messages in the main unit. Since V1.144 the head's patches are compiled for size (`-Oz`) instead of for speed (`-O2`)."]
     for unit, name in (("head", "Head unit"), ("main", "Main unit")):
         stock = before = next(STOCK.glob(FILES[unit] + "_Fw_V1.81.xgf")).stat().st_size
         text += ["", f"## {name}: {LIMIT[unit] - BASE:,} bytes, up to `{LIMIT[unit]:#010x}`", "",
