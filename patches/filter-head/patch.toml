@@ -9,6 +9,11 @@ addr = 0x0800aba8
 old = "70b53a4c"
 b = "filter_knob"
 
+[[site]]                # the filter knob is held: push {r4,lr}; ldr r4,[pc]
+addr = 0x0800bf50
+old = "10b50d4c"
+b = "filter_knob_held"
+
 [[site]]                # "reset BPF1" and "reset BPF2" keys: in our modes, either one resets the filter
 addr = 0x0800b0a0
 old = "fdf712fe"

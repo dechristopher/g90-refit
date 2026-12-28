@@ -298,7 +298,7 @@ def test_the_width_of_the_filter_is_the_other_way_round_while_the_knob_sets_it()
         said = f"W{d.passband[0]}"
         assert at(d, 84, 2, len(said), ink=BLACK, paper=BLUE) == said and not d.picture[1:11, 84 + 6 * len(said):115].any()
         whole(d)
-    d.h.write(SELECTED, b"\0"), d.frame()
+    d.hold(0x102), d.frame()
     assert at(d, 84, 2, 5, ink=BLUE).strip() == said and not d.picture[1, 83:115].any()
     whole(d)
 
@@ -1091,13 +1091,9 @@ def test_the_filter_while_its_knob_turns(keys, title):
         assert readout(d) == (title, f"{d.passband[0] if keys == 1 else (low + high) // 2 + 600}Hz", f"{low + 600}-{high + 600} Hz")
         assert waterfall_is_free(d) and (d.picture[43:46, 19:148] != bar).any()
         whole(d)
-    d.rest(500), d.frame()
-    assert readout(d)
-    d.rest(200), d.frame()
-    assert readout(d) is None and d.h.read(SELECTED, 1) == b"\1"
+    d.rest(3000), d.frame()
+    assert readout(d)[0] == title and d.h.read(SELECTED, 1) == b"\1"  # test_edit_filter.py has how long
     whole(d)
-    d.filter(1), d.frame()
-    assert readout(d)
 
 
 def test_the_two_filters_of_stock():
@@ -1122,8 +1118,10 @@ def test_the_last_change_is_what_the_corner_shows():
     assert readout(d) is None                                        # stock's is still open, but its time is over, too
     d.press(0x102), d.filter(1), d.frame()
     assert readout(d)[0] == "WIDTH"
+    d.press(KEY), d.frame()
+    assert readout(d)[0] == "SPEED"
     d.rest(800), d.frame()
-    assert readout(d) is None
+    assert readout(d) is None and first_row(d, GREEN) == "SPEED"
     whole(d)
 
 

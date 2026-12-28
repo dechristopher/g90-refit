@@ -16,6 +16,8 @@ enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define POPUP (*(int *)0x200071b0)
 #define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
 #define TIMEOUT_MS (*(int *)0x200071bc)
+#define POPUP_SHOWN (*(volatile unsigned char *)0x200071c6)
+#define FUNC (*(volatile unsigned char *)0x200071a9)
 #define ICON_CTX ((void *)0x20000224)
 
 enum { SSB, DIGITAL, CW, AM, NFM };
@@ -63,6 +65,8 @@ static int centre_of(struct filter *f) { return middle_of(f->low1, f->high1); }
  * filter is the one it was made for, so it does not matter what this RAM holds at power-on. */
 struct wish { struct filter *f; int low, high, width, centre; };
 #define WISH ((struct wish *)0x20009800)                      /* unused: the heap starts at 0x20008948, the stack ends at 0x2000c000 */
+_Static_assert(0x20009800 + sizeof(struct wish) <= (int)EDITING, "filter.h");
+_Static_assert((int)EDITING + sizeof(struct editing) <= 0x20009820, "knob-head has the memory after it");
 
 static struct wish *wish_for(struct filter *f)
 {
@@ -202,6 +206,7 @@ void reset_filter(int mode, int which) { reset_windows(mode, FILTER_MODE ? 3 : w
 void load_filters(void)                                       /* at power-on, after the settings are read from flash */
 {
     int saved[NCLASS][2];
+    EDITING->on = EDITING->again = 0;
     if (FILTER_MODE > LAST_MODE)
         OUR_BYTES[0] = STOCK;                                 /* nor is the rest of it to be trusted */
     for (int i = 0; i < NCLASS; i++) {
@@ -297,10 +302,39 @@ static const char *passband_name(int what, int n, char *room)                  /
 #define PASSBAND(what) {what, EDGES_LAST, passband_now, choose_passband, passband_name, 0}
 const struct setting filter_settings[4] = {PASSBAND(WIDTH), PASSBAND(CENTRE), PASSBAND(LOW), PASSBAND(HIGH)};
 
+/* ---- how long the knob is for the filter ---- */
+
+/* Stock takes it away with every small window that closes, whatever that was for and up to 15 s after it was needed, and with FUNC. The next click
+ * is for User define then: the radio jumps by 100 kHz. Here only holding the knob does that. */
+void edits_filter(void) { EDITING->on = EDITING_ON; }
+
+void keep_filter_knob(void)                                   /* vfo-head, every pass of the main loop */
+{
+    if (EDITING->on != EDITING_ON || SELECTED)
+        return;
+    SELECTED = 1;
+    if (POPUP_SHOWN)                                          /* that window is over the icon, and stock draws the icon when it closes */
+        return;
+    EDITING->again = 1;
+    draw_icon(ICON_CTX, filter_for(MODE), 1);
+    EDITING->again = 0;
+}
+
+__attribute__((used)) static void stop_editing(void)          /* the knob is held */
+{
+    EDITING->on = 0;
+    if (FUNC)                                                 /* that is for the menu of its User define */
+        SELECTED = 0;
+}
+__attribute__((naked)) void filter_knob_held(void)            /* 0x0800bf50: push {r4,lr}; ldr r4,[pc] */
+{
+    __asm__("push {r4, lr}\n bl stop_editing\n ldr r4, =0x200071a8\n ldr pc, =0x0800bf55\n .ltorg");
+}
+
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */
 __attribute__((naked)) int filter_knob(int delta)
 {
-    __asm__("ldr r1, =0x20005848\n ldrb r1, [r1]\n lsls r1, r1, #30\n cbnz r1, 1f\n"
+    __asm__("push {r0, lr}\n bl edits_filter\n pop.w {r0, lr}\n ldr r1, =0x20005848\n ldrb r1, [r1]\n lsls r1, r1, #30\n cbnz r1, 1f\n"
             "push {r4, r5, r6, lr}\n ldr r4, =0x200057ec\n ldr pc, =0x0800abad\n"
             "1: b our_knob\n .ltorg");
 }

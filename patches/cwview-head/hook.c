@@ -9,7 +9,9 @@
  *
  * What stock has in small windows, and the volume and the filter, is in the corner in place of the signal strength for a moment after each change, so
  * that nothing is in the way of what can be seen changing in the waterfall. Stock's windows stay for 15 s, as long as the dial or the volume knob
- * is for that setting and not for its own. For that time the name stays there. Only a warning and the antenna tuner have a card over the waterfall.
+ * is for that setting and not for its own. For that time the name stays there. The filter stays in the corner while it is edited, until one goes on
+ * with something else: tunes, transmits, or opens another setting. The knob is still for the filter then, as the line at the top says. Only a warning
+ * and the antenna tuner have a card over the waterfall.
  *
  * Stock has one function that paints the main screen, and paint_view() takes its place. It looks at everything in every pass and draws what is not
  * as it was: news() remembers. What stock has only while its own screen is there, and clears before that comes back, is free meanwhile: the memory
@@ -161,6 +163,8 @@ struct state {                                                /* all 0 before an
     unsigned readout_until, card_until;                       /* ticks */
     unsigned char readout, popup, part;                       /* what is in the corner; enum popup; where its value is, of BAR, NO_BAR = none */
     unsigned char middle;                                     /* the bar begins in the middle */
+    int edited_at;                                            /* Hz: the filter is being changed, and nothing else; 0 = not, or not any more */
+    unsigned edited;                                          /* ticks: the last click for that */
     char title[14], value[12];                                /* stock's window, or the filter */
     const char *card;                                         /* its title, 0 = there has not been any */
     char large[12], below[16];                                /* and what it says, copied: who says it may have it on the stack */
@@ -297,7 +301,9 @@ static void find_places(struct places *p)
 
 /* ---- the lines at the top ---- */
 
-static void status_line(void)
+enum { BLINK = 1000 };                                        /* ticks: half a second */
+
+static void status_line(const struct state *s)
 {
     char t[16];
     int other = SWAPPED ? 1 : 0, vfo = VFO_IN_USE ^ other, memory = FLAGS & MEMORY;
@@ -316,12 +322,13 @@ static void status_line(void)
     say(F_SPEED, t, 51, 2, &small, WHITE);
     const int *edges = passband(MODE, TONE);
     format(t, "W%d", edges[1] - edges[0]);
-    if (news(F_WIDTH, hash(t, SELECTED))) {
+    int lit = SELECTED && !(s->edited_at && (TICKS - s->edited) / BLINK & 1);  /* the knob changes it; it blinks as long as nothing else is done */
+    if (news(F_WIDTH, hash(t, (unsigned)lit))) {
         int end = 84 + small.width * length(t);
         box(83, 1, 114, 10, BLACK);
-        if (SELECTED)                                         /* the knob changes it */
+        if (lit)
             box(83, 1, end - 1, 10, LIGHT_BLUE);
-        put(t, 84, 2, &small, SELECTED ? BLACK : LIGHT_BLUE, SELECTED ? LIGHT_BLUE : BLACK);
+        put(t, 84, 2, &small, lit ? BLACK : LIGHT_BLUE, lit ? LIGHT_BLUE : BLACK);
     }
 }
 
@@ -409,26 +416,27 @@ static int is_reading_out(struct state *s)                    /* 1 = the corner 
 {
     char t[16];
     const char *title = s->title, *value = s->value;
-    int part = s->readout == WINDOW ? s->part : NO_BAR;
     if (s->readout && (int)(TICKS - s->readout_until) >= 0)
         s->readout = NONE;
-    if (!s->readout)
+    enum readout what = s->readout ? s->readout : s->edited_at ? FILTER : NONE;
+    int part = what == WINDOW ? s->part : NO_BAR;
+    if (!what)
         return 0;
-    if (s->readout == LOUDNESS) {
+    if (what == LOUDNESS) {
         title = FLAGS & PHONES ? "PHONES" : "SPEAKER";
         format(t, "%d %%", (volume_step() * 100 + VOLUME_STEPS / 2) / VOLUME_STEPS);
         value = t;
         part = volume_step() * BAR / VOLUME_STEPS;
     }
     large_value(value);
-    if (s->readout == FILTER) {                               /* what gets through; stock has two filters */
+    if (what == FILTER) {                                     /* what gets through; stock has two filters */
         const struct filter *f = CLASSES[2];
         format(t, "%d-%d Hz", most(f->low1, f->low2) + TONE, least(f->high1, f->high2) + TONE);
         at_the_right(F_ROW_2, t, ROW_2, 8, &tiny, GRAY);
     } else if (part == NO_BAR) {
         at_the_right(F_ROW_2, "", ROW_2, 8, &small, 0);
     } else {
-        small_bar(part, s->readout == WINDOW && s->middle);
+        small_bar(part, what == WINDOW && s->middle);
     }
     copied(t, title, 9);
     at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
@@ -1074,10 +1082,12 @@ void icon(int handle, int x, int y, int selected)
     s->popup = CLOSED;
     if (s->readout != LOUDNESS)
         s->readout = NONE;
-    if (!selected)
+    if (!selected || EDITING->again)
         return;
     copied(s->title, filter_value(s->value), sizeof s->title);
     read_out(s, FILTER);
+    s->edited_at = HZ(VFO_IN_USE);
+    s->edited = TICKS;
 }
 __attribute__((naked)) void icon_made(void) { __asm__("ldr r3, [sp]\n b icon"); }
 
@@ -1234,6 +1244,8 @@ int paint_view(void)                                          /* every pass of t
         if (s->popup == WARNS)
             s->readout = NONE;
     }
+    if (!SELECTED || ON_AIR || s->popup || s->edited_at != HZ(VFO_IN_USE))
+        s->edited_at = 0;
     check_license();
     notch_mode();
     REDRAW = 0;                                               /* there is nothing of stock's to be drawn */
@@ -1263,7 +1275,7 @@ int paint_view(void)                                          /* every pass of t
         water = 1;
     }
     all_tiles(s);
-    status_line();
+    status_line(s);
     voltage(s, new_frame);
     frequency();
     tuning_line(s);

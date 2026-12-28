@@ -9,3 +9,8 @@ enum { NCLASS = 5 };
 enum { WIDTH, CENTRE, LOW, HIGH };                            /* what can be set: the first two are Simple's, the others Edges' */
 const char *no_filter(int what);                              /* why it cannot be set now, 0 = it can */
 int filter_step(int delta, int what);                         /* 0 only shows it */
+
+/* The filter knob is for the filter from a press until it is held (filter-head). */
+struct editing { unsigned on; unsigned char again; };         /* EDITING_ON, or it is not. again: it has only come back by itself */
+#define EDITING ((volatile struct editing *)0x20009814)       /* unused, after filter-head's own. Not cleared at start-up */
+#define EDITING_ON 0x46494c54u

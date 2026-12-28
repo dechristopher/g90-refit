@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.137.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.137.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.138.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.138.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -570,6 +570,12 @@ V1.136 and V1.137 (both units, for the SWR after TUNE):
 286. Something on the volume knob (hold VOL), wait until its name is gone, then hold A/B or another button with a window, and turn the volume: it changes the volume.
 287. TUNE with an antenna that it can match: for 2.5 s the SWR in green and MATCHED, in CW Focus and as a small window on the usual screen. Does another meter agree, and is it long enough?
 288. TUNE where the antenna cannot be matched, if there is such a band: NO MATCH in red, with the best SWR that it could get.
+
+V1.138 (the head is enough if the main unit has V1.137):
+
+289. CW Focus: press the filter knob and wait. The corner has the filter as long as you do nothing else, and the width at the top blinks. Too much, too slow, or right?
+290. Turn the volume while the filter is there: it comes back after a moment. Turn the dial: the signal strength is back, the width at the top is steady, and the knob still sets the filter.
+291. On both screens: press the filter knob, then POW, and wait 20 s. Turn the filter knob: it sets the filter, and the frequency stays. Hold the knob: now it is for User define again.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

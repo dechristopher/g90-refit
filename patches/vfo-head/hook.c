@@ -200,7 +200,8 @@ __attribute__((naked)) void vfo_key(void)
     __asm__("push {r0, r2, r3, lr}\n cpsid i\n strb.w r1, [r4, #0x36]\n bl follow_vfo\n cpsie i\n pop {r0, r2, r3, lr}\n orr r3, r3, #0x40\n bx lr");
 }
 
-int before_knobs(int which) { return follow_vfo(), clicks_of(which); }
+void keep_filter_knob(void);                                  /* filter-head */
+int before_knobs(int which) { return follow_vfo(), keep_filter_knob(), clicks_of(which); }
 
 static void keep_all(void) { keep_basic(OTHER), keep_offsets(), keep_rest(OTHER, LOST); }
 

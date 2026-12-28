@@ -214,7 +214,9 @@ def test_nothing_else_changes(how):
 def controls(d, rit, span, average, width):
     d.hold(DIAL), d.turn(rit), d.press(DIAL)
     d.press(FUNC_KEY), d.press(LOCK), d.turn(span), d.press(LOCK), d.turn(average), d.press(FUNC_KEY), d.press(DIAL)
-    d.press(FILTER), d.h.turn("filter", width), d.passes(3)
+    if not d.h.read(0x200071A8, 1)[0]:                           # a press sets the center else
+        d.press(FILTER)
+    d.h.turn("filter", width), d.passes(3)
 
 
 def shown(d):
