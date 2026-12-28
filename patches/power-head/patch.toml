@@ -14,6 +14,11 @@ addr = 0x0800c07c
 old = "fdf77cfc"
 bl = "switch_off"
 
+[[site]]                # main loop, the screen is off and no key wakes it: b.w 0x0800c104
+addr = 0x0800d388
+old = "fef7bcbe"
+b = "dark_pass"
+
 [[site]]                # start-up screen: the call that sets the backlight; it is still off
 addr = 0x0800a514
 old = "08f00cfe"

@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Holding POWER switches the radio off, also with the screen off (V1.145). The owner noticed that it did nothing | **emulated**: stock does nothing, ours switches off | `G90_DispUnit_v1.145.xgf`; the main unit only has the new number |
 | The head compiled for size: 14.6 KB smaller, and it does the same (V1.144) | **emulated** only | `G90_DispUnit_v1.144.xgf`; the main unit only has the new number |
 | Contrast for the waterfall, on the dark screen and in Daylight; Daylight has its own colours for Classic, the trace and the grid (V1.143). The owner asked for it | **emulated** only | `G90_DispUnit_v1.143.xgf`; the main unit only has the new number |
 | New pages for the SWR sweep: a filled curve with a cursor, and all bands as tiles, with few words (V1.142). The owner found the old ones "very text-heavy" | **emulated**: both units | `G90_DispUnit_v1.142.xgf`; the main unit only has the new number |
@@ -183,7 +184,7 @@ Two builds had faults that only the radio showed:
 | `0x0802040c` | functions that can be put on the knob with "User define": `{name, handler, 1}`. The handler gets the number of steps, sets the value and shows it. Stock's menu offers the first six; the rest are for the keys F1 and F2 of the handle |
 | `0x0800a494` | start-up: loads the settings, shows the logo, and under it the callsign (`0x20005884`, if `0x2000587c` is `0xaa`) or XIEGU, then waits for a second |
 | `0x080093f0` | calls that start-up. Screen, graphics library and the ms timer already run, so the head could draw there. Any key but POWER ends the wait early, and FUNC leads to "Main Reset" |
-| `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 1.5 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
+| `0x0800c02c` | switches off, from the end of the main loop, when POWER (PA2, low) has been down for 0.75 s: saves the settings, draws BYE (`0x08009978`, a picture of 1 bit a pixel at `0x0801f7f8`), waits 0.1 s, sets bit 15 of settings word `0x24`, and waits up to 3 s until bit 2 of the main unit's second word is set. Then the light goes out, and once POWER is let go the head starts anew. The main unit (`0x0800c478`) mutes, plays its tune, waits for 1 s and only then answers (**static**) |
 | `0x0800c170` | paints the main screen, with every pass of the main loop (`0x0800d66c`), once when the antenna tuner starts, and in the pages where a memory is chosen: what a bit of `0x200071a4` asks for, and the scope and waterfall if `0x20000334` says that there is a new frame |
 | `0x0800bcc0` | draws all of the main screen again, after a menu for example. `0x08009a54` makes the small window (title in `r3`, the value is in `0x20000270` already), `0x08009b30` the filter icon, which also closes that window |
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
@@ -652,7 +653,7 @@ goes silent, and then comes the click. Up to V1.115 the picture collapsed at the
 
 With CRT the head now sets bit 7 of byte `0x37` in the frames that ask to switch off, and the main unit does it differently: the band goes on, a tune or "dit dit" is played to its end, and there is no second of waiting. It sets the
 answer, waits until a whole frame with it has been sent, and then switches off. The head holds the picture still and collapses it when that frame is there. So sound, click and picture go
-within 5 ms (**emulated**, with the link's real speed; on the **radio** the owner sees and hears them together), 0.1 to 0.3 s after the 1.5 s for which POWER is held, or up to 0.15 s after the tune. From then on it takes 0.85 s until the screen is dark.
+within 5 ms (**emulated**, with the link's real speed; on the **radio** the owner sees and hears them together), 0.1 to 0.3 s after the 0.75 s for which POWER is held, or up to 0.15 s after the tune. From then on it takes 0.85 s until the screen is dark.
 
 - With Band fade and Stock, or with an older head, the main unit does what stock does, to the millisecond.
 - With an older main unit the picture stands still for 1 s, and then collapses with the click, too, up to 0.1 s after it.
@@ -789,6 +790,10 @@ CW Focus keeps 15 shades for each point of its waterfall. Up to V1.142 they were
 Pixels are turned round 40 at a time on the stack, since some come from the flash and stock needs others again. That takes a few ms for each picture (**emulated**). While it is off,
 the three functions do what stock's do. The start-up screen stays dark, because its pictures are made for that. When switching off, the picture that is kept has its light colours
 already, and the CRT collapses in a black tube.
+
+**POWER with the screen off.** A click of POWER switches the screen off (byte `0x200071c9`), and the next key or knob switches it on again. For as long as it is off, stock's main loop ends early, at `0x0800d388`,
+and never gets to the routine that counts how long POWER is held (`0x0800c02c`). So holding it did nothing until it was let go, and then the screen came on. Nothing depends on that (**static**). `power-head`
+calls that routine there as well (V1.145), and switches the light on for the picture that says goodbye.
 
 **Dim After.** The same topic: Off, or after 15 s to 10 min without a touch the light goes down to 10 % within a second, which is as low as stock goes (`dim-head`). It is in the timer
 interrupt behind stock's look at the knobs and keys, so it works on every page. A knob, a button, the microphone or a transmission brings the light back in the same half ms, before the
@@ -1443,7 +1448,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4164 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4169 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

@@ -43,6 +43,9 @@
 #define LAST_KEYS (*(volatile unsigned *)0x200071a0)          /* the same, when the start-up or the main loop looked at them last */
 
 #define delay_ms ((void (*)(int))0x0800a465)
+#define SCREEN_OFF (*(const volatile unsigned char *)0x200071c9)              /* by a click of POWER. Another key or a knob ends that */
+#define leds ((void (*)(void))0x0800c105)                     /* receive and transmit, with every frame */
+#define look_at_power ((void (*)(void))0x0800c02d)            /* has it been held for 0.75 s? Then it calls switch_off(), and does not come back */
 #define show_bye ((void (*)(void))0x08009979)
 #define draw_bitmap ((void (*)(const void *, int, int))0x08016bad)
 #define paint_screen ((void (*)(void))0x0800c171)             /* all that a new frame changes, and what is marked as changed */
@@ -398,9 +401,18 @@ static void band_fade(void)
     RECEIVING = 0;
 }
 
+/* The end of the main loop while the screen is off, 0x0800d388. Stock only does the first of these there, so holding POWER did nothing. */
+void dark_pass(void)
+{
+    leds();
+    look_at_power();
+}
+
 void switch_off(void)                                         /* replaces the call that draws BYE; the settings have just been saved */
 {
     int choice = chosen(OFF);
+    if (SCREEN_OFF)
+        light(1);                                             /* to see that it does */
     if (choice == STOCK) {
         show_bye();
         return;                                               /* stock now waits for 0.1 s, tells the main unit, and waits for it */

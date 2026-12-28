@@ -173,7 +173,7 @@ def test_what_goes_to_the_screen_goes_there_as_in_stock(at):
 # ---- off ----
 
 @functools.cache
-def switched_off(choice, patches=HEAD, answer=None, slow=False):
+def switched_off(choice, patches=HEAD, answer=None, slow=False, dark=False):
     """The stock routine that switches off, with POWER held. The main unit answers so many ms after it has been asked: 1.05 s, but with CRT
     it is asked to do so at once."""
     answer = answer or (150 if choice in (CRT, NOISE) else 1050)
@@ -205,8 +205,73 @@ def switched_off(choice, patches=HEAD, answer=None, slow=False):
     width = []
     h.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, k, a, s, v, _: width.append(v), begin=0x40000840, end=0x40000841)
     h.write(0x200071C2, bytes(2)), h.write(0x20000288, b"\0"), h.write(0x40010808, 0)
-    run(h, 0x0800C02C, RESTART)
+    if dark:
+        h.write(SCREEN_OFF, b"\1"), h.write(h.KEYS, 0x200)
+    run(h, 0x0800D2B8 if dark else 0x0800C02C, RESTART)
     return dict(before=before, frames=c.frames, events=events, paints=paints, width=width, bright=bright, end=c.ms, h=h, last=h.lcd.copy())
+
+
+# ---- with the screen off ----
+
+SCREEN_OFF, HOLDING = 0x200071C9, 0x200071C2
+
+
+@pytest.mark.parametrize("choice", (CRT, OTHER, STOCK))
+def test_holding_power_with_the_screen_off_switches_off(choice):
+    """The light comes on first, so that one sees it, and then all is as with the screen on."""
+    dark, lit = switched_off(choice, dark=True), switched_off(choice)
+    assert names(dark["events"]) == ["saved", "light", *names(lit["events"])[1:]] and dark["events"][1][1] <= dark["events"][0][1] + 5
+    assert (dark["last"] == lit["last"]).all() and len(dark["frames"]) == pytest.approx(len(lit["frames"]), abs=1)
+
+
+class Holding:
+    """Someone at the power button. Its pin and the keys as the interrupts leave them, and stock's count of the time, a pass every 10 ms."""
+
+    def __init__(self, *patches):
+        self.d = desk() if not patches else Desk(*patches)
+        self.h, self.lit, self.off = self.d.h, True, False
+        self.h.stub(LIGHT, LIGHT, lambda on, *_: setattr(self, "lit", bool(on)))
+        self.h.u.hook_add(UC_HOOK_CODE, self.switches_off, begin=0x0800C072, end=0x0800C072)
+        self.h.write(0x20000288, b"\0"), self.wait(100)
+
+    class Off(Exception):
+        pass
+
+    def switches_off(self, *_):
+        raise self.Off
+
+    def wait(self, ms, key=0):
+        for _ in range(ms // 10):
+            self.h.write(self.h.KEYS, key), self.h.write(0x40010808, 0 if key == 0x200 else 4)
+            for _ in range(20):
+                self.h.call(0x0800BFC4)                          # every half ms
+            try:
+                self.off or self.h.call(0x0800D2B8)
+            except self.Off:                                     # it does not come back from there
+                self.off = True
+        return self.lit, self.off
+
+    def click(self, key=0x200):
+        self.wait(100, key)
+        return self.wait(100)
+
+
+def test_a_click_a_hold_and_the_keys_that_wake_it():
+    p = Holding()
+    assert p.click() == (False, False) and p.wait(5000) == (False, False)                   # off, and it stays off
+    assert p.click() == (True, False)                            # a click is on again, however long it has been off
+    p.click()
+    assert p.click(0x84) == (True, False)                        # so is another key
+    p.click()
+    assert p.wait(600, 0x200) == (False, False) and p.wait(300, 0x200)[1]                    # and holding it for 0.75 s switches the radio off
+    p = Holding()
+    assert p.wait(600, 0x200) == (True, False) and p.wait(300, 0x200)[1]                     # as with the screen on
+
+
+def test_stock_did_nothing():
+    p = Holding("head")
+    p.click()
+    assert p.wait(5000, 0x200) == (False, False) and p.wait(100) == (True, False)
 
 
 def names(events):
