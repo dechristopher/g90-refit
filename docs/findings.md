@@ -52,7 +52,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
-| The tuner knows the sensors at low frequencies and the largest coil better, stops when nothing can match, and the page shows the antenna itself (V1.129) | **emulated** only, with a copy of that radio | `G90_MainUnit_v1.129.xgf` and `G90_DispUnit_v1.129.xgf` |
+| SWR meter that knows the sensors; Key Debounce for paddles, too, and rebounds are no new press; own volume for each VFO; Push shows nothing that the receiver does not hear (V1.130) | **emulated** only | `G90_MainUnit_v1.130.xgf` and `G90_DispUnit_v1.130.xgf`, both units needed for the scope and the VFOs |
+| The tuner knows the sensors at low frequencies and the largest coil better, stops when nothing can match, and the page shows the antenna itself (V1.129) | **radio**: 0.15 to 0.22 s on nine bands, 1.02 to 1.24 by calculation from 40 to 10 m and about 1.5 on 80 m, as good as these parts can do. On 160 m it says that there is no match, and stock's search does not find one either | `G90_MainUnit_v1.129.xgf` and `G90_DispUnit_v1.129.xgf` |
 | The tuner calculates with the real parts and sensors, from the log of a radio, and aims at the middle of what the sensors cannot see (V1.128) | **radio**: 0.17 to 0.20 s on seven bands, on five of them clearly better than stock's search. It failed on 80 m, where only stock's found a match | `G90_MainUnit_v1.128.xgf` and `G90_DispUnit_v1.128.xgf`. The search is in the main unit |
 | The tuner has a search of its own, with stock's as a net under it, a page Tuner Test, and a log on the COMM jack (V1.127) | **radio**: seven tunes in 0.12 to 0.57 s, all to where the sensors see nothing any more. The log gave the values for V1.128 | `G90_MainUnit_v1.127.xgf` and `G90_DispUnit_v1.127.xgf`. The search is in the main unit |
 | CW with PTT held is sent again, as on stock (broken in V1.119 to V1.125), and stock's QSK and QSK Time are called Break-In and BK Delay (V1.126) | **emulated** only | `G90_MainUnit_v1.126.xgf` and `G90_DispUnit_v1.126.xgf` |
@@ -200,6 +201,7 @@ Two builds had faults that only the radio showed:
 | `qsk-head` | head | BK Delay (stock: QSK Time) with a real 0, RX Delay, and the name Break-In for stock's QSK |
 | `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
+| `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
 | `tuner-main` | main | The tuner's search, its log on the COMM jack, and the answers for the page Tuner Test |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and says "No match" if there is none. The page itself is in `menu-head` |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
@@ -274,7 +276,9 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
   frequency may be out of view. After a new band, span or choice the passband starts in the middle.
 - If the passband has no room between the margins (128 pixels), Push and Page do as Straight does. That is from 3.2 kHz span down in SSB with 300 to
   3000 Hz, from 12.8 kHz down in AM and from 20 kHz down in FM. So does Page at 48 and 40 kHz: after a jump half the scope would be out of the receiver's reach.
-- The receiver hears 25.2 kHz to either side of where it is tuned. With Push at 48 and 40 kHz the part of the scope beyond that is left empty. So is, after a
+- The scope never shows what the receiver does not hear (V1.130). From 32 kHz on that is sooner than 16 pixels from the edge: the receiver may only be 45 pixels from the middle at 32 kHz, 19 at 40 and 3 at 48,
+  so there Push is nearly Straight. Until V1.129 the far side stayed empty instead, 18 of 160 pixels at 32 kHz. The owner saw that.
+- The receiver hears 25.2 kHz to either side of where it is tuned. Empty is, after a
   jump, what the receiver has not heard long enough yet: 40 ms at 32 kHz, a quarter of a second at 1.6 kHz. At 4 kHz the filters let through only 400 Hz more than
   the scope shows, so a dial that goes by 4 kHz in a second leaves up to 13 columns empty in front of it, until 0.1 s after it stops.
 - Up to V1.123 new space could stay empty for good after zooming out. `zoom-main` notes for every 64 samples in its ring what the filters let through at that time, and starts the
@@ -446,9 +450,22 @@ gap ends, and in MODE-B at the opposite paddle during an element. Whatever is pr
 that is over before the gap is, and a second press of the same paddle during an element. An operator who taps every element 20 to 50
 ms early at 20 WPM loses up to 15 of 60 (**emulated**). Our earlier builds were the same as stock here, tick for tick.
 
-Now each paddle remembers one new press until its element begins, in MODE-A and MODE-B. New means that the paddle was open for 10 ms
-before and closed for 5, so a contact that bounces adds nothing. Holding and squeezing work exactly as in stock, and so does a
-straight key without debounce. Presses that stop a message are not remembered.
+Now each paddle remembers one new press until its element begins, in MODE-A and MODE-B. Presses that stop a message are not remembered.
+
+**A paddle that rebounds.** Until V1.129 a press was new when the paddle had been open for 10 ms before and closed for 5. The owner noticed that a bouncy iambic paddle had got worse with our keyer, and that was
+right. When an arm springs back or a contact closes once more 10 to 25 ms after it was let go, stock does not look at that moment, but our memory did. 60 taps of 30 to 60 ms, between 15 and 25 WPM, sent as
+(**emulated**):
+
+| | Stock | V1.129 | Now, 5 ms | Now, 10 ms |
+|---|---|---|---|---|
+| Clean, or a contact that bounces for some ms | 60 | 60 | 60 | 60 |
+| The arm comes back when it is pressed, and then stays | 60 | 81 to 95 | 60 | 60 |
+| It closes again for 5 to 12 ms after it was let go | 60 | 88 to 101 | 60 | 60 to 61 |
+| It touches the other side for 5 to 12 ms then | 85 to 92 | 91 to 107 | 92 to 99 | 71 to 77 |
+
+Now "Key Debounce" is for paddles as well. With n ms a press is new when the paddle has been open for 15 + n ms before and closed for 10 + n, a break of up to n ms is none, and while something is being
+sent, a contact counts as closed after n ms. The first press after a rest still counts at once. With Off, held and squeezed paddles are exactly as in stock. A lever that hits the other side is looked at all
+the time in MODE-B, also by stock: there 10 to 12 ms help.
 
 **Straight key and bug.** The owner's bug sounded choppy, with muddy dits, and the question was whether our changes did it. They
 do not: from the contact to the sidetone samples, our earlier builds are the same as stock (**emulated**). But stock reads the
@@ -460,7 +477,7 @@ Now a break of up to 5 ms does not count. The radio only knows afterwards that i
 and end alike, and lengths stay as they are keyed. A clean, a chattering and a breaking contact then give the same dit, sample for
 sample. The time is set with "Key Debounce" in the system menu, 1 to 15 ms, or Off, which is exactly stock. It has to stay well
 below the shortest gap between dits, 34 ms at 35 WPM and less with a heavy bug, or dits run together. Longer breaks, and a contact
-that closes when it should not, are not dealt with. Paddles do not use it.
+that closes when it should not, are not dealt with.
 
 The time travels in the frames that go to the main unit when no message plays (`patches/keyer.h`). With an older head unit it is 5 ms.
 
@@ -505,10 +522,10 @@ line for ALC while transmitting, so there is no label then.
 | Choice | Each VFO has its own |
 |---|---|
 | Shared | as in stock. What a radio has that never saved it |
-| Basic | also RIT, XIT, span, averaging, and the filters of all modes |
+| Basic | also the volume (V1.130), RIT, XIT, span, averaging, and the filters of all modes |
 | Full | also notch, peak filter, Digital NR, Auto Notch, noise blanker with level and width, and the digit that the dial tunes |
 
-- Everything else is always shared: volume, power, CW tone and speed, the keyer, microphone, compressor, squelch, and Filter Mode, which says how the filter knob
+- Everything else is always shared: power, CW tone and speed, the keyer, microphone, compressor, squelch, and Filter Mode, which says how the filter knob
   works.
 - RIT is that of the VFO one listens on, XIT that of the VFO that transmits. So with split on, the sign under the signal strength has RIT of the one and XIT of the
   other, and switching split changes XIT. Stock does the same with the mode: it transmits in that of the other VFO.
@@ -849,7 +866,22 @@ that is 1.5 KB, 0.15 s, and 8 to 9 KB for a test. The last 18 KB are kept until 
 `tools/tunerlog.py` reads it on a computer: `record` writes it to a file, `show` has a line for each tune, and `parts` works out the coils, the capacitors and the sensors, and what the SWR really
 was. The more tunes on different bands, the better. What it finds belongs into `search.h`. It only listens and never sends anything.
 
-**TUNE does not look at the band limits.** Stock's TUNE transmits 5 W on any frequency (**static**: neither the head's routine at `0x0800cb50` nor the main unit asks for the permission in bit 17 of settings word
+**The SWR on the screen** (V1.130, `meter-main`, `patches/sensors.h`). Stock takes the plain ratio of the two sensors, without the 0.18 V that their diodes need, so it shows too little. All **emulated**, with
+sensors as they were measured:
+
+| Real SWR | 1.2 | 1.4 | 1.5 | 1.7 | 2.0 | 2.5 | 3.0 |
+|---|---|---|---|---|---|---|---|
+| Stock at 5 W | 1.0 | 1.0 | 1.0 | 1.1 | 1.3 | 1.8 | 2.2 |
+| Stock at 20 W | 1.0 | 1.1 | 1.2 | 1.4 | 1.7 | 2.2 | 2.7 |
+| Now at 5 W | 1.0 | 1.3 | 1.5 | 1.7 | 1.9 | 2.4 | 3.0 |
+| Now at 20 W | 1.1 | 1.3 | 1.5 | 1.7 | 1.9 | 2.4 | 3.0 |
+
+- Below that the sensor shows nothing, and the meter 1.0. A match after TUNE looks like that.
+- The value is a mean of some 20 ms, and stays for half a second without power, so it can be read in CW, too. Stock's falls to 1.0 between the elements.
+- "SWR Limit" warns at the real value now. Stock's protection of the transmitter still goes by stock's number (`0x2000d694`): nothing about it has changed.
+- On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
+
+**TUNE does not look at the band limits.** The owner wants it to stay so. Stock's TUNE transmits 5 W on any frequency (**static**: neither the head's routine at `0x0800cb50` nor the main unit asks for the permission in bit 17 of settings word
 `0x24`). Ours is the same, except on the page Tuner Test, which says "Not in a ham band." and sends nothing.
 
 **The line when the tuner goes in or out.** It is not transmitted. A short press of TUNE only sends the relays new words: no transmit pin
@@ -1295,7 +1327,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3698 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3739 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1322,9 +1354,7 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 ## Open
 
 - CW Focus: can the text be read from where one operates, are 2.5 s right for the filter's card, and is the tuning line steady on real signals with fading and neighbours?
-- The tuner on the radio with V1.129: does 80 m work at the first try, and are other antennas as good?
-- The SWR on the screen shows 1.0 for everything up to 1.4 or so. Should it use what is known about the sensors now?
-- Should TUNE refuse outside the ham bands, as the PTT does?
+- Does the SWR meter agree with another one now, at 5 and at 20 W?
 - The head has 10 KB of flash left, 4 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.
 - Daylight in real sun: which palettes are best, and is anything hard to read? Does "Dim After" save enough to be worth it, in mA at the supply?
 - The moving pictures on the real screen: is the CRT smooth, and does it look right at the real speed of the processor? Its time is an estimate here.

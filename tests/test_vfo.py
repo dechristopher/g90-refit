@@ -1,4 +1,5 @@
 """VFO A/B in the system menu: what each VFO has for itself, and what they share."""
+import functools
 import random
 import struct
 
@@ -6,6 +7,8 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_HOOK_CODE, Head
 from screen import page
+from test_cwview import Focus, card
+from test_keyer import HEAD
 from test_menu import CLOSE, EXIT, desk, dial, go, knob, marked
 from test_notch import saving_and_power_on
 from test_xit import DIAL, FUNC_KEY
@@ -15,6 +18,7 @@ from unicorn.arm_const import UC_ARM_REG_PRIMASK
 SHARED, BASIC, FULL, NEVER = range(4)
 AB, AGC, LOCK, FILTER, NB_KEY, KEY_PRE = 0x42, 0x24, 0x81, 0x102, 0x11, 0x14
 SAVED, STATE, OTHER, LOST = 0x20008880, 0x20008900, 0x20008880 + 88, 0x2000892C
+NEWER_VOLUME = 0x20008948 + 6
 VFO, FLAGS, SPLIT = SETTINGS + 0x36, SETTINGS + 0x24, 2
 SSB, DIGITAL, IN_CW, AM, NFM = range(5)
 CODES = [0, *range(41, 56)]                                      # of the spans
@@ -23,7 +27,7 @@ CODES = [0, *range(41, 56)]                                      # of the spans
 OFFSETS = {"RIT": (SETTINGS + 0x54, 2, None), "RIT, the button": (0x20008860, 2, None)}
 SENDS = {"XIT": (SETTINGS + 0x56, 2, None), "XIT, the button": (0x20008862, 2, None)}
 IN_BASIC = {"span": (SETTINGS + 0x58, 1, None), "span before Span Wide": (SETTINGS + 0x5F, 1, 0x7F), "averaging": (SETTINGS + 0x32, 1, 0xF0),
-            "filters": None}
+            "filters": None, "volume": None}
 IN_FULL = {"notch, saved": (SAVED, 8, None), "notch": (STATE, 24, None), "notch on": (STATE + 24, 1, None), "peak on": (0x20008874, 1, None),
            "peak width": (SETTINGS + 0x5C, 1, 0x0C), "NR": (SETTINGS + 0x59, 1, 0xE0), "auto notch": (SETTINGS + 0x5A, 1, 1), "NB": (FLAGS, 1, 0x10),
            "NB level and width": (SETTINGS + 0x2E, 1, None), "step": (SETTINGS + 0x34, 1, None)}
@@ -38,7 +42,19 @@ def filters(d):
     return [d.h.word(0x20000014 + 4 * n) for n in range(5)]
 
 
+@functools.cache
+def volumes():
+    """What the radio makes of each step"""
+    h, out = Head(*HEAD), []
+    for step in range(40):
+        h.write(SETTINGS + 0x30, 0), h.call("change_volume", step)
+        out.append(h.word(SETTINGS + 0x30) & 0xF00FF)
+    return out
+
+
 def get(d, name):
+    if name == "volume":
+        return d.h.word(SETTINGS + 0x30) & 0xF00FF
     if name == "filters":
         return b"".join(d.h.read(f, 4) + d.h.read(f + 12, 16) for f in filters(d))
     at, size, mask = ALL[name]
@@ -47,6 +63,9 @@ def get(d, name):
 
 
 def put(d, name, value):
+    if name == "volume":
+        d.h.write(SETTINGS + 0x30, d.h.word(SETTINGS + 0x30) & 0xFFF0FF00 | value)
+        return
     if name == "filters":
         for n, f in enumerate(filters(d)):
             d.h.write(f, value[20 * n:20 * n + 4]), d.h.write(f + 12, value[20 * n + 4:20 * n + 20])
@@ -75,6 +94,7 @@ def any_value(name, r):
         return struct.pack("<4i4h", *(r.randrange(1_800_000, 30_000_000) for _ in range(4)), *(r.randrange(-6000, 6000) for _ in range(4)))
     rit, xit = (lambda: struct.pack("<h", r.randint(-500, 500))), (lambda: struct.pack("<h", 2 * r.randint(-500, 500)))
     return {"RIT": rit, "XIT": xit, "RIT, the button": rit, "XIT, the button": xit,
+            "volume": lambda: r.choice(volumes()),
             "span": lambda: bytes([r.choice(CODES)]), "span before Span Wide": lambda: bytes([r.choice(CODES)]),
             "averaging": lambda: bytes([r.randint(1, 10) << 4]), "notch, saved": lambda: r.randbytes(8),
             "notch on": lambda: bytes([r.randrange(16)]), "peak on": lambda: bytes([r.randrange(2)]),
@@ -87,6 +107,7 @@ def having(how, mode=None):
     """A radio in Filter Mode Simple where each VFO may have its own."""
     d = desk()
     d.h.write(SETTINGS + 0x5C, b"\1"), d.h.write(SETTINGS + 0x5F, b"\0"), d.h.call("mode_chosen", 0)
+    put(d, "volume", volumes()[20])                              # stock's own is half a dB beside a step
     if mode is not None:
         d.h.write(SETTINGS + 9, bytes([mode])), d.h.write(SETTINGS + 25, bytes([mode]))
     choose(d, how)
@@ -163,18 +184,19 @@ def test_any_order(how, seed):
 
 @pytest.mark.parametrize("how", [SHARED, NEVER, BASIC, FULL])
 def test_nothing_else_changes(how):
-    """Volume, power, CW, microphone, compressor and all the rest are the same for both."""
+    """Power, CW, microphone, compressor and all the rest are the same for both."""
     d = having(how)
     r = random.Random(1)
     for name in ALL:
         put(d, name, any_value(name, r))
-    beside = {0x24: 0x04, 0x32: 0x0F, 0x59: 0x1F, 0x5A: 0x06, 0x5C: 0xF1, 0x5F: 0x80}                           # bits that are something else's
+    beside = {0x24: 0x04, 0x59: 0x1F, 0x5A: 0x06, 0x5C: 0xF1, 0x5F: 0x80}                           # bits that are something else's
     for at, bits in beside.items():
         d.h.write(SETTINGS + at, bytes([d.h.read(SETTINGS + at, 1)[0] | bits]))
     mask = np.zeros(0x60, bool)
     for at, size, bits in [w for w in ALL.values() if w] + [(VFO, 1, None)]:
         if SETTINGS <= at < SETTINGS + 0x60:
             mask[at - SETTINGS:at - SETTINGS + size] = True
+    mask[0x30] = how in (BASIC, FULL)                            # the volume, and 0x32 has the rest of it
     before, ours = d.h.read(SETTINGS, 0x60), d.h.read(SAVED + 8, 80)
     d.press(AB), d.passes(3)
     after = d.h.read(SETTINGS, 0x60)
@@ -423,8 +445,42 @@ def test_the_line_in_the_menu():
     assert [p.lines[p.at] for p in seen] == [("VFO A/B", n) for n in ("Shared", "Basic", "Full")] and {p.tab for p in seen} == {"Tuning"}
     assert [[t for t, _ in p.help] for p in seen] == [
         ["Each VFO keeps its own:", "frequency, mode, PRE/ATT", "and AGC"],
-        ["Each VFO keeps its own:", "also RIT, XIT, span,", "averaging and filters"],
+        ["Each VFO keeps its own:", "also volume, RIT, XIT,", "span, averaging, filters"],
         ["Each VFO keeps its own:", "all that, and notch, peak,", "noise and tuning step"]]
+
+
+def test_the_volume():
+    d = having(BASIC)
+    put(d, "volume", volumes()[30]), d.press(AB)
+    assert get(d, "volume") != volumes()[30]                     # it started out with what there was
+    put(d, "volume", volumes()[8]), d.h.write(0x200071A4, d.h.word(0x200071A4) & 0xFFFFFFFF | 0x40), d.passes()
+    d.press(AB)
+    was, new = mirror(d)                                         # the bar shows it, too
+    assert get(d, "volume") == volumes()[30] and (was == new).all()
+    d = off_and_on(d)
+    assert get(d, "volume") == volumes()[30]
+    d.press(AB)
+    assert get(d, "volume") == volumes()[8]
+
+
+@pytest.mark.parametrize("junk", (0, 41, 255))
+def test_the_volume_of_a_radio_that_had_basic_before(junk):
+    d = having(BASIC)
+    put(d, "volume", volumes()[17]), d.h.write(NEWER_VOLUME, bytes([junk]))
+    d.press(AB)
+    assert get(d, "volume") == volumes()[17] and d.h.read(NEWER_VOLUME, 1) == b"\x12"
+    put(d, "volume", volumes()[0]), d.press(AB), d.press(AB)
+    assert get(d, "volume") == 0
+
+
+def test_cw_focus_shows_no_card_for_it():
+    f = Focus(decoder=False)
+    f.h.write(OTHER + 37, bytes([f.h.read(OTHER + 37, 1)[0] & ~3 | BASIC])), f.frame(3)
+    f.h.write(SETTINGS + 0x30, f.h.word(SETTINGS + 0x30) & 0xFFF0FF00 | volumes()[25]), f.frame(30)
+    f.press(AB), f.frame(2)
+    assert get(f, "volume") != volumes()[25] and card(f) is None
+    f.turn_volume(3) if hasattr(f, "turn_volume") else (f.h.turn("volume", 3), f.frame(2))
+    assert card(f)[0] == "SPEAKER"
 
 
 # ---- filters that would not fit any more ----

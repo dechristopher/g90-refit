@@ -229,7 +229,7 @@ def whole(d):
 # ---- when it is there ----
 
 PLAIN = tuple(n for n in HEAD if n not in ("scroll-head", "menu-head", "version-head"))
-WITHOUT = tuple(n for n in PLAIN if n != "cwview-head")
+WITHOUT = tuple(n for n in PLAIN if n not in ("cwview-head", "vfo-head"))
 
 
 @pytest.mark.parametrize("on,mode", [(0, CW), (0, CWR), (1, AM), (1, USB)])

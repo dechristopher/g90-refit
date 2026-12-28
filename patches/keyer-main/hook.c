@@ -65,12 +65,14 @@ struct ear {                                                  /* turns keying in
 };
 struct paddles {
     unsigned (*read)(void);
-    unsigned char open[2], closed[2];                         /* ms; closed only counts a new press */
-    unsigned char waiting;                                    /* a bit for each paddle: pressed, but its element has not begun */
-    unsigned char debounce;                                   /* ms, for a straight key */
+    unsigned char open[2], closed[2];                         /* ms, FOREVER at most; closed: how long it is, or was */
+    unsigned char waiting;                                    /* a bit for each paddle: pressed, but its element has not begun; */
+                                                              /* HELD: it counts as closed; NEW: and may become a press to remember */
+    unsigned char debounce;                                   /* ms */
     unsigned char stuck;                                      /* a bit for each contact that is not listened to: 0-1 on the back, 2-3 on the side */
     unsigned contact;                                         /* its last 32 ms, latest in bit 0, 1 = closed; short breaks are filled in */
 };
+enum { HELD = 4, NEW = 16, BUSY = 64, FOREVER = 200 };
 struct late {                                                 /* the keying on its way to the transmitter */
     unsigned long long past;                                  /* the key's last 64 ms, latest in bit 0, 1 = down */
     unsigned char lag, air, begun;                            /* ms that all of it comes later, if it has begun; ms since the relay was told */
@@ -86,7 +88,8 @@ struct side {                                                 /* the jack on the
 enum { BACK = 1, SIDE = 2, LOST = 110, LEAST = 2 };           /* uses; the head says it every 20 ms while a contact is closed, else every 128; */
                                                               /* lag: another message may just have been on its way */
 enum { CLOSES = 7, EDGE = 8, LATEST = 62, PAUSE = 300 };      /* ms: for the relay; until the last element has faded out; for lag; for apart */
-enum { REST = 10, PRESS = 5 };                                /* ms open before a press is a new one, not a bounce; ms it has to last */
+enum { BREAK = 4, REST = 15, PRESS = 10 };                              /* ms open before a press is a new one, and ms it has to last. Both and the */
+                                                              /* debounce time: else a contact or an arm that rebounds is one, too */
 struct play {
     unsigned got;                                             /* one bit for each part received */
     int left;                                                 /* ms until the next change */
@@ -190,7 +193,7 @@ static void forget(struct paddles *p)
 static void choose_jack(struct keyer *k)                      /* and the mode that goes with it */
 {
     struct side *s = &PLAY->side;
-    int kind = s->kind - 1, resting = !k->left && !k->gap && !k->down && !PLAY->paddles.waiting;
+    int kind = s->kind - 1, resting = !k->left && !k->gap && !k->down && !(PLAY->paddles.waiting & 3);
     if (kind < 0 || kind == k->mode) {
         s->uses = BACK | SIDE;
         return;
@@ -208,27 +211,36 @@ static void choose_jack(struct keyer *k)                      /* and the mode th
         k->mode = kind;
 }
 
-static unsigned remember(void)                                /* a paddle stays closed until its element begins */
+/* A paddle, without its bounces, and it stays closed until its element begins. After a rest it counts at once. While something is being sent, or
+ * when a contact has just opened, only when it has been closed for the debounce time. It is open when it has been open for that time. */
+static unsigned remember(void)
 {
     struct paddles *p = &PLAY->paddles;
-    unsigned now = p->read();
-    for (int i = 0; i < 2; i++) {
-        if (!(now >> i & 1)) {
-            if (p->open[i] < REST)
+    unsigned now = p->read(), bits = p->waiting, late = p->debounce, rest = REST + late, same = late > BREAK ? late : BREAK;
+    int rested = !(bits & BUSY) && p->open[0] >= rest && p->open[1] >= rest;
+    for (unsigned i = 0; i < 2; i++) {
+        unsigned held = HELD << i, new = NEW << i;
+        if (now >> i & 1) {
+            if (p->open[i] > same) {                          /* else it is still the same press */
+                p->closed[i] = 0;
+                bits = p->open[i] >= rest ? bits | new : bits & ~new;
+            }
+            p->open[i] = 0;
+            if (p->closed[i] < FOREVER)
+                p->closed[i]++;
+            if (rested || p->closed[i] >= late)
+                bits |= held;
+            if (bits & new && p->closed[i] >= PRESS + late)
+                bits = (bits & ~new) | 1u << i;
+        } else {
+            if (p->open[i] < FOREVER)
                 p->open[i]++;
-            continue;
-        }
-        if (p->open[i] == REST)
-            p->closed[i] = 1;
-        else if (p->closed[i])
-            p->closed[i]++;
-        p->open[i] = 0;
-        if (p->closed[i] == PRESS) {
-            p->closed[i] = 0;
-            p->waiting |= (unsigned char)(1 << i);
+            if (p->open[i] > late)
+                bits &= ~held;
         }
     }
-    return now | p->waiting;
+    p->waiting = (unsigned char)bits;
+    return (bits / HELD | bits) & 3;
 }
 
 static unsigned steady(void)                                  /* a straight key, without its short breaks */
@@ -279,6 +291,7 @@ static void paddle_keyer(struct keyer *k)
     int left = k->left, straight = k->mode == STRAIGHT;
     p->read = k->paddle;
     k->paddle = straight ? steady : remember;
+    p->waiting = (unsigned char)((p->waiting & ~BUSY) | (k->left || k->gap || k->down ? BUSY : 0));
     keyed(k, 0);
     k->paddle = p->read;
     if (straight)
@@ -286,8 +299,7 @@ static void paddle_keyer(struct keyer *k)
     p->contact = 0;
     if (!left && k->left) {                                   /* an element has begun: that press is dealt with */
         int i = (k->element == 2) != (k->mode == SWAPPED);
-        p->closed[i] = 0;
-        p->waiting &= (unsigned char)~(1 << i);
+        p->waiting &= (unsigned char)~(1 << i | NEW << i);
     }
 }
 

@@ -141,11 +141,11 @@ def test_the_version_page_shows_both_units():
     assert Link(HEAD, MAIN).m.word(0x2000BCA0) == VERSION
 
 
-def test_a_frame_differs_from_stocks_in_the_version_only():
+def test_a_frame_differs_from_stocks_in_the_version_and_the_swr_only():
     frames = []
     for names in (MAIN, ["main"]):
         link = Link(HEAD, names)
-        link.m.write(0x2000D690, struct.pack("<3f", 0.4, 1.7, 138))
+        link.m.write(0x2000D690, struct.pack("<3f", 0.4, 1.7, 138)), link.m.write(0x2000EFF0, struct.pack("<f", 1.7))   # test_meter.py
         link.exchange(0)
         frames.append(struct.unpack("<4I", link.m.read(0x2000D7F0, 0x10)))
     (a0, a1, *a), (b0, b1, *b) = frames

@@ -548,22 +548,48 @@ def test_straight_has_the_dial_in_the_middle(code):
         assert s.look() == near(s.hz, code) and s.h.call("place_code") == 128
 
 
+@pytest.mark.parametrize("code,mode", [(0, CW), (41, SSB), (42, CW), (42, SSB), (43, SSB)])
+@pytest.mark.parametrize("way", [PUSH, PAGE])
+def test_nothing_on_the_scope_is_out_of_reach(way, code, mode):
+    """Tuning far down, and up again: from 32 kHz on the last columns on the other side stayed empty, 18 at 32 kHz, until V1.129. Both units."""
+    b = Both(way, code, mode=mode, hz=14_200_000 if mode == SSB else 14_050_000)
+    for by in (-30, 30):
+        for _ in range(26):
+            b.hz += by * 50
+            b.hear(6), b.frame(), b.picture()
+        b.hear(60), b.frame(), b.picture(), b.frame(), b.hear(60), b.picture()
+        b.main.write(PIXELS, struct.pack("<H", 9) * 160), b.main.call("send_levels", PIXELS, LINK, 160)
+        got = np.frombuffer(b.main.read(LINK, 320), "<u2")
+        assert (got == 9).all() and b.place >> 31, (by, np.flatnonzero(got != 9))
+    # and with Push the passband goes to the side as far as it may
+    away = abs((b.head.word(SCOPE + 4) * (SPANS[code] / 160) - (b.hz - dial(mode, b.pitch))) / (SPANS[code] / 160))
+    assert way == PAGE or away > {0: 1.5, 41: 17, 42: 40}.get(code, 40)
+
+
 @pytest.mark.parametrize("code", [0, 41, 42, 45, 48, 50, 52])
 @pytest.mark.parametrize("way", [PUSH, PAGE])
 @pytest.mark.parametrize("mode", [CW, SSB])
 def test_the_passband_is_always_in_view(way, code, mode):
-    """In Push and Page the scope only moves if it has to: when the passband comes within 16 columns of an edge."""
-    s, stood = Scope(way, code, mode), 0
+    """In Push and Page the scope only moves if it has to: when the passband comes within 16 columns of an edge, or the receiver does not hear
+    what would be on the other one."""
+    s, stood, step = Scope(way, code, mode), 0, SPANS[code] / 160
+    hears = 25200 / step - 80                                    # so many columns it may be away from the receiver
     s.look()
     for _ in walk(s, 150):
         a, b = s.shown()
         before, after = s.place, s.look()
         width, (c, d) = b - a, s.shown()
+        receiver = (s.hz + s.rit - dial(s.h.read(SETTINGS + 9, 1)[0], s.pitch)) / step
+        away = after - receiver
+        assert abs(away) <= max(hears, 0) + 0.1 or way == PAGE and code in (0, 41)
         if width > 128.5 or (way == PAGE and code in (0, 41)):
             assert after == near(s.hz, code)
         elif width < 126.5:
             assert c > 15 and d < 145, (a, b, c, d)
-            if a > 17 and b < 143:
+            if max(abs(away), abs(before - receiver)) > hears - 2.6:
+                stood += after == before
+                assert way == PUSH or after == before or abs((c + d) / 2 - 80.5) <= 1.5                          # it jumps earlier, too
+            elif a > 17 and b < 143:
                 assert after == before
                 stood += 1
             elif after == before:

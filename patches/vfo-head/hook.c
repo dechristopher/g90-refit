@@ -1,8 +1,8 @@
 /* "VFO A/B" in the system menu, head unit V1.81: what VFO A and B have separately.
  *
  * In stock that is the frequency, the mode, preamp and attenuator, and the AGC. That is Shared, and what a radio has that never saved it. With
- * Basic each VFO also has its own RIT, XIT, span, AVE and filters, with Full its own notch, peak filter, Digital NR, Auto Notch, noise
- * blanker and tuning step as well.
+ * Basic each VFO also has its own volume, RIT, XIT, span, AVE and filters, with Full its own notch, peak filter, Digital NR, Auto Notch,
+ * noise blanker and tuning step as well.
  *
  * Every setting stays where it always was, so nothing that shows, changes or sends one has to know about this. There it belongs to the VFO that
  * is in use, and what the other one has is kept in saved.h. When the VFO changes, the two are exchanged. Only XIT belongs to the VFO that
@@ -11,6 +11,7 @@
 #include "../menu.h"
 #include "../notch.h"
 #include "../saved.h"
+#include "../volume.h"
 #include "../zoom.h"
 
 #define SETTINGS ((volatile unsigned char *)0x200057ec)
@@ -29,7 +30,7 @@ enum { RIT, XIT };
 #define LAST_OFFSETS ((volatile short *)0x20008860)           /* the same two: a held button sets them to 0 and back */
 
 #define REDRAW (*(volatile unsigned *)0x200071a4)
-#define DRAW_VFO 0x2027u                                      /* all that stock draws again after the A/B key, the filter icon too */
+#define DRAW_VFO 0x2067u                                      /* all that stock draws again after the A/B key, the filter icon too; and the volume */
 #define BAND_CHECKED (*(volatile unsigned *)0x200071cc)       /* the dial frequency that was last looked up in the band table */
 #define DIAL_FUNCTION (*(volatile int *)0x200071b0)
 #define DIAL_MS (*(volatile int *)0x200071bc)                 /* until it goes back to tuning */
@@ -39,6 +40,9 @@ enum { NOTCH_DIAL = 14 };
 #define clicks_of ((int (*)(int))0x08012ea5)
 #define save_settings ((void (*)(void))0x0800ff45)
 void mode_chosen(int);                                        /* filter-head: makes the filters fit the filter mode and the CW tone */
+int volume_step(void);                                        /* volume-head */
+int change_volume(int);
+void volume_is_known(void);                                   /* cwview-head: no card for it */
 
 #define OTHER ((struct other *)&SAVED->other)
 struct lost {                                                 /* what else the other VFO has. Like the notch itself it is gone after power-off */
@@ -68,9 +72,14 @@ static void keep_basic(struct other *o)
     o->zoom = zoom_of(ZOOM) & 15;
     o->last_zoom = (LAST_ZOOM == 255 ? 0 : zoom_of(LAST_ZOOM & 127)) & 15;
     o->average = AVERAGE >> 4;
+    NEWER->volume = (unsigned char)(1 + volume_step());
 }
-static void use_basic(const struct other *o)
+static void use_basic(const struct other *o, int volume)
 {
+    if (volume && volume <= 1 + VOLUME_STEPS) {               /* else Basic was chosen with a firmware that did not have this */
+        change_volume(volume - 1 - volume_step());
+        volume_is_known();
+    }
     for (int i = 0; i < NCLASS; i++) {
         for (int n = 0; n < 4; n++)
             CLASSES[i]->edge[n] = o->edge[i][n] * 50;
@@ -161,10 +170,11 @@ void follow_vfo(void)
     if (how && listens != o->listens) {
         struct other others = *o;
         struct lost lost = *LOST;
+        int volume = NEWER->volume;
         keep_basic(o);
         keep_rest(o, LOST);
         exchange_rit();
-        use_basic(&others);
+        use_basic(&others, volume);
         if (how == FULL)
             use_rest(&others, &lost);
         REDRAW |= DRAW_VFO;
@@ -181,9 +191,10 @@ void follow_vfo(void)
     __asm__ volatile("cpsie i");
 }
 
-__attribute__((naked)) void vfo_key(void)                     /* the VFO and its settings change in the same frame */
+/* The VFO and its settings change in the same frame. Stock has REDRAW in r3 already, and writes it back: then with the volume in it. */
+__attribute__((naked)) void vfo_key(void)
 {
-    __asm__("push {r0, r2, r3, lr}\n cpsid i\n strb.w r1, [r4, #0x36]\n bl follow_vfo\n cpsie i\n pop {r0, r2, r3, pc}");
+    __asm__("push {r0, r2, r3, lr}\n cpsid i\n strb.w r1, [r4, #0x36]\n bl follow_vfo\n cpsie i\n pop {r0, r2, r3, lr}\n orr r3, r3, #0x40\n bx lr");
 }
 
 int before_knobs(int which) { return follow_vfo(), clicks_of(which); }

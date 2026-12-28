@@ -503,9 +503,10 @@ def test_the_tool_works_out_the_parts(capsys):
 
 
 def test_the_tool_and_the_firmware_mean_the_same_parts():
-    source = (ROOT / "patches/tuner-main/search.h").read_text()
-    numbers = [float(n) for line in source.split("static const float COILS_UH")[1].split("#define BLIND")[0].split("\n") for n in
-               re.findall(r"-?\d+\.\d+(?=f)", line.split("/*")[0])]
+    source = (ROOT / "patches/tuner-main/search.h").read_text().split("static const float COILS_UH")[1].split("#define FAIR")[0]
+    source += (ROOT / "patches/sensors.h").read_text().split("#define BLIND")[0] + "#define GAIN" + (
+        ROOT / "patches/sensors.h").read_text().split("#define GAIN")[1].split("#define ZERO")[0]
+    numbers = [float(n) for line in source.split("\n") for n in re.findall(r"-?\d+\.\d+(?=f)", line.split("/*")[0])]
     want = *tunerlog.COILS, *tunerlog.CAPACITORS, *tunerlog.OTHERS, *tunerlog.LEAKS
     assert sorted(numbers) == sorted(want)
 

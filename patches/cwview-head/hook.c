@@ -1089,6 +1089,13 @@ void icon(int handle, int x, int y, int selected)
 }
 __attribute__((naked)) void icon_made(void) { __asm__("ldr r3, [sp]\n b icon"); }
 
+static unsigned volume_now(void) { return (VOLUME & VOLUME_BITS) + (FLAGS & PHONES) * 0x10000000u; }
+void volume_is_known(void)                                    /* vfo-head: it is the other VFO's now, and that is no reason for a card */
+{
+    if (VIEW->shown)
+        STATE->volume = volume_now();
+}
+
 /* Stock's knobs keep their value between two limits with this, just before they show it. */
 void note_limits(int result, const int *value, int low, int high)
 {
@@ -1241,8 +1248,8 @@ int paint_view(void)                                          /* every pass of t
     else
         led_off(LED_PORT, LED_PIN);
 
-    if (first || s->volume != (VOLUME & VOLUME_BITS) + (FLAGS & PHONES) * 0x10000000u) {
-        s->volume = (VOLUME & VOLUME_BITS) + (FLAGS & PHONES) * 0x10000000u;
+    if (first || s->volume != volume_now()) {
+        s->volume = volume_now();
         if (!first)
             open_front(s, VOLUME_CARD, 3000);
     }

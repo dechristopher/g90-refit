@@ -26,11 +26,6 @@ static const float CAPACITORS_PF[PARTS] = {11.4f, 28.2f, 50.7f, 115.0f, 205.2f, 
 #define LOSS 0.015f                                           /* of the capacitors */
 static const struct complex LEAK = {0.013f, -0.0305f};        /* of what goes out, to the other sensor. At 14 MHz; twice that at half of it */
 static const struct complex SOURCE = {-0.0538f, 0.0173f};     /* and of what comes back */
-#define GAIN 1.059f
-#define KNEE 0.1833f                                          /* V that the sensors' diodes take, and how softly they begin */
-#define SOFT 0.0273f
-
-#define BLIND 0.002f                                          /* V: less than that is nothing */
 #define FAIR 0.24f                                            /* 1.6: worse than that, and stock's search has a go, too */
 #define USABLE 0.5f                                           /* 3.0: worse than that is no match */
 #define NOTHING_THERE 0.92f                                   /* 24: no antenna, or none for this band */
@@ -320,26 +315,6 @@ enum { TAKE = 6, SLOW = 24, MARGIN = 3, LONGEST = 48, GIVE_UP = 3 };
 #define LITTLE 124.0f                                         /* 0.1 V from the sensor: less than half a watt */
 #define FADING 40.0f                                          /* so little may be left from before, and each step of the converter counts */
 
-static float below_zero(float x)                              /* e to the x, for x from -8 to 0 */
-{
-    float y = 1 + x / 64;
-    for (int i = 0; i < 6; i++)
-        y *= y;
-    return y;
-}
-static float logarithm(float x)                               /* for x from 0.05 to 1 */
-{
-    float sum = 0, t, u;
-    for (; x < 0.7f; x *= 2)
-        sum -= 0.69314718f;
-    t = (x - 1) / (x + 1), u = t * t;
-    return sum + 2 * t * (1 + u * (0.33333333f + u * 0.2f));
-}
-static float waves(float volts)                               /* what is on the line, from what its sensor shows: more by the diode's KNEE */
-{
-    float x = volts / SOFT;
-    return x > 8 ? volts + KNEE : volts + KNEE + SOFT * logarithm(1 - below_zero(-x));
-}
 /* What comes back, or, if nothing can be seen, minus the most that it can be. */
 static float reflection(float forward, float back)
 {

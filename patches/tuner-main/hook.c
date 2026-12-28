@@ -3,6 +3,7 @@
  *
  * Stock still does all around it: 5 W, the switching, and saving the result for these 100 kHz if we return 1. Its own search is only left for
  * antennas that ours does not get below 1.6. The better one of the two counts. */
+#include "../sensors.h"
 #include "../tuner.h"
 #include "../version.h"
 
@@ -232,7 +233,7 @@ int tune(void)                                                /* main loop, when
     SEARCH->omega = 6.2831853e-6f * (float)hz;
     SEARCH->band = 14e6f / (float)hz;
     SEARCH->coil = SEARCH->capacitor = 1;
-    SEARCH->zero[0] = SEARCH->zero[1] = 3.5f;
+    SEARCH->zero[0] = SEARCH->zero[1] = ZERO;
     SEARCH->settle = TAKE;
     sort_parts();
     unsigned number = LOG->report[R_STATE] + 1 & 0xff;

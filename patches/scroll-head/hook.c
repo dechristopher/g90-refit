@@ -5,8 +5,9 @@
  * still and the passband moves; near the edge it pushes the scope along. With Page the scope then jumps, so that the passband is in the
  * middle again.
  *
- * Push and Page need room for the passband and some more to both sides. Where a narrow span has none, they do as Straight does. So does
- * Page at 48 and 40 kHz, where half of a scope after a jump would be out of the receiver's reach. */
+ * Push and Page need room for the passband and some more to both sides. Where a narrow span has none, they do as Straight does. And the scope
+ * never gets to where the receiver hears nothing. From 32 kHz on that is sooner than the edge: with Push the passband may then only go so far
+ * from the middle, 45 columns at 32 kHz, 19 at 40 and 3 at 48, and at 48 and 40 kHz Page does as Straight does. */
 #include "../colours.h"
 #include "../menu.h"
 #include "../scroll.h"
@@ -17,6 +18,7 @@
 #define HISTORY ((unsigned short (*)[COLUMNS])0x20005a5c)     /* the waterfall: 15 rows, a ring */
 #define passband ((const int *(*)(int, int))0x08008c6d)       /* its low and high end in Hz, for a mode and a CW tone */
 enum { COLUMNS = 160, ROWS = 15, MIDDLE = 80, MARGIN = 16 };  /* MARGIN: columns between the passband and the edge */
+enum { REACH = 25200 };                                       /* Hz that the receiver hears to both sides, as in zoom-main */
 
 static int scroll_now(int which) { return (void)which, MORE->scroll; }
 static void choose_scroll(int which, int n) { (void)which, MORE->scroll = (unsigned char)(n & 3); }
@@ -65,6 +67,10 @@ static void follow(void)
                 place = (left + right + 1) / 2;
             else
                 place = left < first ? was - (first - left) : right > last ? was + (right - last) : was;
+            int hears = middle + columns(rit - to_dial, step), most_away = REACH * 8 / step - MIDDLE - 1;
+            if (way == PAGE && (place > hears + most_away || place < hears - most_away))
+                place = (left + right + 1) / 2;
+            place = least(hears + most_away, most(hears - most_away, place));
         }
     }
     if (way != CENTER && known && place != was && !view_moves(was, place)) {

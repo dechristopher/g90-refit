@@ -11,7 +11,7 @@ HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "si
         "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "daylight-head", "dim-head", "power-head",
         "dial-head", "license-head", "cwview-head", "scroll-head", "vfo-head", "stuck-head", "qsk-head", "jack-head", "tuner-head", "menu-head", "version-head")
 MAIN = "zoom-main", "keyer-main", "stuck-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
-    "sidetone-main", "cwvolume-main", "voice-main", "power-main", "tuner-main", "version-main"
+    "sidetone-main", "cwvolume-main", "voice-main", "power-main", "meter-main", "tuner-main", "version-main"
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -236,7 +236,7 @@ def test_nothing_of_a_straight_key_is_left_for_later():
 @pytest.mark.parametrize("mode,iambic,hang,qsk", [(1, 1, 0, 1), (2, 0, 100, 1), (1, 0, 0, 0), (2, 1, 500, 1)])
 def test_held_and_squeezed_paddles_are_exactly_stock(mode, iambic, hang, qsk):
     """Presses that stock sees too: a paddle is held until its element begins, for any time after that, or squeezed."""
-    a, b = pair(mode=mode, iambic=iambic, hang=hang, qsk=qsk)
+    a, b = pair(mode=mode, iambic=iambic, hang=hang, qsk=qsk, debounce=0)
     rng, squeezed = random.Random(mode + 2 * iambic), 0
 
     def run(ms, paddle):
@@ -285,19 +285,19 @@ def tapped(m, text, wpm, tap, early, mode=1, noise=None):
 
 
 @pytest.mark.parametrize("mode,iambic", [(1, 1), (2, 1), (1, 0)])
-@pytest.mark.parametrize("wpm,tap,early", [(20, 12, 50), (20, 12, 20), (20, 30, 55), (13, 15, 80), (30, 10, 30), (25, 20, 55)])
+@pytest.mark.parametrize("wpm,tap,early", [(20, 18, 50), (20, 18, 20), (20, 30, 55), (13, 18, 80), (30, 18, 30), (25, 20, 45)])
 def test_every_quick_tap_is_sent(wpm, tap, early, mode, iambic):
     text = "CQTESTDEN0CALL599HI"
     stock, ours = pair(wpm=wpm, mode=mode, iambic=iambic, hang=0)
     for noise in None, random.Random(wpm):                       # contacts that bounce send nothing twice
-        assert decode_loosely(tapped(ours, text, wpm, max(tap, 12), early, mode, noise), wpm) == [text]
+        assert decode_loosely(tapped(ours, text, wpm, tap, early, mode, noise), wpm) == [text]
     sent = sum(d for d, _ in runs(tapped(stock, text, wpm, tap, early, mode)))
     assert sent < 0.9 * sum(len(ITU[c]) for c in text)           # what this is for
 
 
 def test_bounce_and_bad_contacts_do_not_add_elements():
     for iambic in (0, 1):
-        a, b = pair(wpm=20, iambic=iambic, hang=0)
+        a, b = pair(wpm=20, iambic=iambic, hang=0, debounce=0)
         rng = random.Random(3)
         for _ in range(60):                                      # one held paddle with short breaks, then let go
             bit = rng.choice((1, 2))
@@ -313,21 +313,86 @@ def test_bounce_and_bad_contacts_do_not_add_elements():
                 assert tick(a) == tick(b)
 
 
+REBOUNDS = {"none": lambda rng: (), "the contact": lambda rng: [(rng.uniform(3, 9), rng.uniform(2, 5), 0) for _ in range(3)],
+            "the arm": lambda rng: [(rng.uniform(10, 25), rng.uniform(5, 12), 0)],
+            "to the other side": lambda rng: [(rng.uniform(12, 40), rng.uniform(5, 12), 1)], "when pressed": None}
+
+
+def elements(m, wpm, how, taps=60):
+    """So many come out when each tap of 30 to 60 ms rebounds this way: (ms open, ms closed again, on the other paddle). It should be one a tap."""
+    rng, dit, at, events = random.Random(3), 1200 / wpm, 20, []
+    for _ in range(taps):
+        bit, tap = rng.choice((1, 2)), rng.uniform(30, 60)
+        if how == "when pressed":                                # it comes back at once, and only then stays
+            short, off = rng.uniform(3, 10), rng.uniform(10, 18)
+            events += [(at, at + short, bit), (at + short + off, at + short + off + tap, bit)]
+        else:
+            end = at + tap
+            events.append((at, end, bit))
+            for off, on, other in REBOUNDS[how](rng):
+                events.append((end + off, end + off + on, 3 - bit if other else bit))
+                end += off + on
+        at += dit * (2 if bit == 1 else 4) + rng.uniform(40, 200)
+    log = []
+    for ms in range(int(at) + 500):
+        m.paddle = 0
+        for start, end, bit in events:
+            m.paddle |= bit if start <= ms < end else 0
+        log.append(tick(m))
+    return sum(d for d, _ in runs(log))
+
+
+@pytest.mark.parametrize("how", REBOUNDS)
+@pytest.mark.parametrize("wpm", (15, 22))
+def test_a_paddle_that_rebounds_sends_nothing_twice(wpm, how):
+    """V1.86 to V1.129 took a second touch of 5 ms for a press to remember, and sent up to 1.8 elements a tap, where stock sent one."""
+    if how != "to the other side":
+        for ms in (5, 10):
+            assert elements(main_unit(wpm=wpm, hang=0, debounce=ms), wpm, how) in (60, 61), (how, ms)
+        assert elements(main_unit("main", wpm=wpm, hang=0), wpm, how) == 60
+    else:                                                        # MODE-B looks there all the time, in stock too: a longer time helps
+        stock, usual, longer = (elements(main_unit(*p, wpm=wpm, hang=0, debounce=ms), wpm, how) for p, ms in ((("main",), 5), ((), 5), ((), 12)))
+        assert longer < stock - 10 and longer < 74 and usual < stock + 12
+
+
 def test_a_press_waits_for_one_element_only_and_not_outside_the_bands():
     m = main_unit(wpm=20)
     def run(ms, paddle):
         m.paddle = paddle
         return [tick(m) for _ in range(ms)]
-    log = run(3, 1) + run(12, 0) + run(8, 1) + run(12, 0) + run(8, 1) + run(500, 0)
+    run(30, 0)
+    log = run(3, 1) + run(21, 0) + run(16, 1) + run(21, 0) + run(16, 1) + run(500, 0)
     assert [ms for d, ms in runs(log) if d] == [60, 60]          # two more taps during a dit: one more dit
     for word, value in ((FRAME + 0x24, 0x10000), (0x2000D752, 1)):
         good = m.word(word)
-        log = run(3, 1) + run(12, 0) + run(8, 1)
+        log = run(3, 1) + run(21, 0) + run(16, 1)
         m.write(word, value)
         log += run(100, 0)
         m.write(word, good)
         log += run(300, 0)
         assert [ms for d, ms in runs(log) if d] == [60]
+
+
+@pytest.mark.parametrize("late", (0, 5, 15))
+def test_the_debounce_time_of_a_paddle(late):
+    """At once after a rest. A second press counts from this length on, and after this much rest. And a break of up to that time is none."""
+    m = main_unit(wpm=12, hang=0, debounce=late)                 # a dit has 100 ms
+
+    def sent(*presses):
+        m.paddle, log = 0, []
+        for _ in range(300):
+            tick(m)
+        for paddle, ms in (*presses, (0, 900)):
+            m.paddle = paddle
+            log += [tick(m) for _ in range(ms)]
+        return [ms for down, ms in runs(log) if down], next(i for i, (down, _) in enumerate(log) if down), [ms for down, ms in runs(log) if not down]
+    assert sent((1, 1))[0] == [100] and sent((1, 1))[1] <= 1
+    for length, rest, number in ((10 + late, 15 + late, 2), (9 + late, 15 + late, 1), (10 + late, 14 + late, 1), (40, 60, 2)):
+        assert len(sent((1, 20), (0, rest), (1, length))[0]) == number, (length, rest)
+    if late:                                                     # a bad contact that is held, open just when the next dit is due
+        assert sent((1, 198), (0, late), (1, 100))[2] == [100]
+        assert sent((1, 198 - late), (0, late + 4), (1, late - 1))[0] == [100]                          # let go, and it touches again when all is quiet
+    assert len(sent((1, 198 - late), (0, late + 4), (1, late + 1))[0]) == 2
 
 
 def test_start_up_clears_the_ram_and_keeps_the_heap_away():

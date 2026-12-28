@@ -1,0 +1,15 @@
+name = "meter-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "The SWR on the screen is right: the sensors' diodes are taken into account."
+src = "hook.c"
+
+[[site]]                # every ms: vldr s15, [r0, #4], the SWR so far
+addr = 0x0800e520
+old = "d0ed017a"
+bl = "every_ms"
+
+[[site]]                # for the head: vldr s15, [r7, #4]
+addr = 0x0800e6c6
+old = "d7ed017a"
+bl = "for_the_head"
