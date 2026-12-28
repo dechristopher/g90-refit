@@ -266,7 +266,7 @@ class Head(Machine):
         self.call(0x080101A8)                                    # settings: flash is empty, so the stock defaults
         for vfo in (0x04, 0x14):
             self.write(SETTINGS + vfo, struct.pack("<IBB", freq, 0, mode))
-        self.write(SETTINGS + 0x24, 0x30000)                     # QSK on, inside a band
+        self.write(SETTINGS + 0x24, 0x30000)                     # break-in on, inside a band
         self.write(SETTINGS + 0x50, self.word(SETTINGS + 0x50) & ~0xFFF0 | pitch << 4)
         self.call(0x0800BCC0)                                    # draw the main screen
         Head.booted[names, mode, pitch, freq] = self.read(0x20000000, 0x30000), self.read(0x0803E000, 0x800), self.lcd.copy()
@@ -309,7 +309,7 @@ class Head(Machine):
               "Receive": ["AGC", "PRE/ATT", "RF Gain", "Squelch", "Filter Mode", "Filter Width", "Filter Center", "Filter Low", "Filter High"],
               "Noise": ["Digital NR", "Noise Blanker", "NB Level", "NB Width", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow",
                         "Peak Filter", "Peak Width"],
-              "CW": ["Speed", "Key Type", "Side Jack", "Jack Test", "Iambic Mode", "Dah Ratio", "Key Debounce", "Stuck Key", "QSK", "QSK Time", "RX Delay", "CW Tone", "CW Volume",
+              "CW": ["Speed", "Key Type", "Side Jack", "Jack Test", "Iambic Mode", "Dah Ratio", "Key Debounce", "Stuck Key", "Break-In", "BK Delay", "RX Delay", "CW Tone", "CW Volume",
                      "Sidetone", "CW Decoder", "CW Focus", "CW Message"],
               "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
               "Transmit": ["Power", "SWR Limit", "Tuner", "Split", "TX Limit", "License"], "Tuning": ["RIT", "XIT", "VFO A/B", "Fast Dial", "Band Stack"],

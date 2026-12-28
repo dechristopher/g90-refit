@@ -10,7 +10,7 @@ from test_xit import DIAL, FUNC_KEY, Desk as Plain
 
 BUTTONS = MW, AB, PRE, CMP, NB_KEY = 0x44, 0x42, 0x14, 0x12, 0x11            # user define 3, 4, ...
 KEYS, TWO = pytest.mark.parametrize("key", BUTTONS), pytest.mark.parametrize("key", [AB, CMP])
-QSK, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH, PEAK, AUTO_TUNE = range(1, 12)
+BREAK_IN, FILTER_MODE, NB, SIDEBAND, KEY_TYPE, OFFSETS, SPAN, NOTCH, NOTCH_SWITCH, PEAK, AUTO_TUNE = range(1, 12)
 ALL = *range(1, 8), *range(9, 12)                                         # that show something for 3 s; test_notch.py has the other one
 FLAGS, TYPE, MODE, SIMPLE = SETTINGS + 0x24, SETTINGS + 0x3D, SETTINGS + 9, SETTINGS + 0x5C
 ZOOM, LAST_ZOOM = SETTINGS + 0x58, SETTINGS + 0x5F
@@ -62,7 +62,7 @@ def changed(d, before):
 
 @KEYS
 def test_each_one_changes_its_own_setting_and_says_so(key):
-    steps = {QSK: [("QSK", "OFF", {0x26: 2}), ("QSK", "ON", {})], NB: [("NB", "ON", {0x24: 0x10}), ("NB", "OFF", {})],
+    steps = {BREAK_IN: [("Break-In", "OFF", {0x26: 2}), ("Break-In", "ON", {})], NB: [("NB", "ON", {0x24: 0x10}), ("NB", "OFF", {})],
              FILTER_MODE: [("FILTER", "Edges", {0x5C: 2}), ("FILTER", "Stock", {0x5C: 0}), ("FILTER", "Simple", {})],
              SIDEBAND: [("MODE", "CWR", {9: 5}), ("MODE", "CW", {})],
              KEY_TYPE: [("KEY", "AUTO-L", {0x3D: 1}), ("KEY", "AUTO-R", {0x3D: 2}), ("KEY", "MAN", {})]}
@@ -79,8 +79,8 @@ def test_each_one_changes_its_own_setting_and_says_so(key):
 
 
 def test_the_same_as_stock_does_it():
-    """QSK, the key type and the noise blanker against stock's own functions for them, picture included."""
-    for n, page in ((QSK, 3), (KEY_TYPE, 1), (NB, None)):
+    """Break-in, the key type and the noise blanker against stock's own functions for them, picture included."""
+    for n, page in ((BREAK_IN, 3), (KEY_TYPE, 1), (NB, None)):
         for turns in range(1, 5):
             ours, stock = Desk(n), Desk()
             for d in (ours, stock):
@@ -93,6 +93,14 @@ def test_the_same_as_stock_does_it():
             for d in (ours, stock):
                 d.wait(30100)
             assert (ours.screen == stock.screen).all()
+
+
+def test_the_windows_of_the_key_button_have_the_new_names():
+    """KEY four and five times. Everything else is stock's own."""
+    d = Desk(BREAK_IN)
+    for page, turn, title, text in ((3, 1, "Break-In", "OFF"), (3, 1, "Break-In", "ON"), (4, 1, "BK Delay", "300 ms"), (4, -1, "BK Delay", "200 ms")):
+        d.h.write(0x20006D1D, bytes([page])), d.h.call(0x0800BA6C, turn), d.passes(2)
+        assert (d.filter_icon == d.popup(title, text)).all()
 
 
 @pytest.mark.parametrize("mode", range(8))
@@ -252,7 +260,7 @@ def test_what_the_buttons_start_with(stored):
     d.hold(MW)
     assert changed(d, before) == {0x5C: 2}                                 # filter mode
     d.hold(AB)
-    assert changed(d, before) == {0x26: 2, 0x5C: 2}                        # QSK
+    assert changed(d, before) == {0x26: 2, 0x5C: 2}                        # break-in
     d.hold(PRE)
     assert changed(d, before) == {0x26: 2, 0x5C: 2, 0x58: 50}              # span wide and back
     d.hold(CMP)
@@ -317,7 +325,7 @@ def test_the_volume_knob_goes_on_with_its_function(n):
 
 
 def test_rit_on_the_dial_is_over_but_stays_on():
-    d = Desk(QSK)
+    d = Desk(BREAK_IN)
     d.hold(DIAL), d.turn(40), d.hold(MW)
     start = d.freq
     d.turn(5)
@@ -326,7 +334,7 @@ def test_rit_on_the_dial_is_over_but_stays_on():
 
 @KEYS
 def test_nothing_happens_while_the_keys_are_locked(key):
-    for n in (NOTCH, NOTCH_SWITCH, QSK, FILTER_MODE, SPAN, PEAK, AUTO_TUNE):
+    for n in (NOTCH, NOTCH_SWITCH, BREAK_IN, FILTER_MODE, SPAN, PEAK, AUTO_TUNE):
         d = on(key, n)
         d.h.write(FLAGS, d.h.word(FLAGS) | 1)
         d.passes(3)
@@ -338,7 +346,7 @@ def test_nothing_happens_while_the_keys_are_locked(key):
 @KEYS
 def test_choosing(key):
     """FUNC, then hold. One click at a time, both ways; the other choices stay, and it is all there after power-on."""
-    names = ["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off",
+    names = ["Break-In", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off",
              "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"]
     everything, which = range(1, 14), BUTTONS.index(key)
     for n in everything:
@@ -363,7 +371,7 @@ def test_choosing(key):
 @KEYS
 def test_what_is_chosen_is_what_the_button_does(key):
     d = on(key, 0)
-    choose(d, NB - {MW: FILTER_MODE, AB: QSK, PRE: SPAN, CMP: PEAK, NB_KEY: NOTCH}[key], OK, key)
+    choose(d, NB - {MW: FILTER_MODE, AB: BREAK_IN, PRE: SPAN, CMP: PEAK, NB_KEY: NOTCH}[key], OK, key)
     d.passes(3)
     before = d.settings
     d.hold(key)
@@ -379,10 +387,10 @@ def test_exit_keeps_the_old_choice(key):
 
 
 def test_the_menu_of_the_volume_knob_leaves_the_buttons_alone():
-    d = Desk(NB, SPAN, QSK, NOTCH, NOTCH_SWITCH)
+    d = Desk(NB, SPAN, BREAK_IN, NOTCH, NOTCH_SWITCH)
     choose(d, 2, OK)
     power_on(d.h)
-    assert on_buttons(d.h) == ([NB, SPAN, QSK, NOTCH, NOTCH_SWITCH], 13) and d.h.read(OUR_CHOICE + 3, 1) == b"\0"
+    assert on_buttons(d.h) == ([NB, SPAN, BREAK_IN, NOTCH, NOTCH_SWITCH], 13) and d.h.read(OUR_CHOICE + 3, 1) == b"\0"
 
 
 def test_without_the_button_patch_a_held_button_does_nothing():

@@ -1,7 +1,7 @@
-/* How soon the receiver is back after CW, head unit V1.81: QSK Time and RX Delay. qsk.h explains them and how they get to the main unit.
+/* How soon the receiver is back after CW, head unit V1.81: BK Delay and RX Delay. qsk.h explains them and how they get to the main unit.
  *
- * Stock keeps QSK Time in tenths of a second, 0 to 10, and its main unit makes 50 ms of the 0. So 50 ms is what that choice is called here, and
- * the real 0 is the same with a bit of ours, which an older main unit does not know: 50 ms there. */
+ * Stock calls it QSK Time and keeps it in tenths of a second, 0 to 10, and its main unit makes 50 ms of the 0. So 50 ms is what that choice is
+ * called here, and the real 0 is the same with a bit of ours, which an older main unit does not know: 50 ms there. */
 #include "../qsk.h"
 #include "../menu.h"
 
@@ -31,10 +31,10 @@ static const char *time_name(int which, int n, char *room)
     format(room, "%d ms", n > 1 ? 100 * (n - 1) : 50 * n);
     return room;
 }
-const struct setting qsk_time = {0, LONGEST, time_now, choose_time, time_name, 0};
+const struct setting break_in_delay = {0, LONGEST, time_now, choose_time, time_name, 0};
 
 /* Replaces the call of clamp() in stock's function for it, which then stores what is shown. */
-void turn_qsk_time(int *shown, int clicks)
+void turn_break_in_delay(int *shown, int clicks)
 {
     int n = time_now(0);
     clamp(&n, clicks, 0, LONGEST);
@@ -42,10 +42,17 @@ void turn_qsk_time(int *shown, int clicks)
         choose_time(0, n);
     *shown = HANG;
 }
-void show_qsk_time(void)
+void show_break_in_delay(void)
 {
     char room[16];
-    popup(POPUP_CTX, "QSK Time", time_name(0, time_now(0), room));
+    popup(POPUP_CTX, "BK Delay", time_name(0, time_now(0), room));
+}
+
+/* Stock's own window for the switch. Its name is QSK there. */
+void show_break_in(void *context, const char *title, const char *how, const char *value)
+{
+    (void)title;
+    popup(context, "Break-In", how, value);
 }
 
 static int delay_now(int which) { return (void)which, (MORE->rx_delay ? MORE->rx_delay : RX_DELAYS) - 1; }

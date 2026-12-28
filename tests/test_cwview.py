@@ -14,7 +14,7 @@ from test_xit import DIAL, FUNC_KEY, Desk
 CW, CWR, AM, USB = 4, 5, 2, 1
 CW_VIEW, VIEW, STATE, RING = 0x2000894B, 0x20008958, 0x20006DC8, 0x20005A5C
 FLAGS, REDRAW, TICKS, KEYS_UP, SELECTED = SETTINGS + 0x24, 0x200071A4, 0x200055D4, 0, 0x200071A8
-LOCK, SPLIT, PHONES, NB, TUNER, MEMORY, TUNING, QSK, DECODER = 1, 2, 4, 0x10, 0x20, 0x40, 0x2000, 0x10000, 0x100000
+LOCK, SPLIT, PHONES, NB, TUNER, MEMORY, TUNING, BREAK_IN, DECODER = 1, 2, 4, 0x10, 0x20, 0x40, 0x2000, 0x10000, 0x100000
 ANSWER, NOT_YET, WAIT = 1 << 27, 0x7FF, object()
 
 
@@ -883,7 +883,7 @@ def rail(d, glyphs):
 def switch(d, name, on=True):
     """As the menus and buttons leave it."""
     h, more = d.h, d.h.read(SETTINGS + 0x59, 1)[0]
-    flags = {"NB": NB, "SPL": SPLIT, "TUN": TUNER, "LCK": LOCK, "PHN": PHONES, "QSK": QSK}
+    flags = {"NB": NB, "SPL": SPLIT, "TUN": TUNER, "LCK": LOCK, "PHN": PHONES, "BK": BREAK_IN}
     if name in flags:
         d.flag(flags[name], on)
     elif name in ("PRE", "ATT"):
@@ -910,7 +910,7 @@ def switch(d, name, on=True):
 
 
 def quiet():
-    """Nothing is on but QSK."""
+    """Nothing is on but break-in."""
     d = Focus()
     switch(d, "PRE", False)
     return d
@@ -918,7 +918,7 @@ def quiet():
 
 def test_what_is_there_at_first(glyphs):
     d = Focus()
-    assert rail(d, glyphs) == [("QSK", "on"), ("RIT", "off"), None, None, None, None, None]            # the others only if they have been used
+    assert rail(d, glyphs) == [("BK", "on"), ("RIT", "off"), None, None, None, None, None]            # the others only if they have been used
     whole(d)
 
 
@@ -943,10 +943,10 @@ def test_each_of_them(name, state, glyphs):
 @pytest.mark.parametrize("qsk", [False, True])
 def test_two_are_always_there(rit, xit, tile, qsk, glyphs):
     d = Focus(rit=rit, xit=xit)
-    switch(d, "QSK", qsk)
+    switch(d, "BK", qsk)
     for name in ("NR", "NB", "PK", "NF", "PRE", "SPL", "LCK", "PHN", "TUN"):
         switch(d, name)
-        assert rail(d, glyphs)[:2] == [("QSK", "on" if qsk else "off"), tile]
+        assert rail(d, glyphs)[:2] == [("BK", "on" if qsk else "off"), tile]
 
 
 def test_what_needs_attention_comes_first_then_what_is_on_then_the_latest(glyphs):
@@ -1262,7 +1262,7 @@ def test_nothing_is_left_behind(seed):
     """Whatever one does, the screen is what it would be if it were painted now."""
     rng = np.random.default_rng(seed)
     d = Focus(decoder=bool(seed % 2), on_filter=int(rng.choice([1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14])), simple=int(rng.integers(0, 2)))
-    names = "NR NB PK NF PRE ATT A-S A-F A-- SPL TUN LCK PHN MSG KEY BAT QSK".split()
+    names = "NR NB PK NF PRE ATT A-S A-F A-- SPL TUN LCK PHN MSG KEY BAT BK".split()
 
     def offsets():
         d.h.write(SETTINGS + 0x54, struct.pack("<hh", *(int(v) * int(v % 3 > 0) for v in rng.integers(-250, 250, 2) * 2)))

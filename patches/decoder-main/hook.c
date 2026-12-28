@@ -8,7 +8,7 @@
  *
  * The text goes into the ring that stock's own decoder writes, and on from there as in stock. While we transmit nothing is
  * received, so the decoder is given silence then: that brings out the last letters, before the first ones of our own keying.
- * With QSK off we hear ourselves: the receiver goes on, and a trace of the sidetone gets into it, just where the decoder listens. So it
+ * With break-in off we hear ourselves: the receiver goes on, and a trace of the sidetone gets into it, just where the decoder listens. So it
  * does the same whenever there is a sidetone, and nothing of that gets in. */
 static inline float root(float v)
 {

@@ -10,13 +10,13 @@ enum setting_number {
     CLEAN_TX, LICENSE, FAST_DIAL, BAND_STACK, BACKLIGHT, VFO_SCROLL, PALETTE, DECODER, KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2,
     POWER_ON, POWER_OFF, BEEP, BATTERY, AUX_IN, AUX_OUT, CLOCK, FIRMWARE,
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
-    IAMBIC, DAH_RATIO, QSK, QSK_TIME, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
+    IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
     LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
-    [HELD_QSK - 1] = "send CW, or only practice",
+    [HELD_BREAK_IN - 1] = "send CW, or only practice",
     [HELD_FILTER_MODE - 1] = "next way to set the filter",
     [HELD_NOISE_BLANKER - 1] = "removes ticking noise",
     [HELD_SIDEBAND - 1] = "LSB or USB, CW or CWR",
@@ -57,6 +57,7 @@ static const char *const holds_for_a_message[] = {
 };
 
 /* What cannot be said beforehand, as the green line; 0 = nothing. */
+static const char *when_nearly_qsk(int which, int n, char *room) { return (void)which, (void)room, n ? 0 : "0 ms is the closest to QSK"; }
 static const char *why_no_filter(int which, int n, char *room) { return (void)n, (void)room, no_filter(which); }
 static const char *why_no_limit(int which, int n, char *room)
 {
@@ -132,9 +133,10 @@ static const struct line {
     [IAMBIC] = {"Iambic Mode", &stock[MODE_A_B], .help = "You squeeze and let go:", .button = "Button: KEY 3 times",
         EACH("it finishes what it sends", "it adds one dit or dah")},
     [DAH_RATIO] = {"Dah Ratio", &stock[RATIO], .help = "A dah is as long as this\nmany dits. Usual: 3.0", .button = "Button: KEY 6 times"},
-    [QSK] = {"QSK", &stock[QSK_ON], .help = "When you use the key:", .button = "Button: KEY 4 times", .held = HELD_QSK,
-        EACH("practice, nothing is sent", "you transmit")},
-    [QSK_TIME] = {"QSK Time", &qsk_time, .help = "How long it waits after\nyour last dit to receive.", .button = "Button: KEY 5 times"},
+    [BREAK_IN] = {"Break-In", &stock[BREAK_IN_ON], .help = "Xiegu's QSK. When you key:", .button = "Button: KEY 4 times",
+        .held = HELD_BREAK_IN, EACH("practice. Hold PTT to send", "you transmit")},
+    [BREAK_IN_DELAY] = {"BK Delay", &break_in_delay, .help = "Break-in delay: the wait\nfrom last dit to receive.",
+        .button = "Button: KEY 5 times", .tell = when_nearly_qsk},
     [RX_DELAY] = {"RX Delay", &rx_delay, .help = "Silence after you send CW.\nLower hears more, but may\nclick. Usual: 53 ms"},
     [CW_TONE] = {"CW Tone", &stock[TONE_HZ], .help = "Pitch of your keying, and\nof a station tuned right.", .button = "Button: FUNC, KEY 2 times",
         .knob = TURN_TONE},
@@ -238,7 +240,7 @@ static const struct topic {
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
     TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, JACK_TEST, IAMBIC, DAH_RATIO,
-          KEY_DEBOUNCE, STUCK_KEY, QSK, QSK_TIME, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
+          KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, TIME_LIMIT, LICENSE),

@@ -24,7 +24,7 @@ MAIN_NUMBER = 0x2000567E                                         # in every fram
 LINES = [(tab, name) for tab, names in TOPICS.items() for name in names]
 FUNCTIONS = [["Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"],
              ["Filter Low", "Filter High", "SQL Level", "PO Level", "RF Gain", "FFT Span", "Key Speed"], ["CW Tone", "CW Volume"]]
-SWITCHES = [["QSK", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide"],
+SWITCHES = [["Break-In", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide"],
             ["Notch", "Notch On/Off", "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"]]
 DEFINES = {"KNOB": (FILTER, "User define: KNOB", FUNCTIONS), "VOL": (VOL, "User define 2: VOL", FUNCTIONS), "MW": (MW, "User define 3: MW", SWITCHES),
            "A/B": (AB, "User define 4: A/B", SWITCHES), "PRE": (PRE, "User define 5: PRE", SWITCHES),
@@ -120,8 +120,8 @@ def test_all_settings():
         [("Digital NR", "Off"), ("Noise Blanker", "Off"), ("NB Level", "5"), ("NB Width", "0"), ("Auto Notch", "Off"), ("Notch", "Off"),
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
         [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Jack Test", "Open"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"),
-         ("Stuck Key", "10 s"), ("QSK", "On"),
-         ("QSK Time", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
+         ("Stuck Key", "10 s"), ("Break-In", "On"),
+         ("BK Delay", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
          ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
@@ -129,7 +129,7 @@ def test_all_settings():
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B", "Shared"), ("Fast Dial", "Off"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Palette", "Classic"), ("Decoder", "Auto"), ("Daylight", "Off"), ("Backlight", "80 %"),
          ("Dim After", "Off")],
-        [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "QSK"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
+        [("KNOB", "Freq 100 kHz"), ("VOL", "Freq 100 kHz"), ("MW", "Filter Mode"), ("A/B", "Break-In"), ("PRE", "Span Wide"), ("CMP", "Peak Filter"),
          ("NB", "Notch"), ("Mic Up/Dn", "Frequency"), ("Mic F1", "PRE/ATT"), ("Mic F2", "SPLT")],
         [("Battery", "LiFePO4"), ("Low Batt Power", "Off"), ("Power On", "CRT"), ("Power Off", "CRT"), ("ON/OFF Beep", "Enable"), ("AUX IN Volume", "8"),
          ("AUX OUT Volume", "15"), ("RCLK Tune", "0 Hz"), ("Version", number(VERSION))]]
@@ -148,7 +148,7 @@ def test_the_dial_goes_through_the_lines_of_a_topic(tab):
 
 
 NUMBERS = {"RF Gain": 2, "Squelch": 1, "NB Level": 1, "NB Width": 1, "Notch Width": 1, "Peak Width": 1, "Speed": 1, "Dah Ratio": 1, "Key Debounce": 1,
-           "QSK Time": 1, "CW Tone": 1, "CW Volume": 1, "Mic Gain": 1, "VOX Gain": 2, "Anti-VOX": 2, "VOX Delay": 1, "Power": 1, "SWR Limit": 1,
+           "BK Delay": 1, "CW Tone": 1, "CW Volume": 1, "Mic Gain": 1, "VOX Gain": 2, "Anti-VOX": 2, "VOX Delay": 1, "Power": 1, "SWR Limit": 1,
            "Span": 1, "Averaging": 1, "AUX IN Volume": 1, "AUX OUT Volume": 1, "Notch Pitch": 2, "RIT": 3, "XIT": 3, "Backlight": 2, "RCLK Tune": 3,
            "Filter Width": 1, "Filter Center": 1, "Filter Low": 1, "Filter High": 1}                    # how many digits a press goes through
 
@@ -266,7 +266,7 @@ def test_every_line_of_the_help_fits():
 CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
-           "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "QSK": 2, "Mic Input": 2}
+           "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
 TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
 
 
@@ -297,13 +297,22 @@ def test_what_the_knobs_and_buttons_do_is_told_in_the_right_order():
                                   "Filter Width": "wide", "Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest",
                                   "SQL Level": "silence", "PO Level": "power", "RF Gain": "sensitive", "FFT Span": "scope", "Key Speed": "speed",
                                   "CW Tone": "pitch of", "CW Volume": "loudness"}),
-                        ("MW", {"QSK": "practice", "Filter Mode": "filter", "Noise Blanker": "ticking", "Sideband": "USB", "Key Type": "paddle",
+                        ("MW", {"Break-In": "only practice", "Filter Mode": "filter", "Noise Blanker": "ticking", "Sideband": "USB", "Key Type": "paddle",
                                 "RIT/XIT": "both to 0", "Span Wide": "scope", "Notch": "four settings", "Notch On/Off": "cuts out",
                                 "Peak Filter": "stands out", "CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB"}),
                         ("Mic F1", {"PRE/ATT": "preamp", "SPLT": "other VFO", "NB": "ticking", "COMP": "voice", "AGC": "volume"})):
         pages = [page(p) for p in d.system(go(name), *[knob(1)] * (len(words) - 1), CLOSE)]
         got = {p.lines[p.at][1]: next(text for text, ink in p.help if ink == GREEN) for p in pages}
         assert got.keys() == words.keys() and all(word in got[choice] for choice, word in words.items())
+
+
+def test_what_break_in_does_is_told_in_the_words_of_other_radios():
+    d = desk()
+    on, off = (page(p).help for p in d.system(go("Break-In"), knob(-1), CLOSE)[:2])
+    assert [text for text, _ in on] == ["Xiegu's QSK. When you key:", "you transmit", "Button: hold A/B"]
+    assert [text for text, _ in off] == ["Xiegu's QSK. When you key:", "practice. Hold PTT to send", "Button: hold A/B"]
+    first, usual = (page(p).help for p in d.system(go("BK Delay"), knob(-20), knob(1), CLOSE)[1:3])
+    assert first[-1] == ("0 ms is the closest to QSK", GREEN) and usual[-1] == ("Button: KEY 5 times", AMBER) and len(first) == len(usual) == 3
 
 
 def test_the_battery_help_has_the_limits_that_count():
@@ -651,7 +660,7 @@ def test_a_click_that_comes_with_a_key_counts_first():
                     (PIN, "dial", 1), (EXIT, "filter", 1), (OPEN, "dial", 1), (CLOSE, "filter", 1))
     assert [choices(p)[2:4] for p in (seen[1], seen[3])] == [("Freq 10 kHz",) * 2, ("Filter Mode",) * 2]
     assert page(seen[2]).lines[1] == ("VOL", "RIT") and marked(seen[4]) == ("MW", "Filter Mode")
-    assert [marked(p) for p in seen[5:8]] == [("Battery", "LiFePO4"), ("MW", "Noise Blanker"), ("A/B", "QSK")] and page(seen[7]).pinned == ["A/B"]
+    assert [marked(p) for p in seen[5:8]] == [("Battery", "LiFePO4"), ("MW", "Noise Blanker"), ("A/B", "Break-In")] and page(seen[7]).pinned == ["A/B"]
     assert topics(seen[8]).at == "Buttons" and page(seen[9]).tab == "System"
     assert d.h.read(STORED, 3) == b"\x08\x03\x02" and d.h.word(0x20007FEC) == 0
     assert d.h.read(NEWER + 2, 1)[0] == 1                        # Low Batt Power, where that topic was left

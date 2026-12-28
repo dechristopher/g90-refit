@@ -7,7 +7,7 @@
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define NOISE_BLANKER 0x10u
-#define QSK 0x10000u
+#define BREAK_IN 0x10000u                                     /* stock: QSK */
 #define KEYS (*(unsigned *)(SETTINGS + 0x3c))                 /* bits 8 and 9: straight key, paddle, paddle the other way round */
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
 #define MODE_SEEN (*(unsigned char *)0x20000284)              /* by the main loop, which then draws it, and the filter icon, once more */
@@ -19,7 +19,7 @@
 #define OTHERS 0x80u
 enum { ZOOM_5_KHZ = 10, FFT_SPAN = 4 };                       /* in span_hz[], in functions[] */
 #define REDRAW (*(unsigned *)0x200071a4)
-#define DRAW_MODE 4u                                          /* QSK too */
+#define DRAW_MODE 4u                                          /* Break-In too */
 #define DRAW_NB 0x20u
 #define draw_what_changed ((void (*)(void))0x0800c171)        /* the screen update of the main loop */
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
@@ -47,7 +47,7 @@ static const char *flip(unsigned flag, unsigned draw)
     REDRAW |= draw;
     return FLAGS & flag ? "ON" : "OFF";
 }
-static int qsk(void) { return say("QSK", flip(QSK, DRAW_MODE)); }
+static int break_in(void) { return say("Break-In", flip(BREAK_IN, DRAW_MODE)); }
 static int noise_blanker(void) { return say("NB", flip(NOISE_BLANKER, DRAW_NB)); }
 
 static int filter(void)
@@ -104,7 +104,7 @@ static int span_wide(void)                                    /* 48 kHz, then ba
 static int notch(void) { return say("NOTCH", notch_on_off() ? "ON" : "OFF"); }
 
 static const struct { const char *name; int (*press)(void); } switches[HELD_END] = {
-    [HELD_QSK] = {"QSK", qsk}, [HELD_FILTER_MODE] = {"Filter Mode", filter}, [HELD_NOISE_BLANKER] = {"Noise Blanker", noise_blanker},
+    [HELD_BREAK_IN] = {"Break-In", break_in}, [HELD_FILTER_MODE] = {"Filter Mode", filter}, [HELD_NOISE_BLANKER] = {"Noise Blanker", noise_blanker},
     [HELD_SIDEBAND] = {"Sideband", sideband}, [HELD_KEY_TYPE] = {"Key Type", key_type}, [HELD_OFFSETS] = {"RIT/XIT", offsets},
     [HELD_SPAN_WIDE] = {"Span Wide", span_wide}, [HELD_NOTCH] = {"Notch", 0}, [HELD_NOTCH_ON_OFF] = {"Notch On/Off", notch},
     [HELD_PEAK] = {"Peak Filter", peak_on_off}, [HELD_AUTO_TUNE] = {"CW Auto Tune", auto_tune}, [HELD_DIGITAL_NR] = {"Digital NR", noise_on_off},
@@ -114,7 +114,7 @@ static const struct { const char *name; int (*press)(void); } switches[HELD_END]
  * with. User define 3 to 7 are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
 static int chosen(int which)
 {
-    static const unsigned char first[] = {HELD_FILTER_MODE, HELD_QSK, HELD_SPAN_WIDE, HELD_PEAK, HELD_NOTCH};
+    static const unsigned char first[] = {HELD_FILTER_MODE, HELD_BREAK_IN, HELD_SPAN_WIDE, HELD_PEAK, HELD_NOTCH};
     unsigned n = saved_choice(which + 2);
     return n && n < HELD_END ? (int)n : first[which - 1];
 }

@@ -49,12 +49,12 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.125.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.125.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.126.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.126.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
-only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. CW Focus works with an older main unit, but its text can miss repeated characters until both have V1.123. Stuck Key and TX Limit need both from V1.125 on; with only the main unit, a key that is down at power-on is ignored, and nothing else. Otherwise either unit also works with the other one's older version.
+only the head flashed they can be set and seen, but not heard, and CW Auto Tune finds nothing. Voice messages need both, too; the head says so. From V1.107 on the zoom needs both as well: with one unit older than that the main unit sends 48 kHz, whatever the head shows. VFO Scroll needs both from V1.108 on; until then leave it at Center. The notch widths from 500 Hz on need both from V1.109 on; an older main unit makes 50 to 300 Hz of them. With only the main unit the sidetone is always Soft. The lower steps of CW Volume need both from V1.115 on; an older main unit sounds the same from 1 to 15. The CRT picture and the click come together from V1.116 on both. A key in the side jack sends from V1.121 on both; before that leave Side Jack at CAT. CW Focus works with an older main unit, but its text can miss repeated characters until both have V1.123. Stuck Key and TX Limit need both from V1.125 on; with only the main unit, a key that is down at power-on is ignored, and nothing else. CW with PTT held needs the main unit from V1.126 on, and the names Break-In and BK Delay the head. Otherwise either unit also works with the other one's older version.
 
 To go back, flash stock V1.81 to the unit in question, or both files in `build/on-radio-2026-12-27-v1.122/`, the last
 pair that was found good on the radio.
@@ -121,7 +121,7 @@ CW decoder on the air:
 28. Send with the paddle while a station is being read: its last letters come first, then yours, and yours are not doubled. Then
     listen again: the answer is separated by a space.
 29. Zoom to 1.6 kHz with the decoder on, NB on: no clicks or dropouts, and the paddle feels the same.
-30. Send U and R run together, then BK the same way (QSK off is enough): they show as underlined UR and BK.
+30. Send U and R run together, then BK the same way (Break-In off is enough): they show as underlined UR and BK.
 
 The knobs, in simple filter mode:
 
@@ -132,7 +132,7 @@ The knobs, in simple filter mode:
 
 The buttons:
 
-34. Hold MW for a second: the filter mode changes. No memory screen opens, not even when you let go. Hold A/B: the popup says QSK and
+34. Hold MW for a second: the filter mode changes. No memory screen opens, not even when you let go. Hold A/B: the popup says Break-In and
     OFF, the mode turns red, and the VFOs do not swap. Hold it again: ON.
 35. FUNC, then hold MW: "User define 3: MW", choose "Sideband", OK. Hold MW in CW: CWR and back. Off and on: it still does that.
 36. Choose "RIT/XIT" the same way, and set RIT and XIT to something. Hold: both are gone, also from the label. Hold again: both are back.
@@ -219,14 +219,14 @@ Filter edges and CW edges (V1.95; the first need the head, the last the main uni
 73. Hold MW, if it still has "Filter Mode": Stock, Simple, Edges, and around again.
 74. CW, slow and at your usual speed: power as before, and the paddle feels the same. If you have a second receiver, tune it 500 to
     1000 Hz beside your signal, first with the old main unit's firmware, then with this one: the clicks should be much weaker.
-75. The same with a short hang time and QSK on: the last dit is not cut off, and the receiver is back as fast as always.
+75. The same with a short hang time and Break-In on: the last dit is not cut off, and the receiver is back as fast as always.
 
 Sidetone (V1.96, both units):
 
 76. FUNC, then MODE left, and send with the paddle: each dit starts and ends softly, without a click. Nothing is transmitted there.
 77. System menu, CW, "Sidetone": each new choice plays an R (dit dah dit) at your CW tone. Compare Soft, Warm and Stock, in phones too.
     Off and on: the choice is still there, and nothing is played at power-on. "Battery" is what it was.
-78. CW, slow and at your usual speed, with QSK on and off: the last dit is not cut off, and the timing feels the same.
+78. CW, slow and at your usual speed, with Break-In on and off: the last dit is not cut off, and the timing feels the same.
 
 Clean TX (V1.97, both units; LSB or USB):
 
@@ -281,7 +281,7 @@ Digital NR and Auto Notch (V1.102, both units):
 108. FUNC, then hold a button of your choice: "Digital NR". Hold it: on and off. Press it while the popup shows: the next strength.
 109. Auto Notch On, in LSB or USB. Tune across a carrier, for instance a broadcast station on 40 m in the evening: the whistle vanishes after a moment, and the voice beside it stays.
 110. **Listen for crackles** with everything on: Digital NR, Auto Notch, NB, the notch, a span of 1.6 kHz. Does the waterfall still run smoothly? Then transmit and come back.
-111. CW with QSK and Digital NR on: the noise comes back between words as before, only quieter.
+111. CW with Break-In and Digital NR on: the noise comes back between words as before, only quieter.
 
 Voice messages (V1.105, both units). Listen first, and with Clean TX as you usually have it:
 
@@ -299,7 +299,7 @@ Voice messages (V1.105, both units). Listen first, and with Clean TX as you usua
 Which firmware is it?
 
 122. At power-on the name under the logo, G90 Refit or your callsign, is golden.
-123. System menu, System, "Version": V1.125. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
+123. System menu, System, "Version": V1.126. Two numbers mean that only one unit has it. Press a knob: the Version page, with the wait for the main unit. BASE and APP have the versions of the main unit and the head.
     V1.81 on one of them means that this unit still has stock, or a build from before these numbers.
 
 Spans and grid:
@@ -387,10 +387,10 @@ Settings for each VFO (V1.113, the head only):
 
 The decoder and our own keying (V1.114, the main unit only):
 
-175. CW, QSK Off, no antenna, "CW Decoder" on: send a few words, then wait two seconds. Each letter is in the line once, and nothing follows the last one.
+175. CW, Break-In Off, no antenna, "CW Decoder" on: send a few words, then wait two seconds. Each letter is in the line once, and nothing follows the last one.
 176. The same with single letters and two seconds between them, slowly and fast, and with a loud and a soft CW Volume.
-177. The same with a message from memory, and with QSK On.
-178. With the antenna, on a frequency with a CW station: key a few words with QSK Off while it sends. Its letters are not between yours, and
+177. The same with a message from memory, and with Break-In On.
+178. With the antenna, on a frequency with a CW station: key a few words with Break-In Off while it sends. Its letters are not between yours, and
      about a second after your last letter it is in the line again.
 
 CW Volume (V1.115, both units):
@@ -398,7 +398,7 @@ CW Volume (V1.115, both units):
 179. Before you change it: your keying is as loud as before the update. The menu shows percent now: 14 % for stock's 1 and 50 % for stock's 10.
 180. Turn "CW Volume" down slowly: each click is a little quieter, down to a whisper at 5 %, and then Off. Turn it up again from there: no click or burst, and 100 % is as loud
      as stock's 15 was. (Carefully with phones.)
-181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. With QSK on as well.
+181. Key with a paddle while you turn it: the tone gets louder and quieter without clicks. With Break-In on as well.
 182. Which percent is right for the room? Can you still hear 5 %, and would you need anything quieter?
      Does 25 % sound about half as loud as 50 %?
 
@@ -427,20 +427,20 @@ Full power from the first dit (V1.118, the main unit is enough; CW, 20 W, so mak
 194. Set 5 W after sending at 20 W: the first dit must not kick above 5 W.
 195. Listen on a second receiver, if there is one: the first dit sounds like the others, without a click.
 
-Faster break-in (V1.119, both units; with an antenna and a band that one can hear; QSK on):
+Faster break-in (V1.119, both units; with an antenna and a band that one can hear; Break-In on):
 
-196. System menu, CW: "QSK Time" has 0 ms and 50 ms now. 50 ms is what stock's 0 did, and a radio that had 0 shows 50 ms after flashing. "RX Delay" is 53 ms.
+196. System menu, CW: "BK Delay" has 0 ms and 50 ms now. 50 ms is what stock's 0 did, and a radio that had 0 shows 50 ms after flashing. "RX Delay" is 53 ms.
 197. Leave both as they are and send with the paddle: everything sounds and feels as before. On a second receiver or with a wattmeter the first dit of a word is as long as the others.
-198. "QSK Time" 0 ms, paddle at your usual speed: the band is there sooner after each letter, and no element is cut short or clicks. The relay switches once a letter, as before.
+198. "BK Delay" 0 ms, paddle at your usual speed: the band is there sooner after each letter, and no element is cut short or clicks. The relay switches once a letter, as before.
 199. The same with a straight key or the bug: now the radio goes to receive after every element, at any speed. Is the relay a nuisance? Then 50 or 100 ms is better for the bug.
 200. "RX Delay" from 53 ms down, step by step to 20 ms, with some letters at each: at which one does a thump or a click come with the sound, if at all? Stay one step above it.
      The same on another band and with the preamp on.
 201. At 20 ms, watch the S-meter and the scope after sending: no jump and no line in the middle, as with 53 ms.
-202. KEY five times: the small window has the same choices for "QSK Time" as the menu, and the dial changes them.
-203. A CW message (hold MODE or BAND) with "QSK Time" 0 ms: the relay stays closed within a letter.
+202. KEY five times: the small window has the same choices for "BK Delay" as the menu, and the dial changes them.
+203. A CW message (hold MODE or BAND) with "BK Delay" 0 ms: the relay stays closed within a letter.
 204. Switch off and on: both settings are still there. USB with PTT: nothing is different after letting go.
 
-A key in the side jack (V1.121, both units; try it with QSK off first: then nothing is sent). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
+A key in the side jack (V1.121, both units; try it with Break-In off first: then nothing is sent). Have the key unplugged when you switch on. CAT is off while the jack is set to a key, and a computer
 cable in it could then key the transmitter:
 
 205. System menu, CW, "Jack Test": press a knob, and the page opens with both contacts open. Now plug the key into the jack on the side of the head, the one for flashing.
@@ -448,7 +448,7 @@ cable in it could then key the transmitter:
 207. Send ten slow dits by hand: "10 presses". Slap the paddle: the bounces rise, and the presses by one each time.
 208. EXIT with the key held down: the page stays and asks you to unplug it. Unplug the key, then EXIT.
 209. "Side Jack" to Paddle, then plug the paddle in: each paddle sends the same as in the jack on the back, also after changing "Key Type" from Paddle L to Paddle R.
-210. Send a call or two at your usual speed, with QSK on and off: the rhythm is as on the back. On a second receiver no element is short.
+210. Send a call or two at your usual speed, with Break-In on and off: the rhythm is as on the back. On a second receiver no element is short.
 211. A key in each jack, one after the other and then both at once: two paddles work as one.
 212. "Side Jack" to Straight, with a straight key or the bug: it sends with Contact 2. Try the paddle on the back in between: it still sends dits and dahs by itself.
 213. Hold MODE or BAND for a CW message and touch the key at the side: the message stops at once.
@@ -470,7 +470,7 @@ Sun and battery (V1.122; only the head is new, the main unit has the new number.
      (not below 11 V). After about 8 s of receiving the voltage is red, and a window says LOW BATT, MAX 5W. POW shows 20>5W if it is set to 20.
 224. Send a dit: the meter shows no more than 5 W. Bring the supply back to 13.8 V: the voltage turns white, and the full power is back.
 
-CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency for the checks that send, or QSK off where it says so):
+CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency for the checks that send, or Break-In off where it says so):
 
 225. System menu, CW, "CW Focus" On, then EXIT in CW: the new screen. Go to USB: the usual one. Back to CW and CWR: the new one again. Menus and lists look as before.
 226. Sit where you operate: can you read the text, the tiles and the numbers? The spectrum moves smoothly, and the dial feels no slower than before.
@@ -481,8 +481,8 @@ CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency
      Between stations it is empty. If it jumps about on a real band, tell me when.
 230. RIT, then XIT, then both: one tile, and the numbers below the signal strength. Split: SPL, and where it sends.
 231. Switch NB, NR, PRE, the peak filter and the notch on and off: a tile comes, turns green, and is dimmed when it is off again. LOCK, ATT and AGC off are amber.
-232. QSK off: send with the paddle. Your text comes in amber, each character once, also EE and TTT. A word that does not fit goes to the next line as a whole.
-233. With QSK on, at low power: the same, with power and SWR in place of the signal strength. After it the received text goes on in its own colour.
+232. Break-In off: send with the paddle. Your text comes in amber, each character once, also EE and TTT. A word that does not fit goes to the next line as a whole.
+233. With Break-In on, at low power: the same, with power and SWR in place of the signal strength. After it the received text goes on in its own colour.
 234. Follow a contact for some minutes: is anything doubled or missing that the old screen would have had?
 235. Tune the antenna: a card says so until it is done. Choose a memory and save one: the usual screen is there for that time, then the new one comes back.
 236. "VFO Scroll" on Push or Page, "License" and "Daylight" with it: stations stay straight lines while the dial turns, the red dashes are there, and it can be read in the sun.
@@ -496,16 +496,25 @@ New space on the scope (V1.124; the main unit is enough):
 
 Stuck key and PTT (V1.125, both units. After flashing they are on: 10 s and 10 min):
 
-240. System menu, CW, "Stuck Key" 5 s, and QSK off, so that nothing is sent. Hold the straight key or the bug down: after 5 s the tone stops, and a window says KEY STUCK. Let go and send on
+240. System menu, CW, "Stuck Key" 5 s, and Break-In off, so that nothing is sent. Hold the straight key or the bug down: after 5 s the tone stops, and a window says KEY STUCK. Let go and send on
      as usual. The same with each side of the paddle.
 241. Send for some minutes the way you always do, also long rows of dits with the bug: the window never comes.
 242. Hold the key down and switch the radio on: no tone, and the window. Let go: it works. The same with a key in the side jack, and with PTT: PTT STUCK.
 243. Hold the key in one jack down until it is ignored, and send with the one in the other jack.
-244. QSK on, 1 W, a clear frequency: hold the key down. The transmitter goes off after 5 s. Give your call.
+244. Break-In on, 1 W, a clear frequency: hold the key down. The transmitter goes off after 5 s. Give your call.
 245. Transmit, "TX Limit" 1 min. USB, 1 W, Mic Gain 0, and do not speak: so hardly anything is sent. Hold PTT: after 50 s a window counts down from 10, then the radio receives, and TX LIMIT STOPPED
      stays until you let go. Press PTT again: it transmits, and a short press shows no window. Set Mic Gain back.
 246. With digital modes: a normal transmission is not cut. WSPR needs 2 min or more.
 247. Set both to what you like. Off is stock's behaviour.
+
+Break-In (V1.126, both units; low power on a clear frequency for 249 to 251). Xiegu's manual calls it QSK, and BK Delay QSK Time:
+
+248. System menu, CW: "Break-In" and "BK Delay" are there, with the choices that you had as QSK and QSK Time. KEY four and five times, and A/B held: the windows have the new names, too.
+     In CW Focus the first icon says BK.
+249. CW, Break-In Off, hold the microphone's PTT and send with the key: you transmit, and stay on the air between the letters. Let go of PTT: you only hear the tone again. From V1.119 to V1.125
+     nothing went out while PTT was held.
+250. The same with Break-In On, and let go of PTT in the middle of a word: the rest of it goes out, too.
+251. Break-In On without PTT: everything is as before.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

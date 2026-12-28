@@ -1,11 +1,11 @@
-/* How soon the receiver is back after CW, shared by both units. "QSK Time" has a real 0 now: stock makes 50 ms of its 0, and that is a choice of
- * its own. "RX Delay" is how long the receiver stays silent after switching over, 53 ms in stock.
+/* How soon the receiver is back after CW, shared by both units. "BK Delay" (stock: QSK Time) has a real 0: stock makes 50 ms of its 0, and that
+ * is a choice of its own. "RX Delay" is how long the receiver stays silent after switching over, 53 ms in stock.
  *
  * These settings travel in the zoom word (keyer.h) as part CONFIG_PART of play number 0, in one of CONFIG_EVERY frames while no message plays and
  * no editor is open. Then the notch, the sidetone and Clean TX are not in it, and the main unit keeps the last ones: an older one also does.
  * The debounce time is where it always is.
  *
- *   bit 10      QSK Time 0 really is 0
+ *   bit 10      BK Delay 0 really is 0
  *   bits 11-13  RX Delay, in rx_delay_ms[]
  *   bits 14-20  see stuck.h */
 #pragma once

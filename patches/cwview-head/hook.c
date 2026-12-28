@@ -1,7 +1,7 @@
 /* "CW Focus" in the system menu, head unit V1.81: a screen of its own for CW and CWR. The other modes look as usual, and so does CW when it is off,
  * which is what a radio has that never saved it.
  *
- *   left      tiles: QSK and RIT/XIT are always there, below them what is on or needs attention, and then what was used last, dimmed
+ *   left      tiles: BK for Break-In, and RIT/XIT are always there, below them what is on or needs attention, and then what was used last, dimmed
  *   top       VFO, mode, speed, filter width, battery; the frequency; signal strength, or power and SWR; how far a station is from the CW tone
  *   middle    the waterfall, all of the scope's 160 columns squeezed into 129, with the passband as a bar above it
  *   bottom    two lines of decoded text, large: what is received, and in amber what is sent. Without the decoder the waterfall goes on
@@ -866,7 +866,7 @@ static void all_tiles(struct state *s)
     int rit = (short)OFFSETS != 0, xit = xit_of(OFFSETS) != 0, both = xit ? rit ? BOTH_TILE : XIT_TILE : RIT_TILE;
     if (news(F_RULE, 1))
         box(3, 36, 13, 36, DIM);
-    tile(0, QSK_TILE, tiles[QSK_TILE].name, FLAGS & BREAK_IN ? ON : OFF);
+    tile(0, BREAK_IN_TILE, tiles[BREAK_IN_TILE].name, FLAGS & BREAK_IN ? ON : OFF);
     tile(1, both, tiles[both].name, xit ? MIND : rit ? ON : OFF);
     for (int i = 0; i < SLOTS; i++) {
         static const char speeds[][4] = {"A--", "A-S", "A-F", "AGC"};         /* as stock writes them */

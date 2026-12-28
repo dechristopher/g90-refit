@@ -58,7 +58,8 @@ def tick(m):
     m.call(0x0800ADD8)
     on = m.word(0x2000BCA4) >> 4 & 1
     if m.switches:                                               # its main loop does, at once
-        m.write(0x20005AE8, bytes([on])), m.write(REPLY + 3, bytes([m.read(REPLY + 3, 1)[0] & ~0x40 | on << 6]))
+        m.write(0x2000BCB0, bytes([on])), m.write(0x20005AE8, bytes([on]))
+        m.write(REPLY + 3, bytes([m.read(REPLY + 3, 1)[0] & ~0x40 | on << 6]))
     return int(m.word(0x20004B58) != 0), on
 
 

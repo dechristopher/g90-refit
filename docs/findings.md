@@ -47,17 +47,18 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Everything that was only on buttons is in the menu as well, with the button in its help; AM and FM are no longer mixed up (V1.111) | **emulated** only | `G90_DispUnit_v1.111.xgf`, the head only after V1.109 or V1.110 |
 | In the menu the dial goes from setting to setting, VOL and the filter knob change the marked one, and BACK is called EXIT (V1.112) | **radio**: "It looks good on radio" | `on-radio-2026-12-26-v1.112`, the head only after V1.109 to V1.111 |
 | VFO A/B: RIT, XIT, span, averaging and filters can be separate for the two VFOs, and noise settings and tuning step as well (V1.113) | **emulated** only | `G90_DispUnit_v1.113.xgf`, the head only after V1.109 to V1.112 |
-| The CW decoder no longer hears our own sidetone, so with QSK off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
+| The CW decoder no longer hears our own sidetone, so with Break-In off the last letter is not shown twice; nothing between our own words (V1.114) | **radio**: each letter once | `on-radio-2026-12-26-v1.114`, the main unit only after V1.109 to V1.113 |
 | CW Volume in percent of loudness, 50 % is stock's default, down to 15 dB below stock's quietest (V1.115) | **radio**: 5 % is "plenty quiet and is audible in a quiet space" | `on-radio-2026-12-26-v1.117`, both units needed |
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| CW with PTT held is sent again, as on stock (broken in V1.119 to V1.125), and stock's QSK and QSK Time are called Break-In and BK Delay (V1.126) | **emulated** only | `G90_MainUnit_v1.126.xgf` and `G90_DispUnit_v1.126.xgf` |
 | Stuck Key and TX Limit: a key or a PTT that stays down does not keep the transmitter on (V1.125) | **emulated** only | `G90_MainUnit_v1.125.xgf` and `G90_DispUnit_v1.125.xgf`, both units needed |
 | With Straight, Push and Page the scope also fills with what the dial reaches after zooming out (V1.124). The owner saw the waterfall stay empty with Push | **emulated**: both units, before and after | `G90_MainUnit_v1.124.xgf`; the head only has the new number |
 | CW Focus: a screen of its own for CW, with a tall waterfall, two lines of large text, icons for what is on, and small windows and the filter as cards over the waterfall (V1.123) | **emulated** only | `G90_MainUnit_v1.123.xgf` and `G90_DispUnit_v1.123.xgf` |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
 | A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
-| QSK Time has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
+| BK Delay (stock: QSK Time) has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
 | CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
@@ -113,7 +114,7 @@ Two builds had faults that only the radio showed:
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
 | `0x0800add8` | 1 ms timer (TIM2): takes frames, then runs the CW keyer `0x0800e024`. Its registers give 1071 Hz, not 1000, so stock times, the keyer's speed among them, run about 7 % fast (**static**). It has the lowest interrupt priority, below the audio |
 | `0x0800be9e` | main loop: sees that the keyer wants to transmit, and switches. So a long pass of the main loop delays the start of a transmission, but not the keying itself |
-| `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` QSK, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
+| `0x2000bcf8` | keyer: `+0` key output, `+4` paddle reader (bits 0 and 1), `+0xc` mode (0 straight key, 1 normal, 2 swapped), `+0x10` MODE-B, `+0x14` and `+0x18` what is left of the element and its gap, `+0x20` break-in, `+0x30` hang ms (0 counts as 50), `+0x38` dit ms, `+0x3c` dah ratio, `+0x40` last element, `+0x44` the other paddle was closed |
 | `0x0800ad1c` | paddle reader: two pins, once a tick, no debounce. Reads "open" outside the bands and after 0.6 s without a frame from the head |
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
@@ -192,7 +193,7 @@ Two builds had faults that only the radio showed:
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key; waits with the first element for the antenna relay |
 | `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
-| `qsk-head` | head | QSK Time with a real 0, and RX Delay |
+| `qsk-head` | head | BK Delay (stock: QSK Time) with a real 0, RX Delay, and the name Break-In for stock's QSK |
 | `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
@@ -337,7 +338,7 @@ goes on tuning. FUNC, then hold: a list to choose from (`button-head`). A short 
 | Choice | Switches |
 |---|---|
 | Filter Mode (MW starts with it) | Stock, Simple, Edges, and around again, as in the system menu |
-| QSK (A/B starts with it) | On and off. The mode in the corner is red while it is off (stock) |
+| Break-In (A/B starts with it) | On and off. The mode in the corner is red while it is off (stock) |
 | Noise Blanker | On and off |
 | Sideband | CW and CWR, LSB and USB, L-D and U-D. Nothing in AM and FM |
 | Key Type | MAN, AUTO-L, AUTO-R: a straight key or bug, or a paddle either way round |
@@ -458,7 +459,7 @@ that closes when it should not, are not dealt with. Paddles do not use it.
 The time travels in the frames that go to the main unit when no message plays (`patches/keyer.h`). With an older head unit it is 5 ms.
 
 The timing of the keying is otherwise as in stock (**emulated**, both interrupts and the main loop sharing the processor's time, 25
-WPM, QSK time 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
+WPM, BK Delay 0, paddle closed 60 to 150 ms after the last element, also just as the radio goes back to receiving). No element is
 lost. Transmission starts at most 3 ms later than with stock when a zoomed picture is being calculated.
 
 **Supply voltage.** Amber when the battery is getting low, red when it is nearly empty. "Battery" in the system menu sets the limits:
@@ -666,7 +667,7 @@ while the radio transmits or the sidetone sounds, nor for 0.3 s and 8 dits after
 key it finishes the last letters first, and only then does our own text follow. Stock swaps two characters, once, when the line is first
 full; `keyer-main` avoids that by starting with 27 spaces.
 
-**The last letter twice.** With QSK off and no antenna the owner saw the last letter again, or one like it (2026-12-26). With QSK off the radio
+**The last letter twice.** With Break-In off and no antenna the owner saw the last letter again, or one like it (2026-12-26). With Break-In off the radio
 does not transmit, so the receiver goes on while one keys. The receiver turns a signal f Hz below its centre into a tone of f Hz. So
 if a trace of the sidetone gets into the converter for I and Q, it comes out exactly at the CW tone, where the decoder listens best. What
 the decoder made of it was dropped, but only until 7 dits after the last element, and a letter appears 0.6 to 0.8 s after its end. The
@@ -678,7 +679,7 @@ last one came too late to be dropped.
 - Now the decoder gets silence while the sidetone sounds, whatever makes it: keys, test tones, the sample of a new sidetone.
   CW Auto Tune hears through the same receiver, so our own tone is not a station for it any more.
 - The receiver was also on again 0.3 s after an element, which is shorter than the gap between words below about 28 WPM. Letters of a
-  station got in between our own words, with QSK on as well. Now it waits for 8 dits (2 s at most, if tuning up with a straight key has
+  station got in between our own words, with Break-In on as well. Now it waits for 8 dits (2 s at most, if tuning up with a straight key has
   misled the keyer about our speed).
 - And when it was on for less than about 0.5 s, the noise was measured with half of the samples still silent, so it seemed low, and noise
   became letters: with three gaps of 0.2 s, in 612 of 800 cases (simulated). Now the measuring waits until all of them are received: 0
@@ -729,7 +730,7 @@ already, and the CRT collapses in a black tube.
 
 **Dim After.** The same topic: Off, or after 15 s to 10 min without a touch the light goes down to 10 % within a second, which is as low as stock goes (`dim-head`). It is in the timer
 interrupt behind stock's look at the knobs and keys, so it works on every page. A knob, a button, the microphone or a transmission brings the light back in the same half ms, before the
-main loop has seen the key: the first touch does what it always does, and LOCK finds the step of brightness that was there. Practising with QSK off does not count as a touch,
+main loop has seen the key: the first touch does what it always does, and LOCK finds the step of brightness that was there. Practising with Break-In off does not count as a touch,
 because the main unit does not tell the head of it. How much power it saves has not been measured.
 
 **Low Batt Power.** System menu, topic System: Off, or 1 to 20 W. From the moment when the voltage turns red the main unit is told no more than that (`voltage-head`; the byte in the
@@ -739,7 +740,7 @@ colours, only receiving counts, so it never changes during a transmission. A win
 **CW Focus.** System menu, topic CW: Off or On (V1.123, `cwview-head`). In CW and CWR the main screen is another one, the other modes keep stock's. Off is what a radio has after
 flashing, and then every pixel is as in V1.122 (**emulated**).
 
-- Left: tiles. QSK and RIT/XIT are always there. Below the line are five more out of 14: first what is easy to forget (amber: attenuator, AGC off, split, lock, a message that is
+- Left: tiles. BK, for Break-In, and RIT/XIT are always there. Below the line are five more out of 14: first what is easy to forget (amber: attenuator, AGC off, split, lock, a message that is
   sent again and again, a low battery, no license here), then what is on (green), then what has been on and is off again (dimmed), the latest first. A tile keeps its place while it is shown.
 - Top: VFO, mode, speed, filter width and voltage, then the frequency. Next to it signal strength, or power and SWR, and below that RIT, XIT or the frequency where it sends with split.
 - The thin line below the frequency shows how far the station is from the CW tone, up to 100 Hz to either side, and "TUNED" within 5 Hz. For that the head asks the main unit in every
@@ -767,6 +768,19 @@ pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoom
 `zoom-main` now empties the filter, ignores received samples until 27 ms after stock's own 53 ms mute (`0x20003028`), and shows
 the last picture from before the transmission until it has a whole buffer of new ones: about 0.11 s at 48 kHz, 0.26 s at the
 narrowest spans.
+
+**How stock tunes.** From its code, and by running that against a model of the tuner (**emulated**). The network is 8 coils in series and 8 capacitors to ground, one relay each, and
+a relay that puts the capacitors on the transmitter's or the antenna's side (K19B); a last one takes all of it out (**static**, schematics on the internet, without part values). TUNE sends 5 W,
+waits 0.5 s, and calls `0x0800deb0`:
+
+1. `0x0800d4d4`: both sides, and 13 steps (0, 1, 2, 4, 8, 16, 32, 48, 64, 96, 128, 192, 255) of the coils times 13 of the capacitors, 338 settings, 5 ms each. It ends early below a reflection of 0.07.
+2. `0x0800db1c`, unless that was good enough: climbs from the best one, with steps of 1 to 10.
+3. `0x0800d664`: up to ten steps up and down with each bank. What looks better is measured again, three times at least (`0x0800d3f4`).
+
+It never tries the antenna without the tuner, nor what it has saved for this 100 kHz. The reading is a mean of 5 ms with a smoothing behind it, and it looks 5 ms after the relays were told to
+move, which can take them just as long, so it sees much of the setting before. The number it goes by is 100 times 1 + reflection, at most 200; the check at the end is for 400, so tuning never fails. Without an
+antenna it reports success, too, and saves that over what was there. It also takes the voltages of the sensors as they come, and their own formula, P = V (7 V + 3.5), says that small
+ones are too small: at 5 W a true 1.5 reads as 1.18, and at 20 W as 1.26. The SWR on the screen comes from the same numbers. If that formula is good for the reflected sensor, too, is not known.
 
 **The line when the tuner goes in or out.** It is not transmitted. A short press of TUNE only sends the relays new words: no transmit pin
 and no sample for the transmitter changes, in stock and in ours (**emulated**). But the receiver keeps running, and a small DC step on I and Q
@@ -860,7 +874,7 @@ outside the view). Neither RIT nor the filter moves it.
 
 Any touch of the paddle or key stops the message within 4 ms and leaves one dit of silence before the paddle takes over. Any
 button stops it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash
-ratio, sidetone, hang time and QSK are the radio's own settings. With QSK off you only hear the sidetone, as with the paddle.
+ratio, sidetone, hang time and Break-In are the radio's own settings. With Break-In off you only hear the sidetone, as with the paddle.
 
 Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys
 under the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75
@@ -932,7 +946,7 @@ anew from stock's switch and pitch. "Sidetone" in the topic CW of the system men
 
 - Emulated, dits at 600 Hz. "Stock" is the same as stock's to within 1 %. What is received and what is transmitted does not change by a bit.
 - Halfway up is 1.5 ms later than in stock and halfway down 3.5 ms later, so an element sounds 2 ms longer. Nothing cuts the end off, whatever
-  QSK and the hang time are.
+  Break-In and the hang time are.
 - A pure sine has no harmonics to take away. Warm adds two, as an amplifier with valves does; it is a matter of taste, and of the speaker. What the
   radio's own amplifier and speaker add has not been measured. A lower CW tone and the CW volume matter as much.
 - Each new choice plays R in Morse code at the CW tone, but not while the oscillator is in use or the radio transmits.
@@ -995,9 +1009,9 @@ or the picture gets slow on the radio, this is the first suspect.
 - The protocol is in `patches/voice.h`. A head with V1.103 says "OLD MAIN" with an older main unit; nothing is sent then.
 - The audio interrupt takes 53 % of the time while sending a message, 47 % with live speech; 65 % when listening, and up to 82 % with all of the filters on, no more than the most so far (estimated, as below).
 
-**Break-in.** From the end of the last element until one hears the band again, with QSK on (**emulated**, with 5 ms for a pass of the main loop):
+**Break-in.** From the end of the last element until one hears the band again, with Break-In on (**emulated**, with 5 ms for a pass of the main loop):
 
-| | Stock, QSK Time 0 | V1.119, QSK Time 50 ms | 0 ms | 0 ms and RX Delay 30 ms | 0 ms and RX Delay 20 ms |
+| | Stock, QSK Time 0 | V1.119, BK Delay 50 ms | 0 ms | 0 ms and RX Delay 30 ms | 0 ms and RX Delay 20 ms |
 |---|---|---|---|---|---|
 | Paddle, 20 WPM | 175 ms | 175 ms | 132 ms | 108 ms | 98 ms |
 | Paddle, 30 WPM | 155 ms | 155 ms | 112 ms | 88 ms | 78 ms |
@@ -1013,7 +1027,7 @@ or the picture gets slow on the radio, this is the first suspect.
 
 V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
 
-- QSK Time has a real 0 besides the 50 ms, which are called so now. It is one more bit; the byte in stock's settings is 0 for both. The transmitter still stays on until the last
+- BK Delay has a real 0 besides the 50 ms, which are called so now. It is one more bit; the byte in stock's settings is 0 for both. The transmitter still stays on until the last
   edge has gone out, 8 ms.
 - RX Delay in the topic CW is the mute after CW: 20, 25, 30, 35, 40, 45 or 53 ms, which is stock's and what a radio has that never saved it. Other modes keep 53 ms, and so does
   the change to transmit.
@@ -1023,10 +1037,18 @@ V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
   it there is nothing above the noise (**emulated**; what the radio's own jolt is like is not known).
 - The key goes to the transmitter through a delay line in `keyer-main`. It opens when the relay has had 7 ticks of the 1071 Hz timer. From then on all of the
   keying is as much later as the first element had to be, so every element and gap has the length that the keyer gave it. The sidetone is not delayed. With 5 ms for a pass
-  of the main loop the first dit goes out 12 ms after the press instead of 6. This is so with all choices of QSK Time.
-- With a straight key below 24 WPM, and with QSK Time 0 at any speed, each element is a transmission of its own. The main loop is not equally quick each time, so the delay only
+  of the main loop the first dit goes out 12 ms after the press instead of 6. This is so with all choices of BK Delay.
+- With a straight key below 24 WPM, and with BK Delay 0 at any speed, each element is a transmission of its own. The main loop is not equally quick each time, so the delay only
   gets longer within a word, never shorter, until there has been no transmission for 0.3 s.
-- A CW message stays on the air between its dits, as with a paddle. Before, with QSK Time 0 ms and below 24 WPM, the transmitter went off in each gap.
+- A CW message stays on the air between its dits, as with a paddle. Before, with BK Delay 0 ms and below 24 WPM, the transmitter went off in each gap.
+
+**The name.** Stock calls the switch QSK and the hang time QSK Time. To everyone else QSK is full break-in, where one hears the band between one's own dits, and the switch is called break-in:
+BK-IN at Yaesu, where the manual of the FT-991A also has one switch it off to practise, BKIN and F-BKIN at Icom, and Kenwood's delay goes from 50 to 1000 ms, or FBK (**reported**, manuals). So since
+V1.126 they are Break-In and BK Delay here, in the menu, in stock's windows for the KEY button, for the held buttons and in CW Focus. The help says that it is Xiegu's QSK.
+
+**With PTT held** the key sends on stock, whether Break-In is on or off, and the transmitter stays on between the elements (**emulated**). From V1.119 to V1.125 nothing went out while the
+microphone's key was held; with PTT at the ACC socket it did. The delay line waits until the radio transmits, and asked bit 30 of the frame to the head, which stock leaves alone for the microphone's
+key. A test had set that bit by hand. Now it asks `0x2000bcb0`, which the main loop sets for everyone, and `test_ptt.py` lets the main loop do it, beside stock.
 
 **The first dits.** Stock's power control starts 40 dB down after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
@@ -1082,12 +1104,12 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 
 - "Stuck Key" (topic CW): Off, 5, 10, 20, 30 or 60 s, 10 at first. It is for the paddles and the straight key in both jacks. A contact that has been closed for that long without a
   break is ignored until it has been open for 11 ms, so a bounce is no release. Each of the four contacts counts alone: the other jack goes on, and so do the CW messages. Counting dits as K1EL does would leave
-  out the straight key. Sending is never taken for it, because every gap starts the count again; tested with 5 to 60 WPM and the 5 s limit. The sidetone stops too, also with QSK off,
+  out the straight key. Sending is never taken for it, because every gap starts the count again; tested with 5 to 60 WPM and the 5 s limit. The sidetone stops too, also with Break-In off,
   so one can try it without transmitting. Whoever holds the key down to tune an amplifier needs a longer time, or lets go once.
 - A contact that has been closed since power-on is ignored from the start, before the head has said anything. For the side jack that begins when the head has told about it: until then it only looks
   open. The microphone's key is treated the same way, by the head. A mono plug in a jack for a paddle, which holds one side down, is found like this, and the other side works.
 - "TX Limit" (topic Transmit): Off, 1, 2, 3, 5, 10, 15, 20 or 30 min, 10 at first. It is for all that is not the keyer: the microphone's key, CAT, the ACC socket and VOX. For the last 10 s a window
-  counts down, then the transmitter goes off, until everything that asked for it has let go. Every new press starts from zero. CW does not count: with a slow QSK the transmitter stays on through a long
+  counts down, then the transmitter goes off, until everything that asked for it has let go. Every new press starts from zero. CW does not count: with a long BK Delay the transmitter stays on through a long
   over, and nothing is stuck. TUNE does not count either, it ends by itself.
 - The main unit does the counting, in its timer interrupt, so it also ends when the main loop of the head hangs while its interrupt keeps sending "PTT is down". The head only has to let go of the
   microphone's key and of CAT, or it would go on showing that it transmits. CAT then has to ask again.
@@ -1103,7 +1125,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, QSK, QSK Time, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
+| CW | Speed, Key Type, Side Jack, Jack Test, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B, Fast Dial, Band Stack |
@@ -1203,7 +1225,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3600 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3616 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1335,7 +1357,7 @@ sidetone that it had.
 | Ours, 6p⁵ - 15p⁴ + 10p³, 6 ms | -40 dB | -70 dB | -91 dB | -112 dB |
 
 From 10 to 90 % ours takes 3.0 ms, stock 3.3, so it should sound no softer. At half height the elements are as long as before, to 0.03 ms. The
-receiver is not back before the end, also with the shortest QSK time. In the whole transmitter (emulated, dits of 60 ms) stock has -40, -49, -58 and
+receiver is not back before the end, also with the shortest BK Delay. In the whole transmitter (emulated, dits of 60 ms) stock has -40, -49, -58 and
 -66 dB, and ours -40, -70, -74 and -78: beyond 1 kHz what is left are the steps of the power control. What the amplifier adds is not in these
 numbers. Stock's own code still counts, in 288 steps instead of 200; the patch only bends the line.
 

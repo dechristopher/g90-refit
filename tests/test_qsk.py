@@ -1,4 +1,4 @@
-"""How soon the receiver is back after CW, and what the relay of the antenna needs: QSK Time with a real 0, RX Delay, and the wait before the first
+"""How soon the receiver is back after CW, and what the relay of the antenna needs: BK Delay with a real 0, RX Delay, and the wait before the first
 element. Main loop, timer and audio interrupt of the main unit in step, then the head, then both."""
 import struct
 
@@ -139,16 +139,28 @@ def test_quick_dits_from_a_bug_do_not_come_twice(dit, gap):
 
 
 def test_with_the_microphone_key_down_a_key_that_was_only_practising_is_not_late():
-    """QSK off, the key is held, and then PTT."""
+    """Break-in off, the key is held, and then PTT."""
     m = main_unit(mode=0, qsk=0, debounce=0)
     m.write(FRAME + 0x58, struct.pack("<I", 5 << 6))
     m.paddle, late = 1, []
     for ms in range(150):
         if ms == 100:
-            m.write(0x20005AE8, b"\1"), m.write(0x2000D7F8 + 3, b"\x40")
+            m.write(0x2000BCB0, b"\1"), m.write(0x20005AE8, b"\1")  # and stock leaves bit 30 of the reply alone, as this is the microphone's key
         tick(m)
         late.append(m.word(QUICK) != 0)
     assert 105 <= late.index(True) <= 116
+
+
+def test_the_key_waits_until_the_radio_has_switched_over_and_not_when_it_is_about_to():
+    """The main loop says first that someone wants to transmit, some ms later that it has switched; and first that nobody does any more."""
+    m = main_unit(mode=0, qsk=0, debounce=0)
+    m.write(FRAME + 0x58, struct.pack("<I", 5 << 6))
+    m.paddle, sent = 1, []
+    for ms in range(200):
+        m.write(0x2000BCB0, bytes([50 <= ms < 150])), m.write(0x20005AE8, bytes([80 <= ms < 170]))
+        tick(m)
+        sent.append(m.word(QUICK) != 0)
+    assert 80 + CLOSES - 1 <= sent.index(True) <= 100 and all(sent[100:149]) and not any(sent[151:])
 
 
 def test_one_that_was_very_late_is_forgotten():
@@ -389,10 +401,10 @@ def test_the_menu():
     d = desk()
     raw = lambda: (d.h.read(SETTINGS + 0x33, 1)[0], d.h.read(MORE, 2))
     assert raw() == (2, b"\0\0")
-    assert values(d, "QSK Time", -20, *[1] * 12) == [("QSK Time", name) for name in [*NAMES, NAMES[-1]]] and raw() == (10, b"\0\0")
-    assert values(d, "QSK Time", -10) == [("QSK Time", "50 ms")] and raw() == (0, b"\0\0")
-    assert values(d, "QSK Time", -1) == [("QSK Time", "0 ms")] and raw() == (0, b"\0\x10")
-    assert values(d, "QSK Time", 1) == [("QSK Time", "50 ms")] and raw() == (0, b"\0\0")
+    assert values(d, "BK Delay", -20, *[1] * 12) == [("BK Delay", name) for name in [*NAMES, NAMES[-1]]] and raw() == (10, b"\0\0")
+    assert values(d, "BK Delay", -10) == [("BK Delay", "50 ms")] and raw() == (0, b"\0\0")
+    assert values(d, "BK Delay", -1) == [("BK Delay", "0 ms")] and raw() == (0, b"\0\x10")
+    assert values(d, "BK Delay", 1) == [("BK Delay", "50 ms")] and raw() == (0, b"\0\0")
     names = [("RX Delay", f"{ms} ms") for ms in (20, 25, 30, 35, 40, 45, 53)]
     assert values(d, "RX Delay", 1, -20, *[1] * 7) == [names[-1], *names, names[-1]] and raw() == (0, b"\0\0")     # 53: as never saved
     assert values(d, "RX Delay", -2) == [names[4]] and raw() == (0, b"\0\xa0")

@@ -1,8 +1,8 @@
 /* CW message player, main unit V1.81. keyer.h explains how the text arrives.
  *
  * The stock keyer runs every millisecond. While a message plays, it is told that a straight key is connected and gets the
- * message instead of the paddle, so keying, sidetone, transmit/receive switching, hang time and QSK all stay stock.
- * While the head's message editor is open, it is told that QSK is off, so it cannot transmit.
+ * message instead of the paddle, so keying, sidetone, transmit/receive switching, hang time and break-in all stay stock.
+ * While the head's message editor is open, it is told that break-in is off, so it cannot transmit.
  * It looks at the paddles only at certain moments, so it misses a quick press between them: any press in the gap after an element
  * that is over before the gap is, and a second press of the same paddle during the element. Here every new press counts.
  * A straight key or a bug is keyed as its contact is, and stock follows every bounce. Here a contact that opens for a few ms only has
@@ -26,7 +26,8 @@
 #define FRAME_ON_ITS_WAY (*(volatile unsigned *)0x2000d74c == 1)              /* to the head, REPLY in it */
 #define LINK_LOST (*(volatile unsigned char *)0x2000d752)     /* no good frame from the head for 0.6 s */
 #define SWITCHED (*(volatile unsigned char *)0x20005ae8)      /* 1 when the main loop has switched over to transmit, 0 when it is back */
-#define TRANSMITS (SWITCHED && REPLY >> 30 & 1)               /* that bit is set before it switches over, and cleared before it switches back */
+#define WANTED (*(volatile unsigned *)0x2000bcb0)             /* 1 = someone wants to transmit. It changes before SWITCHED does, both ways */
+#define TRANSMITS (SWITCHED && WANTED)                        /* bit 30 of REPLY will not do: stock leaves it at 0 for the microphone's key */
 #define TRANSMIT_ALLOWED (WORD(0x24) >> 17 & 1)               /* inside a band; stock checks it for the paddle too */
 
 #define RECEIVES (*(volatile unsigned *)0x2000d744)            /* a frame from the head, by DMA, ... */

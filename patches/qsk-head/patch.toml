@@ -1,7 +1,7 @@
 name = "qsk-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "QSK Time with a real 0 besides stock's 50 ms, and RX Delay for the menu. Needs keyer-head and stuck-head before it, menu-head after it, and keyer-main and settle-main."
+about = "BK Delay, which stock calls QSK Time, with a real 0 besides stock's 50 ms, Break-In for the name of stock's QSK, and RX Delay for the menu. Needs keyer-head and stuck-head before it, menu-head after it, and keyer-main and settle-main."
 src = "hook.c"
 
 [[site]]                # keyer-head asks for the part of the frame that is for this: movs r0,#0; bx lr
@@ -9,12 +9,17 @@ addr = "quick_code"
 old = "00207047"
 b = "quick_word"
 
-[[site]]                # QSK Time, the KEY button 5 times: bl clamp
+[[site]]                # BK Delay, the KEY button 5 times: bl clamp
 addr = 0x0800bbea
 old = "05f0d9fd"
-bl = "turn_qsk_time"
+bl = "turn_break_in_delay"
+
+[[site]]                # its popup for the KEY button 4 times, "QSK" and ON or OFF
+addr = 0x0800bbc4
+old = "fdf746ff"
+bl = "show_break_in"
 
 [[site]]                # and its popup, "QSK Time" and a number
 addr = 0x0800bc00
 old = "fdf728ff"
-bl = "show_qsk_time"
+bl = "show_break_in_delay"
