@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| New pages for the SWR sweep: a filled curve with a cursor, and all bands as tiles, with few words (V1.142). The owner found the old ones "very text-heavy" | **emulated**: both units | `G90_DispUnit_v1.142.xgf`; the main unit only has the new number |
 | Recenter: with Push and Page the scope glides back when the dial has rested, so that the passband is in the middle again (V1.141). The owner's idea | **emulated**: both units | `G90_DispUnit_v1.141.xgf`; the main unit only has the new number |
 | In CW Focus the name of a setting goes together with its value; nothing of the SWR page is left on the usual screen (V1.140). The owner saw both | **emulated**: the page stayed there, and does not any more | `G90_DispUnit_v1.140.xgf`; the main unit only has the new number |
 | Usual screen: TX in red while it transmits, large values with a bar in the small windows, tidy numbers on the scope, light blue for what the filter knob changes, a grey zero before 7.030. Dial Returns: how soon the dial tunes again (V1.139) | **emulated** only | `G90_DispUnit_v1.139.xgf`; the main unit only has the new number |
@@ -955,8 +956,8 @@ sensors as they were measured:
 - "SWR Limit" warns at the real value now. Stock's protection of the transmitter still goes by stock's number (`0x2000d694`): nothing about it has changed.
 - On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
 
-**SWR sweep** (V1.133, hold POW, or Transmit, "SWR Sweep"). It draws the SWR of the antenna over a whole band, says where it is best and where it is below 2,
-and does the same for all bands as a table. It replaces stock's scanner on the same key, which sends 7 W around the dial's frequency, in a ham band or not,
+**SWR sweep** (V1.133, hold POW, or Transmit, "SWR Sweep"). It draws the SWR of the antenna over a whole band,
+and does the same for all bands with a tile for each. It replaces stock's scanner on the same key, which sends 7 W around the dial's frequency, in a ham band or not,
 and draws the byte of the old SWR meter.
 
 - Nothing is sent until SWEEP is pressed. Then it sends 2 W: 64 frequencies in one band, 0.8 s on the air, or 16 in each band, 0.3 s each and 9 s for all ten
@@ -968,8 +969,12 @@ and draws the byte of the old SWR meter.
   tuner's search. The curve is the antenna without the tuner, also when the tuner is in.
 - With the parts of the owner's radio the curve is mostly within 1 % of the simulated antenna, and no point is more than 4 % off. With parts that are up to 8 % off, within 9 %
   (**emulated**). It also follows a loop that is only 12 kHz wide on 40 m.
-- "Too long: resonant below" means that the SWR is best at the lower end of the band and still falling there. "<" in the table says the same, and "Too short" and
-  ">" are for the upper end. That is true for a dipole or a vertical; one with a tuner of its own in the feed line can fool it.
+- The page of a band (V1.142): the frequency and the SWR at the cursor are at the top, and the cursor begins where the SWR is best. The dial moves it from one measured frequency to the next, and does not
+  tune. The strip below the curve is green where the SWR is up to 2. An amber triangle shows where the dial is tuned. The scale goes from 1 to 10, each row is 3.16 % more, and ">10" is all above.
+- All bands: each tile has the best SWR of its band and the frequency in MHz, on green up to 2, on amber up to 3, else on red, and gray above 10. The dial moves the frame, and a press of it opens that band.
+  Another press goes back to the tiles. PREV, NEXT and the other two knobs go from page to page. Only SWEEP sends. Up to V1.141 a press of any knob did, too.
+- While it sends there is TX in red at the top. The strip fills from the left as far as the time says, because the main unit does not tell how far it is. Among the tiles the one of the band has an amber frame.
+- "< too long" means that the SWR is above 2, best at the lower end of the band, and still falling there, "too short >" the same at the upper end. That is true for a dipole or a vertical; one with a tuner of its own in the feed line can fool it.
 - The head asks with a word that stock uses for the letters of the Version page (settings word `0x48`, kind 4, which stock's main unit ignores), and the numbers
   come back in place of the scope's levels. For the time of a sweep the head puts the dial on the band, and back again after it.
 
@@ -1423,7 +1428,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4110 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4123 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

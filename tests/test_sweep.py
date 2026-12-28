@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 from antenna import Tuner
 from emu import SETTINGS, Machine
-from screen import AMBER, GREEN, LIGHT, SMALL, keys, text
+from screen import AMBER, GREEN, LARGE, LIGHT, SMALL, keys, text
 from test_keyer import MAIN
 from test_cwview import CW_VIEW
-from test_menu import CLOSE, EXIT, NEXT, OK, PREV, desk, go, knob
+from test_menu import CLOSE, EXIT, NEXT, OK, PREV, desk, dial, go, knob
 from test_menu import DIAL as DIAL_KEY
 from test_tuner import FRAME, IN, RELAYS, Radio
 from unicorn.arm_const import UC_ARM_REG_D0
@@ -247,7 +247,7 @@ class Station:
         return self.d.menu(POW, *acts, func=False)
 
 
-SWEEP = OK
+SWEEP, VOL, FILTER = OK, 0x104, 0x102
 
 
 def station(antenna, hz=28_060_000, vfo=0, license=0, split=False, **kw):
@@ -259,65 +259,165 @@ def station(antenna, hz=28_060_000, vfo=0, license=0, split=False, **kw):
     return s
 
 
-def title(picture):
-    return text(picture, 3, 0, 14)[0].rstrip()
-
-
 def said(picture, y, colour=None):
     words, inks, _ = text(picture, 2, y, 26, SMALL)
     assert not colour or inks == {colour}, inks
     return words.rstrip()
 
 
-def verdict(picture):
-    return said(picture, 93), said(picture, 102, LIGHT)
+SLATE, COLOURS, WHITE = 0x41A6, (GREEN, YELLOW, RED), 0xFFFF
+X0, X1, TOP, BOTTOM = 4, 155, 21, 95
+row = lambda swr: BOTTOM - 74 * np.log10(swr)
+
+
+def top(picture):
+    """(band, frequency, SWR) in the line at the top, or what else is there."""
+    wide = int((picture[5, :30] == SLATE).sum() + (picture[5, :30] == WHITE).sum())
+    if picture[5, 3] != SLATE:
+        return text(picture, 3, 1, 9)[0].strip()
+    band = text(picture, 5, 4, (wide - 5) // 6, SMALL)[0]
+    swr = "TX" if picture[8, 140] == RED else text(picture, 133, 1, 3)[0].strip() if picture[1:15, 133:157].any() else ""
+    return band, text(picture, 31, 1, 6)[0].strip(), swr
 
 
 def curve(picture):
-    """The SWR in each column where there is a curve, from the middle of its two or more rows."""
+    """The SWR in each column where there is a curve, from the middle of its two or more bright rows."""
     seen = {}
-    for x in range(139):
-        rows = 21 + np.flatnonzero(np.isin(picture[21:86, 19 + x], (GREEN, YELLOW, RED)))
-        rows = [y for y in rows if x % 4 > 1 or y != 65]         # the line at 2
-        if rows and len(rows) < 60:
-            seen[x] = 10 ** ((84.5 - np.mean(rows)) / 63)
+    for x in range(X0, X1 + 1):
+        rows = TOP + np.flatnonzero(np.isin(picture[TOP:BOTTOM + 1, x], COLOURS))
+        if len(rows):
+            seen[x] = 10 ** ((BOTTOM - np.mean(rows) + 0.5) / 74)
     return seen
 
 
-def table(picture):
-    """name: (SWR, MHz, where it would be better still)"""
-    parts = ((2, 3), (92, 4), (120, 5), (152, 1))
-    rows = [[text(picture, x, y, n, SMALL)[0].strip() for x, n in parts] for y in range(19, 19 + 90, 9)]
-    return {row[0]: tuple(row[1:]) for row in rows}
+def _reads(page, x, y, words, font=TINY):
+    try:
+        return text(page, x, y, len(words), font)[0] == words
+    except (AssertionError, KeyError):
+        return False
+
+
+def cursor(picture):
+    """The column of the upright line. The square on it is 5 columns wide."""
+    lit = [x for x in range(X0, X1 + 1) if (picture[TOP:BOTTOM + 1, x] == LIGHT).sum() > 60]
+    return lit[0] if len(lit) == 1 else lit
+
+
+def bar(picture):
+    """The columns that are green below the curve."""
+    rows = picture[97:100, X0:X1 + 1]
+    assert (rows == rows[0]).all()
+    return X0 + np.flatnonzero(rows[0] == GREEN)
+
+
+def tiles(picture):
+    """name: (SWR, MHz, its colour, or that around it if it is marked)"""
+    found = {}
+    for n in range(10):
+        x, y = 2 + n % 5 * 32 - n % 5 // 2, 18 + n // 5 * 46
+        name = NAMES[n]
+        assert text(picture, x + 15 - 3 * len(name), y + 3, len(name), SMALL)[0] == name
+        swr, inks, _ = ("", None, None) if _reads(picture, x + 7, y + 14, "--", LARGE) else text(picture, x + 3, y + 14, 3)
+        edge = {int(v) for v in np.concatenate((picture[y - 1, x:x + 30], picture[y + 43, x:x + 30]))}          # neighbours can share the sides
+        assert len(edge) == 1 and (0 in edge or {int(v) for v in picture[y:y + 43, (x - 1, x + 30)].flat} == edge)
+        mhz = ""
+        for count in (5, 4):
+            if not mhz and picture[y + 33:y + 38, x + 15 - 2 * count].any():
+                mhz = text(picture, x + 15 - 2 * count, y + 33, count, TINY)[0].strip()
+        found[name] = (swr, mhz, inks and next(iter(inks)), edge.pop())
+    return found
+
+
+NAMES = ["160", "80", "60", "40", "30", "20", "17", "15", "12", "10"]
 
 
 def test_the_page_of_one_band():
     antenna = dipole(28.45e6)
     s = station(antenna)
     page, = s.page(SWEEP, EXIT)[:1]
-    assert title(page) == "SWR 10 m" and keys(page) == "PREV SWEEP EXIT NEXT"
-    first, second = verdict(page)
+    assert keys(page) == "PREV SWEEP EXIT NEXT"
+    band, mhz, value = top(page)
     best = min(np.arange(28e6, 29.7e6, 1e4), key=lambda hz: swr(antenna(hz)))
-    assert first.startswith("Best 1.2 at 28.") and abs(float(first[12:]) - best / 1e6) < 0.05
-    low, high = (float(v) for v in second.removeprefix("Under 2: ").split("-"))
-    assert low == 28.0 and swr(antenna((high - 0.03) * 1e6)) < 2 < swr(antenna((high + 0.06) * 1e6))
+    assert (band, value) == ("10m", "1.2") and abs(float(mhz) - best / 1e6) < 0.05
+    column = lambda mhz: X0 + (mhz - 28) / 1.7 * (X1 - X0)
+    assert abs(cursor(page) - column(float(mhz))) <= 1
     shown = curve(page)
-    assert len(shown) > 130 and all(abs(seen / swr(antenna(28e6 + 1.7e6 * x / 138)) - 1) < 0.06 for x, seen in shown.items())
-    assert (page[21:85, 19 + 4] == AMBER).sum() > 50             # where the dial is
-    assert [text(page, x, 86, 6, TINY)[0] for x in (19, 76, 134)] == ["28.000", "28.850", "29.700"]
+    assert len(shown) > 140 and all(abs(seen / swr(antenna(28e6 + 1.7e6 * (x - X0) / 151)) - 1) < 0.06 for x, seen in shown.items())
+    good = bar(page)                                             # where it is below 2
+    assert good[0] == X0 and (np.diff(good) == 1).all() and swr(antenna(28e6 + 1.7e6 * (good[-1] - X0 - 2) / 151)) < 2.02
+    assert swr(antenna(28e6 + 1.7e6 * (good[-1] - X0 + 3) / 151)) > 1.98
+    assert [x for x in range(160) if page[19, x] == YELLOW] == [round(column(28.06)) + d for d in (0,)]          # the dial, a triangle
+    assert not page[:112, :2].any() and not page[:112, 158:].any()                                                 # away from the edges
 
 
-@pytest.mark.parametrize("resonant,hz,best,second", (
-    (24.2e6, 28_060_000, 28.0, "Too long: resonant below"), (23.2e6, 21_060_000, 21.45, "Too short: resonant above"),
-    (24.2e6, 24_900_000, 24.89, "Under 2 on the whole band"), (7.1e6, 14_060_000, None, "Not an antenna for 20 m")))
-def test_what_it_says(resonant, hz, best, second):
+@pytest.mark.parametrize("hz,said_", ((1_850_000, "1.80 1.85 1.90 1.95 2.00"), (3_560_000, "3.6 3.8 4.0"), (5_360_000, "5.355 5.360 5.365"),
+                                      (7_060_000, "7.0 7.1 7.2 7.3"), (10_110_000, "10.10 10.12 10.14"), (14_060_000, "14.0 14.1 14.2 14.3"),
+                                      (18_090_000, "18.10 18.15"), (21_060_000, "21.0 21.2 21.4"), (24_900_000, "24.90 24.95"),
+                                      (28_060_000, "28.0 28.5 29.0 29.5")))
+def test_the_numbers_below_are_round(hz, said_):
+    """And each is where it belongs."""
+    page = station(dipole(1.0 * hz), hz).page(dial(0), EXIT)[0]
+    low, high = next((low, high) for low, high, _ in bands(station(dipole(1e7))) if low <= hz <= high)
+    low, high = (low + 100, high - 100) if hz // 1_000_000 != 5 else (5_351_600, 5_366_400)
+    high = low + (high - low) // 63 // 10 * 10 * 63              # the last of the 64 points
+    for number in said_.split():
+        x = X0 + (float(number) * 1e6 - low) / (high - low) * 151
+        left = max(X0, min(round(x) - 2 * len(number), 156 - 4 * len(number)))
+        found = [at for at in range(left - 1, left + 2) if 0 <= at and _reads(page, at, 102, number)]
+        assert len(found) == 1, number
+    lit = page[102:108].any(axis=0)
+    assert lit.sum() <= 4 * sum(len(n) for n in said_.split())   # and no others
+
+
+@pytest.mark.parametrize("resonant,hz,best,words,x", (
+    (24.2e6, 28_060_000, 28.0, "< too long", 14), (23.2e6, 21_060_000, 21.449, "too short >", 82), (24.2e6, 24_900_000, 24.89, None, 14),
+    (7.1e6, 14_060_000, None, "not for 20 m", 14)))
+def test_what_it_says(resonant, hz, best, words, x):
+    """Only if there is something to say."""
     page = station(dipole(resonant), hz).page(SWEEP, EXIT)[0]
-    (_, value, _, at), words = verdict(page)[0].split(), verdict(page)[1]
-    assert words == second
-    if best:
-        assert abs(float(value) / swr(dipole(resonant)(best * 1e6)) - 1) < 0.05 and abs(float(at) - best) < 0.01
+    _, mhz, value = top(page)
+    if words:
+        got, ink, _ = text(page, x, 83, len(words), SMALL)
+        assert got == words and ink == {YELLOW}
     else:
-        assert value in (">20", "19", "18")
+        assert len(bar(page)) == 152 and not (page[83:91] == YELLOW).any()
+    if best:
+        assert abs(float(value) / swr(dipole(resonant)(best * 1e6)) - 1) < 0.05 and abs(float(mhz) - best) < 0.01
+    else:
+        assert value == ">10" and not len(bar(page))
+
+
+def test_the_dial_moves_the_cursor():
+    """From point to point, and it leaves nothing behind. It never tunes."""
+    antenna = dipole(28.45e6)
+    s = station(antenna)
+    first, *seen, back = s.page(SWEEP, dial(1), dial(20), dial(-200), dial(500), dial(-200), dial(21 + 200 - 200), EXIT)[:7]
+    at = lambda p: float(top(p)[1])
+    assert at(seen[0]) - at(first) == pytest.approx(0.027, abs=0.0021) and at(seen[1]) - at(seen[0]) == pytest.approx(0.54, abs=0.02)
+    assert (at(seen[2]), at(seen[3]), at(seen[4])) == (28.0, 29.7, 28.0)
+    for p in (first, *seen, back):
+        x = cursor(p)
+        assert abs(X0 + (at(p) - 28) / 1.7 * 151 - x) <= 1
+        assert float(top(p)[2]) == pytest.approx(swr(antenna(at(p) * 1e6)), rel=0.05)
+        y = round(row(swr(antenna(at(p) * 1e6))))
+        assert WHITE in p[y - 3:y + 4, x] and {int(v) for v in p[TOP:BOTTOM + 1, x]} <= {WHITE, LIGHT, *COLOURS}
+    rest = np.ones((112, 160), bool)
+    for p in (seen[2], seen[4]):
+        assert (p == seen[2]).all()
+    for p in (first, seen[1], back):
+        same = p[:112] == seen[2][:112]
+        same[:15], same[:, cursor(p) - 2:cursor(p) + 3], same[:, X0 - 2:X0 + 3] = True, True, True
+        rest &= same
+    assert rest.all() and s.d.h.word(DIAL) == 28_060_000
+
+
+def test_only_sweep_sends():
+    """A press of a knob goes to all the bands and back, and the other two knobs do as PREV and NEXT."""
+    s = station(dipole(14.2e6), 14_060_000)
+    acts = (DIAL_KEY, dial(-1), DIAL_KEY, knob(1), NEXT, PREV, ("volume", -1), VOL, dial(2), FILTER, dial(3), dial(-3))
+    pages = [top(p) if isinstance(top(p), str) else top(p)[0] for p in s.page(*acts, EXIT)[:len(acts)]]
+    assert pages == ["All bands", "All bands", "30m", "20m", "17m", "20m", "30m", "All bands", "All bands", "17m", "17m", "17m"]
+    assert not s.dials and not any(s.on_air)
 
 
 @pytest.mark.parametrize("vfo,split", ((0, False), (0, True), (1, True)))
@@ -337,16 +437,31 @@ def test_it_leaves_everything_as_it_was(vfo, split):
 def test_all_bands():
     s = station(dipole(24.2e6), 27_000_000)                      # in no band: it opens with this page
     s.d.h.write(WAY, struct.pack("<I", s.d.h.word(WAY) & ~(1 << 17)))
-    page, ten, twelve, over = s.page(SWEEP, PREV, PREV, knob(2), EXIT)[:4]
+    empty, page, ten, twelve, over, moved, opened = s.page(dial(0), SWEEP, PREV, PREV, knob(2), dial(-1), DIAL_KEY, EXIT)[:7]
     assert all(way >> 17 & 1 for _, _, way in s.dials) and not s.d.h.word(WAY) >> 17 & 1          # else stock goes another way to transmit
-    assert title(page) == "SWR, all bands" and keys(page) == "PREV SWEEP EXIT NEXT"
+    assert top(page) == "All bands" and keys(page) == "PREV SWEEP EXIT NEXT"
     assert len(s.dials) == 10 and sum(s.on_air) < 3500 and s.ms < 9500
-    rows = table(page)
-    assert list(rows) == ["160", "80", "60", "40", "30", "20", "17", "15", "12", "10"]
-    assert rows["160"] == (">20", "", "") and rows["12"] == ("1.7", "24.89", "<") and rows["10"] == ("6.1", "28.00", "<")
-    assert rows["15"] == ("6.3", "21.45", ">")
-    assert title(ten) == "SWR 10 m" and verdict(ten)[1] == "Too long: resonant below"          # with the same numbers
-    assert title(twelve) == "SWR 12 m" and verdict(twelve)[0] == "Best 1.7 at 24.890" and title(over) == "SWR, all bands"
+    assert {(value, mhz) for value, mhz, *_ in tiles(empty).values()} == {("", "")} and text(empty, 102, 6, 9, SMALL)[0] == "sends 2 W"
+    found = tiles(page)
+    assert text(page, 138, 6, 3, SMALL)[0] == "SWR" and found["160"][:2] == (">10", "") and found["12"][:3] == ("1.7", "24.89", GREEN)
+    assert found["10"][:3] == ("6.2", "28.00", RED) and found["15"][:3] == ("6.4", "21.45", RED)
+    assert [name for name, tile in found.items() if tile[3] == WHITE] == ["160"]
+    assert top(ten)[0] == "10m" and text(ten, 14, 83, 10, SMALL)[0] == "< too long"             # with the same numbers
+    assert top(twelve) == ("12m", "24.890", "1.7") and top(over) == "All bands"
+    marked = lambda p: [name for name, tile in tiles(p).items() if tile[3] == WHITE]
+    assert marked(over) == ["12"] and marked(moved) == ["15"] and top(opened)[0] == "15m"
+    assert not page[:112, 0].any() and not page[:112, 159].any()
+
+
+def test_each_tile_can_have_the_mark():
+    """All of the frame, also after the page has been drawn anew, and no other tile has a part of it."""
+    s = station(dipole(14.2e6), 1_850_000)
+    for n, name in enumerate(NAMES):
+        last = s.page(DIAL_KEY, dial(n), DIAL_KEY, DIAL_KEY, EXIT)[3]                         # to the tiles, to this one, into it, and back
+        white = np.argwhere(last[16:110] == WHITE) + [16, 0]
+        x, y = 2 + n % 5 * 32 - n % 5 // 2, 18 + n // 5 * 46
+        frame = {(r, c) for r in (y - 1, y + 43) for c in range(x - 1, x + 31)} | {(r, c) for r in range(y - 1, y + 44) for c in (x - 1, x + 30)}
+        assert {tuple(v) for v in white.tolist()} == frame, name
 
 
 def bands(s):
@@ -373,14 +488,15 @@ def test_it_keeps_to_the_license(license, hz, ranges):
     assert len(sent) > 15 and all(any(low < mhz < high for low, high in ranges) for mhz in sent) and len(s.dials) == 1
     if len(ranges) > 1:                                          # the curve has a gap
         columns = curve(page)
-        assert not any(62 < x < 86 for x in columns) and any(x < 50 for x in columns) and any(x > 100 for x in columns)
+        assert not any(72 < x < 98 for x in columns) and any(x < 60 for x in columns) and any(x > 110 for x in columns)
+        assert not any(72 < x < 98 for x in bar(page))
 
 
 def test_a_band_that_the_license_does_not_have():
     s = station(dipole(14.1e6), 14_060_000, license=1)           # Technician
-    first, every = s.page(SWEEP, NEXT, PREV, PREV, PREV, PREV, PREV, PREV, PREV, SWEEP, EXIT)[0:10:9]
-    assert said(first, 24, AMBER) == "Your license has no part" and title(every) == "SWR, all bands"
-    assert {name for name, (value, *_) in table(every).items() if value} == {"80", "40", "15", "10"} and len(s.dials) == 4
+    first, every = s.page(SWEEP, DIAL_KEY, SWEEP, EXIT)[0:3:2]
+    assert said(first, 40, AMBER) == "Not in your license." and top(first)[0] == "20m" and top(every) == "All bands"
+    assert {name for name, (value, *_) in tiles(every).items() if value} == {"80", "40", "15", "10"} and len(s.dials) == 4
 
 
 def test_a_key_ends_the_round():
@@ -392,7 +508,7 @@ def test_a_key_ends_the_round():
         s.d.h.write(s.d.h.KEYS, EXIT if len(s.dials) == 3 and s.busy else 0)
     s.d.h.on_delay = wait
     page = s.page(SWEEP, EXIT)[0]
-    assert len(s.dials) == 3 and [bool(value) for value, *_ in table(page).values()] == [True] * 3 + [False] * 7
+    assert len(s.dials) == 3 and [bool(value) for value, *_ in tiles(page).values()] == [True] * 3 + [False] * 7
 
 
 @pytest.mark.parametrize("kw", ({"answers": False}, {"deaf_to": STEP}, {"deaf_to": ARM}))
@@ -407,7 +523,7 @@ def test_an_older_main_unit_or_one_that_does_not_hear(kw):
     s.d.h.on_delay = wait
     before = s.d.h.word(DIAL)
     page = s.page(SWEEP, EXIT)[0]
-    assert said(page, 24, AMBER) == "The main unit does not" and not s.dials and not any(asked) and s.d.h.word(DIAL) == before
+    assert said(page, 40, AMBER) == "No answer from the main" and not s.dials and not any(asked) and s.d.h.word(DIAL) == before
 
 
 def test_the_scope_never_sees_the_numbers():
@@ -418,26 +534,35 @@ def test_the_scope_never_sees_the_numbers():
 
 def test_no_power_comes_out():
     page = station(dipole(24.2e6), supply=False).page(SWEEP, EXIT)[0]
-    assert said(page, 24, AMBER) == "No power came out."
+    assert said(page, 40, AMBER) == "No power came out."
 
 
 def test_nothing_is_sent_without_sweep():
     s = station(dipole(24.2e6))
     first, *_ = s.page(PREV, PREV, NEXT, knob(3), knob(-2), 0x88, EXIT)
-    assert not s.dials and not any(s.on_air) and said(first, 24) == "Shows where in this band"
+    assert not s.dials and not any(s.on_air) and top(first) == ("12m", "", "--")                 # the dial is not in this band
+    here = station(dipole(24.2e6)).page(dial(0), EXIT)[0]
+    assert top(here) == ("10m", "28.060", "--") and text(here, 14, 48, 23, SMALL)[0] == "SWEEP sends 2 W for 1 s" and not len(bar(here))
 
 
 def test_it_says_that_it_is_on_the_air():
+    """And how far it is, for a band alone. Among the tiles the one that it is at has a frame."""
     s, shown = station(dipole(28.45e6)), []
     usual = s.wait
 
     def wait(ms):
         if s.busy:
-            shown.append(text(s.d.h.lcd, 122, 3, 6, SMALL)[:2]), shown.append(s.d.h.read(0x200071C7, 1))
+            shown.append((s.d.h.lcd.copy(), s.d.h.read(0x200071C7, 1), s.busy[0] - s.ms))
         usual(ms)
     s.d.h.on_delay = wait
-    page = s.page(SWEEP, EXIT)[0]
-    assert shown[:2] == [("ON AIR", {RED}), b"\1"] and not page[:14, 122:].any()
+    page, *_ = s.page(SWEEP, EXIT)
+    assert all(top(p)[2] == "TX" and on == b"\1" for p, on, _ in shown[::50]) and top(page)[2] == "1.2"
+    far = [int((p[98, X0:X1 + 1] == YELLOW).sum()) for p, *_ in shown]
+    assert far[0] <= 2 and far == sorted(far) and max(np.diff(far)) <= 2 and 120 < far[-1] <= 152 and not (page[98] == YELLOW).any()
+    shown.clear(), s.page(DIAL_KEY, SWEEP, EXIT)
+    frames = [[name for name, tile in tiles(p).items() if tile[3] == YELLOW] for p, *_ in shown[::25]]
+    assert [name for name, before in zip(frames, [None, *frames]) if name != before] == [[name] for name in NAMES]
+    assert all(p[8, 140] == RED for p, *_ in shown[::25])
 
 
 @pytest.mark.parametrize("on", (0, 1))
@@ -460,7 +585,7 @@ def test_nothing_of_the_page_is_left(on, acts):
 def test_the_line_in_the_menu():
     s = station(dipole(28.45e6))
     here, empty, page, back = s.d.system(go("SWR Sweep"), DIAL_KEY, SWEEP, EXIT, CLOSE)
-    assert title(page) == "SWR 10 m" and said(empty, 24) == "Shows where in this band" and (here == back).all()
+    assert top(page)[0] == top(empty)[0] == "10m" and top(page)[2] == "1.2" and (here == back).all()
 
 
 def test_stock_does_nothing_with_our_question():
