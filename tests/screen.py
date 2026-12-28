@@ -21,7 +21,7 @@ List = namedtuple("List", "title names was at keys bar")         # names: column
 def letters(font):
     h, (address, width, height), known = Head("head"), font, {}
     h.call(0x080153C4, address), h.call(0x080153E0, 0xFFFFFF), h.call(0x080153DC, 0)
-    for c in range(32, 127):
+    for c in range(32, 127) if height < 25 else b" .0123456789":                           # that one is for the frequency
         h.lcd[:] = 0
         h.call(0x08016F54, c, 0, 0)
         assert not h.lcd[height:].any() and not h.lcd[:, width:].any()

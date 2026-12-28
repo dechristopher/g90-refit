@@ -218,10 +218,11 @@ SCREEN_OFF, HOLDING = 0x200071C9, 0x200071C2
 
 @pytest.mark.parametrize("choice", (CRT, OTHER, STOCK))
 def test_holding_power_with_the_screen_off_switches_off(choice):
-    """The light comes on first, so that one sees it, and then all is as with the screen on."""
-    dark, lit = switched_off(choice, dark=True), switched_off(choice)
-    assert names(dark["events"]) == ["saved", "light", *names(lit["events"])[1:]] and dark["events"][1][1] <= dark["events"][0][1] + 5
-    assert (dark["last"] == lit["last"]).all() and len(dark["frames"]) == pytest.approx(len(lit["frames"]), abs=1)
+    """And the light stays off: there is no picture that nobody can see, and nothing to wait for but the main unit."""
+    r = switched_off(choice, dark=True)
+    assert names(r["events"]) == ["saved", "asked", "dark"] and (r["last"] == r["before"]).all() and not r["paints"] and not r["width"]
+    asked, off = r["events"][1][1], r["events"][2][1]
+    assert asked <= 210 and off - asked < (150 if choice == CRT else 1050) + 120                 # it answers after that time, and stock looks every 0.1 s
 
 
 class Holding:

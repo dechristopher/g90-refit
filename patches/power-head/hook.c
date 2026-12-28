@@ -412,7 +412,7 @@ void switch_off(void)                                         /* replaces the ca
 {
     int choice = chosen(OFF);
     if (SCREEN_OFF)
-        light(1);                                             /* to see that it does */
+        return;                                               /* and it stays off. Stock tells the main unit, and waits for it */
     if (choice == STOCK) {
         show_bye();
         return;                                               /* stock now waits for 0.1 s, tells the main unit, and waits for it */

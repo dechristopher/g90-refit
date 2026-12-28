@@ -705,7 +705,7 @@ def test_a_press_opens_the_version_page(press, back):
     here, version, again = d.system(go("Version"), press, back, CLOSE)
     assert (here == again).all() and marked(here)[0] == "Version"
     n = number(VERSION)[1:]
-    assert about(version) == {"head": (n, "local", 0x45DE), "main": (n, "3fa9c1b", 0x45DE)} and text(version, 45, 98, 3, SMALL)[0] == "CHN"
+    assert about(version) == {"head": (n, "g90-refit", "local", 0x45DE), "main": (n, "g90-refit", "3fa9c1b", 0x45DE), "region": "CHN"}
     assert d.h.read(0x200080E4, 1) == b"\0"                      # so it asks again next time
 
 

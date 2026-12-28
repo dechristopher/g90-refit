@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.146.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.146.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.147.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.147.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -617,12 +617,17 @@ V1.144 (the head is enough if the main unit has V1.137):
 
 V1.145 (the head is enough if the main unit has V1.137):
 
-312. A click of POWER: the screen is off. Hold POWER: the radio switches off as it does with the screen on, and the picture for that can be seen.
+312. A click of POWER: the screen is off. Hold POWER: the radio switches off, and the screen stays dark (V1.147).
 313. A click of POWER, then a click of another key, or a turn of a knob: the screen is on again, and the radio stays on.
 
 V1.146 (the head is enough if the main unit has V1.137):
 
 314. System menu, System, Version, and press: both versions are there at once, and behind the main unit's the commit is written letter by letter. Is it easy to read, and is the wait all right now?
+
+V1.147 (the head is enough if the main unit has V1.137):
+
+315. The Version page again: are the larger numbers and the two small lines beside them right?
+316. Daylight, outside if you can: small orange letters, such as "Button: POW" in the menu, XIT, or your own text in the decoder's lines. Can you tell them from black ones at once?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

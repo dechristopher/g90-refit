@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
 | A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
 | Holding POWER switches the radio off, also with the screen off (V1.145). The owner noticed that it did nothing | **emulated**: stock does nothing, ours switches off | `G90_DispUnit_v1.145.xgf`; the main unit only has the new number |
 | The head compiled for size: 14.6 KB smaller, and it does the same (V1.144) | **emulated** only | `G90_DispUnit_v1.144.xgf`; the main unit only has the new number |
@@ -783,6 +784,9 @@ is dark on light, stock's too, without knowing of it. The lightness is turned ro
 Scope and waterfall have some colours of their own there since V1.143 (`colour-head`). Classic, turned round, had a dark teal for the empty band; now it goes from white over blue and purple to dark red. The
 trace is as dark as text, and covers what is behind it instead of being half transparent, and the grid is a light gray.
 
+Amber turned round is a dark brown, and the owner could not tell small letters in it from black ones. So the three ambers in which our patches write become a burnt orange (V1.147, #cd4800): 4.6 to 1 on white, and
+4.5 to 1 against black. That is one place in `daylight-head`, so it holds for the menu, CW Focus, XIT, the voltage and the SWR page alike.
+
 **Contrast.** The same topic: Stock, Medium or High (V1.143, `colour-head`). The main unit takes the mean of all levels as the noise and puts it at 8 of 36, on every band, with 1 % of it above 12. So one curve
 is right everywhere: High shows level 8 as if it were 0.8, and 12.6 as if it were 14. What is between noise and a weak station gets most of the colours, and from level 32 on nothing changes. The dark screen and
 Daylight have a choice each. The first begins with Stock, which is stock's picture to the pixel, Daylight with High. Only the waterfall changes, not the scope. The choices are in the byte that has Stuck Key.
@@ -795,7 +799,7 @@ already, and the CRT collapses in a black tube.
 
 **POWER with the screen off.** A click of POWER switches the screen off (byte `0x200071c9`), and the next key or knob switches it on again. For as long as it is off, stock's main loop ends early, at `0x0800d388`,
 and never gets to the routine that counts how long POWER is held (`0x0800c02c`). So holding it did nothing until it was let go, and then the screen came on. Nothing depends on that (**static**). `power-head`
-calls that routine there as well (V1.145), and switches the light on for the picture that says goodbye.
+calls that routine there as well (V1.145). No picture says goodbye then (V1.147), because the owner does not want the light to come on for it: stock's code tells the main unit, waits for its answer, and that is all.
 
 **Dim After.** The same topic: Off, or after 15 s to 10 min without a touch the light goes down to 10 % within a second, which is as low as stock goes (`dim-head`). It is in the timer
 interrupt behind stock's look at the knobs and keys, so it works on every page. A knob, a button, the microphone or a transmission brings the light back in the same half ms, before the
@@ -1450,7 +1454,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4174 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4181 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

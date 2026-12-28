@@ -1,7 +1,9 @@
 """Daylight: every page of the radio in dark on light, and the pictures when switching on and off."""
+import re
+
 import numpy as np
 import pytest
-from emu import UC_HOOK_CODE, Head
+from emu import ROOT, UC_HOOK_CODE, Head
 from test_colour import head as painted
 from test_decoder import switch
 from test_keyer import HEAD
@@ -12,6 +14,9 @@ NEWER, CLEAR_SCREEN, MAIN_SCREEN, PIXELS, REPEAT = 0x20008948, 0x0801720C, 0x080
 WHITE = 0xFFFF
 
 
+AMBERS, BURNT_ORANGE = (0x05FF, 0x4DDE, 0x45DE), 25 | 18 << 5     # in which text is written
+
+
 def by_day(colours):
     """What patches/daylight-head has to make of a picture."""
     c = np.asarray(colours).astype(int)
@@ -20,7 +25,8 @@ def by_day(colours):
     most = most + np.maximum(blue - most, 0) // 4
     least = np.minimum(np.minimum(red, green), blue)
     light, rest = 63 - most - least, 256 - (most - least) * 15 // 8
-    return ((red + light) * rest // 512 | (green + light) * rest // 256 << 5 | np.minimum(blue + light, 63) * rest // 512 << 11).astype("<u2")
+    turned = (red + light) * rest // 512 | (green + light) * rest // 256 << 5 | np.minimum(blue + light, 63) * rest // 512 << 11
+    return np.where(np.isin(c, AMBERS), BURNT_ORANGE, turned).astype("<u2")
 
 
 def luminance(colours):
@@ -59,6 +65,20 @@ def test_what_is_dark_gets_light_and_colours_stay_what_they_are():
         assert np.argmax(before) == np.argmax(after) and np.argmin(before) == np.argmin(after)
     greys = [n | (n << 1 | n >> 4) << 5 | n << 11 for n in range(32)]
     assert (np.diff(luminance(by_day(greys))) < 0).all()
+
+
+def test_small_amber_letters_are_neither_black_nor_white():
+    """Turned round like the others they were dark brown, and small ones looked black. Each amber of our patches is among them."""
+    h = day(Head(*HEAD))
+    for rgb in (0x00BFFF, 0x46BCF6, 0x45BCF6):                   # 0xBBGGRR
+        h.lcd[:] = 0
+        h.call(0x080153E0, rgb), h.call(0x080161EC, 0, 0, 9, 9)
+        assert (h.lcd[:10, :10] == BURNT_ORANGE).all()
+    assert contrast(BURNT_ORANGE, WHITE) > 4.5 and contrast(BURNT_ORANGE, 0) > 4.4
+    red, green, blue = BURNT_ORANGE & 31, BURNT_ORANGE >> 6 & 31, BURNT_ORANGE >> 11
+    assert red > 2.5 * green and blue == 0 and red > 1.4 * (int(by_day(31)) & 31)            # a warning in red is another colour
+    used = {int(v, 16) for p in (ROOT / "patches").rglob("*.[ch]") for v in re.findall(r"(?:AMBER|GOLD)\s*=?\s*(0x\w{6})\b", p.read_text())}
+    assert used == {0x00BFFF, 0x46BCF6, 0x45BCF6}
 
 
 @pytest.mark.parametrize("palette", range(10))

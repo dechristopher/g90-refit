@@ -4,7 +4,10 @@
  * their entries, and comes here if the setting is on. So it is all of the radio's pages, stock's too, and nobody who draws knows of it.
  *
  * What was light gets dark and the other way round, but green stays green and red stays red. Strong colours get darker as well: stock's
- * green and amber are nearly as bright as white, and could not be read on it. Blue is the other way: it is the empty band in most waterfalls. */
+ * green is nearly as bright as white, and could not be read on it. Blue is the other way: it is the empty band in most waterfalls.
+ *
+ * Amber would be a dark brown, and small letters in that look black. So the ambers that text is written in get a burnt orange, which has the same
+ * contrast to white as to black. */
 #include "../daylight.h"
 #include "../menu.h"
 #include "../saved.h"
@@ -16,8 +19,14 @@ const struct setting daylight = {0, 1, daylight_now, choose_daylight, daylight_n
 
 void use_daylight(void) { ON_THE_WAY = daylight_now(0) ? TURNED : 0; }
 
+static const unsigned short ambers[] = {0x05ff, 0x4dde, 0x45de};               /* 0x00bfff, 0x46bcf6, 0x45bcf6 as the screen gets them */
+enum { BURNT_ORANGE = 25 | 18 << 5 };                         /* #cd4800 */
+
 unsigned short by_day(unsigned short colour)
 {
+    for (unsigned i = 0; i < sizeof ambers / sizeof *ambers; i++)
+        if (colour == ambers[i])
+            return BURNT_ORANGE;
     int red = colour & 31, green = colour >> 5 & 63, blue = colour >> 11, most, least, light, rest;
     red = red << 1 | red >> 4;                                /* all three up to 63 */
     blue = blue << 1 | blue >> 4;

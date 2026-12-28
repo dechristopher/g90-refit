@@ -84,21 +84,26 @@ class Link:
 
 
 AMBER, MENU_GRAY, DARK = 0x45DE, 0x9492, 0x528A                  # AMBER is GOLD, in the bits of the screen
-BUILT_X, HEAD_ROW, MAIN_ROW = 54, 23, 55
+DIGITS, RIGHT_X, HEAD_ROW, MAIN_ROW, BUILT_ROW = (0x080219DC, 8, 25), 52, 20, 59, 23
 
 
 def about(picture):
-    """{"head": (version, what it was built from, the colour of that), "main": ...}. All else on the page has to be as it always is."""
-    assert text(picture, 3, 0, 9)[:2] == ("G90 Refit", {AMBER}) and not picture[14:16].any() and (picture[16] == picture[16, 0]).all()
-    seen = {}
+    """{"head": (version, whose it is, what it was built from, the colour of that), "main": ...}, and "region". All else has to be as it always is."""
+    assert text(picture, 3, 0, 7)[:2] == ("Version", {0xFFFF}) and not picture[14:16].any() and (picture[16] == picture[16, 0]).all()
+    where = text(picture, 61, 6, 16, SMALL)[0] if picture[6:14, 157 - 60:157].any() else ""
+    seen = {"region": where.split()[-1] if where else None}
     for unit, y in (("head", HEAD_ROW), ("main", MAIN_ROW)):
         assert text(picture, 3, y, 9, SMALL)[0] == unit.capitalize() + " unit"
-        number, inks, _ = text(picture, 3, y + 9, 6)
-        assert inks == {AMBER}
-        word, inks, _ = text(picture, BUILT_X, y + 15, 17, SMALL)
-        seen[unit] = number.strip(), word.strip(), next(iter(inks), None)
-    assert text(picture, 3, 88, 16, SMALL)[0] == "from stock V1.81" and text(picture, 3, 98, 6, SMALL)[0] == "region"
-    assert text(picture, 86, 112, 4)[0] == "EXIT" and not picture[112:, :86].any() and not picture[106:112].any()
+        if not picture[y + 9:y + 34].any():
+            seen[unit] = None
+            continue
+        number, inks, _ = text(picture, 3, y + 9, 6, DIGITS)
+        whose = text(picture, RIGHT_X, y + 12, 9, SMALL)[0].strip()
+        word, ink, _ = text(picture, RIGHT_X, y + BUILT_ROW, 17, SMALL)
+        assert inks == {AMBER} and not picture[y + 9:y + 34, 43:RIGHT_X].any()
+        seen[unit] = number.strip(), whose, word.strip(), next(iter(ink), None)
+    assert text(picture, 3, 100, 16, SMALL)[0] == "from stock V1.81" and not picture[108:112].any()
+    assert text(picture, 86, 112, 4)[0] == "EXIT" and not picture[112:, :86].any()
     assert not picture[17:112, :3].any() and not picture[17:112, 157:].any()
     return seen
 
@@ -143,15 +148,17 @@ def test_a_number_can_have_three_digits_after_the_point(version, shown):
     h = Head(*HEAD)
     h.write(0x2000567C, version << 16 | 0x1234), h.write(0x200080E4, b"\1"), h.write(0x20008108, b"8e0147c\0")             # already asked for
     page, = h.system_menu("Version", 0x101, "look", 0x24, 0x21)
-    assert about(page)["main"][:2] == (shown, "8e0147c" if version > 0x181 else "stock" if version else "")
+    want = (shown, "g90-refit", "8e0147c", AMBER) if version > 0x181 else (shown, "stock", "", None) if version else None
+    assert about(page)["main"] == want
 
 
 def test_the_version_page_shows_both_units():
     number = g90fw.number(VERSION)
     link = Link(HEAD, MAIN)
-    assert about(link.page()) == {"head": (number, "local", AMBER), "main": (number, "local", AMBER)}
+    ours = number, "g90-refit", "local", AMBER
+    assert about(link.page()) == {"head": ours, "main": ours, "region": "CHN"}
     link = Link(HEAD, ["main"])                                  # the main unit still has stock: there is nothing to ask for
-    assert about(link.page()) == {"head": (number, "local", AMBER), "main": ("1.81", "stock", AMBER)}
+    assert about(link.page()) == {"head": ours, "main": ("1.81", "stock", "", None), "region": "CHN"}
     assert Link(HEAD, MAIN).m.word(0x2000BCA0) == VERSION
 
 
@@ -189,19 +196,19 @@ def test_the_word_is_written_as_its_letters_come():
     """The versions are there from the beginning. A cursor is where the next letter will be, and dots where more are likely."""
     link = Slow()
     page = link.open()[0]
-    assert about(page)["main"] == (g90fw.number(VERSION), "8e0147c1d", AMBER) and link.ms < 2200 and link.h.word(SETTINGS + 0x48) == 0
+    assert about(page)["main"] == (g90fw.number(VERSION), "g90-refit", "8e0147c1d", AMBER) and link.ms < 2200 and link.h.word(SETTINGS + 0x48) == 0
     seen, blinks = [], set()
     for p in link.pictures[:-1]:
-        row = p[MAIN_ROW + 15:MAIN_ROW + 22, BUILT_X:]
+        row = p[MAIN_ROW + BUILT_ROW:MAIN_ROW + BUILT_ROW + 7, RIGHT_X:]
         cells = [row[:, 6 * i:6 * i + 5] for i in range(12)]
         n = next(i for i, cell in enumerate(cells) if not cell.any() or (cell == AMBER).all() or DARK in cell)
-        assert text(p, BUILT_X, MAIN_ROW + 15, n, SMALL)[0] == "8e0147c1d"[:n] if n else True
-        assert text(p, 3, MAIN_ROW + 9, 5)[0] == g90fw.number(VERSION)[:5]
+        assert text(p, RIGHT_X, MAIN_ROW + BUILT_ROW, n, SMALL)[0] == "8e0147c1d"[:n] if n else True
+        assert text(p, 3, MAIN_ROW + 9, 5, DIGITS)[0] == g90fw.number(VERSION)[:5]
         dots = [i for i in range(n + 1, 5) if set(np.unique(row[:, 6 * i:6 * i + 6]).tolist()) == {0, DARK}]
         assert dots == list(range(n + 1, 5)) and not row[:, 6 * max(n + 1, 5):].any()            # as many as "local" has
         blinks.add(bool((row[:, 6 * n:6 * n + 5] == AMBER).all())), seen.append(n)
     assert seen[0] == 0 and set(np.diff(seen).tolist()) == {0, 1} and max(seen) == 9 and blinks == {True, False}
-    assert not page[MAIN_ROW + 15:MAIN_ROW + 22, BUILT_X + 54:].any()
+    assert not page[MAIN_ROW + BUILT_ROW:MAIN_ROW + BUILT_ROW + 7, RIGHT_X + 54:].any()
 
 
 def test_it_asks_for_no_more_than_that_and_only_once():
@@ -217,8 +224,16 @@ def test_a_main_unit_that_does_not_answer():
     """Or stops to in the middle of the word: a part of it could be taken for all."""
     for after in 1, 700, 2050:
         link = Slow(silent_after=after, built=b"local 3fa9c1, from V1.81\0")
-        assert about(link.open()[0])["main"] == (g90fw.number(VERSION), "no answer", MENU_GRAY) and link.ms < after + 1300
+        assert about(link.open()[0])["main"][2:] == ("no answer", MENU_GRAY) and link.ms < after + 1300
         assert link.h.word(SETTINGS + 0x48) == 0 and link.h.read(0x200080E4, 1) == b"\0"
+
+
+@pytest.mark.parametrize("region,shown", ((0, "CHN"), (3, "EU"), (4, "NA"), (5, "OTHER"), (6, None), (0xFFFFFFFF, None)))
+def test_the_region_if_there_is_one(region, shown):
+    h = Head(*HEAD)
+    h.write(0x200080E4, b"\1"), h.write(0x0803E804, region)       # the menu loads it from there
+    page, = h.system_menu("Version", 0x101, "look", 0x24, 0x21)
+    assert about(page)["region"] == shown
 
 
 def test_a_key_ends_the_waiting():
