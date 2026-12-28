@@ -46,6 +46,7 @@ class Desk:
             for name in ("system_menu", "define_choice", "define_knob"):
                 at = self.h.syms[name] & ~1
                 u.hook_add(UC_HOOK_CODE, self._opened, begin=at, end=at)
+            u.hook_add(UC_HOOK_CODE, self._opened, begin=0x0800BF96, end=0x0800BF96)           # POW is held; the menu can open that page, too
             u.hook_add(UC_HOOK_CODE, self._closed, begin=0x0800BCC0, end=0x0800BCC0)          # the main screen again
         self.acts, self.seen, self.polls, self.next = acts, [], 0, []
         if func:

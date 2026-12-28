@@ -92,7 +92,38 @@ static const char *version_name(int which, int n, char *room)                 /*
     return room;
 }
 
-/* ---- keys ---- */
+/* ---- keys and text ---- */
+
+static void name_keys(int turning, const char *left, const char *right)
+{
+    box(0, KEY_ROW, 159, 127, BLACK);
+    if (turning) {
+        write("PREV", 2, KEY_ROW, &large, WHITE, BLACK);
+        write("NEXT", 126, KEY_ROW, &large, WHITE, BLACK);
+    }
+    write(left, 60 - 4 * length(left), KEY_ROW, &large, WHITE, BLACK);        /* where stock has SAVE and EXIT */
+    write(right, 102 - 4 * length(right), KEY_ROW, &large, WHITE, BLACK);
+}
+
+enum { HELP = 84, HELP_PITCH = 9, SAMPLE = 98 };              /* three lines from here to the keys, or one and a sample */
+
+static int help_text(const char *s, int y, unsigned ink)      /* the next line is at ... */
+{
+    while (s && *s) {
+        char room[HELP_LETTERS + 1];
+        int n = 0;
+        for (; *s && *s != '\n'; s++)
+            if (n < HELP_LETTERS)
+                room[n++] = *s;
+        s += *s == '\n';
+        while (n < HELP_LETTERS)
+            room[n++] = ' ';                                  /* over what was there, so that it does not flicker */
+        room[n] = 0;
+        write(room, 2, y, &small, ink, BLACK);
+        y += HELP_PITCH;
+    }
+    return y;
+}
 
 enum action { NOTHING, PREVIOUS, NEXT, LEFT, RIGHT, CLOSE, PRESS, PRESS_DIAL };                /* LEFT and RIGHT: the two in the middle */
 #define OPENED_WITH 0x80000000u                               /* still down since the menu was opened with it: not for the menu */
@@ -162,6 +193,12 @@ static const struct setting messages[2] = {{IN_CW, 3, message_now, choose_messag
 static int its_mode(int which) { return which == BY_VOICE ? VOICE_MODE(MODE) : (MODE & ~1) == 4; }
 static int open_message(int which) { return its_mode(which) && (edit_message(message_now(which) + 1), 1); }
 
+#include "sweep.h"
+static int sweep_now(int which) { return (void)which, 0; }
+static const char *sweep_name(int which, int n, char *room) { return (void)which, (void)n, (void)room, "Open"; }
+static const struct setting sweep_line = {0, 0, sweep_now, choose_version, sweep_name, 0};
+static int open_sweep(int which) { return (void)which, swr_page(), 1; }
+
 #include "topics.h"
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
@@ -207,40 +244,7 @@ static void pin(int line)                                     /* behind the othe
         SAVED->favorites[to++] = NONE;
 }
 
-/* ---- the page of a topic ---- */
-
-static void name_keys(int turning, const char *left, const char *right)
-{
-    box(0, KEY_ROW, 159, 127, BLACK);
-    if (turning) {
-        write("PREV", 2, KEY_ROW, &large, WHITE, BLACK);
-        write("NEXT", 126, KEY_ROW, &large, WHITE, BLACK);
-    }
-    write(left, 60 - 4 * length(left), KEY_ROW, &large, WHITE, BLACK);        /* where stock has SAVE and EXIT */
-    write(right, 102 - 4 * length(right), KEY_ROW, &large, WHITE, BLACK);
-}
-
 /* ---- help ---- */
-
-enum { HELP = 84, HELP_PITCH = 9, SAMPLE = 98 };              /* three lines from here to the keys, or one and a sample */
-
-static int help_text(const char *s, int y, unsigned ink)      /* the next line is at ... */
-{
-    while (s && *s) {
-        char room[HELP_LETTERS + 1];
-        int n = 0;
-        for (; *s && *s != '\n'; s++)
-            if (n < HELP_LETTERS)
-                room[n++] = *s;
-        s += *s == '\n';
-        while (n < HELP_LETTERS)
-            room[n++] = ' ';                                  /* over what was there, so that it does not flicker */
-        room[n] = 0;
-        write(room, 2, y, &small, ink, BLACK);
-        y += HELP_PITCH;
-    }
-    return y;
-}
 
 static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
 {

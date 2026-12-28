@@ -18,3 +18,8 @@ b = "define_knob"
 addr = "define_menu"
 old = "00207047"
 b = "define_choice"
+
+[[site]]                # POW held: stock's SWR scanner
+addr = 0x0800bf96
+old = "05f0a7f8"
+bl = "swr_page"

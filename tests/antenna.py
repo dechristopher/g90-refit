@@ -73,6 +73,7 @@ class Bench:
     """A main unit with a tuner and an antenna. It only runs the search and what belongs to it."""
     TIMES = {0x0800DFAC: lambda n: max(n - 1, 0) * 0.978, 0x0800DF84: lambda n: n * 0.978e-3}               # ms that these wait
     CONVERTER, RELAYS, SEND, CYCLES, TIMER = 0x200016A0, 0x20001ED0, 0x080073FA, 0xE0001004, 0x0800E31C
+    WANTED = 0x20002024                                          # stock's power control: dB over 1 mW, plus 1
 
     def __init__(self, machine):
         self.m = m = machine
@@ -100,6 +101,14 @@ class Bench:
     def _power(self, *_):
         """W in s0"""
         self.watts, self.on_since = float(np.frombuffer(struct.pack("<I", self.m.u.reg_read(UC_ARM_REG_S0) & 0xFFFFFFFF), np.float32)[0]), self.ms
+
+    @property
+    def watts(self):
+        return (10 ** (struct.unpack("<f", self.m.read(self.WANTED, 4))[0] / 10) - 1) / 1000
+
+    @watts.setter
+    def watts(self, watts):
+        self.m.write(self.WANTED, struct.pack("<f", 10 * np.log10(1 + 1000 * watts)))
 
     def _sent(self, *_):
         word = self.m.word(self.RELAYS) & 0xFFFFFF

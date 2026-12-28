@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -165,6 +165,8 @@ static const struct line {
 
     [POWER] = {"Power", &stock[WATTS], .help = "20 W need 13.8 V or more.\nAM sends a quarter of it.", .button = "Button: POW", .knob = TURN_POWER},
     [SWR_LIMIT] = {"SWR Limit", &stock[SWR_THR], .help = "It warns you above this:\nthe antenna does not match", .button = "Button: POW 2 times"},
+    [SWR_SWEEP] = {"SWR Sweep", &sweep_line, .help = "Shows at which frequencies\nyour antenna is good.", .button = "Button: hold POW",
+        .open = open_sweep},
     [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC",
         .group = 1},
     [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
@@ -241,7 +243,7 @@ static const struct topic {
           KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
-    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, TIME_LIMIT, LICENSE),
+    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),

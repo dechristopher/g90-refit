@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| SWR sweep: hold POW, and the SWR of the antenna is drawn over a whole band, or as a table of all bands (V1.133) | **emulated** only | `G90_MainUnit_v1.133.xgf` and `G90_DispUnit_v1.133.xgf`, both units needed |
 | The ends of the license segments stand still in CW Focus; the SWR as a number; the Version page says which commit a release is from (V1.132) | **emulated** only | `G90_DispUnit_v1.132.xgf`; the main unit only has the new number |
 | The test pages, the tuner's log and the tool for it are gone, and with them 8.5 KB in the main unit and 3.4 KB in the head (V1.131) | **emulated** only | `G90_MainUnit_v1.131.xgf` and `G90_DispUnit_v1.131.xgf` |
 | SWR meter that knows the sensors; Key Debounce for paddles, too, and rebounds are no new press; own volume for each VFO; Push shows nothing that the receiver does not hear (V1.130) | **emulated** only | `G90_MainUnit_v1.130.xgf` and `G90_DispUnit_v1.130.xgf`, both units needed for the scope and the VFOs |
@@ -125,7 +126,7 @@ Two builds had faults that only the radio showed:
 | `0x0800e31c` | supply voltage and power from the converter; `0x0800e65c` puts them into the frame to the head |
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting) and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
-| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 8 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
+| `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 8 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` and, for the SWR sweep, `0x20010000` to `0x20011000` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
 | `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
@@ -173,12 +174,12 @@ Two builds had faults that only the radio showed:
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
 | `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`. `filter-head` has `0x20009800`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
-| `0x080110e8` | the SWR scanner that holding POW opens: transmits an AM carrier with 7 W, steps the dial through 150 columns of 1 to 5 kHz, and draws the byte for the SWR. It sets the permission to transmit (bit 17 of settings word `0x24`) itself, so it sends outside the bands, too (**static**) |
+| `0x080110e8` | the SWR scanner that holding POW opens in stock; `menu-head` has its own page instead (`0x0800bf96`). Stock's transmits an AM carrier with 7 W, steps the dial through 150 columns of 1 to 5 kHz, and draws the byte for the SWR. It sets the permission to transmit (bit 17 of settings word `0x24`) itself, so it sends outside the bands, too (**static**) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, AM, NFM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
@@ -205,7 +206,7 @@ Two builds had faults that only the radio showed:
 | `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
-| `tuner-main` | main | The tuner's search |
+| `tuner-main` | main | The tuner's search, and the measuring for the SWR sweep (`patches/sweep.h`) |
 | `meter-head` | head | The SWR as a number above its bar, while the radio transmits and for 2 s after that |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and says "No match" if there is none |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
@@ -227,7 +228,7 @@ Two builds had faults that only the radio showed:
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
 | `vfo-head` | head | VFO A/B: exchanges the settings that each VFO has for itself when the VFO changes |
-| `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), and the lists of choices. The settings themselves are described in the patches they belong to (`patches/menu.h`) |
+| `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), the lists of choices, and the page of the SWR sweep (`sweep.h`). The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes for the scope and the waterfall, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
@@ -877,6 +878,24 @@ sensors as they were measured:
 - "SWR Limit" warns at the real value now. Stock's protection of the transmitter still goes by stock's number (`0x2000d694`): nothing about it has changed.
 - On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
 
+**SWR sweep** (V1.133, hold POW, or Transmit, "SWR Sweep"). It draws the SWR of the antenna over a whole band, says where it is best and where it is below 2,
+and does the same for all bands as a table. It replaces stock's scanner on the same key, which sends 7 W around the dial's frequency, in a ham band or not,
+and draws the byte of the old SWR meter.
+
+- Nothing is sent until SWEEP is pressed. Then it sends 2 W: 64 frequencies in one band, 0.8 s on the air, or 16 in each band, 0.3 s each and 9 s for all ten
+  (**emulated**). A key ends a round of all bands.
+- It only sends inside the bands of stock's table for the region (`0x20000290`), 100 Hz from their ends, and with "License" set only where that class may send CW.
+  On 60 m it only uses 5351.5 to 5366.5 kHz.
+- Where the antenna is good the sensors see nothing (below 1.5 at 2 W). So each frequency is measured with four settings of the tuner. Each one is the match
+  for another bad antenna, so at most one of them is blind at a time. The antenna itself follows from the four readings, by the same calculation as in the
+  tuner's search. The curve is the antenna without the tuner, also when the tuner is in.
+- With the parts of the owner's radio the curve is mostly within 1 % of the simulated antenna, and no point is more than 4 % off. With parts that are up to 8 % off, within 9 %
+  (**emulated**). It also follows a loop that is only 12 kHz wide on 40 m.
+- "Too long: resonant below" means that the SWR is best at the lower end of the band and still falling there. "<" in the table says the same, and "Too short" and
+  ">" are for the upper end. That is true for a dipole or a vertical; one with a tuner of its own in the feed line can fool it.
+- The head asks with a word that stock uses for the letters of the Version page (settings word `0x48`, kind 4, which stock's main unit ignores), and the numbers
+  come back in place of the scope's levels. For the time of a sweep the head puts the dial on the band, and back again after it.
+
 **TUNE does not look at the band limits.** The owner wants it to stay so. Stock's TUNE transmits 5 W on any frequency (**static**: neither the head's routine at `0x0800cb50` nor the main unit asks for the permission in bit 17 of settings word
 `0x24`). Ours is the same.
 
@@ -1323,7 +1342,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3694 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3762 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

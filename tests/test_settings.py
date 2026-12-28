@@ -84,7 +84,7 @@ def filters(d):
 
 def test_the_help_names_a_button_for_each_of_them():
     d = desk()
-    held = "Filter Mode", "Notch", "Notch Pitch", "Notch Width", "Notch Follow", "Peak Filter", "Peak Width"           # see test_menu.py
+    held = "Filter Mode", "Notch", "Notch Pitch", "Notch Width", "Notch Follow", "Peak Filter", "Peak Width", "SWR Sweep"          # see test_menu.py
     assert [name for name in NAMES if told(d, name).startswith("Button: ") and name not in held] == IN_ORDER
     assert presses(told(d, "CW Tone")) == [(FUNC_KEY, False), (0x82, False), (0x82, False)] and presses(told(d, "RIT")) == [(DIAL, True)]
 

@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.132.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.132.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.133.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.133.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -535,6 +535,17 @@ V1.132 (the head is enough; the main unit only has the new number):
 262. "License" on, CW Focus, and the end of a segment in view: the red dashes stand still, also while you tune past them.
 263. On the usual screen, transmit at low power on a clear frequency: "SWR 1.3" or the like above the bar, and only "SWR" again some 2 s later.
 264. System, Version: both units say "local" with six digits, the same ones.
+
+V1.133 (both units). It transmits 2 W, so listen on the band first, and give your callsign:
+
+265. Hold POW: a page "SWR 10 m" or whichever band the dial is on. Nothing is sent yet. PREV and NEXT, or any knob, go to the other bands and to "SWR, all bands".
+266. SWEEP on the band of the antenna: "ON AIR" for about a second, then the curve. Compare "Best ... at ..." with what the meter shows when you transmit there.
+267. Press SWEEP again: the curve should look the same.
+268. SWEEP on "SWR, all bands": ten rows in some 9 s. Any key ends it.
+269. EXIT: the dial, the mode, the tuner and the volume are as before, and scope and waterfall go on.
+270. With "License" set to your class, the curve has a gap where you may not send.
+271. Transmit, "SWR Sweep": a press of a knob opens the same page, and EXIT leads back to the menu.
+272. TUNE still tunes as before.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

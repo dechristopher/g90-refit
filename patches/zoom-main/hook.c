@@ -462,15 +462,18 @@ float pixel(int i)                         /* level of pixel i on the stock scal
     return sum * 6 / z->step;              /* stock adds 6 bins per pixel */
 }
 
+__attribute__((naked, weak)) const unsigned short *other_picture(void) { __asm__("movs r0, #0\n bx lr"); }        /* tuner-main puts a branch here */
+
 /* Replaces the call at 0x0800e808 that copies the levels into the frame for the head. It is empty where the receiver does not reach. Not
  * before now, because stock takes the mean of all levels for the noise. */
 void send_levels(const unsigned short *from, unsigned short *to, int n)
 {
     struct sent s = {0, 0, 160};
+    const unsigned short *other = other_picture();
     if (Z->magic == MAGIC)
         s = Z->made;
     for (int i = 0; i < n; i++)
-        to[i] = i >= s.left && i <= s.right ? from[i] : 0;
+        to[i] = other ? other[i] : i >= s.left && i <= s.right ? from[i] : 0;
     PLACE = s.place;
 }
 

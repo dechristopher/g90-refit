@@ -19,12 +19,14 @@ static void move_relays(unsigned word);
 #define CONVERTER ((const volatile unsigned short *)0x200016a0)               /* it writes there all the time: supply voltage, forward, back */
 #define memory ((int (*)(unsigned, unsigned char *, int))0x0800e17d)          /* Hz; coils, capacitors, side; 1 = read. Returns 0 if there is none */
 #define stock_search ((int (*)(void))0x0800deb1)
-#define RESULT ((volatile unsigned char *)0x2000d680)         /* of that; stock saves bytes 4 to 6 */
+#define FOUND ((volatile unsigned char *)0x2000d680)          /* of that; stock saves bytes 4 to 6 */
+enum { SAVED = 1, NOT_SAVED = 3 };                            /* what stock's search returns */
 
 #define DEBUGGING (*(volatile unsigned *)0xe000edfc)
 #define CYCLE_CONTROL (*(volatile unsigned *)0xe0001000)
 #define CYCLES (*(const volatile unsigned *)0xe0001004)
 _Static_assert(sizeof(struct search) <= 0x1000, "docs/findings.md says that this is all");
+#include "sweep.h"
 
 static void sample(float *forward, float *back)               /* half a ms */
 {
@@ -99,13 +101,8 @@ static int match(int saved, unsigned *best)                   /* 1 = the relays 
     return SEARCH->lost < GIVE_UP && left < USABLE;
 }
 
-int tune(void)                                                /* main loop, when all is set up, instead of stock's search. 1 = save it */
+static void prepare(unsigned hz)
 {
-    enum { SHORTEST = 130 * 180000 };                         /* cycles, at 180 MHz. The head has to see that it tunes: a frame every 85 ms */
-    unsigned hz = DIAL, before = RELAYS & SETTING, best = before;
-    unsigned char bytes[4] = {0, 0, 0, 0};
-    int saved = memory(hz, bytes, 1) == 1 ? (int)setting(bytes[0], bytes[1], bytes[2] & 1 ? AT_ANTENNA : 0) : -1, matched;
-
     for (unsigned i = 0; i < sizeof *SEARCH / sizeof(unsigned); i++)
         ((volatile unsigned *)SEARCH)[i] = 0;
     DEBUGGING |= 1u << 24, CYCLE_CONTROL |= 1;
@@ -116,15 +113,49 @@ int tune(void)                                                /* main loop, when
     SEARCH->zero[0] = SEARCH->zero[1] = ZERO;
     SEARCH->settle = TAKE;
     sort_parts();
+}
+static void take_time(void)                                   /* the head has to see that it tunes: a frame every 85 ms */
+{
+    enum { SHORTEST = 130 * 180000 };                         /* cycles, at 180 MHz */
+    for (int i = 0; i < 260 && CYCLES - SEARCH->began < SHORTEST; i++)
+        wait_us(500);
+}
+
+static int sweep_instead(struct sweep *s)
+{
+    unsigned before = RELAYS;
+    choose_settings(s);
+    move_relays(0);
+    for (unsigned i = 0; i < sizeof s->seen / 2; i++)
+        ((volatile unsigned short *)s->seen)[i] = 0;
+    s->measured = 1;
+    if (power_is_up())
+        sweep(s);
+    s->zero[0] = SEARCH->zero[0], s->zero[1] = SEARCH->zero[1];
+    RELAYS = before;                                          /* the tuner may be out */
+    send_relays(before);
+    take_time();
+    return NOT_SAVED;
+}
+
+int tune(void)                                                /* main loop, when all is set up, instead of stock's search. 1 = save it */
+{
+    unsigned hz = DIAL, before = RELAYS & SETTING, best = before;
+    unsigned char bytes[4] = {0, 0, 0, 0};
+    int saved, matched;
+
+    prepare(hz);
+    if (sweep_is_next())
+        return sweep_instead(SWEPT);
+    saved = memory(hz, bytes, 1) == 1 ? (int)setting(bytes[0], bytes[1], bytes[2] & 1 ? AT_ANTENNA : 0) : -1;
     matched = match(saved, &best);
     if (!matched)
         best = before;
     if (best != SEARCH->last)
         move_relays(best);
-    RESULT[4] = (unsigned char)best;
-    RESULT[5] = (unsigned char)(best >> CAPACITORS_AT);
-    RESULT[6] = best & AT_ANTENNA ? 1 : 0;
-    for (int i = 0; i < 260 && CYCLES - SEARCH->began < SHORTEST; i++)
-        wait_us(500);
-    return matched ? 1 : 3;
+    FOUND[4] = (unsigned char)best;
+    FOUND[5] = (unsigned char)(best >> CAPACITORS_AT);
+    FOUND[6] = best & AT_ANTENNA ? 1 : 0;
+    take_time();
+    return matched ? SAVED : NOT_SAVED;
 }
