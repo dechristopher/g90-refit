@@ -6,6 +6,6 @@
  *
  * Stock has it in the code that shows it, not in a header, and nothing depends on it, with one exception: cwview-head looks at the main unit's, to
  * know whether that counts the characters of the decoded text, as it does from 1.123 on. */
-#define VERSION 0x1139
+#define VERSION 0x1140
 #define MAJOR(version) ((version) >> ((version) > 0xfff ? 12 : 8))
 #define MINOR(version) ((version) & ((version) > 0xfff ? 0xfff : 255))

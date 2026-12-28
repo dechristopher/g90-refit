@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| In CW Focus the name of a setting goes together with its value; nothing of the SWR page is left on the usual screen (V1.140). The owner saw both | **emulated**: the page stayed there, and does not any more | `G90_DispUnit_v1.140.xgf`; the main unit only has the new number |
 | Usual screen: TX in red while it transmits, large values with a bar in the small windows, tidy numbers on the scope, light blue for what the filter knob changes, a grey zero before 7.030. Dial Returns: how soon the dial tunes again (V1.139) | **emulated** only | `G90_DispUnit_v1.139.xgf`; the main unit only has the new number |
 | The filter knob is for the filter until it is held, whatever else is done meanwhile; in CW Focus the filter stays in the corner while it is edited, and its width at the top blinks (V1.138) | **emulated** only | `G90_DispUnit_v1.138.xgf`; the main unit only has the new number |
 | CW Focus shows what has just been changed in the corner for 0.75 s, and nothing covers the waterfall any more; the antenna tuner says whether it has matched, and the SWR (V1.137) | **emulated** only | `G90_MainUnit_v1.137.xgf` and `G90_DispUnit_v1.137.xgf`, both units needed for the SWR |
@@ -815,8 +816,9 @@ bar. 0.75 s after the last change the signal strength is back. So nothing is in 
 and the dotted lines in it are the filter.
 
 Up to V1.136 these were cards over the waterfall, and up to V1.135 a card stayed as long as stock's window: 15 s for all that the dial or the volume knob sets for so long (FUNC and LOCK, POW, KEY, RIT,
-RF gain, what is on the volume knob), 1.5 s for the others. The owner found both in the way. The dial and the knob still are for that setting for 15 s after the last click, or until the dial is pressed. So
-that nobody turns the span and means to tune, the name stays in green for that time, RIT and XIT with their value, and the frequency has no box around a digit.
+RF gain, what is on the volume knob), 1.5 s for the others. The owner found both in the way. The dial and the knob still are for that setting for 15 s after the last click, or until the dial is pressed. As
+long as the dial does not tune, the frequency has no box around a digit, and RIT and XIT are green in their row while they are being set. From V1.136 to V1.139 the name of the setting stayed in green for
+that time, too. The owner took it for a remnant.
 
 The filter is there longer (V1.138): from the press of its knob on, before anything has been changed, until the knob is held or one goes on with something else, that is tunes, transmits or opens another
 setting. The volume only covers it for its 0.75 s. Meanwhile the width in the line at the top blinks, half a second each. After that it is steady for as long as the knob is still for the filter.
@@ -1416,7 +1418,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4075 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4081 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

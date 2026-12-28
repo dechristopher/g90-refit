@@ -327,7 +327,7 @@ static int next_band(int at, int by)
     return at;
 }
 
-void swr_page(void)                                           /* instead of stock's. Its caller draws the main screen */
+void swr_page(void)                                           /* instead of stock's. Its caller draws the main screen, onto a black one */
 {
     int at = ALL_BANDS, hz = DIAL_HZ;
     const char *trouble = 0;
@@ -359,4 +359,5 @@ void swr_page(void)                                           /* instead of stoc
     SWEEP_ASK = 0;
     for (int ms = 0; ms < 400 && PICTURE->magic == RESULT_MAGIC; ms++)        /* that is no picture for the scope */
         pause();
+    clear_screen();                                           /* stock only draws over what is there */
 }

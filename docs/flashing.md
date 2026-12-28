@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.139.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.139.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.140.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.140.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -565,7 +565,7 @@ V1.135 (the head is enough if the main unit has V1.134; it only has the new numb
 V1.136 and V1.137 (both units, for the SWR after TUNE):
 
 283. CW Focus: FUNC, LOCK and turn the dial. The corner has the span in place of the signal strength, and the waterfall is free. 0.75 s after the last click the signal strength is back. Is that right?
-284. SPAN stays in green below it. Turn the dial again while it does: the span changes. Press the dial, or wait 15 s: the word goes, the box is around a digit again, and the dial tunes.
+284. Turn the dial again within 15 s: the span changes. Press the dial, or wait 15 s: the box is around a digit again, and the dial tunes.
 285. The same with POW, KEY, RIT, the filter knob, and what you have on the volume knob. RIT and XIT are green in their row for that time. Is something hard to read in the small corner?
 286. Something on the volume knob (hold VOL), wait until its name is gone, then hold A/B or another button with a window, and turn the volume: it changes the volume.
 287. TUNE with an antenna that it can match: for 2.5 s the SWR in green and MATCHED, in CW Focus and as a small window on the usual screen. Does another meter agree, and is it long enough?
@@ -586,6 +586,11 @@ V1.139 (the head is enough if the main unit has V1.137), all without CW Focus:
 296. RIT and XIT, one and then both: the box R is light blue as its line, X amber. A strong signal behind the numbers: can you read them?
 297. 40 m or 80 m: the zero in front is grey. Is it too dark, or too bright? Then the same with Daylight.
 298. Press the filter knob: its label is on light blue until you hold the knob.
+
+V1.140 (the head is enough if the main unit has V1.137):
+
+299. Hold POW, SWEEP, EXIT, without CW Focus: nothing of the page is left on the screen.
+300. CW Focus: hold VOL, set something, and wait. The name goes together with the value.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

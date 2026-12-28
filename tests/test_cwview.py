@@ -1122,7 +1122,7 @@ def test_the_last_change_is_what_the_corner_shows():
     d.press(KEY), d.frame()
     assert readout(d)[0] == "SPEED"
     d.rest(800), d.frame()
-    assert readout(d) is None and first_row(d, GREEN) == "SPEED"
+    assert readout(d) is None and first_row(d) == ""
     whole(d)
 
 
@@ -1138,11 +1138,10 @@ def idle(d, ms):
 digits = lambda d: d.picture[10:42, 22:96]                       # the frequency, with a box around the digit that the dial tunes
 
 
-@pytest.mark.parametrize("keys,title,word", [
-    ((POW,), "POWER", "POWER"), ((KEY,), "SPEED", "SPEED"), ((FUNC, LOCK), "SPAN", "SPAN"), ((FUNC, KEY), "CW Vol", "CW Vol"),
-    ((FUNC, POW), "MIC GAIN", "MIC GAIN"), ((AGC_KEY, "hold"), "RF GAIN", "RF GAIN")])
-def test_the_value_goes_at_once_and_the_name_stays_while_the_dial_sets_it(keys, title, word):
-    """Stock leaves it there for 15 s, because the dial sets that so long. It still does."""
+@pytest.mark.parametrize("keys,title", [
+    ((POW,), "POWER"), ((KEY,), "SPEED"), ((FUNC, LOCK), "SPAN"), ((FUNC, KEY), "CW Vol"), ((FUNC, POW), "MIC GAIN"), ((AGC_KEY, "hold"), "RF GAIN")])
+def test_the_name_goes_with_its_value_and_the_dial_still_sets_it(keys, title):
+    """Stock leaves both there for 15 s, because the dial sets that so long. It still does."""
     d = Focus()
     boxed = digits(d)
     for key in keys:
@@ -1151,11 +1150,11 @@ def test_the_value_goes_at_once_and_the_name_stays_while_the_dial_sets_it(keys, 
     d.frame()
     freq = d.freq
     for _ in range(3):
-        assert readout(d)[0] == title == word
+        assert readout(d)[0] == title
         d.turn(1), d.rest(550), d.frame()
         assert readout(d)[0] == title                                # 0.75 s after the last click
         d.rest(200), d.frame()
-        assert readout(d) is None and strength(d) == "S8" and first_row(d, GREEN) == word and d.freq == freq
+        assert readout(d) is None and strength(d) == "S8" and first_row(d) == second_row(d) == "" and d.freq == freq
         assert (digits(d) != boxed).any()                            # no box: it does not tune now
         whole(d)
         d.turn(1), d.frame()                                         # and there it is again
@@ -1199,7 +1198,7 @@ def test_what_is_on_the_volume_knob():
     d.volume(1), d.frame()
     assert readout(d)[0] == "SPAN"
     d.rest(800), d.frame()
-    assert readout(d) is None and first_row(d, GREEN) == "SPAN" and (digits(d) == boxed).all()             # the dial goes on tuning
+    assert readout(d) is None and first_row(d) == second_row(d) == "" and (digits(d) == boxed).all()       # the dial goes on tuning
     d.volume(1), d.frame()
     now = span()
     assert readout(d)[0] == "SPAN" and now != was[0] and loud() == was[1]

@@ -457,7 +457,7 @@ static void corner(struct state *s)
     enum { S9 = 50 };                                         /* dB above the lowest */
     char t[16];
     int rit = (short)OFFSETS, xit = xit_of(OFFSETS), split = FLAGS & SPLIT && !ON_AIR, away = s->away;
-    int lent = s->popup == OPEN && is_lent(), offset = lent && s->title[1] == 'I' && s->title[2] == 'T';               /* RIT or XIT */
+    int offset = s->popup == OPEN && is_lent() && s->title[1] == 'I' && s->title[2] == 'T';               /* RIT or XIT is being set */
     if (is_reading_out(s))
         return;
     if (ON_AIR) {
@@ -475,10 +475,7 @@ static void corner(struct state *s)
         int db = s->signal.value, over = (db - S9 + 5) / 10 * 10;
         format(t, over > 0 ? "S9+%d" : "S%d", over > 0 ? over : least((db + 7) / 6, 9));
         at_the_right(F_STRENGTH, t, ROW_0, 14, &large, WHITE);
-        if (lent && !offset) {
-            copied(t, s->title, 9);
-            at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
-        } else if (rit && (split || xit)) {
+        if (rit && (split || xit)) {
             show_offset(F_ROW_1, ROW_1, "RIT", rit, LIGHT_BLUE);
         } else if (!s->sure || distance(away) > FAR) {
             at_the_right(F_ROW_1, "", ROW_1, 8, &small, 0);

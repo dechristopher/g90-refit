@@ -7,6 +7,7 @@ from antenna import Tuner
 from emu import SETTINGS, Machine
 from screen import AMBER, GREEN, LIGHT, SMALL, keys, text
 from test_keyer import MAIN
+from test_cwview import CW_VIEW
 from test_menu import CLOSE, EXIT, NEXT, OK, PREV, desk, go, knob
 from test_menu import DIAL as DIAL_KEY
 from test_tuner import FRAME, IN, RELAYS, Radio
@@ -437,6 +438,23 @@ def test_it_says_that_it_is_on_the_air():
     s.d.h.on_delay = wait
     page = s.page(SWEEP, EXIT)[0]
     assert shown[:2] == [("ON AIR", {RED}), b"\1"] and not page[:14, 122:].any()
+
+
+@pytest.mark.parametrize("on", (0, 1))
+@pytest.mark.parametrize("acts", ((EXIT,), (SWEEP, EXIT), (PREV, SWEEP, EXIT)))
+def test_nothing_of_the_page_is_left(on, acts):
+    """The usual screen, or CW Focus, is as if it had never been there. The waterfall begins anew, as after the system menu."""
+    s, usual = station(dipole(28.45e6)), []
+    s.d.h.write(CW_VIEW, bytes([on])), s.d.h.write(SETTINGS + 9, b"\4")
+    for page in False, True:
+        if page:
+            s.page(*acts)
+        s.d.h.lcd[:] = 0 if not page else s.d.h.lcd
+        s.d.h.write(0x200071A4, 0x3FFF), s.d.h.write(0x20005A5C, bytes(15 * 320)), s.d.h.call(0x0800BCC0)
+        for _ in range(40):
+            s.d.h.spectrum([3] * 160)
+        usual.append(s.d.h.lcd.copy())
+    assert (usual[0] == usual[1]).all() and usual[0].any()
 
 
 def test_the_line_in_the_menu():
