@@ -6,6 +6,7 @@
 #define tune_now ((int (*)(int))0x0800cb51)                   /* what holding TUNE does */
 #define delay_ms ((void (*)(int))0x0800a465)
 enum { HELD = 1000 * TICK_IS_HALF_A_MS, FRESH = 300 };        /* ms after which all that the main unit says is from after the test */
+#define MAY_TRANSMIT (*(const volatile unsigned *)0x20005810 >> 17 & 1)       /* the frequency is in a ham band. Stock's TUNE does not ask */
 enum { ROWS_Y = 27, ROW_PITCH = 9, NEW_X = 50, STOCK_X = 106, MORE_Y = 64, TEXT_Y = 84, NO_ANTENNA = 3000 };
 
 static int main_unit_can(void) { unsigned v = MAIN_VERSION; return v >= 0x1127 || (v >= 0x200 && v < 0x1000); }
@@ -36,7 +37,8 @@ static void draw_try(const unsigned *report, int x)           /* one column. rep
             cell(row, x, "-");
         return;
     }
-    cell(0, x, swr_text(swr, room));
+    room[0] = '~';                                            /* by calculation: the sensors see nothing below 1.5 or so */
+    cell(0, x, report[0] >> ABOUT_AT & 1 ? (swr_text(swr, room + 1), room) : swr_text(swr, room));
     format(room, "%d.%d%d s", time / 100, time / 10 % 10, time % 10);
     cell(1, x, room);
     format(room, "%d", report[2]);
@@ -66,8 +68,8 @@ static int test_tuner(int which)
     static const char *const outcomes[][2] = {
         {"Not tuned yet.", "Hold TUNE for a test. It\ntransmits 5 W up to 10 s."}, {"Matched, and saved.", 0}, {"No match. Nothing saved.", 0},
         {"No power came out.", 0}};
-    unsigned report[REPORT_WORDS], keys = keys_at_start(), asked = TUNER_PAGE << PAGE_AT, down = 0, next = 0, again = 0, state = 0, earlier = 0;
-    int known = 0, tested = 0, armed = 0, can = main_unit_can();
+    unsigned report[REPORT_WORDS], keys = keys_at_start(), asked = TUNER_PAGE << PAGE_AT, down = 0, next = 0, again = 0, state = 0;
+    int known = 0, armed = 0, can = main_unit_can();
     (void)which;
     for (int i = 0; i < REPORT_WORDS; i++)
         report[i] = 0;
@@ -95,16 +97,18 @@ static int test_tuner(int which)
                     int y;
                     next = 0, known = 1;
                     draw_report(report);
-                    y = help_text(tested && state == earlier ? "Nothing sent. A ham band?" : text[0], TEXT_Y, GREEN);
+                    y = help_text(text[0], TEXT_Y, GREEN);
                     help_text(text[1] ? text[1] : "SEND: log to the COMM jack\nHold TUNE to test it.", y, LIGHT);
                 }
             }
         }
         if (now != TUNE_KEY)
             armed = 1, down = TICKS;
-        if (can && known && armed && now == TUNE_KEY && TICKS - down >= HELD) {
+        if (can && known && armed && now == TUNE_KEY && TICKS - down >= HELD && !MAY_TRANSMIT) {
+            armed = 0;
+            help_text("Not in a ham band.\nNothing was sent.\n ", TEXT_Y, AMBER);
+        } else if (can && known && armed && now == TUNE_KEY && TICKS - down >= HELD) {
             help_text("Testing. It transmits 5 W,\nup to 10 s.\n ", TEXT_Y, AMBER);
-            tested = 1, earlier = state;                      /* it has the number of the tune */
             TUNER_ASK = asked | IS_TEST;
             tune_now(0);
             TUNER_ASK = asked;

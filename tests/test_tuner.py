@@ -1,5 +1,6 @@
 """The antenna tuner: the main unit's own search with a simulated antenna, its log on the COMM jack, TUNE on the head, and the page Tuner Test."""
 import os
+import re
 import signal
 import struct
 import subprocess
@@ -20,8 +21,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import tunerlog
 
 FRAME, RELAYS, REPLY, RESULT, CONVERTER = 0x2000D968, 0x20001ED0, 0x2000D7F0, 0x2000D680, 0x200016A0
-COUNTED = 0x2000F7F0
-LOG, TEXT, LOG_SIZE, LOG_END = 0x2000F800, 0x2000F800 + 53, 0x20014800 - 0x2000F800 - 56, 0x20014800
+COUNTED = 0x2000FFF0
+LOG, TEXT, LOG_SIZE, LOG_END = 0x20010000, 0x20010000 + 53, 0x20014800 - 0x20010000 - 56, 0x20014800
 STREAM, CLEAR, DATA = 0x400264B8, 0x4002640C, 0x40011004
 ASK, IS_TEST, SETTING, IN = 4 << 28, 16, 0x80FFFF, 1 << 22
 MATCHED, NO_MATCH, NO_POWER = 1, 2, 3
@@ -43,7 +44,7 @@ class Radio(Bench):
 
     def tune(self, hz, impedance, before=0x2345, test=False, supply=True, **kw):
         """What the main loop gets. The rest is in .report, .word and .true, the SWR that there really is then."""
-        parts = {k: kw.pop(k) for k in ("coil", "capacitor", "tolerance") if k in kw}
+        parts = {k: kw.pop(k) for k in ("coils", "capacitors", "leak", "tolerance") if k in kw}
         self.m.write(FRAME, bytes(96)), self.m.write(FRAME + 4, struct.pack("<I", int(hz)))
         self.m.write(FRAME + 0x48, (ASK | IS_TEST) if test else 0)
         self.m.write(RELAYS, 0x2A0000 | IN | before)
@@ -63,9 +64,10 @@ class Radio(Bench):
         at = lambda word: (word & 255, word >> 8 & 255, word >> 16 & 1)
         state, before, ours, place, moves, stock, stock_place, stock_moves, ohms = map(self.number, range(9))
         return dict(number=state & 255, outcome=state >> 8 & 7, how=state >> 11 & 7, test=state >> 14 & 1, logged=state >> 15,
-                    before=(before & 0x3FFF) / 100, relays=(before >> 14) / 2, swr=(ours & 0x3FFF) / 100, time=(ours >> 14) / 100,
+                    before=(before & 0x3FFF) / 100, relays=(before >> 14) / 2,
+                    swr=(ours & 0x3FFF) / 100, time=(ours >> 14 & 1023) / 100, about=ours >> 24,
                     at=at(place), readings=place >> 17, moves=moves,
-                    stock=(stock & 0x3FFF) / 100, stock_time=(stock >> 14) / 100, stock_at=at(stock_place), stock_moves=stock_moves,
+                    stock=(stock & 0x3FFF) / 100, stock_time=(stock >> 14 & 1023) / 100, stock_at=at(stock_place), stock_moves=stock_moves,
                     antenna=complex(ohms & 1023, (ohms >> 10 & 2047) - 1024) if ohms >> 21 else None)
 
     @property
@@ -90,23 +92,32 @@ def some_antennas(count, seed, low=0.1, high=0.8):
 
 # ---- the search ----
 
-RADIO_KINDS = {"as assumed": {}, "large coils": dict(coil=0.075e-6, capacitor=7e-12), "large capacitors": dict(coil=0.03e-6, capacitor=16e-12),
-               "slow relays": dict(slowest=8), "very slow relays": dict(slowest=11), "other sensors": dict(bend=5.0), "noise": dict(noise=10),
-               "slow power": dict(ramp=200)}
+RADIO_KINDS = {"as measured": ({}, 0.03), "parts a bit off": (dict(tolerance=0.08), 0.08), "larger coils": (dict(coils=1.2, capacitors=0.85), 0.14),
+               "larger capacitors": (dict(coils=0.85, capacitors=1.15), 0.14),
+               "better sensors": (dict(leak=0), 0.2), "worse sensors": (dict(leak=1.5), 0.2),
+               "slow relays": (dict(slowest=11), 0.03), "noise": (dict(noise=3), 0.06), "late power": (dict(late=150), 0.03)}
 
 
 @pytest.mark.parametrize("kind", RADIO_KINDS)
 def test_it_finds_nearly_the_best_there_is(kind):
-    """SWR up to 9. As good as the best of all settings, or good enough, and in less than half a second."""
-    r, times = radio(), []
+    """Not only what the sensors take for a match, which is all below 1.5 or so. In a sixth of a second."""
+    r, times, off, (what, most) = radio(), [], [], RADIO_KINDS[kind]
     for i, (hz, z) in enumerate(some_antennas(16, 7)):
-        assert r.tune(hz, z, seed=i, **RADIO_KINDS[kind]) == 1
-        best, got = r.tuner.best(), r.tuner.reflection(r.word)
-        assert got < max(0.1, best + 0.05), (kind, i, swr(best), swr(got))
-        assert r.report["outcome"] == MATCHED and abs((r.report["swr"] - 1) / (r.report["swr"] + 1) - got) < 0.05
-        assert r.report["moves"] == r.moves
+        assert r.tune(hz, z, seed=i, **what) == 1
+        off.append(r.tuner.reflection(r.word) - r.tuner.best())
+        assert r.report["outcome"] == MATCHED and r.report["moves"] == r.moves
         times.append(r.ms)
-    assert np.median(times) < (450 if kind == "slow power" else 300) and max(times) < 800
+    assert np.median(off) < most / 2 and np.quantile(off, 0.9) < most, (kind, np.round(off, 2))
+    assert np.median(times) < (300 if kind == "late power" else 170) and max(times) < 400, (kind, times)
+
+
+@pytest.mark.parametrize("hz", Tuner.ANTENNAS)
+def test_the_antennas_of_the_log(hz):
+    """Those of the day when the radio was measured. V1.127 needed 0.4 to 0.6 s for three of them, and ended at 1.1 to 1.5."""
+    r = radio()
+    assert r.tune(hz, antenna(Tuner.ANTENNAS[hz])) == 1
+    assert r.ms < 170 and r.report["readings"] <= 8 and r.true < swr(r.tuner.best()) + 0.06
+    assert abs(r.report["swr"] - r.true) < 0.1 and r.report["about"]
 
 
 def test_it_is_faster_and_better_than_stock():
@@ -114,6 +125,7 @@ def test_it_is_faster_and_better_than_stock():
     for i, (hz, z) in enumerate(some_antennas(6, 12, 0.3, 0.7)):
         r.tune(hz, z, seed=i), ours.append((r.ms, r.true, r.moves))
         r.connect(r.tuner, seed=i)
+        r.wait(100)                                              # it has the power already
         assert r.m.call(0x0800DEB0) == 1
         stock.append((r.ms, swr(r.tuner.reflection(r.m.word(RELAYS))), r.moves))
     assert all(a[0] < b[0] / 5 and a[1] < b[1] + 0.03 for a, b in zip(ours, stock))
@@ -121,35 +133,42 @@ def test_it_is_faster_and_better_than_stock():
 
 
 def test_parts_that_are_quite_different():
-    """2.5 times what we think, and 0.4 times. Then it asks the readings what the parts are."""
-    r, far = radio(), 0
-    for i, (hz, z) in enumerate(some_antennas(16, 21)):
-        r.tune(hz, z, seed=i, coil=0.125e-6, capacitor=4e-12)
-        far += r.tuner.reflection(r.word) > max(0.2, r.tuner.best() + 0.06)
-    assert far <= 1
+    """1.6 and 0.7 times what we think: then it calculates with others. 2.5 and 0.4 times: then small steps help, and stock's search hardly has to."""
+    r, off, by_stock = radio(), [], 0
+    for i, (hz, z) in enumerate(some_antennas(20, 21)):
+        r.tune(hz, z, seed=i, coils=1.6, capacitors=0.7)
+        off.append(r.tuner.reflection(r.word) - r.tuner.best())
+    assert np.median(off) < 0.05, np.round(off, 2)
+    for i, (hz, z) in enumerate(some_antennas(20, 21)):
+        assert r.tune(hz, z, seed=i, coils=2.5, capacitors=0.4) == 1
+        by_stock += r.report["stock_time"] > 0
+    assert by_stock <= 3
 
 
 def test_nothing_to_do():
+    """A good antenna on a low band. Higher up, what is in the tuner without any part of it spoils that, and has to be made up for."""
     r = radio()
-    assert r.tune(14.1e6, 52 + 1j) == 1
+    assert r.tune(3.6e6, 52 + 1j) == 1
     assert (r.report["how"], r.report["at"], r.word & SETTING) == (THROUGH, (0, 0, 0), 0) and r.m.read(RESULT + 4, 3) == bytes(3)
-    assert r.report["readings"] == 1 and 130 <= r.ms < 200       # the head has to see that it tunes
+    assert r.report["readings"] == 5 and 130 <= r.ms < 200       # the head has to see that it tunes
+    assert r.tune(21.1e6, 52 + 1j) == 1
+    assert r.report["how"] == CALCULATED and swr(r.tuner.reflection(IN)) > 1.4 and r.true < 1.1
 
 
 def test_what_is_saved_comes_first():
+    """And stays, if no other one is clearly better: then no relay moves for nothing."""
     r = radio()
     r.tune(7.1e6, 40 - 55j)
     coils, capacitors, side = r.report["at"]
-    first = r.report
     r.saved[(7_100_000 - 500_000) // 100_000] = bytes([coils, capacitors, 0xA0 | side])
     assert r.tune(7.1e6, 40 - 55j) == 1
-    assert r.report["how"] == FROM_MEMORY and r.report["readings"] == 2 and r.report["time"] < first["time"] and r.true < 1.1
-    assert r.tune(7.1e6, 47 - 62j) == 1                          # rain, or the wire hangs a bit lower
-    assert r.report["how"] == FROM_MEMORY and r.report["readings"] > 2 and r.true < 1.25
-    assert r.tune(7.1e6, 300 + 200j) == 1                        # another antenna
-    assert r.report["how"] == CALCULATED and r.true < 1.2
+    assert r.report["how"] == FROM_MEMORY and r.report["readings"] == 6 and r.true < 1.1 and r.words[1][1] & SETTING == r.word & SETTING
+    r.saved[(7_100_000 - 500_000) // 100_000] = bytes([coils + 1, capacitors, 0xA0 | side])
+    assert r.tune(7.1e6, 40 - 55j) == 1 and r.report["how"] == FROM_MEMORY and r.report["at"] == (coils + 1, capacitors, side) and r.true < 1.15
+    assert r.tune(7.1e6, 47 - 90j) == 1                          # the wire hangs lower: the sensors would still take it for a match
+    assert r.report["how"] == CALCULATED and r.true < 1.1
     r.saved[(7_100_000 - 500_000) // 100_000] = bytes([255, 255, 0x5F])                    # that is not a tuning
-    assert r.tune(7.1e6, 40 - 55j) == 1 and r.report["how"] == CALCULATED and r.report["readings"] == first["readings"]
+    assert r.tune(7.1e6, 40 - 55j) == 1 and r.report["how"] == CALCULATED and r.report["readings"] == len(r.words)
 
 
 @pytest.mark.parametrize("before", (0, 0x2345, 0x80FF01))
@@ -176,17 +195,17 @@ def test_the_power_goes_away_meanwhile():
     here = r.m.u.hook_add(UC_HOOK_CODE, lambda *_: setattr(r, "supply", len(r.words) < 6), begin=0x080073F6, end=0x080073F6)
     got = r.tune(21.1e6, 30 + 90j)
     r.m.u.hook_del(here)
-    assert got == 3 and r.report["outcome"] == NO_POWER and r.word & SETTING == 0x2345 and r.ms < end + 100
+    assert got == 3 and r.report["outcome"] == NO_POWER and r.word & SETTING == 0x2345 and r.ms < end + 150
 
 
 def test_stocks_search_has_a_go_if_ours_is_not_good_enough():
     """Above 1.5, and only once: the next time what is saved is the better one of both already."""
     r, hz, z = radio(), 28.3e6, 8 + 200j
-    assert r.tune(hz, z) == 1 and r.report["stock_time"] > 1 and r.report["swr"] > 1.5
+    assert r.tune(hz, z) == 1 and r.report["stock_time"] > 1 and r.report["swr"] > 1.6 and swr(r.tuner.best()) > 2.1
     assert abs(r.true - min(r.report["swr"], r.report["stock"])) < 0.12
     word = r.word
     r.saved[(int(hz) - 500_000) // 100_000] = bytes([word & 255, word >> 8 & 255, 0xA0 | word >> 23 & 1])
-    assert r.tune(hz, z) == 1 and not r.report["stock_time"] and r.ms < 1000 and r.true < 1.8
+    assert r.tune(hz, z) == 1 and not r.report["stock_time"] and r.ms < 1000 and r.true < 2.3
 
 
 def test_the_better_one_of_both_counts():
@@ -203,7 +222,7 @@ def test_the_better_one_of_both_counts():
         got = r.report
         assert got["stock_at"] == (place[0] & 255, place[0] >> 8 & 255, place[0] >> 23)
         assert (got["how"] == BY_STOCK) == (got["stock"] < got["swr"] - 0.02)
-        assert r.true < 1.75 and (place[0] or got["how"] == CALCULATED)
+        assert r.true < 2.3 and (place[0] or got["how"] == CALCULATED)
 
 
 # ---- what stock does around it ----
@@ -307,14 +326,15 @@ def test_the_log_has_everything():
     assert got[0] == ["T", "1", f"{int(g90fw_version(), 16):04X}", "14100000", "0", "002345"] and got[1][0] == "P" and got[-1][0] == "E"
     (tune,), bad = tunerlog.read(r.log)
     assert not bad and (tune.hz, tune.before, tune.test) == (14_100_000, 0x2345, False) and len(tune.readings) == r.report["readings"] + 1
-    assert [x.why for x in tune.readings][:7] == list("bpppppp") and tune.readings[-1].why == "v"
+    assert [x.why for x in tune.readings][:6] == list("bppppa") and tune.readings[-1].why == "v"
     assert tune.end["word"] == r.word & SETTING and tune.end["swr"] == round(100 * r.report["swr"]) and tune.end["outcome"] == MATCHED
     assert tune.end["moves"] == r.report["moves"] and abs(tune.end["time"] / 10 - 1000 * r.report["time"]) <= 5.1
     asked = [w & SETTING for _, w in r.words]
     seen = [x.word for x in tune.readings]
     assert [w for i, w in enumerate(seen) if not i or w != seen[i - 1]] == asked           # each setting that the relays got, in this order
     for x in tune.readings:
-        assert len(x.trace) >= 6 and (x.trace[-1][0] - x.forward) ** 2 < 400 and abs(x.reflection - r.tuner.reflection(x.word | IN)) < 0.06
+        assert len(x.trace) >= 6 and (x.trace[-1][0] - x.forward) ** 2 < 400
+        assert x.reflection > r.tuner.seen(x.word | IN)[0] - 0.01 if x.blind else abs(x.reflection - r.tuner.seen(x.word | IN)[0]) < 0.02
     assert abs(complex(*tune.antenna[:2]) - (75 + 20j)) < 10
 
 
@@ -440,16 +460,28 @@ def test_stock_does_nothing_with_our_question():
 
 # ---- the tool on the computer ----
 
-def test_the_tool_works_out_the_parts():
-    """From three tests on different bands, whatever the parts are."""
+def test_the_tool_works_out_the_parts(capsys):
+    """From three tests on different bands, with parts that are up to a third from what it begins with."""
     r, data = radio(), b"\x1b[HG90 V1.81 Running,   0 day(s), 00:01:12\r\nWarning: This is not CI-V port.\r\n"
     for i, (hz, z) in enumerate(((7.1e6, 90 - 40j), (14.1e6, 30 + 25j), (21.1e6, 120 + 60j))):
-        r.m.write(LOG + 4, bytes(8)), r.tune(hz, z, seed=3, coil=0.08e-6, capacitor=7e-12, bend=5.0, test=True)
+        r.m.write(LOG + 4, bytes(8)), r.tune(hz, z, seed=3, coils=1.2, capacitors=0.85, tolerance=0.1, test=True)
         data += r.log
     tunes, bad = tunerlog.read(data)
-    coils, capacitors, strays, bands, rest = tunerlog.parts(tunes, starts=6)
-    assert not bad and bands == 3 and rest < 0.01 and np.allclose(coils * 1e-6 / r.tuner.coils, 1, atol=0.12)
-    assert np.allclose(capacitors[1:] * 1e-12 / r.tuner.capacitors[1:], 1, atol=0.12) and 4 < tunerlog.curve(tunes)[0] < 6
+    model = tunerlog.Model(tunes).solve()
+    off = np.abs(np.concatenate(model.error(model.x)))
+    assert not bad and len(model.tunes) == 3 and np.median(off) < 0.006
+    assert np.allclose(np.exp(model.x[:7]) * 1e-6 / r.tuner.coils[:7], 1, atol=0.12)
+    assert np.allclose(np.exp(model.x[9:16]) * 1e-12 / r.tuner.capacitors[1:], 1, atol=0.12)
+    tunerlog.show_parts(tunes)
+    assert "21.1000 MHz  ours 1." in capsys.readouterr().out
+
+
+def test_the_tool_and_the_firmware_mean_the_same_parts():
+    source = (ROOT / "patches/tuner-main/search.h").read_text()
+    numbers = [float(n) for line in source.split("static const float COILS_UH")[1].split("#define BLIND")[0].split("\n") for n in
+               re.findall(r"-?\d+\.\d+(?=f)", line.split("/*")[0])]
+    want = *tunerlog.COILS, *tunerlog.CAPACITORS, *tunerlog.OTHERS, *tunerlog.LEAKS
+    assert sorted(numbers) == sorted(want)
 
 
 def test_the_tool_reads_what_comes_twice_or_damaged(capsys):
@@ -464,7 +496,7 @@ def test_the_tool_reads_what_comes_twice_or_damaged(capsys):
     assert [len(t.readings) for t in tunerlog.read(r.log + bytes(broken))[0]] == whole != [len(t.readings) for t in tunerlog.read(bytes(broken))[0]]
     tunerlog.show(*tunerlog.read(bytes(broken)))
     out = capsys.readouterr().out
-    assert "14.1000 MHz" in out and "2 tunes, 1 damaged line." in out and tunerlog.curve(tunes) is None and tunerlog.parts(tunes) is None
+    assert "14.1000 MHz" in out and "2 tunes, 1 damaged line." in out
 
 
 def test_the_tool_records_and_never_sends(tmp_path):
@@ -620,6 +652,10 @@ class Both:
         return self.d.system(go("Tuner Test"), OPEN, *wait, *acts, EXIT, CLOSE)[2:-1]
 
 
+def shown(value, about=True):
+    return f"{'~' * bool(about)}{value:.2f}"
+
+
 def table(picture):
     cell = lambda row, x: text(picture, x, 27 + 9 * row, 8, SMALL)[0].strip()
     return [cell(row, 50) for row in range(4)], [cell(row, 106) for row in range(4)]
@@ -657,7 +693,8 @@ def test_the_page_after_a_usual_tune():
     got, seen = b.r.report, b.page()[-1]
     ours, stock = table(seen)
     coils, capacitors, side = got["at"]
-    assert ours == [f"{got['swr']:.2f}", f"{got['time']:.2f} s", str(got["moves"]), f"{coils}/{capacitors}{'ta'[side]}"] and stock == ["-"] * 4
+    assert ours == [shown(got["swr"], got["about"]), f"{got['time']:.2f} s", str(got["moves"]), f"{coils}/{capacitors}{'ta'[side]}"]
+    assert stock == ["-"] * 4
     z = got["antenna"]
     assert said(seen)[0] == f"Before {got['before']:.2f}, relays {int(got['relays'] + 0.5)} ms"
     assert said(seen)[1:3] == [f"Antenna: {z.real:.0f}{z.imag:+.0f}j ohms", "Matched, and saved."]
@@ -672,8 +709,8 @@ def test_a_test_from_the_page():
     got = b.r.report
     assert got["test"] == 1 and got["number"] == 1 and got["stock_time"] > 0
     ours, stock = table(seen[-1])
-    assert ours[:2] == [f"{got['swr']:.2f}", f"{got['time']:.2f} s"]
-    assert stock[:3] == [f"{got['stock']:.2f}", f"{got['stock_time']:.2f} s", str(got["stock_moves"])]
+    assert ours[:2] == [shown(got["swr"]), f"{got['time']:.2f} s"]
+    assert stock[:3] == [shown(got["stock"]), f"{got['stock_time']:.2f} s", str(got["stock_moves"])]
     assert said(seen[-1])[2] == "Matched, and saved." and keys(seen[-1]) == "- SEND EXIT -"
     assert b.d.h.word(SETTINGS + 0x48) == 0 and b.d.h.word(WAY) & 0x20A0 == 0x20
     assert said(b.meanwhile[0])[2:] == ["Testing. It transmits 5 W,", "up to 10 s.", ""]
@@ -699,7 +736,7 @@ def test_a_short_press_or_a_key_that_is_still_down_does_not_test():
     assert b.r.report["number"] == 3 and not b.stays
 
 
-@pytest.mark.parametrize("load,before,what", (((14.1e6, 1e6 + 0j, {}), "Before > 90, relays 6 ms", "No match. Nothing saved."),
+@pytest.mark.parametrize("load,before,what", (((14.1e6, 1e6 + 0j, {}), "Before > 90, relays 12 ms", "No match. Nothing saved."),
                                               ((14.1e6, 75 + 0j, dict(supply=False)), "", "No power came out.")))
 def test_what_else_can_come_out(load, before, what):
     b = Both()
@@ -710,10 +747,19 @@ def test_what_else_can_come_out(load, before, what):
 
 
 def test_nothing_is_sent_outside_the_bands():
+    """Stock's TUNE would, on any frequency. The page does not."""
     b = Both()
-    b.sends, b.tuned = False, True
-    seen = b.page(TUNE, *[b.pause()] * 14)[-1]
-    assert said(seen)[2] == "Nothing sent. A ham band?" and b.r.report["number"] == 0
+    for khz, may in ((14_350, True), (14_360, False), (4_800, False), (7_100, True)):
+        b.d.h.write(SETTINGS + 4, struct.pack("<I", khz * 1000)), b.d.passes(2)
+        assert b.d.may_transmit == may
+        number, seen = b.r.report["number"], b.page(TUNE, *[b.pause()] * 14)[-1]
+        assert b.r.report["number"] == number + may and (said(seen)[2:] == ["Not in a ham band.", "Nothing was sent.", ""]) == (not may)
+
+
+def test_stocks_tune_does_not_ask():
+    d = desk()
+    d.h.write(SETTINGS + 4, struct.pack("<I", 4_800_000)), d.passes(2)
+    assert not d.may_transmit and press_tune(d, ((0, 1), (80, 2), (300, 1))) > 300
 
 
 def test_send():

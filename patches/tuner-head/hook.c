@@ -26,7 +26,7 @@ void paint_meanwhile(void)                                    /* not over the te
 
 static __attribute__((used)) void tell(void)
 {
-    if (!STARTED || STATE != FAILED || TUNER_PAGE_OPEN)       /* not started: then it is about an earlier time. Nothing is sent outside the bands */
+    if (!STARTED || STATE != FAILED || TUNER_PAGE_OPEN)       /* not started: then it is about an earlier time */
         return;
     paint_screen();                                           /* stock has just asked for all of it again, and that would go over the window */
     brief_popup("Tuner", "No match");

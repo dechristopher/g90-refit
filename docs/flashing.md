@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.127.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.127.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.128.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.128.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -516,14 +516,14 @@ Break-In (V1.126, both units; low power on a clear frequency for 249 to 251). Xi
 250. The same with Break-In On, and let go of PTT in the middle of a word: the rest of it goes out, too.
 251. Break-In On without PTT: everything is as before.
 
-Tuner (V1.127, both units). Tuning transmits 5 W, as it always did. Listen first, choose a clear frequency, and give your call:
+Tuner (V1.128, both units). Tuning transmits 5 W, as it always did, and TUNE does not look at the band limits: look at the dial first. Listen, choose a clear frequency, and give your call:
 
-252. Hold TUNE on a band where the antenna needs it. TUNING... is there for a moment only, and then the radio receives. Send something at low power: is the SWR as low as before, or lower?
-253. Hold TUNE there again: it is even shorter, because it starts from what it has saved. The same after switching off and on, and with a short press of TUNE, which only puts the tuner in.
+252. Hold TUNE on a band where the antenna needs it. TUNING... is there for half a second or so, and then the radio receives. Send something at low power: is the SWR as low as before, or lower?
+253. Hold TUNE there again, and once more after switching off and on: the same. A short press of TUNE only puts the tuner in, with what is saved.
 254. Try all bands that you use. Where is it worse than before, or takes more than a second?
 255. System menu, Transmit, "Tuner Test": the numbers of the last tune. Hold TUNE there for a second: it tunes in both ways, and the columns New and Xiegu's show which one was better. It transmits for
-     2 to 10 s, and the result is saved. EXIT goes back to the menu.
-256. Outside the ham bands holding TUNE there says "Nothing sent. A ham band?".
+     2 to 10 s, and the result is saved. EXIT goes back to the menu. "~1.1" means that the sensors see nothing any more, and the number is calculated.
+256. Outside the ham bands holding TUNE there says "Not in a ham band.", and nothing is sent.
 257. CW Focus: the card ANTENNA TUNER is there as long as it tunes.
 
 If it finds no match, a small window says so, and what was saved before stays. Do not take the antenna off to see that: tuning without one is hard on the transmitter.
@@ -535,12 +535,12 @@ The main unit sends a log of each tune out of the COMM jack on the back. With it
 1. Switch the radio on, and only then plug the cable into the COMM jack. The manual warns that switching on with the cable in can start an update.
 2. `uv run tools/tunerlog.py record` on the Mac, in this folder. It finds the cable, and says "The radio is there" within a second or two. It only listens.
 3. System menu, Transmit, "Tuner Test". Hold TUNE for a second, and wait for the numbers. Each test is also a line on the Mac.
-4. Do that on three bands or more, high and low ones, for example 40, 20 and 10 m. An antenna that is not matched there tells more than a good one, as long as the SWR without the tuner is below 5 or so.
+4. Do that on three bands or more, high and low ones, for example 40, 20 and 10 m. An antenna that is not matched there tells more than a good one.
 5. Ctrl-C ends it. The file is in `logs/`. Unplug the cable before you switch off.
 
-`uv run tools/tunerlog.py parts logs/FILE` shows what the parts are. Normal tunes are in the log, too.
+`uv run tools/tunerlog.py parts logs/FILE` shows what the parts are, and what the SWR really was. Normal tunes are in the log, too.
 
-Without a computer at hand: the radio keeps the last two or three tests, or about twelve tunes, until it is switched off. Plug the cable in later, start `record`, and press SEND on the page Tuner Test. If lines were damaged
+Without a computer at hand: the radio keeps the last two tests, or about twelve tunes, until it is switched off. Plug the cable in later, start `record`, and press SEND on the page Tuner Test. If lines were damaged
 on the way, SEND helps as well.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the

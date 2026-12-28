@@ -6,10 +6,12 @@
  *   $T,number,version,Hz,test,setting before
  *   $P,ms,forward ...                           the power comes up: a mean of every 8 ms, in steps of the converter (3 digits)
  *   $R,time,why,setting,wait,trace              a reading. Time in 0.1 ms. The trace has all samples, half a ms apart, 3 digits forward, 3 back
- *   $M,forward,back,reflection                  what it made of it, in 1/10 steps of the converter, and in 1/1000
- *   $F,ohms,reactance,coils,capacitors          the antenna at last, in 1/10 ohm, and what the parts are, in % of what we think
+ *   $M,forward,back,reflection                  what it made of it, in 1/10 steps of the converter, and in 1/1000. Less than 0: nothing can
+ *                                               be seen, and this is the most that it can be
+ *   $F,ohms,reactance,coils,capacitors,error    the antenna at last, in 1/10 ohm, what the parts are, in % of what we think, and how badly
+ *                                               the readings fit to that, in tenths; 10 is as expected
  *   $S,time,moves,setting                       stock's search, and what it found
- *   $E,outcome,how,setting,SWR,time,moves,readings,relays        ours. Relays: how long they took, in half ms
+ *   $E,outcome,how,setting,SWR,time,moves,readings,relays,about  ours. Relays: how long they took, in half ms; about: 1 = SWR by calculation
  *
  * The last ones stay in memory until it is switched off, and the page "Tuner Test" can have them sent again. */
 
@@ -21,9 +23,8 @@ struct log {
     unsigned char sum;
     char text[];
 };
-#define LOG ((struct log *)0x2000f800)
-enum { LOG_END = 0x20014800, LOG_SIZE = LOG_END - 0x2000f800 - (int)sizeof(struct log), LOG_MAGIC = 0x54554e45 };
-_Static_assert(sizeof(struct search) <= 0x800, "the log is behind it");
+#define LOG ((struct log *)0x20010000)
+enum { LOG_END = 0x20014800, LOG_SIZE = LOG_END - 0x20010000 - (int)sizeof(struct log), LOG_MAGIC = 0x54554e45 };
 
 #define DMA ((volatile unsigned *)0x40026400)
 enum { CLEAR = 0x0c / 4, CLEAR_7 = 0x0f400000, STREAM_7 = 0xb8 / 4, ON = 1, TO_USART1 = 0x08000440 };          /* channel 4, bytes, from memory */

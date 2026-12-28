@@ -17,8 +17,9 @@ enum { TUNER_PAGE = 4, PAGE_AT = 28, IS_TEST = 1 << 4, AGAIN_AT = 5, AGAIN_BITS 
 #define TUNER_ANSWER (*(const volatile unsigned *)(0x20005678 + 12))          /* head unit */
 enum { ANSWER_AT = 27, ANSWER_BITS = (1 << 27) - 1 };
 
-/* The words of the report. SWR in hundredths, MOST_SWR at most; times in hundredths of a second. */
-enum { MOST_SWR = 9999, SWR_BITS = 0x3fff, TIME_AT = 14, TIME_BITS = 0x3ff, TIME_MOST = 1023 };
+/* The words of the report. SWR in hundredths, MOST_SWR at most; times in hundredths of a second. ABOUT_AT: nothing came back that the sensor can
+ * see, and the SWR is what the calculation says. */
+enum { MOST_SWR = 9999, SWR_BITS = 0x3fff, TIME_AT = 14, TIME_BITS = 0x3ff, TIME_MOST = 1023, ABOUT_AT = 24 };
 enum report {
     R_STATE,                                                  /* tunes since power-on, 8 bits; outcome, 3; how, 3; test, 1; tunes in the log, 6 */
     R_BEFORE,                                                 /* SWR without the tuner's parts; from TIME_AT on the wait for relays, in half ms */
