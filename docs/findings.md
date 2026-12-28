@@ -52,7 +52,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
-| The tuner calculates with the real parts and sensors, from the log of a radio, and aims at the middle of what the sensors cannot see (V1.128) | **emulated** only, with a copy of that radio | `G90_MainUnit_v1.128.xgf` and `G90_DispUnit_v1.128.xgf`. The search is in the main unit |
+| The tuner knows the sensors at low frequencies and the largest coil better, stops when nothing can match, and the page shows the antenna itself (V1.129) | **emulated** only, with a copy of that radio | `G90_MainUnit_v1.129.xgf` and `G90_DispUnit_v1.129.xgf` |
+| The tuner calculates with the real parts and sensors, from the log of a radio, and aims at the middle of what the sensors cannot see (V1.128) | **radio**: 0.17 to 0.20 s on seven bands, on five of them clearly better than stock's search. It failed on 80 m, where only stock's found a match | `G90_MainUnit_v1.128.xgf` and `G90_DispUnit_v1.128.xgf`. The search is in the main unit |
 | The tuner has a search of its own, with stock's as a net under it, a page Tuner Test, and a log on the COMM jack (V1.127) | **radio**: seven tunes in 0.12 to 0.57 s, all to where the sensors see nothing any more. The log gave the values for V1.128 | `G90_MainUnit_v1.127.xgf` and `G90_DispUnit_v1.127.xgf`. The search is in the main unit |
 | CW with PTT held is sent again, as on stock (broken in V1.119 to V1.125), and stock's QSK and QSK Time are called Break-In and BK Delay (V1.126) | **emulated** only | `G90_MainUnit_v1.126.xgf` and `G90_DispUnit_v1.126.xgf` |
 | Stuck Key and TX Limit: a key or a PTT that stays down does not keep the transmitter on (V1.125) | **emulated** only | `G90_MainUnit_v1.125.xgf` and `G90_DispUnit_v1.125.xgf`, both units needed |
@@ -788,22 +789,24 @@ move, which can take them just as long, so it sees much of the setting before. T
 antenna it reports success, too, and saves that over what was there. It also takes the voltages of the sensors as they come, and their own formula, P = V (7 V + 3.5), says that small
 ones are too small: at 5 W a true 1.5 reads as 1.18, and at 20 W as 1.26. The SWR on the screen comes from the same numbers. What the sensors really do is below: a true 1.4 reads as 1.0.
 
-**What the tuner is made of** (**radio**, from the log of V1.127 of 2026-12-28: 212 readings on several bands). A model with the parts, their strays and the sensors shows the
-same as the radio did, half of the readings within 0.006 and 0.016 in the mean square, from every starting point that was tried. With one tune left out, the others give the same parts within 10 %, or within
-25 % without the one on 30 m, except for the largest coil.
+**What the tuner is made of** (**radio**, from two logs of 2026-12-28: 506 readings from 80 to 10 m, with a dipole for 10 m that was too long). A model with the parts, their strays and the sensors shows the
+same as the radio did, half of the readings within 0.006 and 0.017 in the mean square. Whichever tunes are left out, most of the parts stay within 10 %, and the largest coil within 20 %. Each log alone
+predicts the other one within 0.02.
 
 | | Smallest to largest |
 |---|---|
-| Coils, uH | 0.033, 0.059, 0.098, 0.155, 0.34, 0.70, 1.25, 3.7 (2 to 6). The small ones are not twice the one before |
-| Capacitors, pF | 13, 32, 57, 140, 240, 550, 1100, 2100 |
-| Always there | 0.07 uH in series, 40 pF with the capacitors, 40 pF at the transmitter. So with a perfect antenna, the empty tuner alone makes 1.3 on 20 m and 1.8 on 10 m |
+| Coils, uH | 0.038, 0.067, 0.11, 0.16, 0.38, 0.78, 1.4, 3.1. The small ones are not twice the one before |
+| Capacitors, pF | 11, 28, 51, 115, 205, 480, 940, 1730 |
+| Always there | 0.08 uH in series, 33 pF with the capacitors, 49 pF at the transmitter. So with a perfect antenna, the empty tuner alone makes 1.3 on 20 m and 1.7 on 10 m |
 | Relays | all done after 5 to 6 ms, 7 with bouncing. The sensor for what comes back then fades with 1.45 ms, so from a bad setting to a good one it takes 10 ms to see it |
 | Power | there after 40 to 50 ms, too much at first, and then it creeps up for 0.3 s. The ratio of the two sensors is right long before |
 
 **The sensors see nothing below an SWR of about 1.5** (**radio**, by calculation). Without power they show 3 to 4 steps of the converter, and with a match as well. Their diodes take 0.18 V before anything comes
 out. So what stock calls 1.0, and V1.127 called 1.10, was between 1.1 and 1.5 there, and both searches stopped as soon as they were anywhere in that range. Stock's formula P = V (7 V + 3.5) is wrong
-for this: the same setting had a smaller reflection with 2 W than with 5 W. V + 0.18 V fits both. The sensor for what comes back also gets some of what goes out, about a tenth. That is the least certain
-number of all, 0.03 to 0.19 depending on which tune is left out, and it decides how close to 1.0 one can get: an error of 0.05 there makes 1.1 of a perfect match.
+for this: the same setting had a smaller reflection with 2 W than with 5 W. V + 0.18 V fits both.
+
+The sensor for what comes back also gets some of what goes out, 3 % at 14 MHz, and in inverse proportion to the frequency, so 13 % at 3.5 MHz. V1.128 had that from the higher bands only, with a weaker
+rise, and the largest coil 0.6 uH too large. Both did not matter until 80 m, where a 10 m dipole is about 2 - 23j ohms: there it missed three times and gave up at an SWR of 12.
 
 **How ours tunes** (`tuner-main`, `search.h`). Stock still does all around it: 5 W, the switching, and saving. Since V1.128 it goes like this:
 
@@ -812,26 +815,30 @@ number of all, 0.03 to 0.19 depending on which tune is left out, and it decides 
 3. It tries that one. If it reads as calculated, that is it: six readings in all, seven with a saved one. Else the antenna is worked out again with the new reading, up to seven times.
 4. What is saved stays if the calculation finds nothing clearly better, and so does the tuner without any part if that is 1.2 or better.
 5. If the readings do not fit to these parts, it calculates with others, and takes small steps from the best reading. With parts 2.5 times as large or small it still finds a match nearly always (**emulated**).
-6. Above 1.6 stock's search has a go, too, and the better of the two counts. Not if there is nothing to tune (more than 10 left), nor if what was saved is as good already.
+6. Above 1.6 stock's search has a go, too, and the better of the two counts. Not if there is nothing to tune (more than 24 left), nor if what was saved is as good already, nor if the calculation
+   works out and says that no setting can be any better.
 
 A result of more than 3 is "No match": the relays go back to where they were, and what is saved stays.
 
-| 40 to 60 antennas, all bands, SWR up to 12 (**emulated**, with a copy of that radio) | V1.128 | V1.127 |
-|---|---|---|
-| Time, half of them within | 0.14 s | 0.32 s |
-| Time, 95 % within | 0.15 s | 0.44 s |
-| Real SWR, half of them within | 1.04 | 1.29 |
-| Real SWR, 90 % within | 1.18 | 1.50 |
+| 40 antennas, 160 to 10 m, SWR up to 12 (**emulated**, with a copy of that radio) | V1.129 |
+|---|---|
+| Time, half of them within | 0.14 s |
+| Time, 95 % within | 0.14 s |
+| Real SWR, half of them within | 1.04 |
+| Real SWR, 90 % within | 1.11 |
 
-That copy has the same numbers as the calculation, so it flatters. With the six sets of numbers that come out when one tune is left out, V1.128 is twice as fast with each of them. The real SWR is 1.06 to 1.36 for half
-of the antennas, where V1.127 has 1.18 to 1.54, and better with five of the six; without any leak both are at 1.2. Giving up without an antenna takes 0.17 s.
-Before V1.128 all numbers here came from simulated tuners with guessed parts, and said 0.13 s and 1.06 for V1.127.
+That copy has the same numbers as the calculation, so it flatters. With the nine sets of numbers that come out when some of the tunes are left out, the real SWR is 1.04 to 1.10 for half of the antennas,
+and at most 1.13 to 1.23 for nine out of ten. Without an antenna it gives up in less than 0.2 s. The real radio takes 0.03 to 0.05 s longer than the emulated one.
+
+How good the copy is: with the antennas of the second log, V1.128 does the same in it as it did on the radio. It fails on 80 m in the same way, and ends at the same settings on 17 and 12 m. V1.129 matches all
+eight at the first try, 80 m at 1.45, where 1.43 is the best that these parts can do.
 
 TUNE on the head used to take 1.2 s at least, because stock waits for a second before it looks. `tuner-head` looks as soon as it has begun, so a usual tune takes about half a second in all, with stock's own pauses. With an older
 main unit all is as in stock.
 
 **Tuner Test** (`menu-head/tuner.h`, topic Transmit). It shows what the last tune did: SWR, time, relays that moved, and the setting as L/C, coils and capacitors as 0 to 255, with "a" if the
-capacitors are at the antenna and "t" at the transmitter. With "~" the SWR is calculated, because the sensors see nothing there. Below that are the SWR without the tuner, how long it waits for relays, and what it takes the antenna for. Holding TUNE there does more than usual: ours
+capacitors are at the antenna and "t" at the transmitter. With "~" the SWR is calculated, because the sensors see nothing there. Below that is what it takes the antenna for, with its own SWR, as without a tuner in between (until V1.128 it was the SWR through the empty tuner, which is worse on the higher bands), and how long it
+waits for relays. So the page also helps with trimming an antenna. Holding TUNE there does more than usual: ours
 first, then each part alone and eight settings around the best one, four of them again with 2 W, and then stock's search on the same antenna, for the second column. The better one is saved. That transmits for
 2.5 s with a usual antenna and up to 10 s.
 
@@ -1288,7 +1295,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3693 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3698 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1315,7 +1322,7 @@ Compiled files are in the folder `g90-tests-...` in the system's folder for temp
 ## Open
 
 - CW Focus: can the text be read from where one operates, are 2.5 s right for the filter's card, and is the tuning line steady on real signals with fading and neighbours?
-- The tuner: how much does the sensor for what comes back get of what goes out? The tests of V1.128 have readings around the match, which should tell.
+- The tuner on the radio with V1.129: does 80 m work at the first try, and are other antennas as good?
 - The SWR on the screen shows 1.0 for everything up to 1.4 or so. Should it use what is known about the sensors now?
 - Should TUNE refuse outside the ham bands, as the PTT does?
 - The head has 10 KB of flash left, 4 %. CW Focus needed 12. Larger things need room first: some of the older patches are compiled for speed and need not be.

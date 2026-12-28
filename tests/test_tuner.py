@@ -199,13 +199,39 @@ def test_the_power_goes_away_meanwhile():
 
 
 def test_stocks_search_has_a_go_if_ours_is_not_good_enough():
-    """Above 1.5, and only once: the next time what is saved is the better one of both already."""
-    r, hz, z = radio(), 28.3e6, 8 + 200j
-    assert r.tune(hz, z) == 1 and r.report["stock_time"] > 1 and r.report["swr"] > 1.6 and swr(r.tuner.best()) > 2.1
-    assert abs(r.true - min(r.report["swr"], r.report["stock"])) < 0.12
-    word = r.word
-    r.saved[(int(hz) - 500_000) // 100_000] = bytes([word & 255, word >> 8 & 255, 0xA0 | word >> 23 & 1])
-    assert r.tune(hz, z) == 1 and not r.report["stock_time"] and r.ms < 1000 and r.true < 2.3
+    """Above 1.6, and only if the calculation does not work out: here most of the parts are quite different. And only once: the next time what is
+    saved is the better one of both already."""
+    r, tried = radio(), 0
+    for i, (hz, z) in enumerate(some_antennas(24, 33, 0.6, 0.85)):
+        assert r.tune(hz, z, seed=i, coils=3, capacitors=0.35) in (1, 3)
+        got = r.report
+        if not got["stock_time"]:
+            continue
+        tried += 1
+        assert got["stock_time"] > 1 and r.ms > 1000 and got["swr"] > 1.6 and (got["how"] == BY_STOCK) == (got["stock"] < got["swr"] - 0.05)
+        word = r.word
+        if got["outcome"] == MATCHED and min(got["swr"], got["stock"]) < 2.5:
+            r.saved[(int(hz) - 500_000) // 100_000] = bytes([word & 255, word >> 8 & 255, 0xA0 | word >> 23 & 1])
+            assert r.tune(hz, z, seed=i, coils=3, capacitors=0.35) == 1 and not r.report["stock_time"] and r.ms < 1000
+            r.saved.clear()
+    assert tried
+
+
+def test_no_way_to_match_it():
+    """What the calculation says that no setting can do, stock's search cannot do either."""
+    r = radio()
+    for hz, z in (3.6e6, 1e6 + 0j), (1.84e6, 5 - 400j), (14.1e6, 1e6 + 0j), (28.3e6, 1e6 + 0j):
+        assert r.tune(hz, z) == 3 and r.ms < 250 and not r.report["stock_time"] and r.report["outcome"] == NO_MATCH
+
+
+def test_the_report_has_the_antenna_itself():
+    """And not what it looks like through the empty tuner, which is much worse on the higher bands: this is for trimming an antenna."""
+    r = radio()
+    for hz, z in (28.3e6, 50 + 0j), (28.06e6, 65 + 20j), (24.893e6, 43 - 29j), (3.534e6, 2 - 23j):
+        r.tune(hz, z)
+        own = swr(abs((z - 50) / (z + 50)))
+        assert abs(r.report["antenna"] - z) < 2.5 and abs(r.report["before"] / own - 1) < (0.05 if own < 10 else 0.25)
+    assert swr(Tuner(28.3e6, 50 + 0j).reflection(IN)) > 1.6
 
 
 def test_the_better_one_of_both_counts():
@@ -696,8 +722,8 @@ def test_the_page_after_a_usual_tune():
     assert ours == [shown(got["swr"], got["about"]), f"{got['time']:.2f} s", str(got["moves"]), f"{coils}/{capacitors}{'ta'[side]}"]
     assert stock == ["-"] * 4
     z = got["antenna"]
-    assert said(seen)[0] == f"Before {got['before']:.2f}, relays {int(got['relays'] + 0.5)} ms"
-    assert said(seen)[1:3] == [f"Antenna: {z.real:.0f}{z.imag:+.0f}j ohms", "Matched, and saved."]
+    assert said(seen)[:3] == [f"Antenna: {z.real:.0f}{z.imag:+.0f}j ohms", f"Its SWR {got['before']:.2f}, relays {int(got['relays'] + 0.5)} ms",
+                              "Matched, and saved."]
     assert said(seen)[3:] == ["SEND: log to the COMM jack", "Hold TUNE to test it."]
     assert all(not w & IS_TEST for w in b.asked)
 
@@ -736,13 +762,13 @@ def test_a_short_press_or_a_key_that_is_still_down_does_not_test():
     assert b.r.report["number"] == 3 and not b.stays
 
 
-@pytest.mark.parametrize("load,before,what", (((14.1e6, 1e6 + 0j, {}), "Before > 90, relays 12 ms", "No match. Nothing saved."),
+@pytest.mark.parametrize("load,before,what", (((14.1e6, 1e6 + 0j, {}), "Its SWR > 90, relays 11 ms", "No match. Nothing saved."),
                                               ((14.1e6, 75 + 0j, dict(supply=False)), "", "No power came out.")))
 def test_what_else_can_come_out(load, before, what):
     b = Both()
     b.load = load
     seen = b.page(TUNE, *[b.pause()] * 14)[-1]
-    assert said(seen)[:3] == [before, "", what]                  # no guess at an antenna that is not there
+    assert said(seen)[:3] == ["", before, what]                  # no guess at an antenna that is not there
     assert table(seen)[0][0] == ("-" if not before else str(int(b.r.report["swr"])))
 
 
@@ -785,4 +811,4 @@ def test_the_largest_numbers_fit():
     b.r.m.write(LOG + 16, struct.pack("<9I", *words))
     seen = b.page()[-1]
     assert table(seen) == (["99", "10.23 s", "9999", "255/255a"], ["9.99", "10.23 s", "9999", "255/255a"])
-    assert said(seen)[:2] == ["Before 29, relays 32 ms", "Antenna: 1023-1023j ohms"] and not seen[:, 158:].any(axis=1)[16:110].any()
+    assert said(seen)[:2] == ["Antenna: 1023-1023j ohms", "Its SWR 29, relays 32 ms"] and not seen[:, 158:].any(axis=1)[16:110].any()

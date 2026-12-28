@@ -22,7 +22,7 @@ enum { ANSWER_AT = 27, ANSWER_BITS = (1 << 27) - 1 };
 enum { MOST_SWR = 9999, SWR_BITS = 0x3fff, TIME_AT = 14, TIME_BITS = 0x3ff, TIME_MOST = 1023, ABOUT_AT = 24 };
 enum report {
     R_STATE,                                                  /* tunes since power-on, 8 bits; outcome, 3; how, 3; test, 1; tunes in the log, 6 */
-    R_BEFORE,                                                 /* SWR without the tuner's parts; from TIME_AT on the wait for relays, in half ms */
+    R_BEFORE,                                                 /* SWR of the antenna itself; from TIME_AT on the wait for relays, in half ms */
     R_OURS, R_OURS_AT, R_OURS_MOVES,                          /* SWR and time; coils, 8 bits, capacitors, 8, side, 1, readings, 8; relays moved */
     R_STOCK, R_STOCK_AT, R_STOCK_MOVES,                       /* the same of stock's search, if there was one: else its time is 0 */
     R_ANTENNA,                                                /* ohms, 10 bits; reactance + 1024, 11 bits; 1 if known */

@@ -22,7 +22,7 @@ OUTCOMES, HOW = ("not tuned", "matched", "no match", "no power"), ("without the 
 Reading = namedtuple("Reading", "ms why word wait trace forward back reflection blind")
 # why: b without, s saved, p to find out about the antenna, a calculated, r a step, v check, x Xiegu's result, c a part, l low power
 SENSOR_VOLT, ZERO = 1241, 3.5                                    # steps of the converter
-KNEE, SOFT, BLIND = 0.1825, 0.024, 0.002                         # V, as in patches/tuner-main/search.h
+KNEE, SOFT, BLIND = 0.1833, 0.0273, 0.002                         # V, as in patches/tuner-main/search.h
 
 
 def seen(forward, back):
@@ -119,8 +119,8 @@ def show(tunes, bad):
 
 # What is in patches/tuner-main/search.h: uH, pF, then strays (uH; pF with the capacitors, at the radio, at the antenna, across a coil), KNEE and
 # SOFT, GAIN, LOSS, and LEAK and SOURCE. The fit starts here, and stays here where the readings say nothing.
-COILS, CAPACITORS = (0.033, 0.0587, 0.0978, 0.1547, 0.3368, 0.6983, 1.2547, 3.7286), (12.7, 32.4, 57.4, 137.5, 237.6, 553.4, 1111.4, 2060.7)
-OTHERS, LEAKS = (0.0691, 43.3, 40.8, 8.1, 1.2, KNEE, SOFT, 1.0567, 0.02), (0.0775, -0.0562, 0.0167, 0.0325)
+COILS, CAPACITORS = (0.0377, 0.0674, 0.1111, 0.1635, 0.376, 0.7766, 1.433, 3.146), (11.4, 28.2, 50.7, 115.0, 205.2, 483.3, 935.8, 1732.0)
+OTHERS, LEAKS = (0.0762, 33.3, 48.6, 10.7, 0.1, KNEE, SOFT, 1.059, 0.015), (0.013, -0.0305, -0.0538, 0.0173)
 NUMBERS = 29                                                     # of these; then come two for each antenna
 
 
@@ -139,8 +139,9 @@ class Model:
 
     def antenna(self, x, i):
         np = self.np
-        g = 0.985 * (np.tanh(x[NUMBERS + 2 * i]) + 1j * np.tanh(x[NUMBERS + 1 + 2 * i]))
-        return g / max(1, abs(g) / 0.985)
+        a, b = x[NUMBERS + 2 * i:NUMBERS + 2 * i + 2]            # any two numbers: a point inside the circle
+        size = np.hypot(a, b)
+        return (a + 1j * b) * (0.998 * np.tanh(size) / size if size > 1e-9 else 1)
 
     def reflection(self, x, i, words):
         """(itself, as the sensors see it)"""
@@ -152,8 +153,8 @@ class Model:
         g, at_radio = self.antenna(x, i), 1e-6j * omega * n[18]
         y = (1 - g) / (1 + g) / 50 + 1e-6j * omega * n[19]
         y = np.where(words >> 23 & 1, 1 / (1 / (y + capacitor) + coil), 1 / (1 / y + coil) + capacitor) + at_radio
-        g, band = (1 - 50 * y) / (1 + 50 * y), (14e6 / hz) ** 0.5
-        return g, n[23] * np.abs(g + band * (x[25] + 1j * x[26])) / np.abs(1 + band * (x[27] + 1j * x[28]) * g)
+        g = (1 - 50 * y) / (1 + 50 * y)
+        return g, n[23] * np.abs(g + 14e6 / hz * (x[25] + 1j * x[26])) / np.abs(1 + (x[27] + 1j * x[28]) * g)
 
     def error(self, x):
         """Of each reading, in parts of the forward voltage"""
@@ -170,17 +171,23 @@ class Model:
         d = np.concatenate([e / (0.01 + 0.02 * np.maximum(b, 0) / f) for e, (_, _, f, b) in zip(self.error(x), self.tunes)])
         return np.concatenate([np.sign(d) * np.sqrt(6 * (np.sqrt(9 + d * d) - 3)), 0.3 * (x[:NUMBERS] - self.usual) / self.free, 0.01 * x[NUMBERS:]])
 
-    def solve(self, turns=80):
-        np = self.np
-        x, all_ = self.usual, self.tunes
-        for t in all_:                                           # each antenna from a grid, with the usual parts
+    def antennas(self, x):
+        """The best one for each tune from a grid, with these parts"""
+        np, all_ = self.np, self.tunes
+        sizes = np.concatenate([np.arange(0.1, 0.9, 0.08), [0.9, 0.95]])
+        grid = [np.arctanh(q / 0.998) * np.array([np.cos(p), np.sin(p)]) for q in sizes
+                for p in np.arange(0, 2 * np.pi, 2 * np.pi / max(8, int(70 * q)))]
+        out = [x[:NUMBERS]]
+        for t in all_:
             self.tunes = [t]
-            grid = [np.arctanh([q * np.cos(p) / 0.985, q * np.sin(p) / 0.985]) for q in np.arange(0.1, 0.98, 0.08)
-                    for p in np.arange(0, 2 * np.pi, 2 * np.pi / max(8, int(50 * q)))]
-            x = np.concatenate([x, min(grid, key=lambda g: np.minimum(np.abs(self.error(np.concatenate([self.usual, g]))[0]), 0.25).sum())])
-        self.tunes, damping, e = all_, 1e-2, None
-        e = self.residuals(x)
-        for _ in range(turns):                                   # Levenberg and Marquardt
+            out.append(min(grid, key=lambda g: np.minimum(np.abs(self.error(np.concatenate([x[:NUMBERS], g]))[0]), 0.2).sum()))
+        self.tunes = all_
+        return np.concatenate(out)
+
+    def improve(self, x, turns=60):
+        """Levenberg and Marquardt"""
+        np, damping, e = self.np, 1e-2, self.residuals(x)
+        for _ in range(turns):
             slopes = np.stack([(self.residuals(x + step) - e) / 1e-5 for step in np.eye(len(x)) * 1e-5], 1)
             normal, better = slopes.T @ slopes, False
             while damping < 1e9 and not better:
@@ -193,6 +200,16 @@ class Model:
             gained, x, e = e @ e - there @ there, new, there
             if gained < 1e-5 * (e @ e):
                 break
+        return x, e @ e
+
+    def solve(self):
+        """Antennas and parts in turn: with better parts, some antennas turn out to be quite different ones."""
+        x, best = self.improve(self.antennas(self.usual))
+        for _ in range(4):
+            new, error = self.improve(self.antennas(x))
+            if error > best * 0.999:
+                break
+            x, best = new, error
         self.x = x
         return self
 

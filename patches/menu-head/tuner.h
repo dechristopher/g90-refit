@@ -7,7 +7,7 @@
 #define delay_ms ((void (*)(int))0x0800a465)
 enum { HELD = 1000 * TICK_IS_HALF_A_MS, FRESH = 300 };        /* ms after which all that the main unit says is from after the test */
 #define MAY_TRANSMIT (*(const volatile unsigned *)0x20005810 >> 17 & 1)       /* the frequency is in a ham band. Stock's TUNE does not ask */
-enum { ROWS_Y = 27, ROW_PITCH = 9, NEW_X = 50, STOCK_X = 106, MORE_Y = 64, TEXT_Y = 84, NO_ANTENNA = 3000 };
+enum { ROWS_Y = 27, ROW_PITCH = 9, NEW_X = 50, STOCK_X = 106, MORE_Y = 64, TEXT_Y = 84, NO_ANTENNA = 6000 };
 
 static int main_unit_can(void) { unsigned v = MAIN_VERSION; return v >= 0x1127 || (v >= 0x200 && v < 0x1000); }
 
@@ -56,10 +56,10 @@ static void draw_report(const unsigned *report)
     help_text(" \n ", MORE_Y, BLACK);
     if (!(before & SWR_BITS))
         return;
-    format(room, "Before %s, relays %d ms", swr_text(before & SWR_BITS, swr), ((before >> TIME_AT) + 1) >> 1);
-    help_text(room, MORE_Y, LIGHT);
     if (antenna >> 21 && (before & SWR_BITS) < NO_ANTENNA)
-        format(room, "Antenna: %d%s%dj ohms", antenna & 1023, x < 0 ? "-" : "+", x < 0 ? -x : x), help_text(room, MORE_Y + ROW_PITCH, LIGHT);
+        format(room, "Antenna: %d%s%dj ohms", antenna & 1023, x < 0 ? "-" : "+", x < 0 ? -x : x), help_text(room, MORE_Y, LIGHT);
+    format(room, "Its SWR %s, relays %d ms", swr_text(before & SWR_BITS, swr), ((before >> TIME_AT) + 1) >> 1);
+    help_text(room, MORE_Y + ROW_PITCH, LIGHT);
 }
 
 static int test_tuner(int which)

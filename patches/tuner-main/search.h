@@ -7,7 +7,7 @@
  *    match it best, out of all 131,072 settings.
  * 3. It tries that one. If it reads as it should, that is it. Else the antenna is worked out again, with this reading, too.
  *
- * What the parts and the sensors are was worked out from the log of one radio (docs/findings.md). The sensor of the reflected power shows nothing
+ * What the parts and the sensors are was worked out from the logs of one radio (docs/findings.md). The sensor of the reflected power shows nothing
  * at all below an SWR of about 1.5: every match looks perfect there, and only the calculation tells where the middle of that is. If the readings do
  * not fit to these parts, others are tried, and if that does not help either, small steps from the best reading. */
 
@@ -16,23 +16,24 @@ struct reading { unsigned word; float m, weight; };           /* what the relays
 struct line { struct complex a, b, c, d; };                   /* for an antenna g the sensors see |a + b g| / |c + d g| */
 enum { READINGS = 64, MOST_STEPS = 52, MOST_TURNS = 3, PARTS = 8 };
 
-static const float COILS_UH[PARTS] = {0.033f, 0.0587f, 0.0978f, 0.1547f, 0.3368f, 0.6983f, 1.2547f, 3.7286f};
-static const float CAPACITORS_PF[PARTS] = {12.7f, 32.4f, 57.4f, 137.5f, 237.6f, 553.4f, 1111.4f, 2060.7f};
-#define STRAY_UH 0.0691f                                      /* always there: in the row of coils ... */
-#define STRAY_PF 43.3f                                        /* ... with the capacitors, on their side ... */
-#define RADIO_PF 40.8f                                        /* ... at the transmitter ... */
-#define ANTENNA_PF 8.1f                                       /* ... at the antenna ... */
-#define ACROSS_PF 1.2f                                        /* ... and across each coil */
-#define LOSS 0.02f                                            /* of the capacitors */
-static const struct complex LEAK = {0.0775f, -0.0562f}, SOURCE = {0.0167f, 0.0325f};           /* at 14 MHz: what each sensor gets of the other's */
-#define GAIN 1.0567f
-#define KNEE 0.1825f                                          /* V that the sensors' diodes take, and how softly they begin */
-#define SOFT 0.024f
+static const float COILS_UH[PARTS] = {0.0377f, 0.0674f, 0.1111f, 0.1635f, 0.376f, 0.7766f, 1.433f, 3.146f};
+static const float CAPACITORS_PF[PARTS] = {11.4f, 28.2f, 50.7f, 115.0f, 205.2f, 483.3f, 935.8f, 1732.0f};
+#define STRAY_UH 0.0762f                                      /* always there: in the row of coils ... */
+#define STRAY_PF 33.3f                                        /* ... with the capacitors, on their side ... */
+#define RADIO_PF 48.6f                                        /* ... at the transmitter ... */
+#define ANTENNA_PF 10.7f                                      /* ... at the antenna ... */
+#define ACROSS_PF 0.1f                                        /* ... and across each coil */
+#define LOSS 0.015f                                           /* of the capacitors */
+static const struct complex LEAK = {0.013f, -0.0305f};        /* of what goes out, to the other sensor. At 14 MHz; twice that at half of it */
+static const struct complex SOURCE = {-0.0538f, 0.0173f};     /* and of what comes back */
+#define GAIN 1.059f
+#define KNEE 0.1833f                                          /* V that the sensors' diodes take, and how softly they begin */
+#define SOFT 0.0273f
 
 #define BLIND 0.002f                                          /* V: less than that is nothing */
 #define FAIR 0.24f                                            /* 1.6: worse than that, and stock's search has a go, too */
 #define USABLE 0.5f                                           /* 3.0: worse than that is no match */
-#define NOTHING_THERE 0.82f                                   /* 10: no antenna, or none for this band */
+#define NOTHING_THERE 0.92f                                   /* 24: no antenna, or none for this band */
 #define GOOD_ALREADY 0.1f                                     /* 1.2: without the tuner. Then it stays out */
 #define AS_GOOD 0.04f                                         /* not worth moving the relays for */
 #define FITS 6.0f                                             /* per reading: the parts are what we think */
@@ -42,9 +43,10 @@ struct search {
     struct line lines[READINGS];
     unsigned char coils[256], capacitors[256];                /* all sums of them, by size */
     int count;
-    float omega, band;                                        /* 2 pi MHz; what the frequency does to LEAK and SOURCE */
+    float omega, band;                                        /* 2 pi MHz; what the frequency does to LEAK */
     struct complex antenna;                                   /* its reflection */
     float coil, capacitor, error;                             /* what the parts are, times what we think; how badly the readings fit to it */
+    float possible;                                           /* the least that can come back with any setting, by calculation */
     float zero[2];                                            /* what the sensors show without power, in steps of the converter */
     unsigned last;                                            /* what the relays were told last */
     int settle, lessons;                                      /* so many samples after that they have moved, and how often that was seen */
@@ -133,13 +135,13 @@ static struct ends through(struct ends e, float x, struct complex capacitors, un
 static void draw_line(struct line *line, unsigned word)       /* what the sensors see of any antenna, with this setting */
 {
     struct complex one = {1, 0}, none = {-1, 0}, leak = {LEAK.re * SEARCH->band, LEAK.im * SEARCH->band};
-    struct complex source = {SOURCE.re * SEARCH->band, SOURCE.im * SEARCH->band}, c = capacitance(word >> CAPACITORS_AT & COILS);
+    struct complex c = capacitance(word >> CAPACITORS_AT & COILS);
     float x = reactance(word & COILS);
     struct ends still = through((struct ends){one, one}, x, c, word & AT_ANTENNA), more = through((struct ends){one, none}, x, c, word & AT_ANTENNA);
     struct complex forward[2] = {plus(still.volts, still.amperes), plus(more.volts, more.amperes)};
     struct complex back[2] = {minus(still.volts, still.amperes), minus(more.volts, more.amperes)};
     line->a = plus(back[0], times(leak, forward[0])), line->b = plus(back[1], times(leak, forward[1]));
-    line->c = plus(forward[0], times(source, back[0])), line->d = plus(forward[1], times(source, back[1]));
+    line->c = plus(forward[0], times(SOURCE, back[0])), line->d = plus(forward[1], times(SOURCE, back[1]));
 }
 static float seen_by_sensors(const struct line *l, struct complex g)
 {
@@ -191,7 +193,7 @@ static void refine(struct guess *q, int parts_too)
         for (int i = 0; i < (parts_too ? 12 : 8); i++) {
             struct guess p = {{from.g.re + step * (float)ways[i][0], from.g.im + step * (float)ways[i][1]},
                               from.coil * (1 + 15 * step * (float)ways[i][2]), from.capacitor * (1 + 15 * step * (float)ways[i][3]), 0};
-            if (square(p.g) > 0.97f)
+            if (square(p.g) > 0.985f)
                 continue;
             if (parts_too)
                 take_parts(p.coil, p.capacitor);
@@ -210,7 +212,7 @@ static struct guess fit_with(float coil, float capacitor, int parts_too)       /
         {0, 1, 0, 1}, {0.12f, 0.70710678f, 0.70710678f, 8}, {0.24f, 0.90096887f, 0.43388374f, 14}, {0.36f, 0.95105652f, 0.30901699f, 20},
         {0.48f, 0.97094182f, 0.23931566f, 26}, {0.60f, 0.98078528f, 0.19509032f, 32}, {0.70f, 0.98636130f, 0.16459459f, 38},
         {0.78f, 0.98883083f, 0.14904227f, 42}, {0.85f, 0.99068595f, 0.13616665f, 46}, {0.91f, 0.99211470f, 0.12533323f, 50},
-        {0.96f, 0.99323836f, 0.11609291f, 54}};
+        {0.955f, 0.99323836f, 0.11609291f, 54}, {0.98f, 0.99452190f, 0.10452846f, 60}};
     enum { TRIES = 4 };
     struct guess top[TRIES], here = {{0, 0}, coil, capacitor, 0};
     for (int i = 0; i < TRIES; i++)
@@ -480,10 +482,16 @@ static void by_calculation(void)                              /* tries what the 
         if (judged(0) < GOOD_ALREADY)
             break;
         word = aim(&m);
+        SEARCH->possible = m;
         if (judged(best_seen()) < m + 0.01f || seen(word) || (turn > 2 && judged(best_seen()) > NOTHING_THERE))
             break;
         read(word, 'a');
     }
+}
+
+static int no_better(float m)                                 /* than this, with any setting: then there is no use in going on */
+{
+    return SEARCH->error < FITS && m < SEARCH->possible + 0.06f;
 }
 
 static enum how find(int saved, unsigned *word)               /* saved: the setting for this frequency, or -1 */
@@ -500,9 +508,11 @@ static enum how find(int saved, unsigned *word)               /* saved: the sett
     by_calculation();
     /* The readings do not fit to our parts, or it cannot be matched any better. */
     int nothing = judged(best_seen()) > NOTHING_THERE && SEARCH->error < FITS;
-    for (int turn = 0; judged(best_seen()) > FAIR && !nothing && SEARCH->lost < GIVE_UP && turn <= MOST_TURNS; turn++) {
+    for (int turn = 0; turn <= MOST_TURNS && !nothing && SEARCH->lost < GIVE_UP; turn++) {
         int was = SEARCH->count;
-        float m;
+        float m = judged(best_seen());
+        if (m < FAIR || no_better(m))
+            break;
         step_around(best_seen());
         if (judged(best_seen()) < FAIR || (turn && judged(best_seen()) > NOTHING_THERE))
             break;

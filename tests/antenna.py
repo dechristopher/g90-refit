@@ -1,7 +1,8 @@
 """An antenna, the tuner's parts, its relays and the sensors behind it, for the main unit's firmware in the emulator.
 
-The schematic says how the parts are connected, not how large they are. These sizes are from the log of a real radio (2026-12-28): with them,
-half of its 212 readings come out right within 0.006, and the mean square of what is left is 0.016. The antennas are those of that day."""
+The schematic says how the parts are connected, not how large they are. These sizes are from two logs of a real radio (2026-12-28): with them,
+half of its 506 readings come out right within 0.006, and the mean square of what is left is 0.017. The antennas are what a dipole for 10 m that is
+too long yet was on eight bands that day: Hz, and its reflection at the radio."""
 import struct
 
 import numpy as np
@@ -13,12 +14,12 @@ PARTS = 8
 
 class Tuner:
     """8 coils in series, and 8 capacitors to ground on the transmitter's side of them or on the antenna's."""
-    COILS = np.array([0.033, 0.0587, 0.0978, 0.1547, 0.3368, 0.6983, 1.2547, 3.7286]) * 1e-6
-    CAPACITORS = np.array([12.7, 32.4, 57.4, 137.5, 237.6, 553.4, 1111.4, 2060.7]) * 1e-12
-    STRAY_COIL, STRAY_CAPACITOR, AT_RADIO, AT_ANTENNA, ACROSS = 0.0691e-6, 43.3e-12, 40.8e-12, 8.1e-12, 1.2e-12
-    LEAK, SOURCE, GAIN, KNEE, SOFT = 0.0775 - 0.0562j, 0.0167 + 0.0325j, 1.0567, 0.1825, 0.024
-    ANTENNAS = {28_060_000: -0.5163 - 0.3982j, 7_204_000: -0.7468 + 0.4310j, 14_045_900: -0.2882 - 0.7715j, 10_117_100: 0.3780 + 0.6735j,
-                7_057_300: -0.7745 + 0.3844j}                    # Hz: reflection of what was connected
+    COILS = np.array([0.0377, 0.0674, 0.1111, 0.1635, 0.376, 0.7766, 1.433, 3.146]) * 1e-6
+    CAPACITORS = np.array([11.4, 28.2, 50.7, 115.0, 205.2, 483.3, 935.8, 1732.0]) * 1e-12
+    STRAY_COIL, STRAY_CAPACITOR, AT_RADIO, AT_ANTENNA, ACROSS = 0.0762e-6, 33.3e-12, 48.6e-12, 10.7e-12, 0.1e-12
+    LEAK, SOURCE, GAIN, KNEE, SOFT = 0.013 - 0.0305j, -0.0538 + 0.0173j, 1.059, 0.1833, 0.0273
+    ANTENNAS = {3_534_000: -0.6077 - 0.7198j, 7_056_000: -0.7144 + 0.4369j, 10_117_100: 0.4731 + 0.6275j, 14_045_900: -0.1949 - 0.7936j,
+                18_081_000: -0.6807 + 0.2847j, 21_121_100: 0.3727 + 0.4162j, 24_893_000: 0.0161 - 0.3047j, 28_060_000: -0.4415 - 0.4388j}
 
     def __init__(self, hz, impedance, coils=1.0, capacitors=1.0, leak=1.0, tolerance=0.0, seed=1):
         random = np.random.default_rng(seed)
@@ -32,7 +33,7 @@ class Tuner:
         def chosen(number, parts):
             return (np.asarray(number)[..., None] >> np.arange(PARTS) & 1) @ parts
         x = chosen(coils, 1 / (1 / (w * self.coils * (1j + 0.0017)) + 1j * w * self.ACROSS)) + 1j * w * self.STRAY_COIL
-        y, load = 1j * w * (chosen(capacitors, self.capacitors) + self.STRAY_CAPACITOR) * (1 - 0.02j), 1 / self.impedance + 1j * w * self.AT_ANTENNA
+        y, load = 1j * w * (chosen(capacitors, self.capacitors) + self.STRAY_CAPACITOR) * (1 - 0.015j), 1 / self.impedance + 1j * w * self.AT_ANTENNA
         z = 1 / (1 / (1 / (load + y) + x) + 1j * w * self.AT_RADIO) if at_antenna else 1 / (1 / (1 / load + x) + y + 1j * w * self.AT_RADIO)
         z = z if tuner_in else np.asarray(self.impedance)
         return (z - 50) / (z + 50)
@@ -43,8 +44,7 @@ class Tuner:
     def seen(self, word):
         """(what the sensors make of it: reflected to forward, how much goes forward with this load)"""
         g = self.gamma(word & 255, word >> 8 & 255, word >> 23 & 1, word >> 22 & 1)
-        band = (self.hz / 14e6) ** -0.512
-        return float(self.GAIN * abs(g + self.leak * band) / abs(1 + self.SOURCE * band * g)), float(1 / abs(1 - 0.3 * g))
+        return float(self.GAIN * abs(g + self.leak * 14e6 / self.hz) / abs(1 + self.SOURCE * g)), float(1 / abs(1 - 0.3 * g))
 
     def reflection(self, word):
         """With this word for the relays. Bit 22: the tuner is in."""

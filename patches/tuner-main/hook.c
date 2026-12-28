@@ -230,7 +230,7 @@ int tune(void)                                                /* main loop, when
     for (unsigned i = 0; i < sizeof *SEARCH / sizeof(unsigned); i++)
         ((volatile unsigned *)SEARCH)[i] = 0;
     SEARCH->omega = 6.2831853e-6f * (float)hz;
-    SEARCH->band = root(14e6f / (float)hz);
+    SEARCH->band = 14e6f / (float)hz;
     SEARCH->coil = SEARCH->capacitor = 1;
     SEARCH->zero[0] = SEARCH->zero[1] = 3.5f;
     SEARCH->settle = TAKE;
@@ -252,17 +252,18 @@ int tune(void)                                                /* main loop, when
         if (best != word)
             how = CALCULATED;
         moves = COUNTERS->moves - moves;
-        LOG->report[R_BEFORE] = hundredths(level(read(0, 'b'))) | (unsigned)SEARCH->settle << TIME_AT;
         LOG->report[R_OURS_AT] = place(best, SEARCH->count);
         LOG->report[R_OURS_MOVES] = moves;
         if (test)
             measure_parts(best), fit();                      /* it knows the antenna better then */
         LOG->report[R_OURS] = with_time(best, took);
+        LOG->report[R_BEFORE] = hundredths(SEARCH->error < FITS ? root(square(SEARCH->antenna)) : level(read(0, 'b')))
+                                | (unsigned)SEARCH->settle << TIME_AT;
         note_antenna();
         LOG->report[R_ANTENNA] = ohms();
         left = judged(best);
         int tried = saved > 0 && judged((unsigned)saved) < left + 0.02f;                       /* that was the better one of both already */
-        if (test || (left > FAIR && left < NOTHING_THERE && SEARCH->lost < GIVE_UP && !tried)) {
+        if (test || (left > FAIR && left < NOTHING_THERE && SEARCH->lost < GIVE_UP && !tried && !no_better(left))) {
             unsigned other = by_stock('x');
             if (judged(other) < left - 0.02f)
                 best = other, how = BY_STOCK, left = judged(best);

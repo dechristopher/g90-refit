@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.128.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.128.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.129.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.129.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -516,13 +516,15 @@ Break-In (V1.126, both units; low power on a clear frequency for 249 to 251). Xi
 250. The same with Break-In On, and let go of PTT in the middle of a word: the rest of it goes out, too.
 251. Break-In On without PTT: everything is as before.
 
-Tuner (V1.128, both units). Tuning transmits 5 W, as it always did, and TUNE does not look at the band limits: look at the dial first. Listen, choose a clear frequency, and give your call:
+Tuner (V1.129, both units). Tuning transmits 5 W, as it always did, and TUNE does not look at the band limits: look at the dial first. Listen, choose a clear frequency, and give your call:
 
 252. Hold TUNE on a band where the antenna needs it. TUNING... is there for half a second or so, and then the radio receives. Send something at low power: is the SWR as low as before, or lower?
 253. Hold TUNE there again, and once more after switching off and on: the same. A short press of TUNE only puts the tuner in, with what is saved.
 254. Try all bands that you use. Where is it worse than before, or takes more than a second?
 255. System menu, Transmit, "Tuner Test": the numbers of the last tune. Hold TUNE there for a second: it tunes in both ways, and the columns New and Xiegu's show which one was better. It transmits for
      2 to 10 s, and the result is saved. EXIT goes back to the menu. "~1.1" means that the sensors see nothing any more, and the number is calculated.
+     "Antenna: 43-29j ohms" and "Its SWR" are about the antenna with its feed line, without the tuner. With a dipole, minus says too short or below its resonance, but a feed line of any length changes
+     that: when you trim an antenna, go by the SWR. A normal TUNE is enough for new numbers.
 256. Outside the ham bands holding TUNE there says "Not in a ham band.", and nothing is sent.
 257. CW Focus: the card ANTENNA TUNER is there as long as it tunes.
 
