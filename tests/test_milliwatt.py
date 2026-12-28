@@ -6,7 +6,7 @@ import pytest
 from emu import SETTINGS
 from test_about import VERSION
 from test_carrier import BLOCKS, CW, Keyed
-from test_cwview import AMBER, Focus, card, first_row, strength
+from test_cwview import AMBER, Focus, first_row, readout, strength
 from test_define import power_on
 from test_keyer import MAIN
 from test_limiter import U_D, WORDS, sender
@@ -211,10 +211,10 @@ def test_the_bar_in_cw_focus():
     seen = []
     for steps in (-99, 1, 2, 99):
         d.filter(steps), d.frame()
-        seen.append(card(d)[1:])
+        seen.append(readout(d)[1:])
     assert [value for value, _ in seen] == ["0.1W", "0.2W", "1W", "20W"]
     places = [mark for _, (mark, _) in seen]
-    assert places[0] == 0 and places == sorted(places) and places[-1] == 79
+    assert places[0] == 0 and places == sorted(places) and places[-1] == 42
 
 
 def test_cat_only_knows_whole_watts():

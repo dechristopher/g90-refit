@@ -3,6 +3,7 @@ import struct
 
 import numpy as np
 import pytest
+from unicorn.arm_const import UC_ARM_REG_S0
 from antenna import Tuner
 from emu import Machine
 from test_keyer import MAIN
@@ -72,7 +73,8 @@ def test_it_stays_between_the_elements_and_goes_after_half_a_second():
     assert meter.send(0, 1, 120).shown == 1
 
 
-@pytest.mark.parametrize("junk", (b"\xff" * 8, b"\x5a" * 8, bytes(8), struct.pack("<fI", -3, 7), struct.pack("<fI", 1e20, 0)))
+@pytest.mark.parametrize("junk", (b"\xff" * 16, b"\x5a" * 16, bytes(16), struct.pack("<2f2I", 1.7, -3, 7, 2000), struct.pack("<2f2I", 3, 1e20, 0, 0),
+                                  struct.pack("<2f2I", 7, 1.5, 0, 3001), struct.pack("<2f2I", 7, 1.5, 0, 0xFFFF)))
 def test_memory_after_power_on(junk):
     meter = Meter()
     meter.m.write(METER, junk)
@@ -83,3 +85,28 @@ def test_nothing_comes_back_from_nothing():
     meter = Meter(noise=0)
     assert abs(meter.send(5, 1e6, 300).shown - 4) < 0.01                    # the head's scale ends there
     assert meter.send(0.2, 3, 300).shown < 4.01
+
+
+def tuned(meter, swr):
+    m = meter.m
+    m.u.reg_write(UC_ARM_REG_S0, struct.unpack("<I", struct.pack("<f", swr))[0])
+    m.call("show_swr")
+    return meter
+
+
+@pytest.mark.parametrize("swr", (1, 1.06, 1.33, 2.4, 3.7, 19))
+def test_after_tuning_it_is_what_the_tuner_says(swr):
+    """While the power fades, and for 3 s. The sensors would show 1.0 for most of these."""
+    meter = Meter().send(5, 1)
+    tuned(meter, swr).send(5, 1, 60), meter.send(0, 1, 30)
+    for _ in range(4):
+        assert abs(meter.shown - min(swr, 4.0)) <= 0.036
+        meter.send(0, 1, 700)
+    assert meter.send(0, 1, 200).shown == 1
+
+
+def test_what_is_sent_next_counts():
+    meter = tuned(Meter().send(5, 1), 1.2).send(5, 1, 40).send(0, 1, 200)
+    assert abs(meter.shown - 1.2) < 0.04
+    assert abs(meter.send(5, 2.5, 200).shown - 2.5) < 0.15
+    assert abs(meter.send(0, 1, 100).shown - 2.5) < 0.15             # and not the tuner's again

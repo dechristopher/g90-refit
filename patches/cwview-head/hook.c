@@ -7,8 +7,9 @@
  *   bottom    two lines of decoded text, large: what is received, and in amber what is sent. Without the decoder the waterfall goes on
  *   right     the S-meter, or power and beside it SWR
  *
- * Stock's small windows open over the waterfall instead, larger, and so does the filter while its knob is turned. They go away soon after the last
- * change. Stock's stay for 15 s, as long as the dial or the volume knob is for that setting and not for its own. For that time the corner says so.
+ * What stock has in small windows, and the volume and the filter, is in the corner in place of the signal strength for a moment after each change, so
+ * that nothing is in the way of what can be seen changing in the waterfall. Stock's windows stay for 15 s, as long as the dial or the volume knob
+ * is for that setting and not for its own. For that time the name stays there. Only a warning and the antenna tuner have a card over the waterfall.
  *
  * Stock has one function that paints the main screen, and paint_view() takes its place. It looks at everything in every pass and draws what is not
  * as it was: news() remembers. What stock has only while its own screen is there, and clears before that comes back, is free meanwhile: the memory
@@ -133,13 +134,13 @@ _Static_assert(ROW_BYTES * RING_ROWS <= 0x12c0, "that is how long it is");
 
 enum field {                                                  /* what can change by itself */
     F_VFO, F_MODE, F_SPEED, F_WIDTH, F_VOLTS, F_FREQUENCY, F_STRENGTH, F_ROW_1, F_ROW_2, F_TUNING, F_PASSBAND, F_SPAN, F_LINE_1, F_LINE_2,
-    F_RULE, F_TILES, F_CARD = F_TILES + 2 + SLOTS, F_TITLE, F_VALUE, F_PART, F_SHAPE, FIELDS
+    F_RULE, F_TILES, F_CARD = F_TILES + 2 + SLOTS, F_TITLE, F_VALUE, F_BELOW, FIELDS
 };
 enum { SEGMENTS = 42, LETTERS = 16, IN_FRAME = 27 };          /* of the meter; in a line of text; in the main unit's line */
 struct words { char c[LETTERS]; unsigned short own, sign; unsigned char length, ended; };       /* own, sign: a bit for each letter */
 struct top { unsigned char value, left; };                    /* the highest value lately, and frames until it falls */
-enum { NONE, POPUP, VOLUME_CARD, FILTER_CARD, NOTICE };
-enum popup { CLOSED, SHOWN, HIDDEN };                         /* stock's window. HIDDEN: it is open, and nobody needs to see it any more */
+enum readout { NONE, WINDOW, LOUDNESS, FILTER };
+enum popup { CLOSED, NEW, OPEN, WARNS };                      /* stock's window. NEW: not yet known whether it is a warning */
 struct state {                                                /* all 0 before anything has been drawn: main_screen() clears it */
     unsigned char drawn;                                      /* 0 = all of the screen has to be drawn */
     unsigned char begun;
@@ -157,11 +158,13 @@ struct state {                                                /* all 0 before an
     char text[IN_FRAME];                                      /* as it was in the last frame */
     struct words line[2];
     unsigned volume;
-    unsigned until, popup_until;                              /* ticks: the card that is in front goes away then, and that of stock's window */
-    unsigned char front, popup, part;                         /* a card with its own time; enum popup; its bar, NO_BAR = none */
+    unsigned readout_until, card_until;                       /* ticks */
+    unsigned char readout, popup, part;                       /* what is in the corner; enum popup; where its value is, of BAR, NO_BAR = none */
     unsigned char middle;                                     /* the bar begins in the middle */
-    char title[14], value[12];                                /* stock's window */
-    const char *notice[2];
+    char title[14], value[12];                                /* stock's window, or the filter */
+    const char *card;                                         /* its title, 0 = there has not been any */
+    char large[12], below[16];                                /* and what it says, copied: who says it may have it on the stack */
+    unsigned card_colour;
 };
 #define STATE ((struct state *)0x20006dc8)                    /* stock's peaks and levels of the scope */
 #define NEW_LEVELS ((unsigned short *)0x20007048)             /* stock's, too, and used as it does */
@@ -360,14 +363,88 @@ static void show_offset(int field, int y, const char *name, int hz, unsigned ink
     at_the_right(field, t, y, 8, &small, ink);
 }
 
+enum { BEAT = 1500 };                                         /* ticks: 0.75 s after the last change the corner is as it was */
+enum { WARNING = 8000, WARNED = 400 };                        /* a warning has 4 s in stock's window, and so many of them can be over already */
+enum { ROW_0 = 12, ROW_1 = 27, ROW_2 = 35 };                  /* of the corner */
+enum { FRAME_COLOUR = 0x524642, BAR = 42, NO_BAR = 255 };
+
+static void read_out(struct state *s, enum readout what)
+{
+    s->readout = (unsigned char)what;
+    s->readout_until = TICKS + BEAT;
+}
+
+static void large_value(const char *t)                        /* a number is large, and its unit small behind it. Words are as large as they fit */
+{
+    int n = 0, digits_ = 0, wide = CORNER_END + 1 - CORNER, all = length(t);
+    for (; t[n] == '-' || t[n] == '+' || t[n] == '.' || (t[n] >= '0' && t[n] <= '9'); n++)
+        digits_ += t[n] >= '0';
+    const char *unit = t + n + (t[n] == ' ');
+    if (digits_ && ((*unit | 32) >= 'a' || *unit == '%') && *unit) {
+        char number[12];
+        int x = CORNER_END + 1 - small.width * length(unit), from = x - large.width * n;
+        if (!news(F_STRENGTH, hash(t, GREEN)))
+            return;
+        copied(number, t, n + 1);
+        box(CORNER, ROW_0, CORNER_END, ROW_0 + large.height - 1, BLACK);
+        put(number, from - (from > CORNER), ROW_0, &large, GREEN, BLACK);
+        put(unit, x, ROW_0 + 5, &small, GREEN, BLACK);
+    } else {
+        at_the_right(F_STRENGTH, t, ROW_0, 14, all * large.width <= wide ? &large : all * small.width <= wide ? &small : &tiny, GREEN);
+    }
+}
+static void small_bar(int part, int middle)
+{
+    enum { X = CORNER_END - BAR - 1, Y = ROW_2 + 3 };
+    int from = middle ? BAR / 2 : 0;
+    if (!news(F_ROW_2, 1 + (unsigned)(part << 1 | middle)))   /* never 0, which is what has not been drawn */
+        return;
+    box(CORNER, ROW_2, CORNER_END, ROW_2 + 7, BLACK);
+    box(X, Y, CORNER_END, Y + 1, FRAME_COLOUR);
+    box(X + least(from, part), Y, X + most(from, part), Y + 1, GREEN);
+    box(X + part, Y - 2, X + part + 1, Y + 3, WHITE);
+}
+
+static int is_reading_out(struct state *s)                    /* 1 = the corner is taken */
+{
+    char t[16];
+    const char *title = s->title, *value = s->value;
+    int part = s->readout == WINDOW ? s->part : NO_BAR;
+    if (s->readout && (int)(TICKS - s->readout_until) >= 0)
+        s->readout = NONE;
+    if (!s->readout)
+        return 0;
+    if (s->readout == LOUDNESS) {
+        title = FLAGS & PHONES ? "PHONES" : "SPEAKER";
+        format(t, "%d %%", (volume_step() * 100 + VOLUME_STEPS / 2) / VOLUME_STEPS);
+        value = t;
+        part = volume_step() * BAR / VOLUME_STEPS;
+    }
+    large_value(value);
+    if (s->readout == FILTER) {                               /* what gets through; stock has two filters */
+        const struct filter *f = CLASSES[2];
+        format(t, "%d-%d Hz", most(f->low1, f->low2) + TONE, least(f->high1, f->high2) + TONE);
+        at_the_right(F_ROW_2, t, ROW_2, 8, &tiny, GRAY);
+    } else if (part == NO_BAR) {
+        at_the_right(F_ROW_2, "", ROW_2, 8, &small, 0);
+    } else {
+        small_bar(part, s->readout == WINDOW && s->middle);
+    }
+    copied(t, title, 9);
+    at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
+    return 1;
+}
+
 static int is_lent(void) { return DIAL_FUNCTION || VOLUME_KNOB_LENT; }         /* the dial or the volume knob is for what is in stock's window */
 
 static void corner(struct state *s)
 {
-    enum { ROW_1 = 27, ROW_2 = 35, S9 = 50 };                 /* dB above the lowest */
+    enum { S9 = 50 };                                         /* dB above the lowest */
     char t[16];
     int rit = (short)OFFSETS, xit = xit_of(OFFSETS), split = FLAGS & SPLIT && !ON_AIR, away = s->away;
-    int lent = s->popup && is_lent(), offset = lent && s->title[1] == 'I' && s->title[2] == 'T';               /* RIT or XIT */
+    int lent = s->popup == OPEN && is_lent(), offset = lent && s->title[1] == 'I' && s->title[2] == 'T';               /* RIT or XIT */
+    if (is_reading_out(s))
+        return;
     if (ON_AIR) {
         int less = less_than_1_w(), tenths = less ? tenths_of_a_watt[less] : s->power.value;               /* the sensor sees too little then */
         tenths += !less && tenths >= 6 && tenths < 12;        /* stock's formula makes 0.9 of a real 1 W */
@@ -375,14 +452,14 @@ static void corner(struct state *s)
             format(t, "%d.%dW", tenths / 10, tenths % 10);
         else
             format(t, "%dW", (tenths + 5) / 10);
-        at_the_right(F_STRENGTH, t, 12, 14, &large, AMBER);
+        at_the_right(F_STRENGTH, t, ROW_0, 14, &large, AMBER);
         tenths = 10 + s->swr * 682 / 1000;
         format(t, "SWR %d.%d", tenths / 10, tenths % 10);
         at_the_right(F_ROW_1, less ? "" : t, ROW_1, 8, &small, tenths > 30 ? RED : AMBER);
     } else {
         int db = s->signal.value, over = (db - S9 + 5) / 10 * 10;
         format(t, over > 0 ? "S9+%d" : "S%d", over > 0 ? over : least((db + 7) / 6, 9));
-        at_the_right(F_STRENGTH, t, 12, 14, &large, WHITE);
+        at_the_right(F_STRENGTH, t, ROW_0, 14, &large, WHITE);
         if (lent && !offset) {
             copied(t, s->title, 9);
             at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
@@ -906,111 +983,28 @@ static void all_tiles(struct state *s)
 
 /* ---- cards ---- */
 
-enum { BEAT = 3000, WARNING = 8000 };                         /* ticks: 1.5 s after the last change a card goes away; 4 s */
-enum { CARD_LEFT = 36, CARD_RIGHT = 131, PAPER = 0x181010, FRAME_COLOUR = 0x524642, TITLE = 0xbeb0aa, BAR = 80, NO_BAR = 255 };
+enum { CARD_LEFT = 36, CARD_RIGHT = 131, CARD_TOP = 50, CARD_BOTTOM = 89, PAPER = 0x181010, TITLE = 0xbeb0aa };
 
-static void open_front(struct state *s, int card, int ticks)
+static void open_card(struct state *s, const char *title, const char *value, const char *below, unsigned colour, int ticks)
 {
-    s->front = (unsigned char)card;
-    s->until = TICKS + (unsigned)ticks;
+    s->card = title;
+    copied(s->large, value, sizeof s->large);
+    copied(s->below, below, sizeof s->below);
+    s->card_colour = colour;
+    s->card_until = TICKS + (unsigned)ticks;
 }
 static void notice(struct state *s, const char *title, const char *value)      /* stays as long as this comes in every pass */
 {
-    s->notice[0] = title;
-    s->notice[1] = value;
-    open_front(s, NOTICE, 1000);
+    open_card(s, title, value, "", AMBER, 1000);
+}
+int tuner_card(const char *value, const char *below, unsigned colour)         /* tuner-head: how it went. 0 = it is the usual screen */
+{
+    if (VIEW->shown)
+        open_card(STATE, "ANTENNA TUNER", value, below, colour, 5000);
+    return VIEW->shown;
 }
 
 #define TUNING_CARD "ANTENNA TUNER", "TUNING"
-
-static void draw_bar(int part, int middle, int y)
-{
-    enum { ROWS = 4 };
-    int x = (CARD_LEFT + CARD_RIGHT + 1 - BAR) / 2, from = middle ? BAR / 2 : 0;
-    if (!news(F_PART, (unsigned)(part << 1 | middle)))
-        return;
-    window(x, x + BAR - 1, y, y + ROWS - 1);
-    begin_pixels();
-    for (int row = 0; row < ROWS; row++) {
-        unsigned short line[BAR];
-        for (int i = 0; i < BAR; i++) {
-            unsigned c = PAPER;
-            if (row > 0 && row < ROWS - 1)
-                c = i >= least(from, part) && i < most(from, part) ? GREEN : FRAME_COLOUR;
-            if (i == least(part, BAR - 1))
-                c = WHITE;
-            line[i] = lcd_colour(c);
-        }
-        pixels(line, BAR);
-    }
-}
-
-/* The filter, as in stock's icon, but wider: what it lets through, with the CW tone in the middle, and the peak filter and the notch in it. */
-static int slope(int x, int low, int high)                    /* how high it is there, up to TALL */
-{
-    enum { TALL = 16, STEEP = 5 };
-    int outside = x < low ? low - x : x > high ? x - high : 0;
-    return most(TALL - STEEP * outside, 0);
-}
-
-static void filter_shape(int y)
-{
-    enum { X = CARD_LEFT + 6, COLUMNS = CARD_RIGHT - CARD_LEFT + 1 - 12, TALL = 16, FEET = 2 };
-    const struct filter *f = CLASSES[2];
-    int hz, half, low[2], high[2], peak = peak_bits() ? peak_hz[peak_bits() - 1] / 2 : 0, notch = notch_place(&hz, &half) && half;
-    int zero = COLUMNS / 2 - f->middle * COLUMNS / f->range;
-    char feet[2][8];
-    unsigned h = mix(mix((unsigned)peak, notch ? (unsigned)(hz << 12 | half) : 0), (unsigned)TONE);
-    for (int i = 0; i < 4; i++)
-        h = mix(h, (unsigned)f->edge[i]);
-    if (!news(F_SHAPE, h))
-        return;
-    for (int i = 0; i < 2; i++) {
-        low[i] = zero + f->edge[2 * i] * COLUMNS / f->range;
-        high[i] = zero + f->edge[2 * i + 1] * COLUMNS / f->range;
-    }
-    window(X, X + COLUMNS - 1, y, y + TALL);
-    begin_pixels();
-    for (int row = TALL; row >= 0; row--) {                   /* the last one is the ground */
-        unsigned short line[COLUMNS];
-        for (int x = 0; x < COLUMNS; x++) {
-            int one = slope(x, low[0], high[0]), two = slope(x, low[1], high[1]), both = least(one, two), away = (x - zero) * f->range / COLUMNS;
-            unsigned c = PAPER;
-            if (notch && distance(away + TONE - hz) <= most(half, f->range / COLUMNS / 2))
-                both = 0;
-            int bump = peak ? TALL * peak * peak / (peak * peak + away * away) : 0;
-            if (!row)
-                c = GRAY;
-            else if (both >= row)
-                c = peak && least(bump, both) >= row ? AMBER : both - row < 1 ? LIGHT_BLUE : blend(PAPER, LIGHT_BLUE, 110);
-            else if (one - row == 0 || two - row == 0)
-                c = GRAY;                                     /* stock has two filters, and only what both let through counts */
-            if (x == zero && row & 1)
-                c = WHITE;
-            line[x] = lcd_colour(c);
-        }
-        pixels(line, COLUMNS);
-    }
-    int from = most(f->low1, f->low2), to = least(f->high1, f->high2), at[2], wide[2];
-    int hz_at[2] = {from, to};
-    for (int i = 0; i < 2; i++) {                             /* its two ends in Hz, below them */
-        format(feet[i], "%d", hz_at[i] + TONE);
-        wide[i] = tiny.width * length(feet[i]);
-        at[i] = X + limited(zero + hz_at[i] * COLUMNS / f->range - wide[i] / 2, 0, COLUMNS - wide[i]);
-    }
-    int close = at[0] + wide[0] + 6 - at[1];
-    if (close > 0) {
-        at[0] = limited(at[0] - (close + 1) / 2, X, X + COLUMNS - wide[0] - wide[1] - 6);
-        at[1] = at[0] + wide[0] + 6;
-    }
-    y += TALL + 1 + FEET;
-    int end = y + tiny.height - 1;
-    box(X, y, at[0] - 1, end, PAPER);
-    put(feet[0], at[0], y, &tiny, WHITE, PAPER);
-    box(at[0] + wide[0], y, at[1] - 1, end, PAPER);
-    put(feet[1], at[1], y, &tiny, WHITE, PAPER);
-    box(at[1] + wide[1], y, X + COLUMNS - 1, end, PAPER);
-}
 
 static const char *filter_value(char *value)                  /* from the label below stock's icon, such as "> W250": what the knob sets */
 {
@@ -1025,61 +1019,28 @@ static const char *filter_value(char *value)                  /* from the label 
     return CLASSES[2]->second ? "BPF 2" : "BPF 1";
 }
 
-static int which_card(struct state *s, struct rectangle *r)   /* and where it is, with a border around it */
+static int draw_card(struct state *s, struct rectangle *r)    /* where it is, with a border around it. 1 = the waterfall has another shape now */
 {
-    if (s->front && (int)(TICKS - s->until) >= 0)
-        s->front = NONE;
-    if (s->popup == SHOWN && (is_lent() || POPUP_TIME > WARNING) && (int)(TICKS - s->popup_until) >= 0)
-        s->popup = HIDDEN;                                    /* the others go by themselves: after 1.5 s, or 4 s for a warning */
-    int card = s->front ? s->front : s->popup == SHOWN ? POPUP : NONE;
-    *r = (struct rectangle){CARD_LEFT - 1, card == FILTER_CARD ? 46 : 49, CARD_RIGHT + 1, card == FILTER_CARD ? 93 : 90};
-    if (!card)
-        r->y1 = r->y0 - 1;
-    return card;
-}
-
-static int draw_card(struct state *s, struct rectangle *r)    /* 1 = the waterfall has another shape now */
-{
-    int card = which_card(s, r), part = NO_BAR, middle = 0;
-    char room[12];
-    const char *title = s->title, *value = s->value;
-    if (card == VOLUME_CARD) {
-        title = FLAGS & PHONES ? "PHONES" : "SPEAKER";
-        format(room, "%d %%", (volume_step() * 100 + VOLUME_STEPS / 2) / VOLUME_STEPS);
-        value = room;
-        part = volume_step() * BAR / VOLUME_STEPS;
-    } else if (card == NOTICE) {
-        title = s->notice[0];
-        value = s->notice[1];
-    } else if (card == POPUP) {
-        part = s->part;
-        middle = s->middle;
-    }
-    int y = r->y0 + 1, plain = part == NO_BAR ? 5 : 0, other = news(F_CARD, (unsigned)(card == FILTER_CARD ? 2 : card ? 3 + plain : 1));
+    int own = s->card && (int)(TICKS - s->card_until) < 0, card = own || s->popup == WARNS, below = own && *s->below;
+    int y = CARD_TOP + (below ? -1 : 5);
+    int other = news(F_CARD, (unsigned)(card ? 2 + below : 1));
+    *r = (struct rectangle){CARD_LEFT - 1, CARD_TOP - 1, CARD_RIGHT + 1, card ? CARD_BOTTOM + 1 : CARD_TOP - 2};
     if (!card)
         return other;
     if (other) {
-        int end = r->y1 - 1;
         box(r->x0, r->y0, r->x1, r->y1, BLACK);
-        box(CARD_LEFT + 1, y, CARD_RIGHT - 1, y, FRAME_COLOUR);
-        box(CARD_LEFT + 1, end, CARD_RIGHT - 1, end, FRAME_COLOUR);
-        box(CARD_LEFT, y + 1, CARD_LEFT, end - 1, FRAME_COLOUR);
-        box(CARD_RIGHT, y + 1, CARD_RIGHT, end - 1, FRAME_COLOUR);
-        box(CARD_LEFT + 1, y + 1, CARD_RIGHT - 1, end - 1, PAPER);
+        box(CARD_LEFT + 1, CARD_TOP, CARD_RIGHT - 1, CARD_TOP, FRAME_COLOUR);
+        box(CARD_LEFT + 1, CARD_BOTTOM, CARD_RIGHT - 1, CARD_BOTTOM, FRAME_COLOUR);
+        box(CARD_LEFT, CARD_TOP + 1, CARD_LEFT, CARD_BOTTOM - 1, FRAME_COLOUR);
+        box(CARD_RIGHT, CARD_TOP + 1, CARD_RIGHT, CARD_BOTTOM - 1, FRAME_COLOUR);
+        box(CARD_LEFT + 1, CARD_TOP + 1, CARD_RIGHT - 1, CARD_BOTTOM - 1, PAPER);
         for (int field = F_TITLE; field < FIELDS; field++)
             s->as[field] = 0;
     }
-    if (card == FILTER_CARD) {
-        centred(F_TITLE, s->title, CARD_LEFT + 4, CARD_LEFT + 43, y + 6, &small, TITLE, PAPER);
-        centred(F_VALUE, s->value, CARD_LEFT + 44, CARD_RIGHT - 4, y + 3, &large, GREEN, PAPER);
-        filter_shape(y + 19);
-        return other;
-    }
-    y += plain;
-    centred(F_TITLE, title, CARD_LEFT + 2, CARD_RIGHT - 2, y + 4, &small, TITLE, PAPER);
-    centred(F_VALUE, value, CARD_LEFT + 2, CARD_RIGHT - 2, y + 14, &large, card == NOTICE ? AMBER : GREEN, PAPER);
-    if (!plain)
-        draw_bar(part, middle, y + 32);
+    centred(F_TITLE, own ? s->card : s->title, CARD_LEFT + 2, CARD_RIGHT - 2, y + 4, &small, TITLE, PAPER);
+    centred(F_VALUE, own ? s->large : s->value, CARD_LEFT + 2, CARD_RIGHT - 2, y + 14, &large, own ? s->card_colour : AMBER, PAPER);
+    if (below)
+        centred(F_BELOW, s->below, CARD_LEFT + 2, CARD_RIGHT - 2, y + 30, &small, s->card_colour, PAPER);
     return other;
 }
 
@@ -1097,9 +1058,8 @@ void window_text(int handle, int x, int y, const char *title)
     copied(s->value, WINDOW_TEXT, sizeof s->value);
     s->part = VIEW->fresh ? VIEW->part : NO_BAR;              /* the value that has just been changed is the one in the window */
     s->middle = VIEW->fresh == 2;
-    s->popup = SHOWN;
-    s->popup_until = TICKS + BEAT;
-    s->front = NONE;
+    s->popup = NEW;
+    read_out(s, WINDOW);
 }
 __attribute__((naked)) void window_made(void) { __asm__("mov r3, r7\n b window_text"); }
 
@@ -1112,12 +1072,12 @@ void icon(int handle, int x, int y, int selected)
         return;
     }
     s->popup = CLOSED;
-    if (s->front == FILTER_CARD)
-        s->front = NONE;
+    if (s->readout != LOUDNESS)
+        s->readout = NONE;
     if (!selected)
         return;
     copied(s->title, filter_value(s->value), sizeof s->title);
-    open_front(s, FILTER_CARD, BEAT);
+    read_out(s, FILTER);
 }
 __attribute__((naked)) void icon_made(void) { __asm__("ldr r3, [sp]\n b icon"); }
 
@@ -1269,6 +1229,11 @@ int paint_view(void)                                          /* every pass of t
     what_to_draw();
     if (REDRAW & FILTER_ICON)
         s->popup = CLOSED;
+    if (s->popup == NEW) {
+        s->popup = !is_lent() && POPUP_TIME > WARNING - WARNED && POPUP_TIME <= WARNING ? WARNS : OPEN;
+        if (s->popup == WARNS)
+            s->readout = NONE;
+    }
     check_license();
     notch_mode();
     REDRAW = 0;                                               /* there is nothing of stock's to be drawn */
@@ -1280,7 +1245,7 @@ int paint_view(void)                                          /* every pass of t
     if (first || s->volume != volume_now()) {
         s->volume = volume_now();
         if (!first)
-            open_front(s, VOLUME_CARD, BEAT);
+            read_out(s, LOUDNESS);
     }
     if (FLAGS & TUNING)
         notice(s, TUNING_CARD);                               /* as long as it lasts */

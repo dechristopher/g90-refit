@@ -1,7 +1,7 @@
 name = "tuner-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "TUNE is over as soon as the main unit has finished, and says so if there is no match. Goes after define-head."
+about = "TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head."
 src = "hook.c"
 
 [[site]]                # hold TUNE, it has just asked for it: delay_ms(1000)

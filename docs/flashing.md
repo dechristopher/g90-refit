@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.136.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.136.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.137.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.137.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -471,9 +471,8 @@ CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency
 
 225. System menu, CW, "CW Focus" On, then EXIT in CW: the new screen. Go to USB: the usual one. Back to CW and CWR: the new one again. Menus and lists look as before.
 226. Sit where you operate: can you read the text, the tiles and the numbers? The spectrum moves smoothly, and the dial feels no slower than before.
-227. Let the filter knob set the filter and turn it: a card over the waterfall shows the shape and its two edges in Hz, and goes away 1.5 s after the last turn. Is that long enough?
-     With the peak filter on there is a bump, with the notch a gap.
-228. Turn the volume. Press POW, KEY and the others with a small window and turn the dial: each is a card, with a bar if it has a range, and the S-meter stays free.
+227. Let the filter knob set the filter and turn it: the corner at the top right has the width and both ends in Hz, and the filter's lines move in the waterfall.
+228. Turn the volume. Press POW, KEY and the others with a small window and turn the dial: each is in the corner, with a bar if it has a range, and the waterfall and the S-meter stay free.
 229. Tune slowly over a CW station: the mark on the line below the frequency goes towards the middle, and says TUNED when the pitch is your CW Tone. Turn away by one click: it follows at once.
      Between stations it is empty. If it jumps about on a real band, tell me when.
 230. RIT, then XIT, then both: one tile, and the numbers below the signal strength. Split: SPL, and where it sends.
@@ -525,7 +524,7 @@ More of V1.130:
 
 258. With an antenna that does not match, tuner off, 5 W on a clear frequency: the SWR on the screen should agree with another meter, from about 1.5 up. After TUNE it is 1.0. In CW it stays between the elements.
 259. Your paddle: send the way that gave extra elements. System menu, CW, "Key Debounce" is for paddles, too, now: if some are left, try 8 or 10 ms. And is anything missing when you are quick?
-260. Tuning, "VFO A/B Split" on Basic: another volume on each VFO, and A/B: the volume and its bar change at once, also after switching off and on. In CW Focus no card comes up for it.
+260. Tuning, "VFO A/B Split" on Basic: another volume on each VFO, and A/B: the volume and its bar change at once, also after switching off and on. In CW Focus the corner does not show it.
 261. "VFO Scroll" on Push, span 32 kHz: turn down by 30 kHz. The scope is full from edge to edge, and stays so. The passband stops earlier than before, about 34 pixels from the edge. At 48 kHz it hardly leaves the middle.
 
 If it finds no match, a small window says so, and what was saved before stays. Do not take the antenna off to see that: tuning without one is hard on the transmitter.
@@ -563,12 +562,14 @@ V1.135 (the head is enough if the main unit has V1.134; it only has the new numb
 281. The VFOs on two bands, A/B a few times: the waterfall begins anew with Straight, Push and Page, and nothing of the other band is left in it.
 282. On Off or Basic, VFO Scroll is the same for both, as before.
 
-V1.136 (the head is enough if the main unit has V1.134 or later):
+V1.136 and V1.137 (both units, for the SWR after TUNE):
 
-283. CW Focus: FUNC, LOCK and turn the dial. The card SPAN goes away 1.5 s after the last click, and SPAN stays in green below the signal strength. Is that too short, too long, or right?
-284. Turn the dial again while it says SPAN: the span changes, and the card is back. Press the dial, or wait 15 s: the word goes, the box is around a digit again, and the dial tunes.
-285. The same with POW, KEY, RIT, and what you have on the volume knob. RIT and XIT are green in their row for that time.
+283. CW Focus: FUNC, LOCK and turn the dial. The corner has the span in place of the signal strength, and the waterfall is free. 0.75 s after the last click the signal strength is back. Is that right?
+284. SPAN stays in green below it. Turn the dial again while it does: the span changes. Press the dial, or wait 15 s: the word goes, the box is around a digit again, and the dial tunes.
+285. The same with POW, KEY, RIT, the filter knob, and what you have on the volume knob. RIT and XIT are green in their row for that time. Is something hard to read in the small corner?
 286. Something on the volume knob (hold VOL), wait until its name is gone, then hold A/B or another button with a window, and turn the volume: it changes the volume.
+287. TUNE with an antenna that it can match: for 2.5 s the SWR in green and MATCHED, in CW Focus and as a small window on the usual screen. Does another meter agree, and is it long enough?
+288. TUNE where the antenna cannot be matched, if there is such a band: NO MATCH in red, with the best SWR that it could get.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

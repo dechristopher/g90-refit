@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_HOOK_CODE, Head
 from screen import page
-from test_cwview import Focus, card
+from test_cwview import Focus, readout
 from test_keyer import HEAD
 from test_menu import CLOSE, EXIT, desk, dial, go, knob, marked
 from test_notch import saving_and_power_on
@@ -508,9 +508,9 @@ def test_cw_focus_shows_no_card_for_it():
     f.h.write(OTHER + 37, bytes([f.h.read(OTHER + 37, 1)[0] & ~3 | BASIC])), f.frame(3)
     f.h.write(SETTINGS + 0x30, f.h.word(SETTINGS + 0x30) & 0xFFF0FF00 | volumes()[25]), f.frame(30)
     f.press(AB), f.frame(2)
-    assert get(f, "volume") != volumes()[25] and card(f) is None
+    assert get(f, "volume") != volumes()[25] and readout(f) is None
     f.turn_volume(3) if hasattr(f, "turn_volume") else (f.h.turn("volume", 3), f.frame(2))
-    assert card(f)[0] == "SPEAKER"
+    assert readout(f)[0] == "SPEAKER"
 
 
 # ---- filters that would not fit any more ----

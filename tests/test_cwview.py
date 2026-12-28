@@ -133,20 +133,54 @@ def words(d):
     return [said for said, _, _ in written(d)[0]]
 
 
+def readout(d):
+    """(name, value without its spaces, bar or the filter's two ends) if the corner shows what has just been changed, else None. bar: where the
+    mark is, 0 to 42, and how much of it is green."""
+    part = d.h.lcd[12:26, 97:147]
+    inks = {int(v) for v in np.unique(part)} - {0}
+    if len(inks) != 1 or not same(*inks, GREEN):
+        return None
+    found = []
+    for n, m in [(n, 0) for n in range(1, 7)] + [(n, m) for m in range(1, 5) for n in range(1, 7)]:                 # large, and behind it small
+        for gap in (0, 1) if m else (0,):
+            x = 50 - 6 * m - gap - 8 * n
+            if x < 0 or part[:, :x].any() or (m and (part[:5, 50 - 6 * m:].any() or part[13, 50 - 6 * m:].any())):
+                continue
+            try:
+                number, unit = text(part, x, 0, n, LARGE)[0], text(part, 50 - 6 * m, 5, m, SMALL)[0]
+            except AssertionError:
+                continue
+            if number.strip() == number and unit.strip() == unit and (not m or number[-1].isdigit()):
+                found.append(number + unit)
+    for font in SMALL, TINY:
+        for n in range(1, 50 // font[1] + 1) if not found else ():
+            x = 50 - font[1] * n
+            if part[:, :x].any() or part[font[2]:].any():
+                continue
+            try:
+                found.append(text(part, x, 0, n, font)[0])
+            except AssertionError:
+                pass
+    assert found, "nothing that can be read"
+    row, below = d.h.lcd[38, 97:147], corner(d, 35, 12, TINY) if same(int(d.h.lcd[35:43, 97:147].max()), GRAY) else None
+    if below is None and row.any():
+        mark = [x for x in range(50) if same(int(row[x]), WHITE)]
+        assert mark[1] == mark[0] + 1 and len(mark) == 2 and not row[:6].any()
+        below = mark[0] - 6, sum(same(int(v), GREEN) for v in row)
+    return first_row(d, GREEN), found[0].replace(" ", ""), below
+
+
 def card(d):
-    """(title, value, bar) of the window over the waterfall; bar: how much of it is green, from where, or None. None = there is no window."""
+    """(title, value, what is below it or None, their colour) of the window over the waterfall. None = there is no window."""
     lcd = d.h.lcd
     if not same(int(lcd[52, 60]), PAPER) or not same(int(lcd[88, 60]), PAPER):
         return None
     assert not lcd[49, 35:133].any() and not lcd[90, 35:133].any() and not lcd[49:91, 35].any() and not lcd[49:91, 132].any()
-    for plain in 0, 5:
-        y = 50 + plain
+    for y in 49, 55:
         found = []
-        for top, font, inks, count in ((y + 4, SMALL, (TITLE,), 15), (y + 14, LARGE, (GREEN, AMBER), 11)):
+        for top, font, count in ((y + 4, SMALL, 15), (y + 14, LARGE, 11), (y + 30, SMALL, 15)):
             row = lcd[top:top + font[2], 38:130] != lcd[52, 60]
-            if not row.any():
-                break
-            for n in range(1, count + 1):
+            for n in range(1, count + 1) if row.any() else ():
                 x = (38 + 130 - font[1] * n) // 2
                 if row[:, :x - 38].any() or row[:, x - 38 + font[1] * n:].any():
                     continue
@@ -154,68 +188,13 @@ def card(d):
                     said, ink, _ = text(lcd, x, top, n, font)
                 except AssertionError:
                     continue
-                assert any(same(*ink, i) for i in inks)
-                found.append(said)
+                found.append((said.strip(), *ink))
                 break
-        if len(found) == 2:
+        if len(found) == (3 if y == 49 else 2):
             break
-    title, value = found
-    bar = None
-    if not plain:
-        row = [int(v) for v in lcd[83, 44:124]]
-        lit = [i for i, v in enumerate(row) if same(v, GREEN)]
-        mark, = (i for i, v in enumerate(row) if same(v, WHITE))
-        assert (lcd[82, 44:124] != lcd[52, 60]).sum() == 1 and lit == list(range(*((lit[0], lit[-1] + 1) if lit else (0, 0))))
-        assert not lit or mark in (lit[0] - 1, lit[-1] + 1, lit[-1])
-        bar = mark, len(lit)
-    return title.strip(), value.strip(), bar
-
-
-def filter_card(d):
-    """(title, value, the two numbers below, {column: what is there}) of the window with the filter."""
-    lcd = d.h.lcd
-    if not same(int(lcd[48, 60]), PAPER) or not same(int(lcd[91, 60]), PAPER):
-        return None
-    part = lcd[53:61, 40:80]
-    title = next(said for n in range(8) for said in [reading(part, (40 - 6 * n) // 2, 0, n, SMALL)] if n and said and said.strip() == said)
-    value = next(said for n in range(11, 0, -1) for said in [reading(lcd[50:64, 80:128], (48 - 8 * n) // 2, 0, n, LARGE)] if said and said[0] != " ")
-    numbers = ink_groups(lcd[85:91, 42:126] != lcd[48, 60])
-    shape = lcd[66:83, 42:126]
-    return title, value, numbers, shape
-
-
-def reading(picture, x, y, count, font):
-    if x < 0:
-        return None
-    try:
-        rest = picture[y:y + font[2]].copy()
-        said = text(picture, x, y, count, font)[0]
-        rest[:, x:x + font[1] * count] = rest[0, 0]
-        return said if (rest == rest[0, 0]).all() else None
-    except AssertionError:
-        return None
-
-
-def ink_groups(mask):
-    """Numbers in the small letters: [(value, its middle)]"""
-    known, groups, x = letters(TINY), [], 0
-    columns = mask.any(0)
-    starts = [i for i in range(len(columns)) if columns[i]]
-    for first in starts:
-        if first < x:
-            continue
-        for shift in (0, 1, 2):                                  # a 1 is not at the left of its cell
-            said, at_ = "", first - shift
-            while at_ >= 0 and at_ + 4 <= mask.shape[1] and mask[:, at_:at_ + 4].any() and mask[:, at_:at_ + 4].tobytes() in known:
-                said += known[mask[:, at_:at_ + 4].tobytes()]
-                at_ += 4
-            if said.isdigit() and not mask[:, at_:at_ + 3].any():
-                groups.append((int(said), at_ - 2 * len(said)))
-                x = at_
-                break
-        else:
-            raise AssertionError("no number")
-    return groups
+    (title, ink), (value, colour), *below = found
+    assert same(ink, TITLE) and all(same(c, AMBER) or same(c, GREEN) or same(c, RED) for c in (colour,)) and all(c == colour for _, c in below)
+    return title, value, below[0][0] if below else None, next(name for name in (GREEN, AMBER, RED) if same(colour, name))
 
 
 def whole(d):
@@ -1011,137 +990,140 @@ def test_the_frequency_is_amber_where_it_must_not_send():
 TITLES = {1: "SQL", 2: "POWER", 3: "SPEED", 4: "SPAN", 5: "RF GAIN", 8: "RIT", 9: "XIT", 12: "CW Tone", 13: "CW Vol"}
 
 
+def waterfall_is_free(d):
+    return card(d) is None and (d.picture[46:95, 35:133] != 0).any(1).all()
+
+
 @pytest.mark.parametrize("n", TITLES)
-def test_stocks_window_is_a_card(n):
-    """It says the same, and goes away 1.5 s later, also where stock's own stays for 15 s."""
+def test_stocks_window_is_in_the_corner(n):
+    """It says the same, for 0.75 s after the last change, also where stock's own stays for 15 s. Nothing is in front of the waterfall."""
     d, plain = Focus(on_filter=n), Focus(0, on_filter=n)
     icon = plain.picture[22:52, 106:]
     for each in d, plain:
         each.filter(2), each.frame()
-    title, value, bar = card(d)
-    assert title == TITLES[n] and value == d.h.text(0x20000270).strip() == plain.h.text(0x20000270).strip()
-    assert (bar is None) == (n == 12)
+    title, value, bar = readout(d)
+    assert title == TITLES[n] and value == plain.h.text(0x20000270).replace(" ", "")
+    assert (bar is None) == (n == 12) and waterfall_is_free(d)
     whole(d)
     stays = plain.h.word(0x200071BC) > 3000
-    d.rest(1200), d.frame()
-    assert card(d)
+    d.rest(500), d.frame()
+    assert readout(d)
     for each in d, plain:
-        each.rest(300 if each is d else 1500), each.frame()
-    assert card(d) is None and (plain.picture[22:52, 106:] != icon).any() == stays
+        each.rest(200 if each is d else 1500), each.frame()
+    assert readout(d) is None and strength(d) == "S8" and (plain.picture[22:52, 106:] != icon).any() == stays
     whole(d)
 
 
 @pytest.mark.parametrize("n,low,high", [
-    (1, "S0", None), (2, "1W", "20W"), (3, "5WPM", "50WPM"), (5, "1%", "100%"), (8, "-500 Hz", "500 Hz"), (9, "-500 Hz", "500 Hz")])
+    (1, "S0", None), (2, "1W", "20W"), (3, "5WPM", "50WPM"), (5, "1%", "100%"), (8, "-500Hz", "500Hz"), (9, "-500Hz", "500Hz")])
 def test_the_bar_goes_from_one_end_to_the_other(n, low, high):
-    d = Focus(on_filter=n)
+    d, middle = Focus(on_filter=n), n in (8, 9)
     d.filter(-1200), d.frame()
-    _, value, (mark, lit) = card(d)
-    assert mark == 0 and lit in ((39, 40) if n in (8, 9) else (0,)) and (low is None or n == 1 or value.replace(" ", "") == low.replace(" ", ""))
+    _, value, (mark, lit) = readout(d)
+    assert mark == 0 and lit == (20 if middle else 0) and (n == 1 or value == low)
     whole(d)
     places = [mark]
     for _ in range(6):
         d.filter(9), d.frame()
-        places.append(card(d)[2][0])
+        places.append(readout(d)[2][0])
     assert places == sorted(places)
     d.filter(1200), d.frame()
-    _, value, (mark, lit) = card(d)
-    assert mark == 79 and lit in ((39, 40) if n in (8, 9) else (79, 80)) and (high is None or value.replace(" ", "") == high.replace(" ", ""))
+    _, value, (mark, lit) = readout(d)
+    assert mark == 42 and lit == (21 if middle else 42) and (high is None or value == high)
+    whole(d)
+
+
+def test_the_bar_is_there_at_every_place():
+    d = Focus()
+    for part in range(43):
+        for middle in 1, 2:
+            d.h.write(VIEW + 2, bytes([middle, part])), d.h.write(0x20009000, b"NAME\0"), d.h.write(0x20000270, b"1\0")
+            d.h.call("window_text", 0, 0, 0, 0x20009000), d.frame()
+            assert readout(d)[2][0] == part
+            whole(d)
+
+
+@pytest.mark.parametrize("value,read", [
+    ("12.8 kHz", "12.8kHz"), ("-500 Hz", "-500Hz"), ("100 kHz", "100kHz"), ("0.1W", "0.1W"), ("50WPM", "50WPM"), ("20>5W", "20>5W"), ("OFF", "OFF"),
+    ("Simple", "Simple"), ("TOO FAR", "TOOFAR"), ("DATA:OFF", "DATA:OFF"), ("PREAMP ONCE", "PREAMPONCE"), ("---", "---"), ("3.0", "3.0"), ("S9", "S9")])
+def test_every_value_fits(value, read):
+    """A number is large and its unit small. Words are as large as they can be."""
+    d = Focus()
+    d.h.write(0x20009000, b"NAME\0"), d.h.write(0x20000270, value.encode() + b"\0")
+    d.h.call("window_text", 0, 0, 0, 0x20009000), d.h.write(0x200071BC, 3000), d.frame()
+    assert readout(d)[:2] == ("NAME", read)
+    assert d.h.lcd[12 + 8:26, 97:147].any() == (value not in ("TOO FAR", "DATA:OFF", "PREAMP ONCE", "---"))  # small ones end above that
     whole(d)
 
 
 @pytest.mark.parametrize("phones", [False, True])
 def test_the_volume(phones):
     d = Focus(bits=PHONES if phones else 0)
-    assert card(d) is None
+    assert readout(d) is None
     seen = []
     for steps in (1, -3, -60, 5, 60):
         d.volume(steps), d.frame()
-        title, value, bar = card(d)
-        assert title == ("PHONES" if phones else "SPEAKER") and value.endswith(" %") and abs(bar[0] - int(value[:-2]) * 0.8) <= 1
-        seen.append(int(value[:-2]))
+        title, value, bar = readout(d)
+        assert title == ("PHONES" if phones else "SPEAKER") and value.endswith("%") and abs(bar[0] - int(value[:-1]) * 0.42) <= 1 and bar[0] == bar[1]
+        seen.append(int(value[:-1]))
         whole(d)
     assert seen[2] == 0 and seen[4] == 100
-    d.rest(1300), d.frame()
-    assert card(d)
-    d.rest(400), d.frame()
-    assert card(d) is None
+    d.rest(500), d.frame()
+    assert readout(d)
+    d.rest(200), d.frame()
+    assert readout(d) is None
     whole(d)
     d.flag(PHONES, not phones), d.frame()                            # plugged in, or pulled out
-    assert card(d)[0] == ("SPEAKER" if phones else "PHONES")
+    assert readout(d)[0] == ("SPEAKER" if phones else "PHONES")
 
 
 @pytest.mark.parametrize("keys,title", [(1, "WIDTH"), (2, "CENTER")])
-def test_the_filter_is_a_card_while_its_knob_turns(keys, title):
+def test_the_filter_while_its_knob_turns(keys, title):
+    """Its width or center and both ends in Hz. Its shape is in the waterfall itself, which nothing covers."""
     d = Focus()
+    d.h.write(SETTINGS + 0x58, bytes([51])), d.frame()               # 4 kHz, so that each click can be seen
     for _ in range(keys):
         d.press(0x102)
     for clicks in (2, -5, 3):
+        bar = d.picture[43:46, 19:148].copy()
         d.filter(clicks), d.frame()
-        said, value, numbers, shape = filter_card(d)
-        width, centre = d.passband
         low, high = struct.unpack("<2i", d.h.read(d.h.word(0x20000014 + 8) + 12, 8))
-        assert said == title and value == f"{width if keys == 1 else (low + high) // 2 + 600} Hz"
-        assert [n for n, _ in numbers] == [low + 600, high + 600]
-        assert same(int(shape[1, 42]), WHITE) and same(int(shape[16, 10]), GRAY)
-        inside = [x for x in range(84) if not same(int(shape[1, x]), PAPER) and x != 42]
-        pixel = struct.unpack("<i", d.h.read(d.h.word(0x20000014 + 8) + 8, 4))[0] / 84
-        assert abs(min(inside) - (42 + low / pixel)) <= 1.5 and abs(max(inside) - (42 + high / pixel)) <= 1.5
+        assert readout(d) == (title, f"{d.passband[0] if keys == 1 else (low + high) // 2 + 600}Hz", f"{low + 600}-{high + 600} Hz")
+        assert waterfall_is_free(d) and (d.picture[43:46, 19:148] != bar).any()
         whole(d)
-    d.rest(1200), d.frame()
-    assert filter_card(d)
-    d.rest(300), d.frame()
-    assert filter_card(d) is None and card(d) is None and d.h.read(SELECTED, 1) == b"\1"
+    d.rest(500), d.frame()
+    assert readout(d)
+    d.rest(200), d.frame()
+    assert readout(d) is None and d.h.read(SELECTED, 1) == b"\1"
     whole(d)
     d.filter(1), d.frame()
-    assert filter_card(d)
+    assert readout(d)
 
 
 def test_the_two_filters_of_stock():
     d = Focus(simple=0)
     d.press(0x102), d.filter(-3), d.frame()
-    title, value, numbers, shape = filter_card(d)
+    title, value, ends = readout(d)
     edges = struct.unpack("<4i", d.h.read(d.h.word(0x20000014 + 8) + 12, 16))
-    assert title.startswith("BPF") and [n for n, _ in numbers] == [max(edges[0], edges[2]) + 600, min(edges[1], edges[3]) + 600]
-    assert value.endswith(" Hz")
-    pixel = struct.unpack("<i", d.h.read(d.h.word(0x20000014 + 8) + 8, 4))[0] / 84
-    inside = [x for x in range(84) if same(int(shape[0, x]), BLUE)]               # only what both let through
-    assert edges[0] != edges[2] and abs(inside[0] - 42 - max(edges[0], edges[2]) / pixel) <= 1.5
-    assert abs(inside[-1] - 42 - min(edges[1], edges[3]) / pixel) <= 1.5
+    assert title.startswith("BPF") and value.endswith("Hz") and edges[0] != edges[2]
+    assert ends == f"{max(edges[0], edges[2]) + 600}-{min(edges[1], edges[3]) + 600} Hz"         # only what both let through
     whole(d)
 
 
-def test_the_peak_and_the_notch_are_in_the_filter():
-    d = Focus()
-    d.press(0x102), d.filter(4), d.frame()
-    before = filter_card(d)[3].copy()
-    switch(d, "PK")
-    peak = filter_card(d)[3].copy()
-    amber = [x for x in range(84) if same(int(peak[12, x]), AMBER)]
-    high = [x for x in range(84) if same(int(peak[3, x]), AMBER)]
-    assert 0 < len(high) < len(amber) < sum(not same(int(v), PAPER) for v in before[12]) and 38 < np.mean(amber) < 46
-    switch(d, "PK", False)
-    d.h.write(0x20008900, struct.pack("<4i4h", *[14_061_600] * 4, *[700] * 4)), switch(d, "NF")
-    gap = filter_card(d)[3]
-    gone = [x for x in range(84) if not same(int(before[8, x]), PAPER) and same(int(gap[8, x]), PAPER)]
-    assert gone and gone == list(range(gone[0], gone[-1] + 1)) and gone[0] > 42
-    whole(d)
-
-
-def test_a_window_takes_the_place_of_the_other():
+def test_the_last_change_is_what_the_corner_shows():
     d = Focus(on_filter=3)
     d.filter(1), d.frame()
-    assert card(d)[0] == "SPEED"
+    assert readout(d)[0] == "SPEED"
     d.volume(1), d.frame()
-    assert card(d)[0] == "SPEAKER"
+    assert readout(d)[0] == "SPEAKER"
     d.filter(1), d.frame()
-    assert card(d)[0] == "SPEED"
-    d.volume(1), d.frame(), d.rest(1600), d.frame()
-    assert card(d) is None                                           # stock's is still open, but its time is over, too
+    assert readout(d)[0] == "SPEED"
+    d.volume(1), d.frame(), d.rest(800), d.frame()
+    assert readout(d) is None                                        # stock's is still open, but its time is over, too
     d.press(0x102), d.filter(1), d.frame()
-    assert filter_card(d)
-    d.rest(1600), d.frame()
-    assert filter_card(d) is None and card(d) is None
+    assert readout(d)[0] == "WIDTH"
+    d.rest(800), d.frame()
+    assert readout(d) is None
     whole(d)
 
 
@@ -1160,7 +1142,7 @@ digits = lambda d: d.picture[10:42, 22:96]                       # the frequency
 @pytest.mark.parametrize("keys,title,word", [
     ((POW,), "POWER", "POWER"), ((KEY,), "SPEED", "SPEED"), ((FUNC, LOCK), "SPAN", "SPAN"), ((FUNC, KEY), "CW Vol", "CW Vol"),
     ((FUNC, POW), "MIC GAIN", "MIC GAIN"), ((AGC_KEY, "hold"), "RF GAIN", "RF GAIN")])
-def test_a_card_goes_at_once_and_the_corner_says_what_the_dial_does(keys, title, word):
+def test_the_value_goes_at_once_and_the_name_stays_while_the_dial_sets_it(keys, title, word):
     """Stock leaves it there for 15 s, because the dial sets that so long. It still does."""
     d = Focus()
     boxed = digits(d)
@@ -1170,20 +1152,20 @@ def test_a_card_goes_at_once_and_the_corner_says_what_the_dial_does(keys, title,
     d.frame()
     freq = d.freq
     for _ in range(3):
-        assert card(d)[0] == title and first_row(d, GREEN) == word
-        d.turn(1), d.rest(1300), d.frame()
-        assert card(d)[0] == title                                   # 1.5 s after the last click
-        d.rest(300), d.frame()
-        assert card(d) is None and first_row(d, GREEN) == word and d.freq == freq
+        assert readout(d)[0] == title == word
+        d.turn(1), d.rest(550), d.frame()
+        assert readout(d)[0] == title                                # 0.75 s after the last click
+        d.rest(200), d.frame()
+        assert readout(d) is None and strength(d) == "S8" and first_row(d, GREEN) == word and d.freq == freq
         assert (digits(d) != boxed).any()                            # no box: it does not tune now
         whole(d)
         d.turn(1), d.frame()                                         # and there it is again
     if FUNC in keys:
         d.press(FUNC)
     idle(d, 15500)
-    assert card(d) is None and first_row(d) == "" and (digits(d) == boxed).all()
+    assert readout(d) is None and first_row(d) == "" and (digits(d) == boxed).all()
     d.turn(1), d.frame()
-    assert d.freq != freq and card(d) is None
+    assert d.freq != freq and readout(d) is None
     whole(d)
 
 
@@ -1194,12 +1176,16 @@ def test_rit_and_xit_are_there_with_their_value(fun, title, now, sign):
     if fun:
         d.press(FUNC)
     d.hold(DIAL_KEY), d.frame()
-    assert card(d)[0] == title and second_row(d, GREEN) == f"{title} 0"
-    d.turn(30 * sign), d.rest(1600), d.frame()
-    assert card(d) is None and second_row(d, GREEN) == now
+    assert readout(d)[:2] == (title, "0Hz")
+    d.rest(800), d.frame()
+    assert readout(d) is None and second_row(d, GREEN) == f"{title} 0"
+    d.turn(30 * sign), d.frame()
+    assert readout(d)[:2] == (title, f"{30 * sign}Hz")
+    d.rest(800), d.frame()
+    assert readout(d) is None and second_row(d, GREEN) == now
     whole(d)
     d.press(DIAL_KEY), d.frame(2)
-    assert card(d) is None and second_row(d, AMBER if fun else BLUE) == now
+    assert readout(d) is None and second_row(d, AMBER if fun else BLUE) == now
     whole(d)
 
 
@@ -1212,18 +1198,20 @@ def test_what_is_on_the_volume_knob():
     d.hold(VOL_KEY), d.frame()
     was = span(), loud()
     d.volume(1), d.frame()
-    assert card(d)[0] == "SPAN" == first_row(d, GREEN)
-    d.rest(1600), d.frame()
-    assert card(d) is None and first_row(d, GREEN) == "SPAN" and (digits(d) == boxed).all()             # the dial goes on tuning
+    assert readout(d)[0] == "SPAN"
+    d.rest(800), d.frame()
+    assert readout(d) is None and first_row(d, GREEN) == "SPAN" and (digits(d) == boxed).all()             # the dial goes on tuning
     d.volume(1), d.frame()
     now = span()
-    assert card(d)[0] == "SPAN" and now != was[0] and loud() == was[1]
+    assert readout(d)[0] == "SPAN" and now != was[0] and loud() == was[1]
     idle(d, 15500)
-    assert card(d) is None and first_row(d) == ""
+    assert readout(d) is None and first_row(d) == ""
     d.hold(0x42), d.frame()                                          # A/B held: Break-In
-    assert card(d)[0] == "Break-In" and first_row(d) == ""
+    assert readout(d)[0] == "Break-In"
+    d.rest(800), d.frame()
+    assert first_row(d) == ""                                        # the dial has nothing to do with it
     d.volume(-3), d.frame()
-    assert span() == now and loud() != was[1] and card(d)[0] == "SPEAKER"
+    assert span() == now and loud() != was[1] and readout(d)[0] == "SPEAKER"
 
 
 def test_a_warning_stays_as_long_as_it_did():
@@ -1231,20 +1219,23 @@ def test_a_warning_stays_as_long_as_it_did():
     d = Focus()
     d.h.write(0x2000885E, bytes([2 | 0xC0, 0])), d.h.write(0x2000894A, b"\5"), d.h.write(SETTINGS + 0x2C, b"\x14")
     d.frame()
-    assert card(d)[:2] == ("LOW BATT", "MAX 5W") and first_row(d) == ""
+    assert card(d) == ("LOW BATT", "MAX 5W", None, AMBER) and readout(d) is None and first_row(d) == ""
+    whole(d)
     d.rest(3500), d.frame()
     assert card(d)
     d.rest(700), d.frame()
     assert card(d) is None
 
 
-def test_there_is_no_hole_where_a_window_was():
+def test_there_is_no_hole_where_a_card_was():
     """The waterfall is there again at once, and not only with the next frame, which may never come."""
     d = Focus()
-    d.volume(1), d.frame()
-    d.now += 4000
+    assert d.h.call("tuner_card", 0x0801EE74, 0x0801EE74, GREEN) == 1
+    d.frame()
+    assert card(d)
+    d.now += 6000
     d.h.write(TICKS, d.now), d.h.call(0x0800D2B8)
-    assert card(d) is None and (d.picture[49:91, 35:133] != 0).any(1).all()
+    assert waterfall_is_free(d)
     whole(d)
 
 
@@ -1256,16 +1247,16 @@ def test_the_notch_belongs_to_the_mode():
         each.h.write(0x20008900, struct.pack("<4i4h", *[0] * 4, 1000, 1000, 750, 1000)), each.hold(NB_KEY), each.press(NB_KEY)
         assert each.h.word(0x200071B0) == 14 and "1000" in each.h.text(0x20000270)
         each.h.write(SETTINGS + 9, bytes([CW])), each.h.write(REDRAW, each.h.word(REDRAW) | 0x12F), each.frame(3)
-    assert card(d)[0].upper() == "N PITCH" and "1000" not in card(d)[1] and card(d)[1] == plain.h.text(0x20000270).strip()
+    assert readout(d)[0].upper() == "N PITCH" and "1000" not in readout(d)[1] == plain.h.text(0x20000270).replace(" ", "")
 
 
 def test_the_antenna_tuner():
     d = Focus()
     d.flag(TUNING)
     d.h.call("print_tuning", 0x0801EE74, 0x17, 0x26)                 # stock waits for a second now
-    assert card(d) == ("ANTENNA TUNER", "TUNING", None)
+    assert card(d) == ("ANTENNA TUNER", "TUNING", None, AMBER)
     d.frame(20)
-    assert card(d) == ("ANTENNA TUNER", "TUNING", None)
+    assert card(d) == ("ANTENNA TUNER", "TUNING", None, AMBER)
     whole(d)
     d.flag(TUNING, False), d.frame(7)
     assert card(d) is None
@@ -1277,7 +1268,7 @@ def test_the_transmitter_cannot_be_used():
     before, other = d.picture, plain.picture
     for each in d, plain:
         each.h.call("print_error", 0x0801EE74, 0x17, 0x26)
-    assert card(d) == ("TRANSMIT", "TX ERROR", None) and (d.picture[:49] == before[:49]).all() and (plain.picture != other).any()
+    assert card(d) == ("TRANSMIT", "TX ERROR", None, AMBER) and (d.picture[:49] == before[:49]).all() and (plain.picture != other).any()
     d.h.call("print_no_error", 0x0801EE74, 0x17, 0x26)
     assert card(d) and (d.picture[:49] == before[:49]).all()
     d.frame(7)
@@ -1293,7 +1284,7 @@ def test_the_main_unit_is_silent():
         assert not each.h.word(0x20005680) >> 30 & 1                 # so that the head does not go on transmitting
     d = Focus()
     d.h.write(0x20000286, b"\0\0"), d.passes(1)
-    assert card(d) == ("MAIN UNIT", "COMM LOST", None) and d.h.read(0x200071C0, 1) == b"\1"
+    assert card(d) == ("MAIN UNIT", "COMM LOST", None, AMBER) and d.h.read(0x200071C0, 1) == b"\1"
     d.rest(3000)
     assert card(d)
     whole(d)

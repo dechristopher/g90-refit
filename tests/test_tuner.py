@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 from antenna import Bench, Tuner, antenna, swr
 from emu import ROOT, SETTINGS, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R4, UC_ARM_REG_R8, UC_ARM_REG_R10, UC_ARM_REG_SP, UC_HOOK_CODE, Machine
-from test_cwview import Focus, card
+from test_about import VERSION
+from test_cwview import AMBER, GREEN, RED, Focus, card, whole
 from test_keyer import MAIN
 from test_menu import desk
 
@@ -191,6 +192,28 @@ def test_stocks_search_has_a_go_if_ours_is_not_good_enough():
     assert tried
 
 
+def told(r):
+    """What the meter has from the tuner, until something else is sent."""
+    shown, _, _, kept = struct.unpack("<2f2I", r.m.read(0x2000EFF0, 16))
+    assert kept == 3000 | 1 << 16
+    return shown - 0.034
+
+
+def test_it_tells_the_swr_of_its_match():
+    """The real one, within 0.1, though the sensors see nothing of it."""
+    r, off = radio(), []
+    for hz, z in some_antennas(12, 21):
+        assert r.tune(hz, z) == 1
+        off.append(told(r) - r.true)
+    assert max(map(abs, off)) < 0.1, off
+
+
+def test_it_tells_what_the_best_would_be_without_a_match():
+    r = radio()
+    assert r.tune(3_600_000, 1.5 - 900j) == 3 and told(r) > 3
+    assert r.tune(7_100_000, 80 + 20j, supply=False) == 3 and told(r) == pytest.approx(1)              # 1.0 and no match: there was no power
+
+
 def test_no_way_to_match_it():
     """What the calculation says that no setting can do, stock's search cannot do either."""
     r = radio()
@@ -331,31 +354,69 @@ def window(d):
     return d.h.lcd[22:50, 107:159].copy()
 
 
-@pytest.mark.parametrize("states,said", ((((0, 1), (80, 2), (900, 3)), True), (((0, 3), (80, 2), (900, 1)), False), (((0, 3),), False)))
-def test_it_says_when_there_is_no_match(states, said):
+def byte(swr):
+    return min(44, int((swr - 1) * 14.66 + 0.5))
+
+
+OLD, NOW = 0x1136, VERSION
+RESULTS = [                                                      # state, version, byte: small window; card: large text, below it, colour
+    *((1, NOW, byte(ratio), ("MATCHED", f"SWR {ratio}"), (f"SWR {ratio}", "MATCHED", colour))
+      for ratio, colour in ((1.2, GREEN), (1.0, GREEN), (2.0, GREEN), (2.7, AMBER))),
+    (3, NOW, byte(3.6), ("TUNER", "NO MATCH"), ("NO MATCH", "best SWR 3.6", RED)), (3, NOW, 44, ("TUNER", "NO MATCH"), ("NO MATCH", "best SWR >4", RED)),
+    (3, NOW, 0, ("TUNER", "NO POWER"), ("NO POWER", None, RED)),
+    (1, OLD, byte(1.7), ("MATCHED", "OK"), ("MATCHED", None, GREEN)), (3, OLD, 0, ("TUNER", "NO MATCH"), ("NO MATCH", None, RED))]
+
+
+@pytest.mark.parametrize("state,version,swr,small,card_", RESULTS)
+def test_the_usual_screen_says_how_it_went(state, version, swr, small, card_):
     d, shown = desk(), []
+    d.h.write(0x2000567E, struct.pack("<H", version))
     d.h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: shown.append((d.h.text(uc.reg_read(UC_ARM_REG_R0)), d.h.text(uc.reg_read(UC_ARM_REG_R1)))),
                    begin=d.h.syms["brief_popup"] & ~1, end=d.h.syms["brief_popup"] & ~1)
-    press_tune(d, states)
-    assert shown == [("Tuner", "No match")] * said and d.h.read(0x200071C6, 1)[0] == said
+    d.h.write(0x2000567A, bytes([swr]))
+    press_tune(d, ((0, 1), (80, 2), (900, state)))
+    assert shown == [small] and d.h.read(0x200071C6, 1) == b"\1" and d.h.word(0x200071BC) == 5000
     now = window(d)
     d.passes(3)
     d.h.spectrum(np.full(160, 3))
     assert (window(d) == now).all()                              # still there after the screen has been painted
 
 
-def test_cw_focus_shows_it_too():
-    d, now = Focus(), []
+@pytest.mark.parametrize("states", (((0, 3),), ((0, 1),), ((0, 0),)))
+def test_what_was_before_is_not_told_again(states):
+    """The main unit has not begun: then its last result is from another time."""
+    d, shown = desk(), []
+    for name in "brief_popup", "tuner_card":
+        d.h.u.hook_add(UC_HOOK_CODE, lambda *_: shown.append(1), begin=d.h.syms[name] & ~1, end=d.h.syms[name] & ~1)
+    press_tune(d, states)
+    assert not shown
+
+
+@pytest.mark.parametrize("state,version,swr,small,card_", RESULTS)
+def test_the_card_in_cw_focus(state, version, swr, small, card_):
+    """While it tunes and for 2.5 s after that."""
+    d, now, seen = Focus(), [], []
+    d.version = version
+    d.h.write(0x2000567E, struct.pack("<H", version))
 
     def delay(ms):
         now.append(ms)
-        d.tuning = 2 if d.h.word(WAY) & 0x2000 and len(now) < 9 else 3
-        d.h.write(0x2000567C, struct.pack("<I", d.h.word(0x2000567C) & ~3 | d.tuning)), d.h.write(0x20000334, b"\1")
+        if len(now) == 5:
+            seen.append(card(d))
+        tunes = d.h.word(WAY) & 0x2000 and len(now) < 9
+        d.h.write(0x2000567C, struct.pack("<I", d.h.word(0x2000567C) & ~3 | (2 if tunes else state))), d.h.write(0x20000334, b"\1")
+        d.h.write(0x2000567A, bytes([swr]))
         assert len(now) < 1000, "it does not end"
     d.h.on_delay = delay
     d.h.write(*POWER_UP)
     d.h.call(0x0800CB50, 0), d.frame()
-    assert card(d)[:2] == ("Tuner", "No match")
+    assert seen == [("ANTENNA TUNER", "TUNING", None, AMBER)] and card(d) == ("ANTENNA TUNER", *card_)
+    d.rest(2200), d.frame()
+    assert card(d) == ("ANTENNA TUNER", *card_)
+    whole(d)
+    d.rest(300), d.frame()
+    assert card(d) is None
+    whole(d)
 
 
 def test_stocks_tune_does_not_ask():

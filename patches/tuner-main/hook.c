@@ -5,6 +5,7 @@
  * antennas that ours does not get below 1.6. The better one of the two counts. */
 #include "../sensors.h"
 
+void show_swr(float swr);                                     /* meter-main */
 static float root(float x) { __asm__("vsqrt.f32 %0, %0" : "+t"(x)); return x; }
 static void sample(float *forward, float *back);
 static void move_relays(unsigned word);
@@ -83,7 +84,7 @@ static unsigned by_stock(void)                                /* its own search,
     return word;
 }
 
-static int match(int saved, unsigned *best)                   /* 1 = the relays have it */
+static int match(int saved, unsigned *best, float *swr)       /* 1 = the relays have it. swr: of the best one, 1 = there was no power */
 {
     float left;
     int tried;
@@ -98,7 +99,10 @@ static int match(int saved, unsigned *best)                   /* 1 = the relays 
         if (judged(other) < left - 0.02f)
             *best = other, left = judged(other);
     }
-    return SEARCH->lost < GIVE_UP && left < USABLE;
+    if (SEARCH->lost >= GIVE_UP)
+        return 0;
+    *swr = left < 0.9f ? (1 + left) / (1 - left) : 19;
+    return left < USABLE;
 }
 
 static void prepare(unsigned hz)
@@ -143,12 +147,13 @@ int tune(void)                                                /* main loop, when
     unsigned hz = DIAL, before = RELAYS & SETTING, best = before;
     unsigned char bytes[4] = {0, 0, 0, 0};
     int saved, matched;
+    float swr = 1;
 
     prepare(hz);
     if (sweep_is_next())
         return sweep_instead(SWEPT);
     saved = memory(hz, bytes, 1) == 1 ? (int)setting(bytes[0], bytes[1], bytes[2] & 1 ? AT_ANTENNA : 0) : -1;
-    matched = match(saved, &best);
+    matched = match(saved, &best, &swr);
     if (!matched)
         best = before;
     if (best != SEARCH->last)
@@ -157,5 +162,6 @@ int tune(void)                                                /* main loop, when
     FOUND[5] = (unsigned char)(best >> CAPACITORS_AT);
     FOUND[6] = best & AT_ANTENNA ? 1 : 0;
     take_time();
+    show_swr(swr);
     return matched ? SAVED : NOT_SAVED;
 }
