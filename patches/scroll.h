@@ -6,8 +6,9 @@ struct scope {
     unsigned magic;
     int place;                                                /* of the middle of pixel 80, a whole number of pixels from 0 Hz */
     unsigned char zoom;                                       /* that is for this span */
-    unsigned char way;                                        /* enum scroll */
-    unsigned char stands;                                     /* Push and Page, but not where they have to do as Straight does */
+    unsigned char way : 4;                                    /* enum scroll */
+    unsigned char stands : 4;                                 /* Push and Page, but not where they have to do as Straight does */
+    unsigned char seen, still;                                /* scroll-head: where the dial was, and for how many pictures; GLIDES */
 };
 #define SCOPE ((volatile struct scope *)0x200098a0)           /* unused, after knob-head's. Not cleared at start-up */
 #define SCOPE_MAGIC 0x53434f50

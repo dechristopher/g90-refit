@@ -7,14 +7,18 @@
  *
  * Push and Page need room for the passband and some more to both sides. Where a narrow span has none, they do as Straight does. And the scope
  * never gets to where the receiver hears nothing. From 32 kHz on that is sooner than the edge: with Push the passband may then only go so far
- * from the middle, 45 columns at 32 kHz, 19 at 40 and 3 at 48, and at 48 and 40 kHz Page does as Straight does. */
+ * from the middle, 45 columns at 32 kHz, 19 at 40 and 3 at 48, and at 48 and 40 kHz Page does as Straight does.
+ *
+ * "Recenter" is for these two: when the dial has rested for some seconds, the scope glides until the passband is in the middle again. */
 #include "../colours.h"
 #include "../menu.h"
+#include "../saved.h"
 #include "../scroll.h"
 
 #define SETTINGS ((const unsigned char *)0x200057ec)
 #define SPLIT (*(const unsigned *)(SETTINGS + 0x24) & 2)
 #define LEVELS ((unsigned short *)0x20006f08)                 /* on the scope now; stock lets them fall slowly to the new ones */
+#define format ((int (*)(char *, const char *, ...))0x0801baed)
 #define HISTORY ((unsigned short (*)[COLUMNS])0x20005a5c)     /* the waterfall: 15 rows, a ring */
 #define passband ((const int *(*)(int, int))0x08008c6d)       /* its low and high end in Hz, for a mode and a CW tone */
 enum { COLUMNS = 160, ROWS = 15, MIDDLE = 80, MARGIN = 16 };  /* MARGIN: columns between the passband and the edge */
@@ -29,6 +33,13 @@ static const char *scroll_name(int which, int n, char *room)
 }
 const struct setting vfo_scroll = {0, SCROLLS - 1, scroll_now, choose_scroll, scroll_name, 0};
 
+static const unsigned char rests[] = {0, 3, 5, 10};           /* s */
+enum { RESTS = sizeof rests, A_SECOND = 1000 / 85 };          /* pictures */
+static int rest_now(int which) { return (void)which, NEWER->recenter < RESTS ? NEWER->recenter : 0; }
+static void choose_rest(int which, int n) { (void)which, NEWER->recenter = (unsigned)n & 15; }
+static const char *rest_name(int which, int n, char *room) { return (void)which, n ? format(room, "%d s", rests[n]), room : "Off"; }
+const struct setting recenter = {0, RESTS - 1, rest_now, choose_rest, rest_name, 0};
+
 static const unsigned char *vfo(void) { return SETTINGS + (SETTINGS[0x36] & 1) * 16; }
 static int dial(void) { return *(const int *)(vfo() + 4); }
 static int columns(int hz, int step) { return (hz * 8 + (hz < 0 ? -step : step) / 2) / step; }
@@ -41,6 +52,28 @@ static void move(unsigned short *row, int by, unsigned short empty)           /*
         int x = by > 0 ? i : COLUMNS - 1 - i, from = x + by;
         row[x] = from >= 0 && from < COLUMNS ? row[from] : empty;
     }
+}
+
+/* With every picture. goal: where the passband is in the middle. Two columns at a time, and one for the last ones: 64 columns take 3 s. The scope
+ * stays where it is if there is little to go, as after tuning a station in, so that the waterfall does not move for nothing. */
+static int glide(volatile struct scope *s, int place, int goal, int at)
+{
+    enum { NEAR = 8, SOON = 12, GLIDES = 255 };               /* columns; still: it is on its way */
+    int away = goal - place, size = away < 0 ? -away : away, after = rests[rest_now(0)] * A_SECOND;
+    if (!after || ON_AIR || s->seen != (at & 255)) {          /* turned, or sending: wait from now on */
+        s->seen = (unsigned char)at;
+        s->still = 0;
+    } else if (s->still < after) {
+        s->still++;
+    } else if (s->still != GLIDES) {
+        s->still = size < NEAR ? s->still : GLIDES;
+    } else if (!size) {
+        s->still = (unsigned char)after;
+    } else {
+        int by = size > SOON ? 2 : 1;
+        place += away < 0 ? -by : by;
+    }
+    return place;
 }
 
 int view_moves(int was, int place);                           /* cwview-head: 1 = it has done that with its own waterfall */
@@ -69,6 +102,8 @@ static void follow(void)
             else
                 place = left < first ? was - (first - left) : right > last ? was + (right - last) : was;
             int hears = middle + columns(rit - to_dial, step), most_away = REACH * 8 / step - MIDDLE - 1;
+            if (known)
+                place = glide(s, place, (left + right + 1) / 2, (dial() + rit + xit) / 10);
             if (way == PAGE && (place > hears + most_away || place < hears - most_away))
                 place = (left + right + 1) / 2;
             place = least(hears + most_away, most(hears - most_away, place));
@@ -82,8 +117,8 @@ static void follow(void)
     }
     s->place = place;
     s->zoom = (unsigned char)zoom;
-    s->way = (unsigned char)way;
-    s->stands = (unsigned char)stands;
+    s->way = (unsigned)way & 15;
+    s->stands = (unsigned)stands & 15;
     s->magic = SCOPE_MAGIC;
 }
 

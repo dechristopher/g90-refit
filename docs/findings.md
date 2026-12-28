@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Recenter: with Push and Page the scope glides back when the dial has rested, so that the passband is in the middle again (V1.141). The owner's idea | **emulated**: both units | `G90_DispUnit_v1.141.xgf`; the main unit only has the new number |
 | In CW Focus the name of a setting goes together with its value; nothing of the SWR page is left on the usual screen (V1.140). The owner saw both | **emulated**: the page stayed there, and does not any more | `G90_DispUnit_v1.140.xgf`; the main unit only has the new number |
 | Usual screen: TX in red while it transmits, large values with a bar in the small windows, tidy numbers on the scope, light blue for what the filter knob changes, a grey zero before 7.030. Dial Returns: how soon the dial tunes again (V1.139) | **emulated** only | `G90_DispUnit_v1.139.xgf`; the main unit only has the new number |
 | The filter knob is for the filter until it is held, whatever else is done meanwhile; in CW Focus the filter stays in the corner while it is edited, and its width at the top blinks (V1.138) | **emulated** only | `G90_DispUnit_v1.138.xgf`; the main unit only has the new number |
@@ -301,6 +302,10 @@ if "VFO A/B Split" is Full.
   example, steps of 8 never meet a multiple of 64 again. Then no note was ever renewed, and only what had been heard right after the zoom counted. That happened in half of all cases
   to 5, 6.4 and 8 kHz, and in up to 7 of 8 to wider spans, but there one has to turn further to see it. Zooming in never did it, and another zoom could end it. The count now begins
   at 0 with each such change. 270 looks at both units after random changes of span, dial, band and RIT found no other hole (**emulated**).
+- **Recenter** (V1.141) in topic Display is for Push and Page: Off (what a radio starts with), 3, 5 or 10 s. When neither the dial nor RIT or XIT has been turned for that long, the scope glides until the
+  passband is in the middle again, two columns with every picture and one for the last twelve: 64 columns take about 3 s, and the trails in the waterfall stay upright. It stops at once when something is
+  turned or the radio transmits, and then waits again from the beginning. Less than 8 columns are left alone, so that the waterfall does not move after every correction. `scroll-head` has the time and the
+  dial's last place in two bytes of `0x200098a0`; the choice is in the upper half of the byte that has TX Limit.
 - With two VFOs that scroll in different ways, the other VFO's signals leave the waterfall when it changes, but not where the new one has Center: there they stay and move down, as in stock.
 - With Push and Page the grid stands still too, at frequencies in round numbers. The other two keep the dial on its middle line.
 - While the radio transmits on a frequency that is on the scope, the carrier is drawn where it belongs, and the scope stays. Otherwise, as in split to somewhere else,
@@ -1317,7 +1322,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
-| Display | Span, Averaging, VFO Scroll, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
+| Display | Span, Averaging, VFO Scroll, Recenter, Palette and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
 
@@ -1418,7 +1423,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4081 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4110 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

@@ -23,12 +23,19 @@
 
 static const struct kind { const unsigned char *list; const char *text; unsigned char last, usual; } kinds[] = {
     {stuck_s, "%d s", STUCK_CHOICES - 1, USUAL_STUCK}, {limit_min, "%d min", LIMIT_CHOICES - 1, USUAL_LIMIT}};
-static int choice(int which)                                  /* 0 and 255 = never saved */
+static int choice(int which)                                  /* 0, and all bits set = never saved */
 {
-    int n = (&NEWER->stuck_key)[which];
+    int n = which ? NEWER->time_limit : NEWER->stuck_key;
     return n && n <= kinds[which].last + 1 ? n - 1 : kinds[which].usual;
 }
-static void choose(int which, int n) { (&NEWER->stuck_key)[which] = (unsigned char)(n + 1); }
+static void choose(int which, int n)
+{
+    if (which)
+        NEWER->time_limit = (unsigned)(n + 1) & 15;
+    else
+        NEWER->stuck_key = (unsigned char)(n + 1);
+}
+_Static_assert(LIMIT_CHOICES < 15, "15 is what was never saved");
 static const char *name(int which, int n, char *room)
 {
     const struct kind *k = &kinds[which];

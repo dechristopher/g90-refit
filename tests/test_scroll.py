@@ -762,6 +762,113 @@ def test_split_to_one_that_is_not():
     assert all((p == pictures[0]).all() for p in pictures)
 
 
+# ---- the head: Recenter ----
+
+RECENTER = 0x20008948 + 5                                        # the upper half of it
+FRAMES = {1: 33, 2: 55, 3: 110}                                  # pictures of 85 ms: about 3, 5 and 10 s
+
+
+def rested(way=PUSH, choice=1, code=48, mode=CW, by=2500):
+    """The passband is away from the middle, and the dial has just been let go."""
+    s = Scope(way, code, mode)
+    s.h.write(RECENTER, bytes([choice << 4 | 3]))
+    s.look(), s.set(hz=s.hz + by), s.look()
+    return s
+
+
+def off_middle(s):
+    return sum(s.shown()) / 2 - 80.5
+
+
+@pytest.mark.parametrize("way", [PUSH, PAGE])
+@pytest.mark.parametrize("choice", FRAMES)
+@pytest.mark.parametrize("by", [2500, -2400])
+def test_it_glides_back(way, choice, by):
+    """After that time, a column or two with every picture, and it ends in the middle. The waterfall goes along."""
+    s = rested(way, choice, by=by)
+    start, stood = off_middle(s), s.place
+    assert 30 < abs(start) < 64
+    for _ in range(FRAMES[choice]):
+        assert s.look() == stood
+    seen, before = [stood], np.random.default_rng(1).integers(1, 65536, (15, 160)).astype("<u2")
+    s.h.write(HISTORY, before.tobytes())
+    for n in range(60):
+        seen.append(s.look())
+        if n == 9:
+            now, way_to = np.frombuffer(s.h.read(HISTORY, 15 * 320), "<u2").reshape(15, 160), seen[-1] - stood
+            old = [(s.h.read(NEWEST, 1)[0] + i) % 15 for i in range(11, 15)]                 # these are from before
+            assert (now[old, 30:130] == before[old, 30 + way_to:130 + way_to]).all() and abs(way_to) in range(16, 20)
+    steps = np.diff(seen) * np.sign(start)
+    assert set(steps.tolist()) == {0, 1, 2} and abs(off_middle(s)) <= 1 and (steps[-8:] == 0).all()
+    first = np.flatnonzero(steps)
+    assert (np.diff(first) == 1).all() and (np.diff(steps[first]) <= 0).all()                # without a stop, and slower at the end
+    assert s.look() == seen[-1]
+
+
+def test_off_is_what_there_was():
+    for raw in (0, 0xF0, 0xFF, 0x40, 0x83):                      # never saved, and what does not exist
+        s = rested()
+        s.h.write(RECENTER, bytes([raw]))
+        stood = s.place
+        assert {s.look() for _ in range(300)} == {stood}
+
+
+@pytest.mark.parametrize("way", [CENTER, STRAIGHT])
+def test_the_other_two_have_the_dial_in_the_middle_anyway(way):
+    s = rested(way)
+    stood = s.place
+    assert stood == near(s.hz, 48) and {s.look() for _ in range(80)} == {stood}
+
+
+@pytest.mark.parametrize("what", ["dial", "a step of 10 Hz", "RIT", "XIT", "sending"])
+def test_whoever_turns_or_sends_is_left_alone(what):
+    """It stops at once, and waits again. While the radio sends it never moves."""
+    s = rested()
+    for _ in range(FRAMES[1] + 8):
+        s.look()
+    before = s.place
+    if what == "sending":
+        assert {s.look(transmit=True) for _ in range(100)} == {before}
+    else:
+        s.set(**{"dial": dict(hz=s.hz + 300), "a step of 10 Hz": dict(hz=s.hz - 10), "RIT": dict(rit=20), "XIT": dict(xit=-20)}[what])
+        assert s.look() == before
+    for _ in range(FRAMES[1]):
+        assert s.look() == before
+    assert (s.look(), s.look())[1] != before
+
+
+def test_a_few_columns_are_not_worth_it():
+    for hz, moves in ((300, False), (360, False), (460, True)):  # a column is 50 Hz
+        s = rested(by=hz)
+        stood = s.place
+        for _ in range(FRAMES[1] + 30):
+            s.look()
+        assert (s.place != stood) == moves and (abs(off_middle(s)) <= 1) == (moves or abs(off_middle(s)) <= 1)
+
+
+def test_nor_does_it_go_where_the_receiver_hears_nothing():
+    """At 40 kHz the scope may only be 20 columns away from the receiver. With CW the dial is not where that is."""
+    s = rested(code=41, mode=SSB, by=9000)
+    for _ in range(FRAMES[1] + 60):
+        receiver, here = (s.hz + s.rit) / (SPANS[41] / 160), s.look()
+        assert abs(here - receiver) <= 25200 / (SPANS[41] / 160) - 80 + 0.6
+
+
+def test_the_line_for_it_and_its_neighbour_in_the_byte():
+    """TX Limit has the other half."""
+    from test_menu import CLOSE, desk, go, knob, marked
+    from test_define import power_on
+    d = desk()
+    said = [marked(p) for p in d.system(go("Recenter"), knob(-1), knob(1), knob(1), knob(5), knob(-1), CLOSE)]
+    assert said == [("Recenter", v) for v in ("Off", "Off", "3 s", "5 s", "10 s", "5 s")]
+    limit = marked(d.system(go("TX Limit"), CLOSE)[0])
+    d.system(go("TX Limit"), knob(1), CLOSE)
+    d.h.call(0x0800FF44), power_on(d.h)
+    assert marked(d.system(go("Recenter"), CLOSE)[0])[1] == "5 s" and marked(d.system(go("TX Limit"), CLOSE)[0]) != limit
+    d.system(go("Recenter"), knob(-3), CLOSE)
+    assert marked(d.system(go("TX Limit"), CLOSE)[0]) != limit and marked(d.system(go("Recenter"), CLOSE)[0])[1] == "Off"
+
+
 # ---- the head: what it tells the main unit ----
 
 @pytest.mark.parametrize("way", [CENTER, STRAIGHT, PUSH, PAGE])
@@ -825,6 +932,21 @@ def test_trails_stay_upright(way, code, mode):
                 x = 80 + station - b.head.word(SCOPE + 4)
                 if 3 < x < 156:
                     assert abs(trail(b, x) - x).max() <= 0.5             # two columns can be equally bright
+
+
+def test_trails_stay_upright_while_it_glides():
+    """The main unit's pictures are for where the scope was a moment ago."""
+    step, home = SPANS[48] // 20, near(HOME, 48)
+    b = Both(PUSH, 48, stations=[((home + px) * step / 8, 1e-3) for px in (10, 60)])
+    b.air.raw = True
+    b.head.write(RECENTER, b"\x13")
+    b.run(4, 550)
+    place = b.head.word(SCOPE + 4)
+    b.run(FRAMES[1] + 12, 0)
+    assert b.head.word(SCOPE + 4) - place in range(18, 26)
+    for station in (home + 10, home + 60):
+        x = 80 + station - b.head.word(SCOPE + 4)
+        assert abs(trail(b, x) - x).max() <= 0.5
 
 
 def test_in_center_they_do_not():

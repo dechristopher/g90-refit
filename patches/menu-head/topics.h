@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -193,6 +193,7 @@ static const struct line {
     [VFO_SCROLL] = {"VFO Scroll", &vfo_scroll, .help = "When you turn the dial,",
         EACH("stations move and leave\nslanted trails below", "stations move, and their\ntrails below are straight",
              "the scope stands still,\nthen slides at its edge", "the scope stands still,\nthen jumps at its edge")},
+    [RECENTER] = {"Recenter", &recenter, .help = "For Push and Page: if you\nstop tuning for this long,\nthe view glides back."},
     [DAYLIGHT] = {"Daylight", &daylight, .help = "Dark on a light screen, to\nread it in bright sun."},
     [DIM_AFTER] = {"Dim After", &dim_after, .help = "If you touch nothing for\nthis long, the screen dims\nto save power."},
     [PALETTE] = {"Palette", &scope_colours, .help = "Scope and waterfall colors"},
@@ -246,7 +247,8 @@ static const struct topic {
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, and the BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, DIAL_RETURNS, BAND_STACK),
-    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
+    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, RECENTER, PALETTE, DECODER, DAYLIGHT,
+          BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, LOW_POWER, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK,
           FIRMWARE),

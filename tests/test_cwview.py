@@ -627,6 +627,24 @@ def test_a_station_stays_a_straight_line_while_the_dial_turns(name, code):
     assert len(moved) > 3 and max(seen) >= 12 and s.h.read(VIEW, 1) == b"\1"
 
 
+def test_the_waterfall_goes_along_when_the_scope_glides_back():
+    """Recenter: the station stays a straight line, and the bar above it goes to the middle."""
+    import test_scroll as scroll
+    s = scroll.Scope(scroll.PUSH, 48)
+    s.h.write(CW_VIEW, b"\1"), s.h.write(scroll.RECENTER, b"\x13")
+    station = s.hz + 2500
+    levels = lambda: np.where(np.arange(160) == scroll.at(station, s.place, 48), 35, 0)
+    s.look(levels()), s.set(hz=s.hz + 2600), s.look(levels())
+    start = s.place
+    for n in range(scroll.FRAMES[1] + 45):
+        s.look(levels())
+        ring, newest = rows_of(s), s.h.read(STATE + 2, 1)[0]
+        want = squeezed(scroll.at(station, s.place, 48))
+        for row in np.roll(ring, -newest, 0)[:n]:
+            assert all(abs(int(x) - want) <= 1 for x in np.flatnonzero(row == 14))
+    assert s.place - start > 30 and abs(scroll.off_middle(s)) <= 1
+
+
 def test_the_boundaries_of_the_license():
     from test_zoom_main import column
     d = Focus(freq=14_025_600)

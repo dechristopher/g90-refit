@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.140.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.140.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.141.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.141.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -591,6 +591,12 @@ V1.140 (the head is enough if the main unit has V1.137):
 
 299. Hold POW, SWEEP, EXIT, without CW Focus: nothing of the page is left on the screen.
 300. CW Focus: hold VOL, set something, and wait. The name goes together with the value.
+
+V1.141 (the head is enough if the main unit has V1.137):
+
+301. System menu, Display: VFO Scroll on Push, Recenter on 3 s. Tune until the passband is near an edge, and let go: after 3 s it glides back to the middle, and the trails with it. Is it smooth, and is it slow enough?
+302. Turn the dial while it glides: it stops at once. Which time is right for you, 3, 5 or 10 s?
+303. The same with Page, and in CW Focus.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
