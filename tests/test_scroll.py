@@ -528,7 +528,7 @@ def test_a_radio_that_never_set_it_has_center():
 @pytest.mark.parametrize("code", [0, 45, 48, 55])
 @pytest.mark.parametrize("mode", [SSB, CW, CWR, AM])
 def test_center_draws_what_there_was_without_it(code, mode):
-    units = [Scope(CENTER, code, mode, patches=tuple(n for n in HEAD if n not in out)) for out in ((), ("scroll-head", "menu-head", "version-head"))]
+    units = [Scope(CENTER, code, mode, patches=tuple(n for n in HEAD if n not in out)) for out in ((), ("scroll-head", "menu-head"))]
     walks = [walk(s, 40, far=mode == CW) for s in units]
     rng = np.random.default_rng(2)
     for n in walks[0]:

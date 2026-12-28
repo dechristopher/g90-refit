@@ -208,7 +208,7 @@ def whole(d):
 
 # ---- when it is there ----
 
-PLAIN = tuple(n for n in HEAD if n not in ("scroll-head", "menu-head", "version-head"))
+PLAIN = tuple(n for n in HEAD if n not in ("scroll-head", "menu-head"))
 WITHOUT = tuple(n for n in PLAIN if n not in ("cwview-head", "vfo-head"))
 
 

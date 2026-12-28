@@ -2,7 +2,7 @@
  * the number, when the head asks for it. */
 #include "../version.h"
 
-const char version_text[] = BUILT_FROM ", from V1.81";            /* 26 letters at most fit, as in version-head */
+const char version_text[] = BUILT_FROM ", from V1.81";            /* as in menu-head, which shows it up to the comma */
 
 __attribute__((naked)) void frame_version(void)               /* into the high half of r3; replaces two orr */
 {

@@ -228,7 +228,7 @@ static const struct line {
     [AUX_OUT] = {"AUX OUT Volume", &stock[AUX_OUT_LEVEL], .help = "For digital modes: what\nthe computer hears from\nthe radio. Socket: ACC"},
     [CLOCK] = {"RCLK Tune", &stock[RCLK], .help = "Corrects the radio's clock\nif every station is off by\na few Hz. Normally 0.",
         .digits = 3, .first = 1},
-    [FIRMWARE] = {"Version", &version, .help = "Firmware of the display\nunit, and of the main unit\nif it differs. Press: more",
+    [FIRMWARE] = {"Version", &version, .help = "Firmware of the head unit,\nand of the main unit if it\ndiffers. Press: more",
         .open = show_version},
 };
 

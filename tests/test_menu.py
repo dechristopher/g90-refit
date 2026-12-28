@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R0, UC_HOOK_CODE, Head
 from screen import AMBER, GREEN, LARGE, LIGHT, SMALL, TOPICS, choices, page, text, topics
-from test_about import VERSION, printed
+from test_about import VERSION, about
 from test_define import power_on
 from test_volume import VOL
 from test_xit import DIAL, FUNC_KEY, Desk
@@ -701,13 +701,11 @@ def test_the_version_line_knows_both_units_at_once(main, shown):
 @pytest.mark.parametrize("back", [EXIT, CLOSE, OK, DIAL])
 def test_a_press_opens_the_version_page(press, back):
     d = desk()
-    d.h.write(0x200080E4, b"\1"), d.h.write(0x20008108, b"from the main unit\0")               # already asked for
+    d.h.write(0x200080E4, b"\1"), d.h.write(0x20008108, b"3fa9c1b\0")                          # already asked for
     here, version, again = d.system(go("Version"), press, back, CLOSE)
     assert (here == again).all() and marked(here)[0] == "Version"
-    n = number(VERSION)
-    assert text(version, 0, 0, 8)[0] == "Version:" and text(version, 86, 112, 4)[0] == "EXIT" and not version[112:, :86].any()
-    assert (version[24:96] == printed(d.h, {40: "BASE:" + n, 48: "from the main unit", 64: "APP :" + n, 72: "local, from V1.81"})).all()
-    assert text(version, 0, 100, 3, SMALL)[0] == "CHN"
+    n = number(VERSION)[1:]
+    assert about(version) == {"head": (n, "local", 0x45DE), "main": (n, "3fa9c1b", 0x45DE)} and text(version, 45, 98, 3, SMALL)[0] == "CHN"
     assert d.h.read(0x200080E4, 1) == b"\0"                      # so it asks again next time
 
 

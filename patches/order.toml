@@ -10,5 +10,5 @@ head = [
     "clean-head", "colour-head", "xit-head", "decoder-head", "define-head", "saved-head", "notch-head", "peak-head",
     "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "milliwatt-head", "boot-head", "knob-head",
     "daylight-head", "dim-head", "power-head", "dial-head", "license-head", "cwview-head", "usual-head", "scroll-head", "vfo-head",
-    "stuck-head", "qsk-head", "jack-head", "tuner-head", "meter-head", "menu-head", "version-head",
+    "stuck-head", "qsk-head", "jack-head", "tuner-head", "meter-head", "menu-head",
 ]

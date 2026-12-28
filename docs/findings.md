@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
 | Holding POWER switches the radio off, also with the screen off (V1.145). The owner noticed that it did nothing | **emulated**: stock does nothing, ours switches off | `G90_DispUnit_v1.145.xgf`; the main unit only has the new number |
 | The head compiled for size: 14.6 KB smaller, and it does the same (V1.144) | **emulated** only | `G90_DispUnit_v1.144.xgf`; the main unit only has the new number |
 | Contrast for the waterfall, on the dark screen and in Daylight; Daylight has its own colours for Classic, the trace and the grid (V1.143). The owner asked for it | **emulated** only | `G90_DispUnit_v1.143.xgf`; the main unit only has the new number |
@@ -263,7 +264,7 @@ Two builds had faults that only the radio showed:
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like |
 | `license-head` | head | The frequency turns amber outside the segments of a US license |
-| `version-main`, `version-head` | both | The Version page shows our version, and that it comes from V1.81 |
+| `version-main` | main | The main unit's version, in every frame, and the commit that it was built from |
 
 **Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
 covers all bands and, unless "VFO A/B Split" says otherwise, both VFOs, and it survives power-off.
@@ -766,8 +767,9 @@ message editor nothing has changed: SK is `>`, and the others cannot be stored.
 
 **Name and version.** The name under the logo is #f6ba41, which is as near to #f6bc45 as the screen can get. The logo stays white. The
 Version line of the system menu shows `V1.93`, or `1.93/1.92` if the main unit has another version: that number comes with every
-frame. A press opens stock's page, with `from V1.81` and the date of stock's build for each unit (BASE is the main unit). Only this page has
-to ask the main unit for its text, a letter at a time, which is the wait that stock has when one gets to the line. The number is in `patches/version.h`; raise it with every build. After 1.99 comes 1.100, which is `0x1100` there and in the frames; 1.99 is `0x199`, as stock's is `0x181`. 2.0 will be the first release.
+frame. A press opens a page of ours (V1.146, `about.h` in `menu-head`; up to then it was stock's, with BASE for the main unit and APP for the head). It has the version of each unit and the commit that it was
+built from. That word of the main unit is all that the page has to ask for, a letter at a time in stock's way: 0.17 s each, because two frames of 85 ms have to come for it. So the page is there at once, and
+the word is written as its letters come, 1.4 s for a release. Stock asks for 32 letters, 5.4 s, and says "loading" meanwhile. A main unit with stock's firmware is not asked. The number is in `patches/version.h`; raise it with every build. After 1.99 comes 1.100, which is `0x1100` there and in the frames; 1.99 is `0x199`, as stock's is `0x181`. 2.0 will be the first release.
 A build with all patches of a unit is named after it, `G90_MainUnit_v1.93.xgf`; one with only some is named after stock's file and the
 patches. Neither the radio nor the flashing program looks at the name.
 
@@ -1448,7 +1450,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4169 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4174 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

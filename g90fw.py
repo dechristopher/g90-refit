@@ -66,7 +66,7 @@ OPTIMIZE = {"head": "-Oz", "main": "-O2"}                 # small in the head: i
 LIBRARY = {"head": {"__aeabi_memcpy": 0x0801BC25}, "main": {}}                # what the compiler may ask for by itself: stock's memmove
 CFLAGS = ["-std=c11", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables",
           "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
-SOURCE = re.compile(rb"([0-9a-f]{7,12}|local [0-9a-f]{6}|local), from V1\.81\0")               # what version-head and version-main show
+SOURCE = re.compile(rb"([0-9a-f]{7,12}|local [0-9a-f]{6}|local), from V1\.81\0")               # menu-head and version-main have it
 
 
 def link(path, unit, start, known, source):

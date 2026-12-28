@@ -24,7 +24,6 @@
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* that are down now */
 #define REGION (*(unsigned *)0x20007fdc)
 #define MAIN_VERSION (*(const volatile unsigned *)0x2000567c >> 16)           /* in every frame */
-#define BUILD_KNOWN (*(unsigned char *)0x200080e4)            /* the Version page has asked the main unit for its text */
 
 #define turned ((int (*)(int))0x08012ea5)                     /* steps of a knob since the last call: 0 volume, 1 filter, 2 dial */
 #define reload ((void (*)(void))0x0800fd59)                   /* what the menus save, 39 words at 0x20007fd8 */
@@ -35,7 +34,6 @@
 enum { WORDS_COUNT = 39 };
 #define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
 #define main_screen ((void (*)(void))0x0800bcc1)
-#define version_page ((void (*)(const char *))0x080106b1)
 
 #define clear_screen ((void (*)(void))0x0801720d)
 #define set_font ((void (*)(const void *))0x080153c5)
@@ -153,20 +151,6 @@ static enum action key(unsigned *before)                      /* when it is let 
     return NOTHING;
 }
 
-static int show_version(int which)                            /* stock's page. Asks the main unit for its text, letter by letter, once */
-{
-    (void)which;
-    static const char regions[][6] = {"CHN", "JP", "ASIA", "EU", "NA", "OTHER"};
-    clear_screen();
-    write("EXIT", 86, KEY_ROW, &large, WHITE, BLACK);
-    version_page("Version:");
-    if (REGION < sizeof regions / sizeof *regions)
-        write(regions[REGION], 0, 100, &small, WHITE, BLACK);
-    for (unsigned keys = keys_at_start(); key(&keys) == NOTHING;)
-        no_steps();
-    return 1;
-}
-
 /* ---- topics ---- */
 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
@@ -194,6 +178,7 @@ static int its_mode(int which) { return which == BY_VOICE ? VOICE_MODE(MODE) : (
 static int open_message(int which) { return its_mode(which) && (edit_message(message_now(which) + 1), 1); }
 
 #include "sweep.h"
+#include "about.h"
 static int sweep_now(int which) { return (void)which, 0; }
 static const char *sweep_name(int which, int n, char *room) { return (void)which, (void)n, (void)room, "Open"; }
 static const struct setting sweep_line = {0, 0, sweep_now, choose_version, sweep_name, 0};
@@ -697,7 +682,7 @@ void system_menu(void)                                        /* replaces stock'
     }
     use_choices(&m);
     save_words();
-    BUILD_KNOWN = 0;
+    BUILT_KNOWN = 0;
     clear_screen();
 }
 

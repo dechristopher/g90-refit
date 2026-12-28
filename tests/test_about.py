@@ -7,7 +7,8 @@ import subprocess
 
 import numpy as np
 import pytest
-from emu import ROOT, SETTINGS, UC_ARM_REG_R4, UC_ARM_REG_R6, Head, Machine
+from emu import ROOT, SETTINGS, UC_ARM_REG_R4, Head, Machine
+from screen import text
 from test_keyer import HEAD, MAIN
 import g90fw
 
@@ -82,15 +83,24 @@ class Link:
         return self.h.system_menu("Version", 0x101, "look", 0x24, 0x21)[0]
 
 
-def printed(h, lines):
-    """The rows below the title as the firmware's own font shows these lines, {row: text}."""
-    fresh = Head(*HEAD)
-    fresh.lcd[:] = 0
-    fresh.call(0x080153C4, 0x08022E34), fresh.call(0x080153E0, 0xFFFFFF)
-    for row, text in lines.items():
-        for i, c in enumerate(text):
-            fresh.call(0x08016F54, ord(c), 6 * i, row)
-    return fresh.lcd[24:96]
+AMBER, MENU_GRAY, DARK = 0x45DE, 0x9492, 0x528A                  # AMBER is GOLD, in the bits of the screen
+BUILT_X, HEAD_ROW, MAIN_ROW = 54, 23, 55
+
+
+def about(picture):
+    """{"head": (version, what it was built from, the colour of that), "main": ...}. All else on the page has to be as it always is."""
+    assert text(picture, 3, 0, 9)[:2] == ("G90 Refit", {AMBER}) and not picture[14:16].any() and (picture[16] == picture[16, 0]).all()
+    seen = {}
+    for unit, y in (("head", HEAD_ROW), ("main", MAIN_ROW)):
+        assert text(picture, 3, y, 9, SMALL)[0] == unit.capitalize() + " unit"
+        number, inks, _ = text(picture, 3, y + 9, 6)
+        assert inks == {AMBER}
+        word, inks, _ = text(picture, BUILT_X, y + 15, 17, SMALL)
+        seen[unit] = number.strip(), word.strip(), next(iter(inks), None)
+    assert text(picture, 3, 88, 16, SMALL)[0] == "from stock V1.81" and text(picture, 3, 98, 6, SMALL)[0] == "region"
+    assert text(picture, 86, 112, 4)[0] == "EXIT" and not picture[112:, :86].any() and not picture[106:112].any()
+    assert not picture[17:112, :3].any() and not picture[17:112, 157:].any()
+    return seen
 
 
 def test_the_file_is_named_after_the_version():
@@ -125,23 +135,97 @@ def test_an_image_ends_before_what_the_radio_saves(unit, file, end):
 
 
 @pytest.mark.parametrize("version,shown", [(0x181, "1.81"), (0x182, "1.82"), (0x199, "1.99"), (0x1100, "1.100"), (0x1117, "1.117"), (0x1999, "1.999"),
-                                           (0x200, "2.0"), (0x201, "2.1"), (0x210, "2.10"), (0x2100, "2.100")])
+                                           (0x200, "2.0"), (0x201, "2.1"), (0x210, "2.10"), (0x2100, "2.100"), (0, "--")])
 def test_a_number_can_have_three_digits_after_the_point(version, shown):
     """For the names of the files, and what the head's Version page makes of the frame from the main unit."""
+    if version:
+        assert g90fw.number(version) == shown
     h = Head(*HEAD)
-    h.write(0x2000567C, version << 16 | 0x1234), h.u.reg_write(UC_ARM_REG_R6, 0x20005678)
-    h.run_code(0x08010732, 0x08010742, h.stack)
-    assert g90fw.number(version) == shown == h.text(h.stack + 0x10)
+    h.write(0x2000567C, version << 16 | 0x1234), h.write(0x200080E4, b"\1"), h.write(0x20008108, b"8e0147c\0")             # already asked for
+    page, = h.system_menu("Version", 0x101, "look", 0x24, 0x21)
+    assert about(page)["main"][:2] == (shown, "8e0147c" if version > 0x181 else "stock" if version else "")
 
 
 def test_the_version_page_shows_both_units():
     number = g90fw.number(VERSION)
-    new = {40: "BASE:V" + number, 48: "local, from V1.81", 64: "APP :V" + number, 72: "local, from V1.81"}
     link = Link(HEAD, MAIN)
-    assert (link.page()[24:96] == printed(link.h, new)).all()
-    link = Link(HEAD, ["main"])                                  # the main unit still has stock
-    assert (link.page()[24:96] == printed(link.h, new | {40: "BASE:V1.81", 48: "Aug 25 2025,09:48:02"})).all()
+    assert about(link.page()) == {"head": (number, "local", AMBER), "main": (number, "local", AMBER)}
+    link = Link(HEAD, ["main"])                                  # the main unit still has stock: there is nothing to ask for
+    assert about(link.page()) == {"head": (number, "local", AMBER), "main": ("1.81", "stock", AMBER)}
     assert Link(HEAD, MAIN).m.word(0x2000BCA0) == VERSION
+
+
+class Slow(Link):
+    """With the time that the link needs: the head's settings every 28 ms, the main unit's frame every 85. A picture every 10 ms."""
+
+    def __init__(self, silent_after=1e9, built=b"8e0147c1d, from V1.81\0"):
+        super().__init__(HEAD, MAIN)
+        self.exchange(0)
+        self.ms, self.pictures, self.asked, self.silent_after, self.leave_at = 0, [], set(), silent_after, 1e9
+        self.m.write(0x2000BC80, built)
+        self.h.on_delay = self.wait
+
+    def wait(self, ms):
+        for _ in range(ms):
+            self.ms += 1
+            self.h.write(0x200055D4, 2 * self.ms)
+            word = self.h.word(SETTINGS + 0x48) & 0xFFFFFFFF
+            self.asked |= {word}
+            if self.ms % 28 == 0:
+                self.m.write(0x2000D968, self.h.read(SETTINGS, 0x60)), self.m.call(0x0800B3A4)
+            if self.ms % 85 == 0 and self.ms < self.silent_after:
+                self.m.call(0x0800E65C), self.h.write(0x20005678, self.m.read(0x2000D7F0, 0x10))
+            if self.ms % 10 == 0:
+                self.pictures.append(self.h.lcd.copy())
+            if self.ms == self.leave_at:
+                self.h.write(self.h.KEYS, 0x24)
+            assert self.ms < 20000, "it does not end"
+
+    def open(self, *acts):
+        return self.h.system_menu("Version", 0x101, "look", 0x24, *acts, 0x21)
+
+
+def test_the_word_is_written_as_its_letters_come():
+    """The versions are there from the beginning. A cursor is where the next letter will be, and dots where more are likely."""
+    link = Slow()
+    page = link.open()[0]
+    assert about(page)["main"] == (g90fw.number(VERSION), "8e0147c1d", AMBER) and link.ms < 2200 and link.h.word(SETTINGS + 0x48) == 0
+    seen, blinks = [], set()
+    for p in link.pictures[:-1]:
+        row = p[MAIN_ROW + 15:MAIN_ROW + 22, BUILT_X:]
+        cells = [row[:, 6 * i:6 * i + 5] for i in range(12)]
+        n = next(i for i, cell in enumerate(cells) if not cell.any() or (cell == AMBER).all() or DARK in cell)
+        assert text(p, BUILT_X, MAIN_ROW + 15, n, SMALL)[0] == "8e0147c1d"[:n] if n else True
+        assert text(p, 3, MAIN_ROW + 9, 5)[0] == g90fw.number(VERSION)[:5]
+        dots = [i for i in range(n + 1, 5) if set(np.unique(row[:, 6 * i:6 * i + 6]).tolist()) == {0, DARK}]
+        assert dots == list(range(n + 1, 5)) and not row[:, 6 * max(n + 1, 5):].any()            # as many as "local" has
+        blinks.add(bool((row[:, 6 * n:6 * n + 5] == AMBER).all())), seen.append(n)
+    assert seen[0] == 0 and set(np.diff(seen).tolist()) == {0, 1} and max(seen) == 9 and blinks == {True, False}
+    assert not page[MAIN_ROW + 15:MAIN_ROW + 22, BUILT_X + 54:].any()
+
+
+def test_it_asks_for_no_more_than_that_and_only_once():
+    link = Slow()
+    first, again = link.open(0x101, "look", 0x24)
+    assert about(first) == about(again)
+    asked = sorted(word & 0xFFFF for word in link.asked if word >> 28 == 0xB)
+    assert asked == list(range(10)) and link.ms < 2200
+    assert link.h.read(0x200080E4, 1) == b"\0"                   # the menu is closed: it asks again next time
+
+
+def test_a_main_unit_that_does_not_answer():
+    """Or stops to in the middle of the word: a part of it could be taken for all."""
+    for after in 1, 700, 2050:
+        link = Slow(silent_after=after, built=b"local 3fa9c1, from V1.81\0")
+        assert about(link.open()[0])["main"] == (g90fw.number(VERSION), "no answer", MENU_GRAY) and link.ms < after + 1300
+        assert link.h.word(SETTINGS + 0x48) == 0 and link.h.read(0x200080E4, 1) == b"\0"
+
+
+def test_a_key_ends_the_waiting():
+    link = Slow()
+    link.leave_at = 400
+    link.h.system_menu("Version", 0x101, 0x24, 0x21)
+    assert link.ms < 700
 
 
 @pytest.mark.parametrize("source", ["8e0147c", "8e0147c1d2e3", "local 3fa9c1"])
