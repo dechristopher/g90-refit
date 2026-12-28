@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.135.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.135.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.136.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.136.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -471,7 +471,7 @@ CW Focus (V1.123, both units; off after flashing. Low power on a clear frequency
 
 225. System menu, CW, "CW Focus" On, then EXIT in CW: the new screen. Go to USB: the usual one. Back to CW and CWR: the new one again. Menus and lists look as before.
 226. Sit where you operate: can you read the text, the tiles and the numbers? The spectrum moves smoothly, and the dial feels no slower than before.
-227. Let the filter knob set the filter and turn it: a card over the waterfall shows the shape and its two edges in Hz, and goes away 2.5 s after the last turn. Is that long enough?
+227. Let the filter knob set the filter and turn it: a card over the waterfall shows the shape and its two edges in Hz, and goes away 1.5 s after the last turn. Is that long enough?
      With the peak filter on there is a bump, with the notch a gap.
 228. Turn the volume. Press POW, KEY and the others with a small window and turn the dial: each is a card, with a bar if it has a range, and the S-meter stays free.
 229. Tune slowly over a CW station: the mark on the line below the frequency goes towards the middle, and says TUNED when the pitch is your CW Tone. Turn away by one click: it follows at once.
@@ -562,6 +562,13 @@ V1.135 (the head is enough if the main unit has V1.134; it only has the new numb
 280. On Full: "VFO Scroll" on Push for VFO A, then A/B, and Page or Center for VFO B. Each keeps its own, also after switching off and on.
 281. The VFOs on two bands, A/B a few times: the waterfall begins anew with Straight, Push and Page, and nothing of the other band is left in it.
 282. On Off or Basic, VFO Scroll is the same for both, as before.
+
+V1.136 (the head is enough if the main unit has V1.134 or later):
+
+283. CW Focus: FUNC, LOCK and turn the dial. The card SPAN goes away 1.5 s after the last click, and SPAN stays in green below the signal strength. Is that too short, too long, or right?
+284. Turn the dial again while it says SPAN: the span changes, and the card is back. Press the dial, or wait 15 s: the word goes, the box is around a digit again, and the dial tunes.
+285. The same with POW, KEY, RIT, and what you have on the volume knob. RIT and XIT are green in their row for that time.
+286. Something on the volume knob (hold VOL), wait until its name is gone, then hold A/B or another button with a window, and turn the volume: it changes the volume.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

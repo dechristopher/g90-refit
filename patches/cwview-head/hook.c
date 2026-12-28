@@ -7,7 +7,8 @@
  *   bottom    two lines of decoded text, large: what is received, and in amber what is sent. Without the decoder the waterfall goes on
  *   right     the S-meter, or power and beside it SWR
  *
- * Stock's small windows open over the waterfall instead, larger, and so does the filter while its knob is turned.
+ * Stock's small windows open over the waterfall instead, larger, and so does the filter while its knob is turned. They go away soon after the last
+ * change. Stock's stay for 15 s, as long as the dial or the volume knob is for that setting and not for its own. For that time the corner says so.
  *
  * Stock has one function that paints the main screen, and paint_view() takes its place. It looks at everything in every pass and draws what is not
  * as it was: news() remembers. What stock has only while its own screen is there, and clears before that comes back, is free meanwhile: the memory
@@ -70,6 +71,8 @@ enum {
 #define REDRAW (*(volatile unsigned *)0x200071a4)
 #define FILTER_ICON 4u                                        /* with the mode; it takes the place of a window */
 #define DIAL_FUNCTION (*(volatile int *)0x200071b0)           /* 0 = tuning */
+#define POPUP_TIME (*(const volatile int *)0x200071bc)        /* ticks until stock closes its window */
+#define VOLUME_KNOB_LENT (*(const volatile unsigned char *)0x2000885d)        /* volume-head: it sets something else */
 #define SELECTED (*(volatile unsigned char *)0x200071a8)      /* the filter knob sets the filter now */
 #define WINDOW_TEXT ((const char *)0x20000270)                /* what has just been written into the small window, or below the filter icon */
 
@@ -106,6 +109,7 @@ int notch_place(int *hz, int *half);
 int scope_at(int hz, int offset);                             /* zoom-head */
 int column(int away);
 int volume_step(void);                                        /* volume-head */
+unsigned what_to_draw(void);                                  /* and this one gives the volume knob back when its time is up */
 #define PEAK_ON (*(volatile unsigned char *)0x20008874)
 unsigned peak_bits(void);                                     /* peak-head: 0 = off, or its width + 1 */
 __attribute__((naked, weak)) void take_levels(const unsigned short *from, unsigned short *to) { __asm__("nop\n bx lr"); }  /* scroll-head: a branch */
@@ -135,6 +139,7 @@ enum { SEGMENTS = 42, LETTERS = 16, IN_FRAME = 27 };          /* of the meter; i
 struct words { char c[LETTERS]; unsigned short own, sign; unsigned char length, ended; };       /* own, sign: a bit for each letter */
 struct top { unsigned char value, left; };                    /* the highest value lately, and frames until it falls */
 enum { NONE, POPUP, VOLUME_CARD, FILTER_CARD, NOTICE };
+enum popup { CLOSED, SHOWN, HIDDEN };                         /* stock's window. HIDDEN: it is open, and nobody needs to see it any more */
 struct state {                                                /* all 0 before anything has been drawn: main_screen() clears it */
     unsigned char drawn;                                      /* 0 = all of the screen has to be drawn */
     unsigned char begun;
@@ -152,8 +157,8 @@ struct state {                                                /* all 0 before an
     char text[IN_FRAME];                                      /* as it was in the last frame */
     struct words line[2];
     unsigned volume;
-    unsigned until;                                           /* ticks: the card that is in front goes away then */
-    unsigned char front, popup, part;                         /* a card with its own time; stock's window is open; its bar, NO_BAR = none */
+    unsigned until, popup_until;                              /* ticks: the card that is in front goes away then, and that of stock's window */
+    unsigned char front, popup, part;                         /* a card with its own time; enum popup; its bar, NO_BAR = none */
     unsigned char middle;                                     /* the bar begins in the middle */
     char title[14], value[12];                                /* stock's window */
     const char *notice[2];
@@ -331,7 +336,7 @@ static void voltage(struct state *s, int new_frame)           /* the readings di
 
 static void frequency(void)
 {
-    int hz = HZ(SWAPPED ? VFO_IN_USE ^ 1 : VFO_IN_USE), digit = FLAGS & MEMORY ? -1 : DIGIT;
+    int hz = HZ(SWAPPED ? VFO_IN_USE ^ 1 : VFO_IN_USE), digit = FLAGS & MEMORY || DIAL_FUNCTION ? -1 : DIGIT;      /* that the dial tunes */
     if (news(F_FREQUENCY, mix(mix((unsigned)hz, (unsigned)digit), NOT_LICENSED & 3)))
         digits(hz, digit, DIGITS, 12);
     set_background(BLACK);
@@ -355,11 +360,14 @@ static void show_offset(int field, int y, const char *name, int hz, unsigned ink
     at_the_right(field, t, y, 8, &small, ink);
 }
 
+static int is_lent(void) { return DIAL_FUNCTION || VOLUME_KNOB_LENT; }         /* the dial or the volume knob is for what is in stock's window */
+
 static void corner(struct state *s)
 {
     enum { ROW_1 = 27, ROW_2 = 35, S9 = 50 };                 /* dB above the lowest */
     char t[16];
     int rit = (short)OFFSETS, xit = xit_of(OFFSETS), split = FLAGS & SPLIT && !ON_AIR, away = s->away;
+    int lent = s->popup && is_lent(), offset = lent && s->title[1] == 'I' && s->title[2] == 'T';               /* RIT or XIT */
     if (ON_AIR) {
         int less = less_than_1_w(), tenths = less ? tenths_of_a_watt[less] : s->power.value;               /* the sensor sees too little then */
         tenths += !less && tenths >= 6 && tenths < 12;        /* stock's formula makes 0.9 of a real 1 W */
@@ -375,7 +383,10 @@ static void corner(struct state *s)
         int db = s->signal.value, over = (db - S9 + 5) / 10 * 10;
         format(t, over > 0 ? "S9+%d" : "S%d", over > 0 ? over : least((db + 7) / 6, 9));
         at_the_right(F_STRENGTH, t, 12, 14, &large, WHITE);
-        if (rit && (split || xit)) {
+        if (lent && !offset) {
+            copied(t, s->title, 9);
+            at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
+        } else if (rit && (split || xit)) {
             show_offset(F_ROW_1, ROW_1, "RIT", rit, LIGHT_BLUE);
         } else if (!s->sure || distance(away) > FAR) {
             at_the_right(F_ROW_1, "", ROW_1, 8, &small, 0);
@@ -386,7 +397,10 @@ static void corner(struct state *s)
             at_the_right(F_ROW_1, t, ROW_1, 8, &small, GRAY);
         }
     }
-    if (split) {                                              /* where exactly it sends */
+    if (offset) {
+        copied(t, s->title, 4);
+        show_offset(F_ROW_2, ROW_2, t, t[0] == 'R' ? rit : xit, GREEN);
+    } else if (split) {                                       /* where exactly it sends */
         int hz = HZ(VFO_IN_USE ^ 1) + xit, near = hz / 100000 == HZ(VFO_IN_USE) / 100000;
         if (near)                                             /* the digits that can differ, and larger */
             format(t, "TX %02d.%02d", hz / 1000 % 100, hz / 10 % 100);
@@ -892,6 +906,7 @@ static void all_tiles(struct state *s)
 
 /* ---- cards ---- */
 
+enum { BEAT = 3000, WARNING = 8000 };                         /* ticks: 1.5 s after the last change a card goes away; 4 s */
 enum { CARD_LEFT = 36, CARD_RIGHT = 131, PAPER = 0x181010, FRAME_COLOUR = 0x524642, TITLE = 0xbeb0aa, BAR = 80, NO_BAR = 255 };
 
 static void open_front(struct state *s, int card, int ticks)
@@ -1014,7 +1029,9 @@ static int which_card(struct state *s, struct rectangle *r)   /* and where it is
 {
     if (s->front && (int)(TICKS - s->until) >= 0)
         s->front = NONE;
-    int card = s->front ? s->front : s->popup ? POPUP : NONE;
+    if (s->popup == SHOWN && (is_lent() || POPUP_TIME > WARNING) && (int)(TICKS - s->popup_until) >= 0)
+        s->popup = HIDDEN;                                    /* the others go by themselves: after 1.5 s, or 4 s for a warning */
+    int card = s->front ? s->front : s->popup == SHOWN ? POPUP : NONE;
     *r = (struct rectangle){CARD_LEFT - 1, card == FILTER_CARD ? 46 : 49, CARD_RIGHT + 1, card == FILTER_CARD ? 93 : 90};
     if (!card)
         r->y1 = r->y0 - 1;
@@ -1080,7 +1097,8 @@ void window_text(int handle, int x, int y, const char *title)
     copied(s->value, WINDOW_TEXT, sizeof s->value);
     s->part = VIEW->fresh ? VIEW->part : NO_BAR;              /* the value that has just been changed is the one in the window */
     s->middle = VIEW->fresh == 2;
-    s->popup = 1;
+    s->popup = SHOWN;
+    s->popup_until = TICKS + BEAT;
     s->front = NONE;
 }
 __attribute__((naked)) void window_made(void) { __asm__("mov r3, r7\n b window_text"); }
@@ -1093,13 +1111,13 @@ void icon(int handle, int x, int y, int selected)
         show_picture(handle, x, y);
         return;
     }
-    s->popup = 0;
+    s->popup = CLOSED;
     if (s->front == FILTER_CARD)
         s->front = NONE;
     if (!selected)
         return;
     copied(s->title, filter_value(s->value), sizeof s->title);
-    open_front(s, FILTER_CARD, 5000);                         /* 2.5 s after the last turn, to see the waterfall again */
+    open_front(s, FILTER_CARD, BEAT);
 }
 __attribute__((naked)) void icon_made(void) { __asm__("ldr r3, [sp]\n b icon"); }
 
@@ -1248,8 +1266,9 @@ int paint_view(void)                                          /* every pass of t
         REPLY &= ~TRANSMITS;
     }
     ASKING = 1;                                               /* CW Auto Tune stops asking when it is done */
+    what_to_draw();
     if (REDRAW & FILTER_ICON)
-        s->popup = 0;
+        s->popup = CLOSED;
     check_license();
     notch_mode();
     REDRAW = 0;                                               /* there is nothing of stock's to be drawn */
@@ -1261,7 +1280,7 @@ int paint_view(void)                                          /* every pass of t
     if (first || s->volume != volume_now()) {
         s->volume = volume_now();
         if (!first)
-            open_front(s, VOLUME_CARD, 3000);
+            open_front(s, VOLUME_CARD, BEAT);
     }
     if (FLAGS & TUNING)
         notice(s, TUNING_CARD);                               /* as long as it lasts */

@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| In CW Focus every card goes away 1.5 s after the last change, and the corner says what the dial or the volume knob is for as long as it is not for its own; the volume knob is for the volume again after that time (V1.136) | **emulated** only | `G90_DispUnit_v1.136.xgf`; the main unit only has the new number |
 | With "VFO A/B Split" on Full each VFO has its own VFO Scroll; that setting was "VFO A/B" with "Shared", and is "VFO A/B Split" with "Off" now (V1.135) | **emulated** only | `G90_DispUnit_v1.135.xgf`; the main unit only has the new number |
 | 0.5, 0.2 and 0.1 W, and a real 1 W (V1.134) | **emulated** only | `G90_MainUnit_v1.134.xgf` and `G90_DispUnit_v1.134.xgf`, both units needed |
 | SWR sweep: hold POW, and the SWR of the antenna is drawn over a whole band, or as a table of all bands (V1.133) | **emulated** only | `G90_MainUnit_v1.133.xgf` and `G90_DispUnit_v1.133.xgf`, both units needed |
@@ -805,7 +806,20 @@ flashing, and then every pixel is as in V1.122 (**emulated**).
 - Right: the S-meter with the highest value lately, or power and beside it SWR.
 
 Stock's small windows, the volume and the filter are cards over the waterfall. A bar shows where the value is between its limits, and begins in the middle for one that can be negative.
-The filter's card has its shape while the knob turns, and for 2.5 s after that: both of stock's filters with what they share, the peak filter's bump, the notch as a gap, and the two edges in Hz.
+The filter's card has its shape while the knob turns: both of stock's filters with what they share, the peak filter's bump, the notch as a gap, and the two edges in Hz.
+
+Every card goes away 1.5 s after the last change (V1.136; the filter's took 2.5 s before). A warning such as LOW BATT stays for 4 s, and "ANTENNA TUNER" and "TX LIMIT" as long as they last. Up to V1.135
+a card stayed as long as stock's window, and that is 15 s in most cases: for so long the dial sets what is in it, or the volume knob does if it is held for its function. The owner found that much too
+long. The dial and the knob still do that for 15 s after the last click, or until the dial is pressed. So that nobody turns the span and means to tune, the corner has the name in green for that
+time, RIT and XIT with their value, and the frequency has no box around a digit. With the next click the card is there again.
+
+| Opened with | Card up to V1.135 | Now |
+|---|---|---|
+| FUNC, LOCK; POW; KEY; AGC held; DIAL held (RIT); NB; VOL held; SQL, PO, RF gain and speed on the filter knob | 15 s | 1.5 s |
+| Buttons that are held (MW, A/B, PRE, CMP); span, RIT, XIT and CW tone on the filter knob; the volume | 1.5 s | 1.5 s |
+
+There was a fault, too: in CW Focus nobody took the function from the volume knob when its 15 s were over. The next small window, whatever it was, gave it back to the knob, and that changed the span instead of the
+volume. The usual screen looks for that with every pass, and CW Focus does now.
 
 How it works: `paint_view()` takes the place of stock's painter and compares everything with what is on the screen, so a pass without a new frame takes 0.3 ms and one with it 9 to 13 ms,
 where stock needs 41 to 49 (**emulated**). Its memory is what stock's waterfall and scope have while they are shown. The pages where a memory is chosen print into stock's screen, so they get it back
@@ -1366,7 +1380,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3859 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3870 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

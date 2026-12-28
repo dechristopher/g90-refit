@@ -1013,7 +1013,7 @@ TITLES = {1: "SQL", 2: "POWER", 3: "SPEED", 4: "SPAN", 5: "RF GAIN", 8: "RIT", 9
 
 @pytest.mark.parametrize("n", TITLES)
 def test_stocks_window_is_a_card(n):
-    """It says the same, and it is there as long."""
+    """It says the same, and goes away 1.5 s later, also where stock's own stays for 15 s."""
     d, plain = Focus(on_filter=n), Focus(0, on_filter=n)
     icon = plain.picture[22:52, 106:]
     for each in d, plain:
@@ -1022,11 +1022,12 @@ def test_stocks_window_is_a_card(n):
     assert title == TITLES[n] and value == d.h.text(0x20000270).strip() == plain.h.text(0x20000270).strip()
     assert (bar is None) == (n == 12)
     whole(d)
-    for _ in range(40):
-        for each in d, plain:
-            each.rest(500), each.frame()
-        assert (card(d) is not None) == (plain.picture[22:52, 106:] != icon).any()
-    assert card(d) is None
+    stays = plain.h.word(0x200071BC) > 3000
+    d.rest(1200), d.frame()
+    assert card(d)
+    for each in d, plain:
+        each.rest(300 if each is d else 1500), each.frame()
+    assert card(d) is None and (plain.picture[22:52, 106:] != icon).any() == stays
     whole(d)
 
 
@@ -1087,7 +1088,7 @@ def test_the_filter_is_a_card_while_its_knob_turns(keys, title):
         pixel = struct.unpack("<i", d.h.read(d.h.word(0x20000014 + 8) + 8, 4))[0] / 84
         assert abs(min(inside) - (42 + low / pixel)) <= 1.5 and abs(max(inside) - (42 + high / pixel)) <= 1.5
         whole(d)
-    d.rest(2300), d.frame()
+    d.rest(1200), d.frame()
     assert filter_card(d)
     d.rest(300), d.frame()
     assert filter_card(d) is None and card(d) is None and d.h.read(SELECTED, 1) == b"\1"
@@ -1133,15 +1134,108 @@ def test_a_window_takes_the_place_of_the_other():
     assert card(d)[0] == "SPEED"
     d.volume(1), d.frame()
     assert card(d)[0] == "SPEAKER"
-    d.rest(1600), d.frame()
-    assert card(d)[0] == "SPEED"                                     # stock's is still open
-    d.volume(1), d.frame(), d.filter(1), d.frame()
+    d.filter(1), d.frame()
     assert card(d)[0] == "SPEED"
+    d.volume(1), d.frame(), d.rest(1600), d.frame()
+    assert card(d) is None                                           # stock's is still open, but its time is over, too
     d.press(0x102), d.filter(1), d.frame()
     assert filter_card(d)
-    d.rest(2600), d.frame()
+    d.rest(1600), d.frame()
     assert filter_card(d) is None and card(d) is None
     whole(d)
+
+
+FUNC, POW, KEY, LOCK, AGC_KEY, DIAL_KEY, VOL_KEY = 0x21, 0x84, 0x82, 0x81, 0x24, 0x101, 0x104
+
+
+def idle(d, ms):
+    """Nobody touches anything, and the main unit goes on sending."""
+    for _ in range(ms // 500):
+        d.rest(500), d.frame()
+
+
+digits = lambda d: d.picture[10:42, 22:96]                       # the frequency, with a box around the digit that the dial tunes
+
+
+@pytest.mark.parametrize("keys,title,word", [
+    ((POW,), "POWER", "POWER"), ((KEY,), "SPEED", "SPEED"), ((FUNC, LOCK), "SPAN", "SPAN"), ((FUNC, KEY), "CW Vol", "CW Vol"),
+    ((FUNC, POW), "MIC GAIN", "MIC GAIN"), ((AGC_KEY, "hold"), "RF GAIN", "RF GAIN")])
+def test_a_card_goes_at_once_and_the_corner_says_what_the_dial_does(keys, title, word):
+    """Stock leaves it there for 15 s, because the dial sets that so long. It still does."""
+    d = Focus()
+    boxed = digits(d)
+    for key in keys:
+        if key != "hold":
+            (d.hold if "hold" in keys else d.press)(key)
+    d.frame()
+    freq = d.freq
+    for _ in range(3):
+        assert card(d)[0] == title and first_row(d, GREEN) == word
+        d.turn(1), d.rest(1300), d.frame()
+        assert card(d)[0] == title                                   # 1.5 s after the last click
+        d.rest(300), d.frame()
+        assert card(d) is None and first_row(d, GREEN) == word and d.freq == freq
+        assert (digits(d) != boxed).any()                            # no box: it does not tune now
+        whole(d)
+        d.turn(1), d.frame()                                         # and there it is again
+    if FUNC in keys:
+        d.press(FUNC)
+    idle(d, 15500)
+    assert card(d) is None and first_row(d) == "" and (digits(d) == boxed).all()
+    d.turn(1), d.frame()
+    assert d.freq != freq and card(d) is None
+    whole(d)
+
+
+@pytest.mark.parametrize("fun,title,now,sign", [(False, "RIT", "RIT +30", 1), (True, "XIT", "XIT +30", 1), (False, "RIT", "RIT -30", -1)])
+def test_rit_and_xit_are_there_with_their_value(fun, title, now, sign):
+    """In the row that shows them anyway, in green as long as the dial is for them, and also at 0."""
+    d = Focus()
+    if fun:
+        d.press(FUNC)
+    d.hold(DIAL_KEY), d.frame()
+    assert card(d)[0] == title and second_row(d, GREEN) == f"{title} 0"
+    d.turn(30 * sign), d.rest(1600), d.frame()
+    assert card(d) is None and second_row(d, GREEN) == now
+    whole(d)
+    d.press(DIAL_KEY), d.frame(2)
+    assert card(d) is None and second_row(d, AMBER if fun else BLUE) == now
+    whole(d)
+
+
+def test_what_is_on_the_volume_knob():
+    """The span, for 15 s after the last click. Then, and not before, it is for the volume again, whatever other window has been there."""
+    d = Focus(on_volume=4)
+    span = lambda: d.h.read(SETTINGS + 0x58, 1)[0]
+    loud = lambda: d.h.word(SETTINGS + 0x30) & 0xF00FF
+    boxed = digits(d)
+    d.hold(VOL_KEY), d.frame()
+    was = span(), loud()
+    d.volume(1), d.frame()
+    assert card(d)[0] == "SPAN" == first_row(d, GREEN)
+    d.rest(1600), d.frame()
+    assert card(d) is None and first_row(d, GREEN) == "SPAN" and (digits(d) == boxed).all()             # the dial goes on tuning
+    d.volume(1), d.frame()
+    now = span()
+    assert card(d)[0] == "SPAN" and now != was[0] and loud() == was[1]
+    idle(d, 15500)
+    assert card(d) is None and first_row(d) == ""
+    d.hold(0x42), d.frame()                                          # A/B held: Break-In
+    assert card(d)[0] == "Break-In" and first_row(d) == ""
+    d.volume(-3), d.frame()
+    assert span() == now and loud() != was[1] and card(d)[0] == "SPEAKER"
+
+
+def test_a_warning_stays_as_long_as_it_did():
+    """4 s. Nobody is waiting for it, so it needs time to be read."""
+    d = Focus()
+    d.h.write(0x2000885E, bytes([2 | 0xC0, 0])), d.h.write(0x2000894A, b"\5"), d.h.write(SETTINGS + 0x2C, b"\x14")
+    d.frame()
+    assert card(d)[:2] == ("LOW BATT", "MAX 5W") and first_row(d) == ""
+    d.rest(3500), d.frame()
+    assert card(d)
+    d.rest(700), d.frame()
+    assert card(d) is None
 
 
 def test_there_is_no_hole_where_a_window_was():
