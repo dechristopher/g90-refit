@@ -6,12 +6,9 @@ import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R10, Head, Machine, build
 from screen import page
+import g90fw
 
-HEAD = ("zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "cwvolume-head", "clean-head", "colour-head", "xit-head", "decoder-head", "define-head",
-        "saved-head", "notch-head", "peak-head", "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "boot-head", "knob-head", "daylight-head", "dim-head", "power-head",
-        "dial-head", "license-head", "cwview-head", "scroll-head", "vfo-head", "stuck-head", "qsk-head", "jack-head", "tuner-head", "menu-head", "version-head")
-MAIN = "zoom-main", "keyer-main", "stuck-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main", "noise-main", "settle-main", "tone-main", "clean-main", \
-    "sidetone-main", "cwvolume-main", "voice-main", "power-main", "meter-main", "tuner-main", "version-main"
+HEAD, MAIN = (tuple(p.name for p in g90fw.all_patches(unit)) for unit in ("head", "main"))
 ITU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,+=(>", """.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--.
     --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -..-. ..--.. .-.-.-
     --..-- .-.-. -...- -.--. ...-.-""".split()))
@@ -944,9 +941,10 @@ def test_stack_stays_clear_of_our_ram():
     h.write(free_from, b"\xa5" * (0x2000BF00 - free_from))
     edit(h, 1, [*typed("CQ"), SAVE])
     h.spectrum([5] * 160)
-    free, scope = h.read(free_from, 0x2000BF00 - free_from), range(0x200098A0, 0x200098AC)
-    assert h.read(scope[0], len(scope)) != b"\xa5" * len(scope)  # where the scope is, for VFO Scroll
-    deepest = next(at for at, b in enumerate(free, free_from) if b != 0xA5 and at not in scope)
+    free, scope, meter = h.read(free_from, 0x2000BF00 - free_from), range(0x200098A0, 0x200098AC), range(0x200098B6, 0x200098BA)
+    for ours in (scope, meter):                                  # where the scope is, for VFO Scroll, and the number for the SWR
+        assert h.read(ours[0], len(ours)) != b"\xa5" * len(ours)
+    deepest = next(at for at, b in enumerate(free, free_from) if b != 0xA5 and at not in scope and at not in meter)
     assert deepest > 0x2000A900, hex(deepest)
 
 

@@ -112,6 +112,7 @@ __attribute__((naked, weak)) void take_levels(const unsigned short *from, unsign
 /* ---- memory ---- */
 
 enum { SLOTS = 5, USED = 7 };
+enum { WIDE = 129 };                                          /* columns of the waterfall */
 struct view {                                                 /* 0 after power-on; keyer-head makes room here */
     unsigned char shown, lent;                                /* this is on the screen; stock has it for a moment */
     unsigned char fresh, part;                                /* 1 = a value has been changed since the last pass, 2 = and it can be negative; */
@@ -136,13 +137,15 @@ enum { NONE, POPUP, VOLUME_CARD, FILTER_CARD, NOTICE };
 struct state {                                                /* all 0 before anything has been drawn: main_screen() clears it */
     unsigned char drawn;                                      /* 0 = all of the screen has to be drawn */
     unsigned char begun;
-    unsigned char newest, made;                               /* row of the waterfall; how many there have been, modulo 5 */
+    unsigned char newest, unused;                             /* row of the waterfall */
     unsigned as[FIELDS];
     unsigned char segment[SEGMENTS];                          /* 1 + how it looks */
     unsigned char states[ITEMS];
     unsigned char level, swr, volts, volts_left;
     struct top signal, power;
     int here, station, away;                                  /* Hz: where we listen; a station; what is shown of the difference */
+    int ends_at;                                              /* Hz: where these are for: */
+    unsigned ends[WIDE / 32 + 1];                             /* a bit for each column where a segment of the license ends */
     unsigned char moved, sure;                                /* frames until an answer is about this frequency; until the station is forgotten */
     unsigned char has_text, count;
     char text[IN_FRAME];                                      /* as it was in the last frame */
@@ -247,7 +250,7 @@ APART static unsigned blend(unsigned a, unsigned b, int part)       /* of 256 */
 
 enum { FAR = 500 };                                           /* Hz: a station that is not worth to be shown as one to be tuned */
 enum {
-    LEFT = 19, WIDE = 129, RIGHT = LEFT + WIDE - 1,           /* the waterfall, and all between the tiles and the meter */
+    LEFT = 19, RIGHT = LEFT + WIDE - 1,                       /* the waterfall, and all between the tiles and the meter */
     TOP = 46, SHORT = 49, LONG = RING_ROWS,                   /* its rows with the decoder, and without */
     CORNER = 97, CORNER_END = 146,
 };
@@ -449,9 +452,7 @@ static void tuning_line(struct state *s)
 
 /* ---- the waterfall ---- */
 
-/* 14 shades between nothing and the strongest, and a code for what license-head marks. */
-enum { SHADES = 15, BOUNDARY = 15, HIGHEST = 35 };
-#define BOUNDARY_COLOUR RED
+enum { SHADES = 15, HIGHEST = 35 };                           /* 14 of them between nothing and the strongest */
 
 static int code_at(const unsigned char *row, int x) { return row[x / 2] >> (x & 1) * 4 & 15; }
 static void set_code(unsigned char *row, int x, int code)
@@ -460,7 +461,21 @@ static void set_code(unsigned char *row, int x, int code)
     row[x / 2] = (unsigned char)((row[x / 2] & ~(15 << shift)) | code << shift);
 }
 
-static void boundary(int x, int row) { set_code(RING[row], squeezed(x), BOUNDARY); }
+/* Where license-head has its dashed lines. They stand still here, as on stock's scope: in the rows of the waterfall they moved down, like a
+ * station that sends dots. */
+static void one_end(int x, int row)
+{
+    (void)row;
+    if (visible(squeezed(x)) >= 0)
+        STATE->ends[squeezed(x) / 32] |= 1u << squeezed(x) % 32;
+}
+static void find_ends(struct state *s)
+{
+    for (int i = 0; i <= WIDE / 32; i++)
+        s->ends[i] = 0;
+    boundaries(one_end, 0);
+}
+static int is_end(const struct state *s, int x) { return s->ends[x / 32] >> x % 32 & 1; }
 
 static void new_row(struct state *s)
 {
@@ -472,9 +487,6 @@ static void new_row(struct state *s)
         if (code > code_at(RING[n], x))
             set_code(RING[n], x, code);
     }
-    s->made = s->made < 4 ? (unsigned char)(s->made + 1) : 0;
-    if (s->made < 3)                                          /* dashes */
-        boundaries(boundary, n);
 }
 
 static int in_steps(int place) { return WIDE * place / 160; }
@@ -504,7 +516,7 @@ static void waterfall_part(const struct state *s, const struct places *p, const 
     for (int y = y0 - TOP; y <= y1 - TOP; y++) {
         const unsigned char *row = RING[(s->newest + y) % RING_ROWS];
         for (int x = 0; x < WIDE; x++)
-            line[x] = colours[code_at(row, x)];
+            line[x] = y % 5 < 3 && is_end(s, x) ? lcd_colour(RED) : colours[code_at(row, x)];
         if (!(y & 1)) {
             unsigned short edge = lcd_colour(EDGE);
             if (visible(p->low) >= 0)
@@ -527,23 +539,24 @@ static void waterfall_part(const struct state *s, const struct places *p, const 
 static void waterfall(const struct state *s, const struct places *p, const struct rectangle *card)              /* and not where the card is */
 {
     int bottom = TOP + (FLAGS & DECODING ? SHORT : LONG) - 1;
-    unsigned short colours[SHADES + 1];
+    unsigned short colours[SHADES];
     for (int i = 0; i < SHADES; i++)
         colours[i] = lcd_colour(waterfall_colour(i * 10 * HIGHEST / (SHADES - 1)));
-    colours[BOUNDARY] = lcd_colour(BOUNDARY_COLOUR);
     waterfall_part(s, p, colours, LEFT, TOP, RIGHT, card->y0 - 1);
     waterfall_part(s, p, colours, LEFT, card->y0, card->x0 - 1, card->y1);
     waterfall_part(s, p, colours, card->x1 + 1, card->y0, RIGHT, card->y1);
     waterfall_part(s, p, colours, LEFT, card->y1 + 1, RIGHT, bottom);
 }
 
-static int passband_bar(const struct places *p)               /* above it. 1 = something has moved */
+static int passband_bar(const struct state *s, const struct places *p)       /* above it. 1 = something has moved */
 {
     enum { Y = TOP - 3, ROWS = 3 };
     unsigned h = 0;
     for (const int *n = &p->low; n <= &p->notch_high; n++)
         if (p->notch >= 0 || n <= &p->notch)
             h = mix(h, (unsigned)*n);
+    for (int i = 0; i <= WIDE / 32; i++)
+        h = mix(h, s->ends[i]);
     if (!news(F_PASSBAND, h))
         return 0;
     window(LEFT, RIGHT, Y, Y + ROWS - 1);
@@ -552,7 +565,7 @@ static int passband_bar(const struct places *p)               /* above it. 1 = s
         unsigned short line[WIDE];
         for (int x = 0; x < WIDE; x++) {
             int gap = p->notch >= 0 && x >= p->notch_low && x <= p->notch_high;
-            line[x] = y == 1 && x >= p->low && x <= p->high && !gap ? lcd_colour(LIGHT_BLUE) : 0;
+            line[x] = is_end(s, x) ? lcd_colour(RED) : y == 1 && x >= p->low && x <= p->high && !gap ? lcd_colour(LIGHT_BLUE) : 0;
         }
         if (p->hears >= 0)
             line[p->hears] = lcd_colour(LIGHT_BLUE);
@@ -1270,7 +1283,11 @@ int paint_view(void)                                          /* every pass of t
     tuning_line(s);
     corner(s);
     find_places(&places);
-    water |= passband_bar(&places);
+    if (new_frame || s->ends_at != HZ(VFO_IN_USE)) {
+        s->ends_at = HZ(VFO_IN_USE);
+        find_ends(s);
+    }
+    water |= passband_bar(s, &places);
     water |= draw_card(s, &card);
     if (water)
         waterfall(s, &places, &card);

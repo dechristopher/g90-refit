@@ -701,7 +701,7 @@ def test_a_press_opens_the_version_page(press, back):
     assert (here == again).all() and marked(here)[0] == "Version"
     n = number(VERSION)
     assert text(version, 0, 0, 8)[0] == "Version:" and text(version, 86, 112, 4)[0] == "EXIT" and not version[112:, :86].any()
-    assert (version[24:96] == printed(d.h, {40: "BASE:" + n, 48: "from the main unit", 64: "APP :" + n, 72: "from V1.81, Aug 22 2025"})).all()
+    assert (version[24:96] == printed(d.h, {40: "BASE:" + n, 48: "from the main unit", 64: "APP :" + n, 72: "local, from V1.81"})).all()
     assert text(version, 0, 100, 3, SMALL)[0] == "CHN"
     assert d.h.read(0x200080E4, 1) == b"\0"                      # so it asks again next time
 

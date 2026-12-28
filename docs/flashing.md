@@ -49,8 +49,8 @@ written, so a failed attempt leaves that unit without working firmware until one
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.131.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.131.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.132.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.132.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -529,6 +529,12 @@ More of V1.130:
 261. "VFO Scroll" on Push, span 32 kHz: turn down by 30 kHz. The scope is full from edge to edge, and stays so. The passband stops earlier than before, about 34 pixels from the edge. At 48 kHz it hardly leaves the middle.
 
 If it finds no match, a small window says so, and what was saved before stays. Do not take the antenna off to see that: tuning without one is hard on the transmitter.
+
+V1.132 (the head is enough; the main unit only has the new number):
+
+262. "License" on, CW Focus, and the end of a segment in view: the red dashes stand still, also while you tune past them.
+263. On the usual screen, transmit at low power on a clear frequency: "SWR 1.3" or the like above the bar, and only "SWR" again some 2 s later.
+264. System, Version: both units say "local" with six digits, the same ones.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

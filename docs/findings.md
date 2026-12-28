@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| The ends of the license segments stand still in CW Focus; the SWR as a number; the Version page says which commit a release is from (V1.132) | **emulated** only | `G90_DispUnit_v1.132.xgf`; the main unit only has the new number |
 | The test pages, the tuner's log and the tool for it are gone, and with them 8.5 KB in the main unit and 3.4 KB in the head (V1.131) | **emulated** only | `G90_MainUnit_v1.131.xgf` and `G90_DispUnit_v1.131.xgf` |
 | SWR meter that knows the sensors; Key Debounce for paddles, too, and rebounds are no new press; own volume for each VFO; Push shows nothing that the receiver does not hear (V1.130) | **emulated** only | `G90_MainUnit_v1.130.xgf` and `G90_DispUnit_v1.130.xgf`, both units needed for the scope and the VFOs |
 | The tuner knows the sensors at low frequencies and the largest coil better, stops when nothing can match, and the page shows the antenna itself (V1.129) | **radio**: 0.15 to 0.22 s on nine bands, 1.02 to 1.24 by calculation from 40 to 10 m and about 1.5 on 80 m, as good as these parts can do. On 160 m it says that there is no match, and stock's search does not find one either | `G90_MainUnit_v1.129.xgf` and `G90_DispUnit_v1.129.xgf` |
@@ -177,6 +178,7 @@ Two builds had faults that only the radio showed:
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
 | `0x080106b0` | Version page: its own version, and the main unit's from the high half of the second word of the frame. The text that goes with it is fetched one letter at a time (request `0xb0000000` + position in settings word `0x48`) |
+| `0x080110e8` | the SWR scanner that holding POW opens: transmits an AM carrier with 7 W, steps the dial through 150 columns of 1 to 5 kHz, and draws the byte for the SWR. It sets the permission to transmit (bit 17 of settings word `0x24`) itself, so it sends outside the bands, too (**static**) |
 | `0x0800aba8` | filter knob handler: moves BPF1 or BPF2 by 50 Hz, width fixed |
 | `0x20000014` | pointers to 5 filters (SSB, digital, CW, AM, NFM): `{selected, middle, range, lo1, hi1, lo2, hi2}`; the passband is the overlap |
 | `0x0800b614` | CW volume and tone handler, 10 Hz a step, 500 to 1100 Hz in stock |
@@ -204,6 +206,7 @@ Two builds had faults that only the radio showed:
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
 | `tuner-main` | main | The tuner's search |
+| `meter-head` | head | The SWR as a number above its bar, while the radio transmits and for 2 s after that |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and says "No match" if there is none |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
@@ -870,6 +873,7 @@ sensors as they were measured:
 
 - Below that the sensor shows nothing, and the meter 1.0. A match after TUNE looks like that.
 - The value is a mean of some 20 ms, and stays for half a second without power, so it can be read in CW, too. Stock's falls to 1.0 between the elements.
+- Since V1.132 the usual screen has the number, too: "SWR 1.7" above the bar while the radio transmits and for 2 s after that (`meter-head`).
 - "SWR Limit" warns at the real value now. Stock's protection of the transmitter still goes by stock's number (`0x2000d694`): nothing about it has changed.
 - On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
 
@@ -1308,7 +1312,8 @@ transmit with this mode, and red while transmitting there. It only shows; nothin
   lets the radio transmit everywhere. With it set, the frequency is amber there, too.
 - Dashed lines (#ff4040) on the scope and in the waterfall show where the segments end for the mode that is set, at their real frequency. All of the signal has to
   stay between them, so in USB the shaded passband reaches the line when the digits turn amber, not the amber line. With split they are for the other VFO. On 60 m
-  each channel has two: 2.8 kHz apart, or 250 Hz in CW. In the waterfall they are part of the row, so they move down with it, and rows from before tuning keep theirs.
+  each channel has two: 2.8 kHz apart, or 250 Hz in CW. In the waterfall they are part of the row, so they move down with it, and rows from before tuning keep theirs. In CW Focus
+  they stand still since V1.132: there is only the waterfall, and the moving dashes looked like a station.
 - Both settings are in the word of the zoom, which has room (`patches/menu.h`). A head with V1.100 or older starts with a span of 48 kHz after that and forgets them.
 
 **What stock's system menu did to User define 2 to 4.** It starts with the line whose number is in a saved word that stock never sets. We keep User
@@ -1318,7 +1323,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (3677 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (3694 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

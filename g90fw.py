@@ -5,15 +5,18 @@
 # ///
 """Xiegu G90 firmware tool: inspect, decrypt, re-encrypt and patch official .xgf images.
 
-  uv run g90fw.py info    FILE.xgf...
+  uv run g90fw.py info    FILE.xgf...                         the unit, and for one of ours the version and the commit
   uv run g90fw.py decrypt IN.xgf OUT.bin
   uv run g90fw.py encrypt IN.bin OUT.xgf
-  uv run g90fw.py build   patches/NAME... [-o OUT.xgf]        with all patches of a unit: build/G90_MainUnit_v1.83.xgf
+  uv run g90fw.py build   main | head | patches/NAME...       to try it: build/G90_MainUnit_v1.83.xgf. The Version page then says "local"
+                          [-o OUT.xgf] [--id 3FA9C1]          and six random digits, or these
+  uv run g90fw.py release                                     both units from the last commit, with its hash in them (docs/releasing.md)
+  uv run g90fw.py check   FILE.xgf...                         builds the commit that a release says it is from, and compares
   uv run g90fw.py sizes                                       of the versions in build/, and the room that is left (docs/sizes.md)
 
 The AES key is read from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
 """
-import argparse, hashlib, os, re, struct, subprocess, sys, tempfile, tomllib
+import argparse, hashlib, io, os, re, secrets, struct, subprocess, sys, tarfile, tempfile, tomllib
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
@@ -59,17 +62,20 @@ def unit_of(image):
 
 CC = {"head": ["--target=thumbv7m-none-eabi", "-mcpu=cortex-m3", "-mfloat-abi=soft"],
       "main": ["--target=thumbv7em-none-eabihf", "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]}
-CFLAGS = ["-std=c11", "-O2", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables", "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
+CFLAGS = ["-std=c11", "-O2", "-fno-strict-aliasing", "-fno-unroll-loops", "-fno-vectorize", "-ffreestanding", "-fno-unwind-tables",
+          "-fno-jump-tables", "-Wall", "-Wextra", "-Werror"]
+SOURCE = re.compile(rb"([0-9a-f]{7,12}|local [0-9a-f]{6}|local), from V1\.81\0")               # what version-head and version-main show
 
 
-def link(path, unit, start, known):
+def link(path, unit, start, known, source):
     """Compile one C or assembly file and place it at flash address start. Returns (code, {symbol: address}), odd for a function (Thumb).
     known has the symbols of the patches before this one, which it can use.
 
     Hooks get flash only: writable data is refused, so any RAM a hook uses is an explicit address in its source."""
     with tempfile.TemporaryDirectory() as tmp:
         obj = Path(tmp) / "hook.o"
-        if subprocess.run(["clang", *CC[unit], *(CFLAGS if path.suffix == ".c" else []), "-c", str(path), "-o", str(obj)]).returncode:
+        flags = [*CC[unit], *(CFLAGS if path.suffix == ".c" else []), f'-DBUILT_FROM="{source}"']
+        if subprocess.run(["clang", *flags, "-c", str(path), "-o", str(obj)]).returncode:
             die(f"{path} does not compile")
         elf = obj.read_bytes()
     shoff, (shnum, shstr) = struct.unpack_from("<I", elf, 32)[0], struct.unpack_from("<HH", elf, 48)
@@ -128,15 +134,15 @@ def branch(src, dst, link):
                        (0xD000 if link else 0x9000) | (~(i1 ^ s) & 1) << 13 | (~(i2 ^ s) & 1) << 11 | off >> 1 & 0x7FF)
 
 
-def combine(image, patch_dirs):
+def combine(image, patch_dirs, source="local"):
     """Apply patches to a stock image. Every site states the bytes it expects, and overlapping sites are refused. Returns the new image
-    and {symbol: address} of the added code."""
+    and {symbol: address} of the added code. source: for the Version page, the commit or "local" and some digits."""
     out, taken, known = bytearray(image), {}, {}
     for d in map(Path, patch_dirs):
         spec, syms = tomllib.loads((d / "patch.toml").read_text()), {}
         if "src" in spec:
             out += b"\xff" * (-len(out) % 16)
-            code, syms = link(d / spec["src"], spec["unit"], BASE + len(out), known)
+            code, syms = link(d / spec["src"], spec["unit"], BASE + len(out), known, source)
             out += code
             known |= syms
         for site in spec.get("site", []):
@@ -163,8 +169,13 @@ def combine(image, patch_dirs):
     return bytes(out), known
 
 
-def apply(image, patch_dirs):
-    return combine(image, patch_dirs)[0]
+def apply(image, patch_dirs, source="local"):
+    return combine(image, patch_dirs, source)[0]
+
+
+def all_patches(unit):
+    """In the order in which they are applied: a patch can use the functions of those before it."""
+    return [ROOT / "patches" / name for name in tomllib.loads((ROOT / "patches/order.toml").read_text())[unit]]
 
 
 def stock_for(patch_dirs):
@@ -187,18 +198,21 @@ def number(version):
     return f"{version >> digits:X}.{version & (1 << digits) - 1:X}"
 
 
+def version_here():
+    return number(int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0))
+
+
 def file_name(stock, patch_dirs):
-    """All patches of a unit make a release, named after the version it shows. Anything less is named after the stock file and its patches."""
+    """With all patches of a unit it is named after the version that it shows. Anything less is named after the stock file and its patches."""
     names = [Path(d).resolve().name for d in patch_dirs]
     unit = {p.parent.name: tomllib.loads(p.read_text())["unit"] for p in (ROOT / "patches").glob("*/patch.toml")}
     if set(names) != {name for name in unit if unit[name] == unit.get(names[0])}:
         return f"{stock.stem}_{'+'.join(names)}.xgf"
-    version = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
-    return f"{stock.stem.split('_Fw_')[0]}_v{number(version)}.xgf"
+    return f"{stock.stem.split('_Fw_')[0]}_v{version_here()}.xgf"
 
 
 def versions(unit):
-    """[(version, size)] of the releases of a unit in build/, oldest first."""
+    """[(version, size)] of a unit in build/, oldest first."""
     found = ((re.fullmatch(r"(\d+)\.(\d+)", f.stem.rpartition("_v")[2]), f) for f in (ROOT / "build").glob(FILES[unit] + "_v*.xgf"))
     return sorted(((int(m[1]), int(m[2])), f.stat().st_size) for m, f in found if m)
 
@@ -233,6 +247,75 @@ def write_new(path, data):
     print(f"{path}\n  {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
 
 
+# ---- releases ----
+
+def git(*args, **kw):
+    run = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, **kw)
+    if run.returncode:
+        die(f"git {' '.join(args)}: {run.stderr.decode(errors='replace').strip()}")
+    return run.stdout
+
+
+def build_commit(commit, unit):
+    """(name, file) of a unit, from the files of this commit and with its own copy of this tool, whatever the folder here looks like."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tree, out = Path(tmp) / "tree", Path(tmp) / "out"
+        with tarfile.open(fileobj=io.BytesIO(git("archive", commit, "patches", "g90fw.py"))) as files:
+            files.extractall(tree, filter="data")
+        (tree / "firmware").symlink_to(ROOT / "firmware")
+        key = os.environ.get("G90_KEY") or (ROOT / ".g90key").read_text()
+        run = subprocess.run([sys.executable, "g90fw.py", "build", unit, "--commit", commit, "--into", str(out)], cwd=tree,
+                             env=os.environ | {"G90_KEY": key}, capture_output=True, text=True)
+        if run.returncode:
+            die(f"commit {commit} does not build:\n{run.stderr or run.stdout}")
+        made, = out.iterdir()
+        return made.name, made.read_bytes()
+
+
+def source_of(image):
+    """What the Version page of this image says: a commit, "local" and some digits, or None for stock and for ours up to V1.131."""
+    found = SOURCE.search(image)
+    return found[1].decode() if found else None
+
+
+def release():
+    changed = git("status", "--porcelain", "--", "patches", "g90fw.py").decode().strip()
+    if changed:
+        die(f"a release is built from a commit, and these are not in one yet:\n{changed}")
+    commit = git("rev-parse", "--short=7", "HEAD").decode().strip()
+    folder = ROOT / "build" / f"release-v{version_here()}-{commit}"
+    if folder.exists():
+        die(f"{folder} already exists")
+    made = [build_commit(commit, unit) for unit in ("main", "head")]
+    if made != [build_commit(commit, unit) for unit in ("main", "head")]:
+        die("two builds of the same commit are different")
+    stock = [stock_for(all_patches(unit))[0] for unit in ("main", "head")]
+    clang = subprocess.run(["clang", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+    sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in made)
+    about = [f"G90 Refit {version_here()}, commit {git('rev-parse', 'HEAD').decode().strip()}", f"Compiler: {clang}", "Stock files:",
+             *(f"  {f.name}, sha256 {hashlib.sha256(f.read_bytes()).hexdigest()}" for f in stock),
+             "Check it with: uv run g90fw.py check FILE.xgf", ""]
+    folder.mkdir(parents=True)
+    for name, data in made:
+        write_new(folder / name, data)
+    (folder / "SHA256SUMS").write_text(sums), (folder / "RELEASE.txt").write_text("\n".join(about))
+    print(f"commit {commit}: {git('log', '-1', '--format=%s', commit).decode().strip()}")
+
+
+def check(path):
+    """True if building the commit again gives the same file."""
+    xgf = path.read_bytes()
+    image = decrypt(xgf)
+    source = source_of(image)
+    if not source or source.startswith("local"):
+        print(f"{path.name}: no release. Its source is {source or 'not known'}")
+        return False
+    same = build_commit(source, unit_of(image))[1] == xgf
+    hint = "" if same else " (or by another compiler? See RELEASE.txt)"
+    print(f"{path.name}: {'the same as' if same else 'NOT what comes out of'} commit {source}{hint}")
+    return same
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -244,13 +327,18 @@ def main():
     p = sub.add_parser("build")
     p.add_argument("patches", nargs="+", type=Path)
     p.add_argument("-o", "--out", type=Path)
+    p.add_argument("--id", type=lambda s: s if re.fullmatch("[0-9a-f]{6}", s) else ap.error("--id has six hex digits"))
+    p.add_argument("--commit", help=argparse.SUPPRESS)        # only for release and check, which know that it is true
+    p.add_argument("--into", type=Path, help=argparse.SUPPRESS)
+    sub.add_parser("release")
+    sub.add_parser("check").add_argument("files", nargs="+", type=Path)
     sub.add_parser("sizes")
     a = ap.parse_args()
     if a.cmd == "info":
         for f in a.files:
             xgf = f.read_bytes()
             image = decrypt(xgf)
-            print(f"{f.name}\n  {unit_of(image)} unit, {len(xgf)} bytes, ends at {BASE + len(image):#x}, "
+            print(f"{f.name}\n  {unit_of(image)} unit, {len(xgf)} bytes, ends at {BASE + len(image):#x}, source {source_of(image) or 'not in it'}, "
                   f"round trip {'ok' if encrypt(image) == xgf else 'FAILED'}\n  sha256 {hashlib.sha256(xgf).hexdigest()}")
     elif a.cmd == "decrypt":
         image = decrypt(a.src.read_bytes())
@@ -262,14 +350,22 @@ def main():
         write_new(a.dst, encrypt(image))
     elif a.cmd == "sizes":
         print(sizes())
+    elif a.cmd == "release":
+        release()
+    elif a.cmd == "check":
+        sys.exit(not all([check(f) for f in a.files]))
     else:
+        if [str(p) for p in a.patches] in (["main"], ["head"]):
+            a.patches = all_patches(str(a.patches[0]))
+        source = a.commit or f"local {a.id or secrets.token_hex(3)}"
         src, image = stock_for(a.patches)
-        out = apply(image, a.patches)
-        dst = a.out or ROOT / "build" / file_name(src, a.patches)
+        out = apply(image, a.patches, source)
+        dst = a.out or (a.into or ROOT / "build") / file_name(src, a.patches)
         dst.parent.mkdir(exist_ok=True)
         changed = sum(x != y for x, y in zip(image, out))
         print(f"base {src.name}: {changed} bytes changed in place, {len(out) - len(image)} appended")
         print("patches " + " ".join(p.resolve().name for p in a.patches))
+        print(f"source {source}")
         unit = unit_of(image)
         before = [size for _, size in versions(unit)]         # without this one, which does not exist yet
         write_new(dst, encrypt(out))

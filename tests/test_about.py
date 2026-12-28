@@ -1,6 +1,9 @@
 """What shows that this is not the stock firmware: the words on the start-up screen, and the Version line of the system menu."""
+import hashlib
 import re
+import shutil
 import struct
+import subprocess
 
 import numpy as np
 import pytest
@@ -133,12 +136,85 @@ def test_a_number_can_have_three_digits_after_the_point(version, shown):
 
 def test_the_version_page_shows_both_units():
     number = g90fw.number(VERSION)
-    new = {40: "BASE:V" + number, 48: "from V1.81, Aug 25 2025", 64: "APP :V" + number, 72: "from V1.81, Aug 22 2025"}
+    new = {40: "BASE:V" + number, 48: "local, from V1.81", 64: "APP :V" + number, 72: "local, from V1.81"}
     link = Link(HEAD, MAIN)
     assert (link.page()[24:96] == printed(link.h, new)).all()
     link = Link(HEAD, ["main"])                                  # the main unit still has stock
     assert (link.page()[24:96] == printed(link.h, new | {40: "BASE:V1.81", 48: "Aug 25 2025,09:48:02"})).all()
     assert Link(HEAD, MAIN).m.word(0x2000BCA0) == VERSION
+
+
+@pytest.mark.parametrize("source", ["8e0147c", "8e0147c1d2e3", "local 3fa9c1"])
+def test_where_a_file_is_from(source):
+    """In both units, and it fits on a line of the Version page."""
+    for unit in ("main", "head"):
+        dirs = g90fw.all_patches(unit)
+        image = g90fw.apply(g90fw.stock_for(dirs)[1], dirs, source)
+        assert g90fw.source_of(image) == source and len(f"{source}, from V1.81") <= 26
+    assert g90fw.source_of(g90fw.stock_for(dirs)[1]) is None
+
+
+@pytest.fixture(scope="module")
+def repository(tmp_path_factory):
+    """A repository with one commit of what is here now."""
+    root = tmp_path_factory.mktemp("repository")
+    shutil.copytree(ROOT / "patches", root / "patches", ignore=shutil.ignore_patterns("__pycache__")), shutil.copy(ROOT / "g90fw.py", root)
+    (root / "firmware").symlink_to((ROOT / "firmware").resolve()), (root / ".g90key").symlink_to((ROOT / ".g90key").resolve())
+    run(root, "init", "-q"), run(root, "add", "patches", "g90fw.py"), run(root, "commit", "-qm", "First release, version 9.99")
+    return root
+
+
+def run(root, *args):
+    who = ["-c", "user.name=Test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false"]
+    return subprocess.run(["git", "-C", str(root), *who, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_a_release_has_the_hash_of_its_commit(repository, monkeypatch, capsys):
+    monkeypatch.setattr(g90fw, "ROOT", repository), monkeypatch.setattr(g90fw, "STOCK", repository / "firmware/stock")
+    header, commit = repository / "patches/version.h", run(repository, "rev-parse", "HEAD")
+    header.write_text(header.read_text() + "\n")
+    with pytest.raises(SystemExit, match="not in one yet:\n.*version.h"):
+        g90fw.release()
+    run(repository, "checkout", "patches/version.h")
+    (repository / "notes.txt").write_text("not a part of the firmware")
+    g90fw.release()
+    folder, = (repository / "build").iterdir()
+    assert folder.name == f"release-v{g90fw.number(VERSION)}-{commit[:7]}"
+    files = {f.name: f for f in folder.iterdir()}
+    names = [f"G90_{unit}_v{g90fw.number(VERSION)}.xgf" for unit in ("DispUnit", "MainUnit")]
+    assert sorted(files) == [*names, "RELEASE.txt", "SHA256SUMS"] and commit in files["RELEASE.txt"].read_text()
+    for name in names:
+        data = files[name].read_bytes()
+        assert g90fw.source_of(g90fw.decrypt(data)) == commit[:7] and f"{hashlib.sha256(data).hexdigest()}  {name}\n" in files["SHA256SUMS"].read_text()
+    with pytest.raises(SystemExit, match="already exists"):
+        g90fw.release()
+    # it can be built again, also after the next commit
+    header.write_text(header.read_text().replace(f"#define VERSION {VERSION:#x}", "#define VERSION 0x999"))
+    run(repository, "commit", "-qam", "Next version")
+    assert g90fw.check(files[names[0]])
+    other = bytearray(g90fw.decrypt(files[names[0]].read_bytes()))
+    other[-20] ^= 1
+    (repository / "changed.xgf").write_bytes(g90fw.encrypt(bytes(other)))
+    assert not g90fw.check(repository / "changed.xgf") and "NOT what comes out" in capsys.readouterr().out
+    dirs = g90fw.all_patches("head")
+    (repository / "local.xgf").write_bytes(g90fw.encrypt(g90fw.apply(g90fw.stock_for(dirs)[1], dirs, "local 123abc")))
+    assert not g90fw.check(repository / "local.xgf") and "no release" in capsys.readouterr().out
+
+
+def test_a_release_needs_two_builds_that_are_the_same(repository, monkeypatch):
+    monkeypatch.setattr(g90fw, "ROOT", repository)
+    builds = iter(range(9))
+    monkeypatch.setattr(g90fw, "build_commit", lambda commit, unit: (unit, bytes([next(builds)])))
+    before = sorted((repository / "build").glob("*"))
+    with pytest.raises(SystemExit, match="are different"):
+        g90fw.release()
+    assert sorted((repository / "build").glob("*")) == before
+
+
+def test_the_list_has_all_patches():
+    for unit, names in ("head", HEAD), ("main", MAIN):
+        there = {p.parent.name for p in (ROOT / "patches").glob("*/patch.toml") if f'unit = "{unit}"' in p.read_text()}
+        assert set(names) == there and len(names) == len(there)
 
 
 def test_a_frame_differs_from_stocks_in_the_version_and_the_swr_only():

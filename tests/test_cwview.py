@@ -651,11 +651,17 @@ def test_the_boundaries_of_the_license():
     from test_zoom_main import column
     d = Focus(freq=14_025_600)
     d.h.write(SETTINGS + 0x59, bytes([2 << 2])), d.h.write(SETTINGS + 0x58, bytes([50])), d.levels.fill(0), d.frame(60)
-    x = squeezed(column(-600, 50, 0))
-    red = [same(int(v), RED) for v in fall(d)[:, x]]
-    assert sum(red) in range(27, 32) and any(all(red[y] == ((y + s) % 5 < 3) for y in range(49)) for s in range(5))
-    others = [c for c in range(129) if c != x and any(same(int(v), RED) for v in fall(d)[:, c])]
-    assert not others
+    seen = []
+    for away in -600, -600, -600, -900, -900:                    # they stand still while the waterfall runs, and move with the dial at once
+        if d.h.word(SETTINGS + 4) != 14_025_000 - away:
+            d.h.write(SETTINGS + 4, 14_025_000 - away), d.h.call(0x0800D2B8)
+        x = squeezed(column(away, 50, 0))
+        red = [same(int(v), RED) for v in d.h.lcd[43:95, 19 + x]]
+        assert red == [True] * 3 + [y % 5 < 3 for y in range(49)]
+        others = [c for c in range(129) if c != x and any(same(int(v), RED) for v in fall(d)[:, c])]
+        assert not others
+        seen.append(x), d.frame()
+    assert len(set(seen)) == 2
 
 
 def test_the_span_is_below_it_if_there_is_no_text():
