@@ -7,3 +7,6 @@ __pycache__/
 
 # the owner's radio settings, with a callsign
 settings.txt
+
+# what tools/tunerlog.py records
+logs/

@@ -1,0 +1,25 @@
+name = "tuner-main"
+unit = "main"
+about = "The antenna tuner searches in a fraction of a second, and tells how on the COMM jack. Works without tuner-head and menu-head, which show it."
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+src = "hook.c"
+
+[[site]]                # main loop, TUNE: the search
+addr = 0x0800c0f0
+old = "01f0defe"
+bl = "tune"
+
+[[site]]                # main loop, once for each frame from the head: puts the tuner in or out
+addr = 0x0800b89e
+old = "02f0b9fc"
+bl = "every_frame"
+
+[[site]]                # word for the relays' shift registers, in r4: ubfx r1,r4,#8,#8
+addr = 0x080073f2
+old = "c4f30721"
+bl = "count_moves"
+
+[[site]]                # printf's way out to the COMM jack
+addr = 0x080144cc
+old = "f6f7aafb"
+bl = "write_out"

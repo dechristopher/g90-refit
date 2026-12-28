@@ -11,7 +11,7 @@ from test_xit import DIAL, FUNC_KEY, Desk
 
 VOL, OK, BACK, BITS = 0x104, 0x12, 0x24, 0xF00FF
 STEPS = 39
-WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head", "cwview-head",
+WITHOUT = tuple(name for name in HEAD if name not in ("define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head", "tuner-head", "cwview-head",
                                                      "scroll-head", "menu-head"))
 
 

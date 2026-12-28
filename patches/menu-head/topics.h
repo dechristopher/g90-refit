@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, JACK_TEST, SIDE_JACK, DAYLIGHT, DIM_AFTER,
-    LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, LINES
+    LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, TUNER_TEST, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -170,6 +170,8 @@ static const struct line {
     [SPLIT] = {"Split", &stock[SPLIT_ON], .help = "Receive on this VFO, send\non the other one.", .button = "Button: FUNC, AGC",
         .group = 1},
     [TUNER] = {"Tuner", &stock[TUNER_ON], .help = "Matches your antenna. Hold\nTUNE to find the match.", .button = "Button: TUNE"},
+    [TUNER_TEST] = {"Tuner Test", &jack_test, .help = "Shows how well it tuned.\nHold TUNE there to compare\nit with Xiegu's own way.",
+        .open = test_tuner},
     [TIME_LIMIT] = {"TX Limit", &time_limit, .help = "The longest you can talk\nor send data in one go. It\nstops a mic that is stuck."},
     [LICENSE] = {"License", &license, .help = "The frequency turns amber\nwhere this US class may\nnot send. It only warns."},
 
@@ -243,7 +245,7 @@ static const struct topic {
           KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
-    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, SPLIT, TIME_LIMIT, LICENSE),
+    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, TUNER, TUNER_TEST, SPLIT, TIME_LIMIT, LICENSE),
     TOPIC("Tuning", "The dial, RIT and XIT, and\nthe BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, BAND_STACK),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, PALETTE, DECODER, DAYLIGHT, BACKLIGHT, DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),

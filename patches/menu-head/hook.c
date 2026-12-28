@@ -163,6 +163,7 @@ static int its_mode(int which) { return which == BY_VOICE ? VOICE_MODE(MODE) : (
 static int open_message(int which) { return its_mode(which) && (edit_message(message_now(which) + 1), 1); }
 
 #include "jack.h"
+#include "tuner.h"
 #include "topics.h"
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");

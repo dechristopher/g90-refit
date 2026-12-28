@@ -1,0 +1,20 @@
+name = "tuner-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "TUNE is over as soon as the main unit has finished, and says so if there is no match. Goes after define-head, and before menu-head, which has the page Tuner Test."
+src = "hook.c"
+
+[[site]]                # hold TUNE, it has just asked for it: delay_ms(1000)
+addr = 0x0800cbba
+old = "fdf753fc"
+bl = "wait_until_it_tunes"
+
+[[site]]                # while it tunes: paint_screen()
+addr = 0x0800cbc6
+old = "fff7d3fa"
+bl = "paint_meanwhile"
+
+[[site]]                # the end: movs r0,#1; pop.w {r4-r6,r8-fp,pc}
+addr = 0x0800cc48
+old = "0120bde8"
+b = "tuned"
