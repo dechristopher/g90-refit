@@ -41,6 +41,9 @@ export function packet(number, data) {
   return made;
 }
 
+/* The old firmware is erased, so POWER cannot turn off the radio any more. */
+const AGAIN = 'Disconnect the DC power cable, wait 5 seconds, and connect it again. Then flash this unit again.';
+
 /**
  * Flashes one unit, from the wait for its bootloader to "Complete!". Returns whether that came.
  *   on.state(name, percent)  waiting, running (its firmware runs: it has to be switched off), missed (head: the volume knob was not held),
@@ -57,7 +60,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
     if (text) on.text(text);
     return text;
   };
-  const failure = () => new RadioError('failed', 'The radio could not erase or write its memory. Turn it off and flash this unit again.');
+  const failure = () => new RadioError('failed', `The radio could not erase or write its memory. ${AGAIN}`);
   await openMenuAndErase();
   await sendAll();
   return await finish();
@@ -132,7 +135,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
   async function reason() {                                    // it has cancelled: does it say why?
     const text = latin1.decode(Uint8Array.from(rest)) + await quiet(600);
     on.text(text);
-    return FAILED.test(text) ? failure() : new RadioError('cancelled', 'The radio canceled the transfer. Turn it off and flash this unit again.');
+    return FAILED.test(text) ? failure() : new RadioError('cancelled', `The radio canceled the transfer. ${AGAIN}`);
   }
 
   async function sendAll() {
@@ -153,7 +156,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
           break;
         }
         if (reply === CAN) throw await reason();
-        if (tries === TRIES) throw new RadioError('refused', `The radio did not accept block ${n + 1} of ${all}. Turn it off and flash this unit again.`);
+        if (tries === TRIES) throw new RadioError('refused', `The radio did not accept block ${n + 1} of ${all}. ${AGAIN}`);
         await quiet(300);                                      // and it may be in the middle of something: let it finish
       }
       on.progress(n + 1, all);
@@ -168,7 +171,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
       reply = await answer(1000);
       if (reply === CAN) throw await reason();
     }
-    if (reply !== ACK) throw new RadioError('unfinished', 'The radio did not confirm the end of the transfer. Turn it off and flash this unit again.');
+    if (reply !== ACK) throw new RadioError('unfinished', `The radio did not confirm the end of the transfer. ${AGAIN}`);
     let said = '';
     for (const end = port.now() + 5000; port.now() < end && !/complete/i.test(said);) {
       said += await hear(200);

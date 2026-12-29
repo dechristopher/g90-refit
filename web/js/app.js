@@ -104,7 +104,7 @@ function files() {
 
 function unit() {
   const main = step === 'main', waiting = doing === 'waiting', state = waiting ? 'done' : 'now';
-  $('view').innerHTML = doing ? front(!waiting ? [] : main ? ['power'] : ['volume', 'power']) : main ? back(['comm', 'dc', 'still']) : side(['head', 'still']);
+  $('view').innerHTML = doing ? front(!waiting ? [] : main ? ['power'] : ['volume', 'power']) : main ? back(['comm', 'still']) : side(['head', 'still']);
   if (doing === 'going') {
     $('panel').replaceChildren(el('div', { class: 'going' },
       el('p', { class: 'percent', id: 'percent', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }),
@@ -115,10 +115,10 @@ function unit() {
       el('span', { class: 'num' }, '!'), el('div', {}, el('h2', {}, 'Not finished'), el('p', { class: 'say', id: 'now', role: 'alert' }, trouble)), el('div', { class: 'act' }, button('start', 'Try again', start))));
   } else {
     $('panel').replaceChildren(el('div', { class: 'cells' },
-      cell(1, state, 'Turn it off', 'Turn off the radio. Then disconnect the DC power cable.'),
+      cell(1, state, 'Turn it off', 'Hold POWER until the radio turns off. If it stays on, disconnect the DC power cable for 5 seconds.'),
       cell(2, state, 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
       cell(3, 'now', 'Turn it on',
-        waiting ? el('p', { class: 'say', id: 'now', role: 'status' }) : main ? 'Click Start. Then connect the DC power cable and press POWER.' : 'Click Start. Then connect the DC power cable, hold the VOL knob in, and press POWER.',
+        waiting ? el('p', { class: 'say', id: 'now', role: 'status' }) : main ? 'Click Start. Then press POWER.' : 'Click Start. Then hold the VOL knob in and press POWER.',
         ...waiting ? [el('span', { class: 'wait' }, 'Waiting for your radio'), link('stop', 'Stop', halt, true)] : [button('start', 'Start', start)])));
   }
   others(...doing ? [] : [
@@ -245,10 +245,11 @@ async function start() {
     go(unit === 'main' && chosen().head ? 'head' : 'done');
     if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
   } catch (error) {
+    const erased = doing === 'going';
     doing = '';
     if (error.name !== 'NotFoundError') {                      // else no port was chosen
       if (port?.error) await port.close(), port = null;
-      trouble = error instanceof Stopped ? 'You stopped the transfer. If the radio was already erasing, this unit has no firmware until you flash it again.'
+      trouble = error instanceof Stopped ? erased ? 'You stopped the transfer, so this unit has no firmware now. To flash it again, disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.' : 'You stopped before the transfer started. Your radio is not changed.'
         : `${error.message}${error instanceof RadioError ? ' The bootloader still works, so you can try again as often as you need.' : ''}`;
       log(`\n${error.message}\n`);
     }
@@ -258,10 +259,12 @@ async function start() {
   }
 }
 
+/* POWER only asks the main unit to cut the supply. It cannot do that while the units do not hear each other, or without its firmware. */
+const STUCK = 'If it does not turn off, disconnect the DC power cable, wait 5 seconds, and connect it again.';
 const WAIT = {
-  main: { waiting: 'Connect the DC power cable and press POWER.', running: 'The radio is already on. Turn it off and disconnect the DC power cable. Wait a moment, connect the cable, and press POWER.' },
-  head: { waiting: 'Connect the DC power cable. Hold the VOL knob in and press POWER. Release the knob when this page shows "Erasing".', missed: 'The radio started normally. Turn it off. Then hold the VOL knob in and press POWER again.',
-    running: 'The radio is already on. Turn it off. Then hold the VOL knob in and press POWER again.' },
+  main: { waiting: 'Press POWER.', running: `The radio is already on. Hold POWER until it turns off. Then press POWER again. ${STUCK}` },
+  head: { waiting: 'Hold the VOL knob in and press POWER. Release the knob when this page shows "Erasing".', missed: 'The radio started normally. Turn it off. Then hold the VOL knob in and press POWER again.',
+    running: `The radio is already on. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}` },
 };
 
 function watch(unit, file) {

@@ -28,21 +28,23 @@ Refit runs on a G90 with a serial number that starts with V. We have no reports 
 
 Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop both of Xiegu's files on the page. The page shows a check mark for each unit when its file is there. Your browser checks that the files are the original V1.81 and applies the patch. The files stay on your computer. Then click "Flash my G90". The button works only when both files are there.
 
+To turn off the radio, hold POWER until the radio turns off. A short press only turns off the screen. The DC power cable can stay connected. Disconnect it only if POWER does not turn off the radio. This can happen when the two units cannot communicate, for example after a transfer that stopped.
+
 ### Main unit
 
-1. Turn off the radio. Disconnect the DC power cable.
+1. Turn off the radio.
 2. Connect the USB cable to the COMM jack on the back.
 3. Click Start. If the browser asks for a port, select the USB serial port.
-4. Connect the DC power cable and press POWER.
+4. Press POWER.
 
 COMM LOST may blink on the screen of the radio during the transfer. This is normal.
 
 ### Head unit
 
-1. Turn off the radio. Disconnect the DC power cable.
+1. Turn off the radio.
 2. Move the USB cable to the lower jack on the left side of the head unit. The upper jack is for headphones.
 3. Click Start.
-4. Connect the DC power cable. Hold the VOL knob in and press POWER.
+4. Hold the VOL knob in and press POWER.
 5. Release the knob when the page shows "Erasing".
 
 The screen of the radio stays dark until the transfer is complete.
@@ -72,7 +74,8 @@ The bootloader is the small program in the radio that receives new firmware. The
 
 | Problem | What to do |
 |---|---|
-| The transfer stopped | Turn off the radio and disconnect the DC power cable. Then flash the same unit again. The unit does not start until you do this, because the old firmware is already erased. The bootloader still works |
+| The transfer stopped | Disconnect the DC power cable, wait 5 seconds, and connect it again. Then flash the same unit again. The unit does not start until you do this, because the old firmware is already erased. The bootloader still works |
+| POWER does not turn off the radio | The two units cannot communicate. Disconnect the DC power cable, wait 5 seconds, and connect it again |
 | Nothing happens after you press POWER | Main unit: make sure that the plug is fully in the COMM jack. Head unit: make sure that you use the lower jack, and that you hold VOL before you press POWER |
 | "The radio started normally" | You did not hold the VOL knob, or you released it too early. Turn off the radio and try again |
 | The browser shows no port | Try another USB port on the computer. Windows may need a driver for the chip in the cable, which is often a CH340, FTDI or Silicon Labs chip |
@@ -99,7 +102,7 @@ Replace `PORT` with the name of your serial port. This is `COM5` or similar on W
 
 - g90updatefw always tells you to hold the volume knob. On the G90, do this only for the head unit.
 - Wait for `Complete!`, which comes from the radio. The program also prints `Upload complete.` if the transfer failed.
-- An `R` between the dots means that the program sent a block again. If the `R`s do not stop, press Ctrl-C, turn off the radio, and flash that unit again.
+- An `R` between the dots means that the program sent a block again. If the `R`s do not stop, press Ctrl-C. Disconnect the DC power cable, wait 5 seconds, and connect it again. Then flash that unit again.
 
 You can also use a terminal program that can send XMODEM-1K. Set it to 115200 baud, 8N1. Press a key while the bootloader counts down, select 1, and send the file.
 

@@ -111,10 +111,11 @@ def main():
         page.click("#go")
         expect(page.locator("#title")).to_have_text("Flash the main unit")
         page.wait_for_timeout(300)
+        assert "Hold POWER until the radio turns off" in page.locator("#panel").inner_text() and "If it stays on, disconnect the DC" in page.locator("#panel").inner_text()
         shoot("3-main")
         radio("main", "r.switchOn(30000)")
         page.click("#start")
-        expect(page.locator("#now")).to_contain_text("press POWER")
+        expect(page.locator("#now")).to_contain_text("Press POWER")
         page.wait_for_timeout(300)
         shoot("4-main-waiting")
         assert page.locator('[data-key="POWER"]').evaluate("g => getComputedStyle(g).cursor") != "pointer"      # now it is about the real one

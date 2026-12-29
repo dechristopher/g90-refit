@@ -71,7 +71,7 @@ Hold FUNC to open the menu. It has ten topics, and each topic has a list of sett
 - PIN adds a setting to the page Favorites.
 - The gray text explains the setting. The green text explains your selection. The amber text shows which button does the same thing.
 
-Use POWER to turn off the radio. If you disconnect the power instead, you can lose the last changes.
+Use POWER to turn off the radio. If you disconnect the power instead, you can lose your last changes and some of your settings.
 
 ## All settings
 
