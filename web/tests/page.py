@@ -5,6 +5,8 @@
 """
 import functools
 import http.server
+import json
+import re
 import sys
 import tempfile
 import threading
@@ -57,8 +59,23 @@ def main():
         def radio(unit, script):
             page.evaluate("async ([unit, script]) => { const { Radio } = await import('/tests/radio.mjs'); const r = new Radio(unit); eval(script); window.radio = r; }", [unit, script])
 
-        expect(page.locator("#edition")).to_contain_text("for OEM 1.81")
+        expect(page.locator("#eyebrow")).to_have_text(re.compile(r"^Refit \d+\.\d+ for OEM 1\.81$"))
+        page.evaluate("document.fonts.ready")
+        page.wait_for_timeout(300)
         shoot("1-files")
+        # the radio on the page: a button tells what it does, and POWER is a switch
+        said = "[...document.querySelectorAll('#lcd')].map(c => c.classList.contains('off'))[0]"
+        func = page.locator('[data-key="FUNC"]')
+        assert func.evaluate("g => getComputedStyle(g).cursor") == "pointer"
+        func.hover()
+        func.click()
+        shoot("1b-key")
+        page.locator('[data-key="POWER"]').click()
+        assert page.evaluate(said)
+        page.wait_for_timeout(500)
+        shoot("1c-off")
+        page.locator('[data-key="DIAL"]').click()
+        assert not page.evaluate(said)
         files = {n: STOCK / f"G90_{n}Unit_Fw_V1.81.xgf" for n in ("Main", "Disp")}
         page.set_input_files("#choose", STOCK / "G90_MainUnit_Fw_V1.80b01.xgf")
         expect(page.locator("#files-note")).to_contain_text("is V1.80b01")
@@ -67,40 +84,51 @@ def main():
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
             [z.write(f, f"G90 V1.81/{f.name}") for f in files.values()]
         page.set_input_files("#choose", archive)
-        expect(page.locator("#units li.good")).to_have_count(2)
+        expect(page.get_by_text("Files verified")).to_be_visible()
+        expect(page.locator(".cell.done")).to_have_count(2)
         shoot("2-ready")
         with page.expect_download() as first:
             page.click("#save")
         assert first.value.suggested_filename.startswith("G90_")
         page.click("#go")
-        expect(page.locator("#unit-title")).to_have_text("Main unit")
+        expect(page.locator("#title")).to_have_text("Flash the main unit")
+        page.wait_for_timeout(300)
         shoot("3-main")
         radio("main", "r.switchOn(30000)")
         page.click("#start")
         expect(page.locator("#now")).to_contain_text("press POWER")
+        page.wait_for_timeout(300)
         shoot("4-main-waiting")
-        expect(page.locator("#now")).to_contain_text("Erasing", timeout=20000)
+        assert page.locator('[data-key="POWER"]').evaluate("g => getComputedStyle(g).cursor") != "pointer"      # now it is about the real one
+        expect(page.locator("#doing")).to_contain_text("Erasing", timeout=20000)
         shoot("5-erasing")
-        page.wait_for_function("/Writing, [5-7][0-9] %/.test(document.querySelector('#now').textContent)", timeout=60000)
+        page.wait_for_function("/^Writing/.test(document.querySelector('#doing')?.textContent) && /^[5-7][0-9]%$/.test(document.querySelector('#percent').textContent)", timeout=60000)
         shoot("6-writing")
-        expect(page.locator("#unit-title")).to_have_text("Head unit", timeout=60000)
+        expect(page.locator("#title")).to_have_text("Flash the head unit", timeout=60000)
         same = "async ([unit]) => { const { putTogether } = await import('/js/refit.js'); const r = await (await fetch('/firmware/refit.json')).json(); " \
                "const db = await new Promise(ok => { const q = indexedDB.open('g90-refit'); q.onsuccess = () => ok(q.result); }); " \
                "const old = await new Promise(ok => { const q = db.transaction('stock').objectStore('stock').get(unit); q.onsuccess = () => ok(q.result); }); " \
                "const file = await putTogether(r, unit, old); return window.radio.memory.length >= file.length && file.every((b, i) => b === window.radio.memory[i]); }"
         assert page.evaluate(same, ["main"])                     # the radio has what the release promises
+        page.wait_for_timeout(300)
         shoot("7-head")
         radio("head", "r.switchOn(15000); r.switchOff(60000); r.switchOn(90000, { held: true }); r.faults[50] = { noise: true }")
         page.click("#start")
-        expect(page.locator("#now")).to_contain_text("started as usual", timeout=20000)
+        expect(page.locator("#now")).to_contain_text("started normally", timeout=20000)
         shoot("8-head-missed")
-        expect(page.locator("#step-done")).to_be_visible(timeout=60000)
+        expect(page.locator("#title")).to_have_text("That's it. 73!", timeout=60000)
+        guide = page.get_by_role("link", name="Open the guide")
+        guide.hover()
+        page.wait_for_timeout(300)
+        assert guide.evaluate("a => getComputedStyle(a).color") == "rgb(0, 0, 0)"        # dark on gold, like the other buttons
         assert page.evaluate(same, ["head"])
         shoot("9-done")
         # next time the stock files are there already
         page.reload()
-        expect(page.locator("#units li.good")).to_have_count(2)
+        expect(page.get_by_text("kept them from last time")).to_be_visible()
         page.click("text=Go back to stock 1.81")
+        expect(page.locator("#title")).to_have_text("Go back to stock")
+        page.locator('[data-key="FUNC"]').click()                # it tells nothing about Refit there
         expect(page.locator("#go")).to_be_enabled()
         page.click("#go")
         radio("main", "r.switchOn(3000); r.faults[20] = { error: true }")
@@ -110,6 +138,68 @@ def main():
         shoot("10-error")
         page.set_viewport_size({"width": 390, "height": 1500})
         shoot("11-phone")
+        page.click("#back")
+        shoot("12-phone-files")
+        page.set_viewport_size({"width": 1240, "height": 2000})
+        page.click("text=Can this damage my radio?")
+        page.wait_for_timeout(400)
+        shoot("13-questions")
+        assert page.locator("#questions details[open]").count() == 2                     # one in each group
+        assert page.locator("#gallery").is_hidden()                                      # it is about Refit
+
+        # the gallery: every film loads and moves, and the page goes on to the next until somebody chooses
+        page.click("text=Install Refit")
+        assert page.evaluate("[...document.querySelectorAll('.other .dot')].every(d => !d.closest('a, button'))") and page.locator(".other .dot").count() == 2
+        page.set_viewport_size({"width": 1240, "height": 1100})
+        page.locator("#gallery").scroll_into_view_if_needed()
+        look = "(() => { const c = document.querySelector('.glass canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 97) s = (s * 31 + d[i]) >>> 0; return s; })()"
+        chosen = "document.querySelector('.tabs [aria-selected=true]').id"
+        page.wait_for_function("document.querySelector('.tabs [aria-selected=true]')?.style.getPropertyValue('--part') > 0.05", timeout=10000)
+        assert page.evaluate(chosen) == "tab-zoom"
+        page.locator("#gallery").evaluate("g => scrollTo({ top: g.offsetTop - 30, behavior: 'instant' })")
+        page.wait_for_timeout(1500)
+        shoot("15-gallery")
+        page.wait_for_function(f"{chosen} === 'tab-cw'", timeout=12000)
+        for name in ("sweep", "menu", "colors", "tune", "cw", "zoom"):
+            order = json.loads((WEB / f"films/{name}.json").read_text())
+            page.click(f"#tab-{name}")
+            page.wait_for_function("document.querySelector('.tabs [aria-selected=true]').style.getPropertyValue('--part') > 0.02", timeout=10000)
+            first = page.evaluate(look)
+            page.wait_for_function(f"{look} !== {first}", timeout=5000)
+            high = page.evaluate("async name => { const i = new Image(); i.src = `films/${name}.webp`; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }", name)
+            assert high[0] == 640 and max(order[::2]) < high[1] // 128 * 4 and 6000 < sum(order[1::2]) < 14000, (name, high)
+            page.wait_for_timeout(2600)
+            shoot(f"16-{name}")
+        page.locator("#tab-zoom").press("ArrowDown")
+        assert page.evaluate(chosen) == "tab-cw"
+        page.click("#pause")
+        page.wait_for_timeout(200)
+        first = page.evaluate(look)
+        page.wait_for_timeout(400)
+        assert page.evaluate(look) == first and page.locator("#pause").inner_text() == "Play"
+        page.set_viewport_size({"width": 1240, "height": 2900})
+        page.evaluate("scrollTo({ top: 0, behavior: 'instant' })")
+        page.wait_for_timeout(500)
+        shoot("17-whole")
+        page.set_viewport_size({"width": 390, "height": 4600})
+        page.wait_for_timeout(500)
+        shoot("18-phone-whole")
+        for wide in (320, 360, 390, 800, 1240):                                          # the next film does not move what is below
+            page.set_viewport_size({"width": wide, "height": 900})
+            tall = set()
+            for name in ("zoom", "cw", "tune", "sweep", "menu", "colors"):
+                page.click(f"#tab-{name}")
+                page.wait_for_timeout(330)
+                tall.add(page.evaluate("document.querySelector('.show').offsetHeight"))
+            assert len(tall) == 1 and page.evaluate("document.documentElement.scrollWidth") <= wide, (wide, tall)
+        page.set_viewport_size({"width": 1240, "height": 1100})
+        page.click("text=Go back to stock 1.81")
+        flat = browser.new_page(viewport={"width": 1366, "height": 700})          # a plain laptop: the button of the first step is in sight
+        flat.add_init_script(MOCK), flat.goto(page.url), flat.wait_for_timeout(500)
+        box = flat.locator("#go").bounding_box()
+        assert box["y"] + box["height"] < 700, box
+        if pictures:
+            flat.screenshot(path=pictures / "14-laptop.png")
         assert not wrong, wrong
         browser.close()
     server.shutdown()

@@ -26,9 +26,9 @@ test('a release and the stock file make the file to flash', async () => {
 
 test('any other stock file, and a damaged release, are refused', async () => {
   const { stock, release } = example();
-  await assert.rejects(putTogether(release, 'main', stock.with(700, stock[700] ^ 1)), /not stock V1.81 for the main unit/);
+  await assert.rejects(putTogether(release, 'main', stock.with(700, stock[700] ^ 1)), /not the stock V1.81 for the main unit/);
   release.units.main.changes[1][0] += 16;
-  await assert.rejects(putTogether(release, 'main', stock), /not what it should be/);
+  await assert.rejects(putTogether(release, 'main', stock), /patched file is not correct/);
 });
 
 /** As a zip program writes it. */

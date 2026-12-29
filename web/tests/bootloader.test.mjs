@@ -82,7 +82,7 @@ for (const [name, faults] of Object.entries(replies))
 
 async function fails(radio, code) {
   const log = [];
-  await assert.rejects(flash(radio, radio.unit, FILE, on(log)), error => error instanceof RadioError && error.code === code && /Switch it off and start/.test(error.message));
+  await assert.rejects(flash(radio, radio.unit, FILE, on(log)), error => error instanceof RadioError && error.code === code && /Turn it off and flash/.test(error.message));
   return log;
 }
 

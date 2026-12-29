@@ -43,9 +43,9 @@ export class Port {
           this.reader.releaseLock();
         }
       }
-      throw new Error('The cable has been unplugged.');
+      throw new Error('The USB cable was disconnected.');
     } catch (error) {
-      this.error = error.name === 'NetworkError' ? new Error('The cable has been unplugged.') : error;
+      this.error = error.name === 'NetworkError' ? new Error('The USB cable was disconnected.') : error;
       this.wake?.();
     }
   }

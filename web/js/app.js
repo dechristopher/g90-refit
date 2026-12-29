@@ -1,7 +1,8 @@
-// The page: which files, then the main unit, then the head, and the little screen that goes along.
+// The page: which files, then the main unit, then the head. Every step is a title, a view of the radio, and a panel.
 
 import { BLOCK, flash, RadioError, Stopped } from './bootloader.js';
 import { back, front, side } from './drawings.js';
+import { gallery } from './gallery.js';
 import { Lcd } from './lcd.js';
 import { canFlash, Port } from './port.js';
 import { putTogether, UNITS, whatIs } from './refit.js';
@@ -9,133 +10,191 @@ import { keep, kept } from './store.js';
 import { firmwareIn } from './zip.js';
 
 const $ = id => document.getElementById(id);
-const lcd = new Lcd($('lcd'));
-const SOURCE = 'https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25';
+const REPO = 'https://github.com/dechristopher/g90-refit', XIEGU = 'https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25';
+const lcd = new Lcd($('lcd')), STEPS = ['files', 'main', 'head', 'done'], NAME = document.title, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let release = null, goal = 'refit', step = 'files', busy = false, stop = false, port = null;
+let release = null, goal = 'refit', step = 'files', port = null, stop = false;
+let doing = '', before = '';                                   // with the radio: '' nothing, 'waiting' for it, 'going'; the same when the page was last drawn
+let said = '', trouble = '', fetched = false;                  // about the files; what went wrong with a unit; has Xiegu's page been opened
 const stock = {}, own = {}, flashed = {};                      // unit: { name, bytes }; what is to go in, if it is somebody's own; unit: true
 const chosen = () => goal === 'own' ? own : stock;
+const ready = () => goal === 'own' ? !!(own.main || own.head) : !!(stock.main && stock.head && (goal === 'stock' || release));
 
-// ---- words ----
+// ---- pieces of the page ----
 
-const FILES = {
-  refit: ['Install Refit', `Refit is a patch. Your browser applies it to Xiegu's own firmware, so it needs their V1.81 once. <a href="${SOURCE}" target="_blank" rel="noopener">Download it from xiegu.eu</a>.`],
-  stock: ['Go back to stock', `This puts Xiegu's V1.81 back into your radio, as it came from them. <a href="${SOURCE}" target="_blank" rel="noopener">Download it from xiegu.eu</a> if this browser does not have it yet.`],
-  own: ['Flash your own files', 'For builds of your own, and for other versions of Xiegu\'s firmware. One file is enough.'],
+function el(tag, more = {}, ...inside) {
+  const made = document.createElement(tag), { html, on, ...rest } = more;
+  if (html) made.innerHTML = html;
+  if (on) made.onclick = on;
+  for (const [name, value] of Object.entries(rest)) if (value !== undefined && value !== false) made.setAttribute(name, value === true ? '' : value);
+  made.append(...inside.filter(piece => piece || piece === 0));
+  return made;
+}
+const icon = (d, box = '0 0 20 14') => `<svg class="arrow" viewBox="${box}" aria-hidden="true"><path d="${d}"/></svg>`;
+const ARROW = icon('M1 7h17M12.5 1.5L18 7l-5.5 5.5'), OUT = icon('M3 11L13 1M5 1h8v8', '0 0 14 12'), CHECK = '<svg viewBox="0 0 16 16" aria-label="Done"><path d="M2.5 8.5l3.5 3.5 7.5 -8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const button = (id, text, on, off) => el('button', { id, class: 'cta', on, disabled: off, html: `${text} ${ARROW}` });
+const link = (id, text, on, plain) => el('button', { id, class: plain ? 'link plain' : 'link', on }, text);
+const out = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', html: `${text}${OUT}` });
+
+/** state: now, done, or nothing for what comes later. text: a string or pieces. */
+function cell(n, state, title, text, ...act) {
+  return el('div', { class: `cell ${state}` },
+    el('h2', {}, el('span', { class: 'num', html: state === 'done' ? CHECK : `${n}` }), title), ...[text].flat().map(piece => typeof piece === 'string' ? el('p', {}, piece) : piece), el('div', { class: 'act' }, ...act));
+}
+
+/** The links below the panel, with a dot between two of them that belongs to neither. */
+function others(...links) {
+  $('other').replaceChildren(...links.filter(Boolean).flatMap((one, i) => i ? [el('span', { class: 'dot', 'aria-hidden': 'true' }, '·'), one] : [one]));
+}
+
+// ---- the steps ----
+
+const GOALS = {
+  refit: () => [`${release ? `Refit ${release.version}` : 'Refit'} for OEM 1.81`, 'Refit your G90',
+    'Refit adds a zoomable scope, a new CW decoder, a clearer menu and many fixes & improvements. Install it from this page, or go back at any time.'],
+  stock: () => ['OEM 1.81', 'Go back to stock', 'This installs Xiegu\'s original V1.81 on your radio again.'],
+  own: () => ['Other firmware', 'Flash your own files', 'Use this for your own builds and for other versions of Xiegu\'s firmware. You can flash one unit or both.'],
 };
-const TODO = {
-  main: ['Switch the radio off and unplug its DC power.', 'Plug the USB cable into <b>COMM</b> on the back.', 'Click Start.', 'Plug the DC power in again and press <b>POWER</b>.'],
-  head: ['Switch the radio off and unplug its DC power.', 'Move the cable to the <b>lower jack</b> on the left side of the head.', 'Click Start.',
-    'Plug the DC power in again. Hold the <b>VOL knob</b> in and press <b>POWER</b>. Let go when this page says that it erases.'],
+const OTHER = { refit: 'Install Refit', stock: 'Go back to stock 1.81', own: 'Flash your own files' };
+const ABOUT = {
+  main: ['Step 1 of 2', 'Flash the main unit', 'The main unit is the box with the antenna connector.'],
+  head: ['Step 2 of 2', 'Flash the head unit', 'The head unit is the front panel with the screen and the knobs.'],
 };
-const NOW = {
-  main: { waiting: 'Waiting for the radio. Plug the DC power in and press POWER.' },
-  head: { waiting: 'Waiting for the radio. Plug the DC power in, hold the VOL knob in and press POWER.', missed: 'The radio started as usual. Switch it off, hold the VOL knob in, and press POWER again.' },
-  running: 'The radio is on. Switch it off, unplug the DC power, wait a moment, and start it again.',
-};
-const dark = { main: 'The radio may blink COMM LOST meanwhile. That is normal.', head: 'The screen of the radio stays dark meanwhile. That is normal.' };
 
-// ---- the page ----
+function files() {
+  const has = chosen(), missing = Object.keys(UNITS).filter(unit => !has[unit]), all = ready(), names = Object.keys(UNITS).filter(unit => has[unit]).map(unit => `${UNITS[unit]}: ${has[unit].name}`);
+  const both = stock.main && stock.head, refit = goal === 'refit', other = unit => unit === 'main' ? 'head' : 'main';
+  const note = said && el('p', { class: 'say bad', id: 'files-note', role: 'alert' }, said);
+  const pick = link('pick', all ? 'Select other files' : 'Select the file', () => $('choose').click());
+  const source = out('Download V1.81', XIEGU);
+  source.onclick = () => { fetched = true, setTimeout(render); };
+  const first = goal === 'own'
+    ? cell(1, all ? 'done' : 'now', 'Select your files', note || (all ? names.map(name => el('p', { class: 'say' }, name)) : 'Drop them anywhere on this page. The page finds out which unit each file is for.'), pick)
+    : cell(1, both || fetched ? 'done' : 'now', 'Get the stock firmware', `${refit ? 'Refit is a patch, so it needs' : 'You need'} Xiegu's original V1.81 files.`, source);
+  const second = goal === 'own'
+    ? cell(2, '', 'Check them first', 'This page cannot tell if your own build works. If it does not work, flash the stock firmware again.')
+    : cell(2, both ? 'done' : 'now', both ? 'Files verified' : 'Drop the download here',
+      note || (both ? `Both files are Xiegu's original V1.81.${stock.main.kept ? ' Your browser kept them from last time.' : ''}`
+        : missing.length === 1 ? `The file for the ${other(missing[0])} unit is correct. The file for the ${missing[0]} unit is missing.` : 'You can drop it anywhere on this page. Your browser checks it and applies the patch. The file stays on your computer.'), pick);
+  const third = canFlash()
+    ? cell(3, all ? 'now' : '', 'Flash your radio', `${goal === 'own' ? 'You flash one unit at a time.' : 'You flash the main unit first, and then the head unit.'} You need the USB cable for G90 updates.`, button('go', 'Flash my G90', begin, !all), refit && all && link('save', 'Save files', saveFiles, true))
+    : cell(3, all ? 'now' : '', refit ? 'Save the files' : 'Flash your radio', el('p', { class: 'say' }, `This browser cannot use the USB cable. Open this page in Chrome, Edge or Firefox on a computer. You can also ${refit ? 'save the files and flash them' : 'flash your files'} with g90updatefw.`), refit && button('save', 'Save both files', saveFiles, !all));
+  $('panel').replaceChildren(el('div', { class: 'cells' }, first, second, third));
+  others(refit && el('a', { href: '#gallery' }, 'See what\'s new'), ...Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
+  $('view').innerHTML = front([], true);
+  usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: all ? 'Ready' : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, tiles: [], note: '' });
+}
 
-function render() {
-  for (const name of ['files', 'done']) $(`step-${name}`).hidden = step !== name;
-  $('step-unit').hidden = !UNITS[step];
-  const order = ['files', 'main', 'head', 'done'];
-  for (const key of $('keys').children) {
-    key.classList.toggle('on', key.dataset.step === step);
-    key.classList.toggle('past', order.indexOf(key.dataset.step) < order.indexOf(step) && (key.dataset.step === 'files' || flashed[key.dataset.step] === true));
+function unit() {
+  const main = step === 'main', waiting = doing === 'waiting', state = waiting ? 'done' : 'now';
+  $('view').innerHTML = doing ? front(!waiting ? [] : main ? ['power'] : ['volume', 'power']) : main ? back(['comm', 'dc', 'still']) : side(['head', 'still']);
+  if (doing === 'going') {
+    $('panel').replaceChildren(el('div', { class: 'going' },
+      el('p', { class: 'percent', id: 'percent', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }),
+      el('div', {}, el('h2', { id: 'doing', role: 'status' }), el('p', { class: 'say', id: 'now' }), el('p', {}, main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.')),
+      el('div', { class: 'act' }, link('stop', 'Stop', halt, true))));
+  } else if (trouble) {
+    $('panel').replaceChildren(el('div', { class: 'going' },
+      el('span', { class: 'num' }, '!'), el('div', {}, el('h2', {}, 'Not finished'), el('p', { class: 'say', id: 'now', role: 'alert' }, trouble)), el('div', { class: 'act' }, button('start', 'Try again', start))));
+  } else {
+    $('panel').replaceChildren(el('div', { class: 'cells' },
+      cell(1, state, 'Turn it off', 'Turn off the radio. Then disconnect the DC power cable.'),
+      cell(2, state, 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
+      cell(3, 'now', 'Turn it on',
+        waiting ? el('p', { class: 'say', id: 'now', role: 'status' }) : main ? 'Click Start. Then connect the DC power cable and press POWER.' : 'Click Start. Then connect the DC power cable, hold the VOL knob in, and press POWER.',
+        ...waiting ? [el('span', { class: 'wait' }, 'Waiting for your radio'), link('stop', 'Stop', halt, true)] : [button('start', 'Start', start)])));
   }
-  $('edition').textContent = `Refit ${release?.version ?? ''} for OEM 1.81 · by KF1BER`.replace('  ', ' ');
-  if (step === 'files') renderFiles();
-  if (UNITS[step]) renderUnit();
-  if (step === 'done') renderDone();
+  others(...doing ? [] : [
+    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true)]);
+  if (!doing) lcd.set({ unit: UNITS[step], line: 'Ready', big: '', meter: null, tiles: [], note: '' });
 }
 
-function renderFiles() {
-  const [title, about] = FILES[goal], has = chosen(), ready = goal === 'own' ? own.main || own.head : stock.main && stock.head && (goal === 'stock' || release);
-  $('files-title').textContent = title + (goal === 'refit' && release ? ` ${release.version}` : '');
-  $('files-about').innerHTML = about;
-  $('units').replaceChildren(...Object.entries(UNITS).map(([unit, name]) => {
-    const row = document.createElement('li'), b = document.createElement('b'), what = document.createElement('span');
-    b.textContent = name;
-    what.textContent = has[unit] ? has[unit].name : goal === 'own' ? 'nothing' : 'V1.81 is still missing';
-    row.classList.toggle('good', !!has[unit]);
-    row.append(b, what);
-    return row;
-  }));
-  $('go').disabled = !ready;
-  $('save').hidden = goal !== 'refit' || !ready;
-  lcd.set({ unit: 'G90 Refit', line: ready ? 'Ready' : 'Waiting for the files', big: '', meter: 0, tiles: [], note: '' });
-}
-
-function renderUnit() {
-  const waiting = busy && busy !== 'going';
-  $('unit-title').textContent = UNITS[step];
-  $('picture').innerHTML = step === 'main' ? waiting ? front(['power']) : back(busy ? ['comm', 'still'] : ['comm', 'dc']) : waiting ? front(['volume', 'power']) : side(busy ? ['head', 'still'] : ['head']);
-  $('todo').innerHTML = TODO[step].map((text, i) => `<li${waiting && i === 3 ? ' class="now-do"' : ''}>${text}</li>`).join('');
-  $('todo').classList.toggle('running', !!busy);
-  $('start').hidden = !!busy, $('skip').hidden = !!busy, $('back').hidden = !!busy, $('stop').hidden = !busy;
-  $('start').disabled = !canFlash();
-  if (!canFlash()) now('This browser cannot reach a serial port. Chrome, Edge and Firefox on a computer can. Or go back, save the files, and use g90updatefw.', true);
-  if (!busy) lcd.set({ unit: UNITS[step], line: 'Ready', big: '', meter: 0, tiles: port ? [['USB', '#00ff00']] : [], note: '' });
-}
-
-function renderDone() {
+function done() {
   const all = flashed.main && flashed.head, refit = goal === 'refit' && all;
-  $('done-about').innerHTML = `<p>Unplug the cable, then switch the radio on.</p>${refit
-    ? '<p>You will see <b>G90 Refit</b> on the start-up screen. Hold <b>FUNC</b> for the new menu: System, Version shows both units.</p><p>Most of what is new waits in the menu until you want it. The <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">guide</a> tells you where to look first.</p>'
-    : all ? '' : '<p>Only one unit has been flashed. That is fine if the other one has the same version already.</p>'}
-    <p class="note">Something looks odd? A factory reset helps after a change of firmware: radio off, hold FUNC, press POWER, confirm with PRE.</p>`;
-  lcd.set({ unit: 'Both units', line: '73 de KF1BER', big: 'OK', meter: 1, tiles: [], note: '' });
+  $('panel').replaceChildren(el('div', { class: 'cells' },
+    cell(1, 'now', 'Disconnect the cable', 'Disconnect the USB cable before you turn on the radio.'),
+    cell(2, 'now', 'Turn it on', refit ? 'The start-up screen shows the G90 Refit logo.' : all ? 'Your radio is ready to use.' : 'You flashed only one unit. The other unit must have the same version.'),
+    refit ? cell(3, 'now', 'Open the menu', 'Hold FUNC to open the new menu. Most new functions are off until you turn them on there.', el('a', { class: 'cta', href: `${REPO}/blob/HEAD/docs/guide.md`, html: `Open the guide ${ARROW}` }))
+      : cell(3, 'now', 'If something is wrong', 'Do a factory reset. Turn off the radio, hold FUNC, press POWER, and press PRE to confirm.')));
+  others(link('again', 'Start over', () => { delete flashed.main, delete flashed.head, go('files'); }, true));
+  $('view').innerHTML = front([], true);
+  usual({ unit: all ? 'Both units' : 'Done', line: '73 de KF1BER', big: 'OK', meter: 1, tiles: [], note: '' });
 }
 
-const now = (text, bad = false) => { $('now').textContent = text, $('now').classList.toggle('bad', bad); };
-const go = where => { step = where, now(''), render(); };
+/** jump: to the top, for another step. */
+function render(jump) {
+  const [eyebrow, title, lead] = step === 'files' ? GOALS[goal]() : step === 'done' ? ['All done', 'That\'s it. 73!', ''] : ABOUT[step];
+  $('eyebrow').textContent = eyebrow, $('title').textContent = title, $('lead').textContent = lead, $('lead').hidden = !lead;
+  for (const li of $('path').children) {
+    const at = STEPS.indexOf(li.dataset.step), here = STEPS.indexOf(step);
+    li.className = at === here ? step === 'done' ? 'on past' : 'on' : at < here && (li.dataset.step === 'files' || flashed[li.dataset.step]) ? 'past' : '';
+    li.toggleAttribute('aria-current', at === here);
+  }
+  $('questions').hidden = step !== 'files', $('gallery').hidden = step !== 'files' || goal !== 'refit';
+  $('log-box').hidden = !$('log').textContent;
+  ({ files, main: unit, head: unit, done })[step]();
+  $('lcd').hidden = UNITS[step] && !doing;                    // only the front has a screen
+  if (jump || UNITS[step]) power(true);
+  lcd.draw();
+  tab(step === 'done' ? 'Done' : trouble ? 'Not finished' : '');
+  if (jump) scrollTo({ top: 0 }), $('title').focus({ preventScroll: true });
+  if (jump || doing !== before) for (const part of [$('stage'), $('panel').firstChild]) part.animate?.({ opacity: [0, 1] }, { duration: calm ? 0 : 220, easing: 'ease-out' });
+  before = doing;
+}
+const tab = text => { document.title = text ? `${text} · G90 Refit` : NAME; };
+const go = where => { step = where, trouble = '', render(true); };
+const begin = () => go(chosen().main ? 'main' : 'head');
+const write = (id, text) => { if ($(id) && $(id).textContent !== text) $(id).textContent = text; };
+const say = text => write('now', text);
 const log = text => {
   const box = $('log');
   box.textContent = (box.textContent + text.replace(/\r\n?/g, '\n').replace(/[^\x20-\x7e\n]/g, '')).slice(-20_000);
   box.scrollTop = box.scrollHeight;
+  $('log-box').hidden = false;
 };
 
 // ---- files ----
 
 async function take(list) {
-  const note = (text, bad = true) => { $('files-note').textContent = text, $('files-note').classList.toggle('bad', bad); };
-  note('');
+  said = '';
   try {
-    const found = [];
+    const found = [], others = [];
     for (const file of list) found.push(...await firmwareIn(file.name, new Uint8Array(await file.arrayBuffer())));
-    if (!found.length) return note('There is no .xgf file in that.');
-    const others = [];
+    if (!found.length) said = 'There is no .xgf file in this download.';
     for (const { name, bytes } of found) {
       const what = await whatIs(bytes, release);
       if (goal !== 'own') {
         if (what.kind === 'stock' && what.version === '1.81') {
-          stock[what.unit] = { name: 'Stock V1.81, verified', bytes };
+          stock[what.unit] = { name: 'V1.81', bytes };
           keep(what.unit, bytes);
-        } else others.push(`${name} is ${what.kind === 'stock' ? `V${what.version}` : what.kind === 'refit' ? 'Refit already' : 'something else'}.`);
+        } else others.push(`${name} is ${what.kind === 'stock' ? `V${what.version}` : what.kind === 'refit' ? 'already patched with Refit' : 'not a firmware file that this page knows'}.`);
       } else if (what.unit) {
         own[what.unit] = { name: `${name}${what.kind === 'unknown' ? '' : what.version ? `, V${what.version}` : ', made from V1.81'}`, bytes };
-      } else others.push(`${name} is no G90 firmware that this page knows, so it cannot tell which unit it is for.`);
+      } else others.push(`This page does not know ${name} and cannot tell which unit it is for.`);
     }
-    if (others.length && !(goal !== 'own' && stock.main && stock.head)) note(goal === 'own' ? others.join(' ') : `${others.join(' ')} Refit needs V1.81.`);
+    if (others.length && !(goal !== 'own' && stock.main && stock.head)) said = goal === 'own' ? others.join(' ') : `${others.join(' ')} ${goal === 'refit' ? 'Refit needs' : 'You need'} V1.81.`;
   } catch (error) {
-    note(error.message);
+    said = error.message;
   } finally {
     $('choose').value = '';
     render();
+    if (ready()) $('go')?.focus({ preventScroll: true, focusVisible: false });          // Enter goes on
   }
 }
 
 const fileFor = async unit => goal === 'refit' ? await putTogether(release, unit, stock[unit].bytes) : chosen()[unit].bytes;
 
 async function saveFiles() {
-  for (const unit of Object.keys(UNITS)) {
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([await fileFor(unit)], { type: 'application/octet-stream' }));
-    link.download = release.units[unit].refit.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  try {
+    for (const unit of Object.keys(UNITS)) {
+      const save = document.createElement('a');
+      save.href = URL.createObjectURL(new Blob([await fileFor(unit)], { type: 'application/octet-stream' }));
+      save.download = release.units[unit].refit.name;
+      save.click();
+      setTimeout(() => URL.revokeObjectURL(save.href), 60_000);
+    }
+  } catch (error) {
+    said = error.message, render();
   }
 }
 
@@ -148,91 +207,118 @@ async function connect() {
     await port.open();
   } catch {
     port = null;
-    throw new Error('The cable is there, but something else is using it. Close other radio programs and try again.');
+    throw new Error('Another program is using the USB cable. Close it and try again.');
   }
+}
+function halt() {
+  if (doing !== 'going' || confirm('If you stop now, this unit has no firmware until you flash it again. Do you want to stop?')) stop = true;
 }
 
 async function start() {
   const unit = step;
   let awake = null;
-  now('');
   try {
     await connect();
     const file = await fileFor(unit);
-    busy = 'waiting', stop = false;
-    render();
+    trouble = '', stop = false;
     awake = await navigator.wakeLock?.request('screen').catch(() => null);
-    log(`\n--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
+    log(`${$('log').textContent ? '\n' : ''}--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
     const complete = await flash(port, unit, file, watch(unit, file), () => stop);
-    flashed[unit] = true;
-    busy = false;
-    if (unit === 'main' && chosen().head) {
-      go('head');
-      now(complete ? 'The main unit is done. Now the head.' : 'The main unit has everything, but did not say "Complete!". If the radio does not start later, do this unit again.');
-    } else go('done');
+    flashed[unit] = true, doing = '';
+    go(unit === 'main' && chosen().head ? 'head' : 'done');
+    if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
   } catch (error) {
-    busy = false;
+    doing = '';
+    if (error.name !== 'NotFoundError') {                      // else no port was chosen
+      if (port?.error) await port.close(), port = null;
+      trouble = error instanceof Stopped ? 'You stopped the transfer. If the radio was already erasing, this unit has no firmware until you flash it again.'
+        : `${error.message}${error instanceof RadioError ? ' The bootloader still works, so you can try again as often as you need.' : ''}`;
+      log(`\n${error.message}\n`);
+    }
     render();
-    if (error.name === 'NotFoundError') return;                // no port was chosen
-    if (port?.error) await port.close(), port = null;
-    lcd.set({ line: error instanceof Stopped ? 'Stopped' : 'Not finished', tiles: [['!', '#ff4040']] });
-    now(error instanceof Stopped ? 'Stopped. If it had begun to erase, this unit has no firmware until you start it again.'
-      : `${error.message}${error instanceof RadioError ? ' The bootloader is still there, so nothing is lost.' : ''}`, true);
-    log(`\n${error.message}\n`);
   } finally {
-    busy = false;
     await awake?.release().catch(() => {});
   }
 }
 
+const WAIT = {
+  main: { waiting: 'Connect the DC power cable and press POWER.', running: 'The radio is already on. Turn it off and disconnect the DC power cable. Wait a moment, connect the cable, and press POWER.' },
+  head: { waiting: 'Connect the DC power cable. Hold the VOL knob in and press POWER. Release the knob when this page shows "Erasing".', missed: 'The radio started normally. Turn it off. Then hold the VOL knob in and press POWER again.',
+    running: 'The radio is already on. Turn it off. Then hold the VOL knob in and press POWER again.' },
+};
+
 function watch(unit, file) {
   let began = 0;
   const all = Math.ceil(file.length / BLOCK), usb = ['USB', '#00ff00'];
+  const percent = n => { $('percent').innerHTML = `${n}<small>%</small>`, $('percent').setAttribute('aria-valuenow', n); };
+  const phase = (title, text) => write('doing', title), hold = 'Do not disconnect the power or the USB cable.';
   return {
     text: log,
-    state(name, percent) {
-      const wait = NOW[unit][name] ?? NOW[name];
+    state(name, erased) {
+      const wait = WAIT[unit][name];
       if (wait) {
-        if (busy !== 'waiting') busy = 'waiting', render();
-        now(wait, name !== 'waiting');
-        lcd.set({ unit: UNITS[unit], line: name === 'running' ? 'Switch it off' : name === 'missed' ? 'Hold VOL' : unit === 'head' ? 'Hold VOL + POWER' : 'Press POWER', big: '', meter: 0, tiles: [usb], note: '' });
+        if (doing !== 'waiting') doing = 'waiting', render();
+        say(wait);
+        $('now').classList.toggle('bad', name !== 'waiting');
+        lcd.set({ unit: UNITS[unit], line: name === 'running' ? 'Turn it off' : name === 'missed' ? 'Hold VOL' : unit === 'head' ? 'Hold VOL + POWER' : 'Press POWER', big: '', meter: 0, tiles: [usb], note: '' });
         return;
       }
-      if (busy !== 'going') busy = 'going', render();
+      if (doing !== 'going') doing = 'going', render();
       if (name === 'erasing') {
-        now(`Erasing the old firmware. ${dark[unit]}`);
-        lcd.set({ line: 'Erasing', big: `${percent}`, meter: 0, tiles: [usb], note: '' });
+        percent(erased), phase('Erasing the old firmware'), say(hold), tab(`Erasing the ${unit} unit`);
+        lcd.set({ unit: UNITS[unit], line: 'Erasing', big: `${erased}`, meter: 0, tiles: [usb], note: '' });
       } else if (name === 'writing') {
         began = performance.now();
       } else if (name === 'finishing') {
-        now('Finishing.');
-        lcd.set({ line: 'Finishing', big: '100', meter: 1 });
+        percent(100), phase('Finishing'), say('Please wait.');
+        lcd.set({ line: 'Finishing', big: '100', meter: 1, note: '' });
       }
     },
-    progress(done) {
-      const left = Math.ceil((performance.now() - began) / done * (all - done) / 1000);
-      now(`Writing, ${Math.floor(100 * done / all)} %. ${left ? `About ${left} s left. ` : ''}Leave the power and the cable alone.`);
-      lcd.set({ line: 'Writing', big: `${Math.floor(100 * done / all)}`, meter: done / all, tiles: [usb, ['TX', '#ff4040']], note: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+    progress(sent) {
+      const left = Math.ceil((performance.now() - began) / sent * (all - sent) / 1000), n = Math.floor(100 * sent / all);
+      percent(n), phase(`Writing the ${unit} unit`), say(`${left ? `About ${left} s left. ` : ''}${hold}`), tab(`${n}% ${unit} unit`);
+      lcd.set({ line: 'Writing', big: `${n}`, meter: sent / all, tiles: [usb, ['TX', '#ff4040']], note: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
     },
   };
 }
 
+// ---- the radio on the page can be touched ----
+
+const KEYS = { VOL: '39 volume steps', FILTER: 'Width and center', PRE: 'Hold: all 48 kHz', CMP: 'Hold: peak filter', NB: 'Hold: notch filter', AGC: 'Hold: RF gain', VM: 'VFO or memory', FUNC: 'Hold: new menu', MW: 'Hold: filter mode',
+  'A/B': 'Hold: Break-In', DIAL: 'Hold: RIT', TUNE: 'Hold: match antenna', POW: 'Hold: SWR sweep', KEY: 'Hold: CW decoder', LOCK: 'After FUNC: zoom' };
+let shown = {}, later = 0;
+
+/** What its screen shows when nothing is going on. */
+function usual(show) {
+  shown = show, clearTimeout(later);
+  lcd.set(show);
+}
+function power(on) { $('lcd').classList.toggle('off', !on); }
+$('view').onclick = event => {
+  const key = event.target.closest('[data-key]')?.dataset.key, off = $('lcd').classList.contains('off');
+  if (!key) return;
+  power(key === 'POWER' ? off : true);
+  if (key === 'POWER' || off) return usual(shown);             // as on the radio, the first key only brings the screen back
+  clearTimeout(later);
+  lcd.set({ ...shown, unit: key === 'DIAL' ? 'Main dial' : key === 'FILTER' ? 'Filter knob' : key, line: goal === 'refit' ? KEYS[key] : '', big: '' });          // what it does is Refit's
+  later = setTimeout(() => usual(shown), 3500);
+};
+
 // ---- wiring ----
 
-for (const input of document.querySelectorAll('input[name=goal]')) input.onchange = () => { goal = input.value, $('files-note').textContent = '', render(); };
+const over = on => {
+  if (step === 'files') lcd.set(on ? { ...shown, line: 'Drop it here', big: '' } : shown);
+  for (const each of document.querySelectorAll('.cell:nth-child(-n+2)')) each.classList.toggle('over', on && step === 'files' && !!each.querySelector('#pick'));
+};
 $('choose').onchange = () => take([...$('choose').files]);
-$('drop').ondragover = event => { event.preventDefault(), $('drop').classList.add('over'); };
-$('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = event => { event.preventDefault(), $('drop').classList.remove('over'), take([...event.dataTransfer.files]); };
-$('go').onclick = () => go(chosen().main ? 'main' : 'head');
-$('save').onclick = () => saveFiles().catch(error => { $('files-note').textContent = error.message; });
-$('start').onclick = start;
-$('stop').onclick = () => { if (busy !== 'going' || confirm('If you stop now, this unit has no firmware until you flash it again. Stop?')) stop = true; };
-$('skip').onclick = () => go(step === 'main' && chosen().head ? 'head' : 'done');
-$('back').onclick = () => go(step === 'head' && chosen().main ? 'main' : 'files');
-$('again').onclick = () => { delete flashed.main, delete flashed.head, go('files'); };
+let above = false;
+document.ondragover = event => { event.preventDefault(); if (!above) above = true, over(true); };
+document.ondragleave = event => { if (!event.relatedTarget) above = false, over(false); };
+document.ondrop = event => { event.preventDefault(), above = false, over(false); if (step === 'files') take([...event.dataTransfer.files]); };
 $('copy').onclick = () => navigator.clipboard.writeText($('log').textContent);
-addEventListener('beforeunload', event => { if (busy) event.preventDefault(); });
+addEventListener('beforeunload', event => { if (doing) event.preventDefault(); });
+addEventListener('resize', () => lcd.draw());
+gallery($('gallery'));
 
 render();
 try {
@@ -240,11 +326,10 @@ try {
   if (!answer.ok) throw new Error();
   release = await answer.json();
 } catch {
-  $('files-note').textContent = 'The release could not be loaded. Reload the page to try again. Stock and your own files still work.';
-  $('files-note').classList.add('bad');
+  said = 'The page could not load Refit. Reload the page to try again. You can still flash the stock firmware or your own files.';
 }
 for (const unit of Object.keys(UNITS)) {
   const bytes = await kept(unit);
-  if (bytes && (await whatIs(bytes, release)).version === '1.81') stock[unit] = { name: 'Stock V1.81, from last time', bytes };
+  if (bytes && (await whatIs(bytes, release)).version === '1.81') stock[unit] = { name: 'V1.81', bytes, kept: true };
 }
 render();

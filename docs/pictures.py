@@ -1,16 +1,24 @@
 """Makes the pictures in docs/images. They are what the firmware itself draws, in the emulator that the tests use, with a band that has been made up.
 
-  uv run --with pytest --with unicorn --with numpy --with cryptography --with pillow python docs/pictures.py [NAME...]
+  uv run --with pytest --with unicorn --with numpy --with cryptography --with pillow --with playwright python docs/pictures.py [NAME...]
+
+The banner and the picture of the flasher are made in a browser (playwright install chromium-headless-shell), with the page's own fonts and colours. The
+flasher shows the release that is in web/firmware.
 """
+import functools
+import http.server
 import struct
 import sys
+import threading
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT)]
+import test_power                                                # noqa: E402
 import test_sweep                                                # noqa: E402
 from emu import SETTINGS, Head                                   # noqa: E402
 from test_cwview import Focus                                    # noqa: E402
@@ -19,7 +27,7 @@ from test_menu import CLOSE, EXIT, desk, dial, go, knob          # noqa: E402
 
 OUT, SPANS = ROOT / "docs/images", [48000, 40000, 32000, 25000, 20000, 16000, 12800, 10000, 8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600]
 PALETTE, NEWER, SCREEN, REDRAW = 0x20007FDB, 0x20008948, 0x0800BCC0, 0x200071A4
-GOLD, BACK, BEZEL = (246, 188, 69), (16, 17, 19), (34, 36, 40)
+BEZEL = (44, 44, 44)
 
 
 class Band:
@@ -63,9 +71,41 @@ def framed(picture, zoom=3, edge=14):
     return made
 
 
-def radio(focus=0, span=16000, frames=80, decoder=False, light=False, palette=0, contrast=None, power=None, tx=False, hear=(), then=lambda d, feed: None, **kw):
+# KF1BER activates a park, and K4SWL answers. \2 is the prosign BK. True: sent by this radio
+CONTACT = (("CQ POTA DE KF1BER KF1BER K", True), (" K4SWL", False), (" K4SWL GM UR 599 599 \2", True), (" \2 TU UR 579 579 NC NC \2", False),
+           (" \2 TU 73 E E", True), (" E E", False))
+SENDING = np.where(np.arange(160) == 80, 36, 0)                  # what the main unit then has for the scope: the carrier, and nothing else
+
+
+def contact(d, feed, letters=None, each=1, seen=lambda: None):
+    """A contact in CW, or so many letters of it. feed: a frame of the band while this radio listens. seen: after every frame."""
+    count = 0
+    for text, own in CONTACT:
+        for letter in text:
+            if count == letters:
+                return
+            d.tx = own
+            if own:
+                d.levels = SENDING * (count % 4 != 3)
+                d.data.update(power=100, swr=2)
+                d.hear(letter, own=True), seen()
+                for _ in range(each - 1):
+                    d.levels = SENDING * (count % 3 != 0)
+                    d.frame(), seen()
+            else:
+                d.data.pop("power", 0), d.data.pop("swr", 0)
+                d.levels = d.band.levels(d.span)
+                d.hear(letter), seen()
+                for _ in range(each - 1):
+                    feed(1), seen()
+            count += 1
+
+
+def radio(focus=0, span=16000, frames=80, decoder=False, light=False, palette=0, contrast=None, power=None, tx=False, letters=0, big=0,
+          then=lambda d, feed: None, **kw):
     kw.setdefault("freq", 14_061_500)
-    d, band = Focus(on=focus, decoder=decoder, **kw), Band()
+    d = Focus(on=focus, big=big, decoder=decoder, **kw)
+    d.band, d.span = Band(), span
     d.h.write(PALETTE, bytes([palette])), d.h.write(SETTINGS + 0x58, bytes([40 + SPANS.index(span) if span != 48000 else 0]))
     if contrast is not None:
         d.h.write(NEWER + 4, bytes([(contrast | (2 - contrast) << 2) << 4]))
@@ -74,16 +114,18 @@ def radio(focus=0, span=16000, frames=80, decoder=False, light=False, palette=0,
 
     def feed(n):
         for _ in range(n):
-            d.levels = band.levels(span)
+            d.levels = d.band.levels(span)
             d.frame(signal=256 - 73)
+    if letters:
+        contact(d, feed, letters)
+        d.tx = 0
+        d.data.clear()
     feed(frames)
-    for text, own in hear:
-        for letter in text:                                      # a letter at a time, while the band goes on
-            d.levels = band.levels(span)
-            d.hear(letter, own=own), feed(1)
     if tx:
         d.tx = 1
-        d.frame(8, power=power, swr=3)
+        for _ in range(8):
+            d.levels = SENDING
+            d.frame(power=power, swr=3)
     then(d, feed)
     return screen(d.h.lcd)
 
@@ -138,6 +180,11 @@ def sweep(*acts, hz=7_061_500, antenna=test_sweep.dipole(7.12e6, quality=14, ohm
     return screen(test_sweep.station(antenna, hz).page(*acts, EXIT)[n])
 
 
+def start(callsign="KF1BER"):
+    """The start-up screen when all of it is there."""
+    return screen(test_power.started(test_power.STOCK, callsign)["last"])
+
+
 def zoom():
     """From stock's only view of the band down to a few stations, with the small window that says how much of it one sees."""
     d, band, pictures = Focus(on=0, decoder=False, freq=14_061_500, on_filter=4), Band(), []
@@ -156,36 +203,64 @@ def zoom():
     flat[0].save(OUT / "zoom.gif", save_all=True, append_images=flat[1:], duration=140, loop=0, optimize=True)
 
 
+def browser(path, width, height, to, look=None, scale=2):
+    """A picture of a page of ours."""
+    quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *_: None})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(ROOT)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as p:
+        chromium = p.chromium.launch()
+        page = chromium.new_page(viewport={"width": width, "height": height}, device_scale_factor=scale)
+        page.add_init_script("Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [] } })")
+        page.goto(f"http://127.0.0.1:{server.server_port}/{path}")
+        if look:
+            page.set_content(look), page.wait_for_load_state("networkidle")
+        page.evaluate("document.fonts.ready"), page.wait_for_timeout(900)
+        page.screenshot(path=to)
+        chromium.close()
+    server.shutdown()
+    Image.open(to).convert("RGB").quantize(256, dither=Image.Dither.NONE).save(to, optimize=True)
+
+
+def flasher():
+    browser("web/", 1240, 842, OUT / "flasher.png", scale=1.5)
+
+
 def banner():
     """The head of the README."""
-    w, h, s = 1280, 420, 2
-    made = Image.new("RGB", (w * s, h * s), BACK)
-    draw, font = ImageDraw.Draw(made), lambda size, index=0: ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", size * s, index=index)
-    for i, name in enumerate(("swr-bands", "refit-main", "cw-focus")):
-        p = Image.open(OUT / f"{name}.png")
-        p = p.resize([round(v * s * (.62, .62, .78)[i]) for v in p.size], Image.LANCZOS)
-        x, y = ((548, 18), (930, 18), (690, 82))[i]
-        made.paste(p, (x * s, y * s), p)
-    draw.text((56 * s, 118 * s), "G90", font=font(76, 1), fill=GOLD)
-    draw.text((214 * s, 118 * s), "Refit", font=font(76), fill=GOLD)
-    draw.text((60 * s, 212 * s), "An open-source patch set", font=font(25), fill=(236, 235, 231))
-    draw.text((60 * s, 244 * s), "for the Xiegu G90", font=font(25), fill=(236, 235, 231))
-    draw.text((60 * s, 300 * s), "Refit 2.0 for OEM 1.81  ·  by KF1BER", font=font(17), fill=(150, 153, 160))
-    made.save(OUT / "banner.png", optimize=True)
+    screens = "".join(f'<img src="/docs/images/{name}.png" style="left:{x}px;top:{y}px;width:{w}px">'
+                      for name, x, y, w in (("swr-bands", 560, 34, 312), ("refit-main", 928, 34, 312), ("cw-focus", 702, 92, 396)))
+    browser("web/style.css", 1280, 420, OUT / "banner.png", f"""<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
+        body::before {{ height: 420px; mask-image: none; }} body > img {{ position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }}
+        div {{ position: absolute; left: 60px; top: 92px; text-align: left; }}
+        .lead {{ margin: 30px 0 0; font-size: 24px; line-height: 1.45; }} .eyebrow {{ margin-top: 28px; }}</style>
+        <div><img src="/web/logo.svg" width="411" height="100"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.0 for OEM 1.81</p><p>by KF1BER</p></div>{screens}""")
 
 
-CQ = (("CQ POTA DE N0CALL ", False), ("N0CALL K ", False), ("TU 5NN IN IN ", True))
+def share():
+    """What a link to the flasher looks like when somebody posts it."""
+    screens = "".join(f'<img src="/docs/images/{name}.png" style="left:{x}px;top:{y}px;width:{w}px">'
+                      for name, x, y, w in (("swr-bands", 92, 330, 330), ("refit-main", 778, 330, 330), ("cw-focus", 386, 292, 428)))
+    browser("web/style.css", 1200, 630, ROOT / "web/share.png", f"""<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
+        body::before {{ height: 630px; mask-image: none; }} body {{ overflow: hidden; text-align: center; }} .logo {{ margin: 66px auto 0; }} .lead {{ margin: 28px auto 0; font-size: 28px; }}
+        body > img:not(.logo) {{ position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }}</style>
+        <img class="logo" src="/web/logo.svg" width="452" height="110"><p class="lead">An open-source patch set for the Xiegu G90</p>{screens}""", scale=1)
+
+
+NOW = 26 + 6 + 22 + 14                                           # letters: K4SWL is sending the report
 PICTURES = {
     "stock-main": stock,
     "refit-main": lambda: radio(rit=120, xit=0),
     "stock-menu": stock_menu,
     "refit-menu": lambda: menu(go("CW Tone")),
     "refit-menu-topics": lambda: menu(go("RIT"), EXIT),
-    "cw-focus": lambda: radio(1, 8000, decoder=True, hear=CQ),
+    "cw-focus": lambda: radio(1, 8000, decoder=True, letters=NOW, frames=70),
+    "cw-focus-big": lambda: radio(1, 8000, decoder=True, letters=NOW + 10, frames=50, big=1),
     "transmit": lambda: radio(tx=True, power=100),
     "swr-band": lambda: sweep(test_sweep.SWEEP),
     "swr-bands": lambda: sweep(test_sweep.DIAL_KEY, test_sweep.SWEEP, hz=14_061_500, antenna=many, n=1),
-    "daylight": lambda: radio(1, 8000, decoder=True, light=True, hear=CQ),
+    "daylight": lambda: radio(1, 8000, decoder=True, light=True, letters=NOW, frames=70),
+    "start": start,
     "daylight-usual": lambda: radio(light=True, rit=120),
     "contrast": lambda: radio(1, 16000, contrast=2),
     "contrast-stock": lambda: radio(1, 16000, contrast=0),
@@ -199,8 +274,8 @@ def main():
         if name in PICTURES:
             framed(PICTURES[name]()).save(OUT / f"{name}.png", optimize=True)
             print(name)
-    for name, make in (("zoom", zoom), ("banner", banner)):      # the banner is made of others
-        if name in (sys.argv[1:] or ("zoom", "banner")):
+    for name, make in (("zoom", zoom), ("flasher", flasher), ("banner", banner), ("share", share)):      # the banner is made of others
+        if name in (sys.argv[1:] or ("zoom", "flasher", "banner", "share")):
             make(), print(name)
 
 

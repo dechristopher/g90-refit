@@ -50,10 +50,10 @@ export async function whatIs(bytes, release) {
 /** The file to flash. Throws if the stock file is another one, or if the result is not exactly what the release promises. */
 export async function putTogether(release, unit, stock) {
   const about = release.units[unit];
-  if (await sha256(stock) !== about.stock.sha256) throw new Error('This is not stock V1.81 for the ' + UNITS[unit].toLowerCase() + '.');
+  if (await sha256(stock) !== about.stock.sha256) throw new Error('This is not the stock V1.81 for the ' + UNITS[unit].toLowerCase() + '.');
   const made = new Uint8Array(about.refit.size);
   made.set(stock.subarray(0, made.length));
   for (const [at, data] of about.changes) made.set(fromBase64(data), at);
-  if (await sha256(made) !== about.refit.sha256) throw new Error('The result is not what it should be. Please reload the page and try again.');
+  if (await sha256(made) !== about.refit.sha256) throw new Error('The patched file is not correct. Reload the page and try again.');
   return made;
 }

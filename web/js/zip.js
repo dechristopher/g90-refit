@@ -9,11 +9,11 @@ export function filesIn(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== END) end--;
-  if (end < 0) throw new Error('This zip file is damaged.');
+  if (end < 0) throw new Error('This ZIP file is damaged.');
   const files = [];
   let at = view.getUint32(end + 16, true);
   for (let left = view.getUint16(end + 10, true); left > 0; left--) {
-    if (at + 46 > bytes.length || view.getUint32(at, true) !== ENTRY) throw new Error('This zip file is damaged.');
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== ENTRY) throw new Error('This ZIP file is damaged.');
     const method = view.getUint16(at + 10, true), packed = view.getUint32(at + 20, true), size = view.getUint32(at + 24, true);
     const nameLength = view.getUint16(at + 28, true), more = view.getUint16(at + 30, true) + view.getUint16(at + 32, true), header = view.getUint32(at + 42, true);
     const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
@@ -22,9 +22,9 @@ export function filesIn(bytes) {
       async read() {
         const start = header + 30 + view.getUint16(header + 26, true) + view.getUint16(header + 28, true), data = bytes.subarray(start, start + packed);
         if (method === STORED) return data.slice();
-        if (method !== DEFLATED) throw new Error(`${name} is packed in a way that this page does not know.`);
+        if (method !== DEFLATED) throw new Error(`This page cannot unpack ${name}. Unpack it on your computer and drop the .xgf files here.`);
         const whole = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-        if (whole.length !== size) throw new Error('This zip file is damaged.');
+        if (whole.length !== size) throw new Error('This ZIP file is damaged.');
         return whole;
       },
     });

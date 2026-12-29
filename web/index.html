@@ -4,66 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G90 Refit: flash your Xiegu G90</title>
-<meta name="description" content="Installs G90 Refit, an open-source patch set for the Xiegu G90, from your browser. No drivers of its own, no program to install.">
-<meta name="theme-color" content="#101113">
+<meta name="description" content="Install G90 Refit, an open-source patch set for the Xiegu G90, from your browser.">
+<meta property="og:title" content="G90 Refit">
+<meta property="og:description" content="An open-source patch set for the Xiegu G90. Install it from your browser.">
+<meta property="og:image" content="https://dechristopher.github.io/g90-refit/share.png">
+<meta property="og:url" content="https://dechristopher.github.io/g90-refit/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1a1a">
 <link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="./"><b>G90</b> Refit</a>
-  <p id="edition">for OEM 1.81 · by KF1BER</p>
-  <nav><a href="https://github.com/dechristopher/g90-refit#readme">What is it?</a><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Guide</a><a href="https://github.com/dechristopher/g90-refit">Source</a></nav>
+  <a class="brand" href="./"><img src="logo.svg" alt="G90 Refit" width="111" height="27"></a>
+  <ol id="path" class="path" aria-label="Steps"><li data-step="files">Firmware</li><li data-step="main">Main unit</li><li data-step="head">Head unit</li><li data-step="done">Done</li></ol>
+  <nav><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Guide</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
 </header>
 
 <main>
-  <section class="card" aria-live="off">
-    <div id="step-files">
-      <h1 id="files-title">Install Refit</h1>
-      <p id="files-about"></p>
-      <label id="drop" class="drop">
-        <input type="file" id="choose" multiple accept=".xgf,.zip">
-        <span><b>Drop the download here</b>, or choose it<br><small>the zip as it is, or the two .xgf files</small></span>
-      </label>
-      <ul id="units" class="units"></ul>
-      <p id="files-note" class="note" role="alert"></p>
-      <div class="row"><button id="go" class="primary">Continue</button><button id="save" class="quiet">Save the files instead</button></div>
-      <fieldset class="goals">
-        <legend>What do you want to do?</legend>
-        <label><input type="radio" name="goal" value="refit" checked> Install Refit</label>
-        <label><input type="radio" name="goal" value="stock"> Go back to stock 1.81</label>
-        <label><input type="radio" name="goal" value="own"> Flash files of my own</label>
-      </fieldset>
-    </div>
+  <p id="eyebrow" class="eyebrow">For OEM 1.81</p>
+  <h1 id="title" tabindex="-1">Refit your G90</h1>
+  <p id="lead" class="lead"></p>
+  <figure id="stage" class="stage"><div id="view"></div><canvas id="lcd" aria-hidden="true"></canvas></figure>
+  <section id="panel" class="panel"></section>
+  <p id="other" class="other"></p>
+  <details id="log-box" class="log" hidden><summary>Messages from the radio</summary><pre id="log"></pre><button id="copy" class="link">Copy</button></details>
+  <input type="file" id="choose" multiple accept=".xgf,.zip" hidden>
 
-    <div id="step-unit" hidden>
-      <h1 id="unit-title"></h1>
-      <figure id="picture"></figure>
-      <ol id="todo"></ol>
-      <p id="now" class="now" role="status"></p>
-      <div class="row"><button id="start" class="primary">Start</button><button id="stop" hidden>Stop</button><button id="skip" class="quiet">Skip this unit</button><button id="back" class="quiet">Back</button></div>
+  <section id="gallery" class="section" aria-labelledby="gallery-title">
+    <h2 id="gallery-title">Your G90 with Refit</h2>
+    <div class="show">
+      <div class="tabs" role="tablist" aria-label="Functions" aria-orientation="vertical"></div>
+      <figure id="film" role="tabpanel">
+        <div class="glass"><canvas role="img" width="160" height="128"></canvas></div>
+        <figcaption>These are real screens of the firmware, in an emulator. <button id="pause" class="link plain" type="button">Pause</button></figcaption>
+      </figure>
     </div>
-
-    <div id="step-done" hidden>
-      <h1>That's it. 73!</h1>
-      <div id="done-about"></div>
-      <div class="row"><button id="again" class="quiet">Start over</button></div>
-    </div>
+    <div class="figures"></div>
+    <p class="more"><a href="https://github.com/dechristopher/g90-refit#readme">See everything that is new</a><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Read the guide</a></p>
   </section>
 
-  <aside>
-    <div class="radio">
-      <div class="silk"><b>G90</b><span>REFIT</span></div>
-      <div class="bezel"><canvas id="lcd" role="img" aria-label="A screen like the G90's, which shows the progress"></canvas></div>
-      <ol class="keys" id="keys"><li data-step="files">FILES</li><li data-step="main">MAIN</li><li data-step="head">HEAD</li><li data-step="done">DONE</li></ol>
+  <section id="questions" class="section" aria-labelledby="questions-title">
+    <p class="eyebrow">FAQ</p>
+    <h2 id="questions-title">Good to know</h2>
+    <div class="faq">
+      <div>
+        <h3>Before you flash</h3>
+        <details name="before" open><summary>What do I need?</summary><p>You need the USB cable for G90 updates, a reliable power supply, and a computer with a recent version of Chrome, Edge or Firefox. Safari and mobile browsers cannot use the cable.</p></details>
+        <details name="before"><summary>Does Refit work on my G90?</summary><p>You need Xiegu's firmware V1.81. It runs on a G90 with a serial number that starts with V. We have no reports from other radios yet, so please tell us how it works on yours.</p></details>
+        <details name="before"><summary>Can this damage my radio?</summary><p>If a transfer stops, that unit does not start until you flash it again. You can do this as often as you need, because the flasher never writes to the bootloader. That is the part of the radio that receives new firmware. Refit is a hobby project, and you use it at your own risk.</p></details>
+        <details name="before"><summary>Do my settings stay?</summary><p>On the test radio, all settings stayed. Xiegu recommends a factory reset with each update, so take photos of the settings that you need.</p></details>
+        <details name="before"><summary>Where do my files go?</summary><p>They stay on your computer. Your browser keeps a copy of Xiegu's two files for the next time.</p></details>
+      </div>
+      <div>
+        <h3>With Refit on your radio</h3>
+        <details name="after" open><summary>Do I have to learn new buttons?</summary><p>No. A short press does the same as before. Some buttons have a second function when you hold them, and the menu explains every setting.</p></details>
+        <details name="after"><summary>What about CAT and digital modes?</summary><p>Refit uses the same CAT commands as the stock firmware. In the data modes L-D and U-D, noise reduction stays off, and your signal stays linear. One thing is new: a transmission stops after 10 minutes. You can change this time with TX Limit.</p></details>
+        <details name="after"><summary>Can I go back to the stock firmware?</summary><p>Yes, at any time. Click "Go back to stock 1.81" below the three steps at the top of this page.</p></details>
+        <details name="after"><summary>How do I update Refit?</summary><p>Do the same steps with the new version. Your settings and CW messages stay. We do not know yet if the voice messages stay.</p></details>
+        <details name="after"><summary>Who makes Refit?</summary><p>We all make Refit as a hobby project. The source is open, and Xiegu has no part in it. If something does not work, <a href="https://github.com/dechristopher/g90-refit/issues">open an issue</a> and share the info on your Version page readout.</p></details>
+      </div>
     </div>
-    <details class="log"><summary>What the radio says</summary><pre id="log"></pre><button id="copy" class="quiet">Copy</button></details>
-  </aside>
+  </section>
 </main>
 
 <footer>
-  <p>Your firmware files stay on this computer. Nothing is uploaded.</p>
-  <p>Refit is a hobby project by KF1BER and is not affiliated with Xiegu. You flash your radio at your own risk; the bootloader is never touched, so you can always go back to stock.</p>
+  <p class="sign">73 de KF1BER</p>
+  <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
 </footer>
 <script type="module" src="js/app.js"></script>
 </body>

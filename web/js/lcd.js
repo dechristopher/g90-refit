@@ -19,19 +19,42 @@ const HEAT = Array.from({ length: 37 }, (_, level) => {
 });
 const STATIONS = [[17, 26, 7], [44, 15, 5], [71, 32, 9], [96, 19, 6], [118, 13, 4], [141, 29, 8]];             // column, level, and how fast its dits are
 
+/** A figure in the tall digits of the radio's screen, as a drawing. */
+export function digits(text) {
+  let d = '', x = 0;
+  for (const letter of text) {
+    if (letter === '.') { d += `M${x} 18h2v3h-2z`, x += 4; continue; }
+    LETTERS[letter.charCodeAt(0) - 32].forEach((bits, i) => { for (let j = 0; j < 7; j++) if (bits >> j & 1) d += `M${x + 2 * i} ${3 * j}h2v3h-2z`; });
+    x += 12;
+  }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${x - 2} 21`), svg.setAttribute('role', 'img'), svg.setAttribute('aria-label', text);
+  svg.innerHTML = `<path d="${d}"/>`;
+  return svg;
+}
+
 export class Lcd {
   constructor(canvas) {
-    canvas.width = WIDTH, canvas.height = HEIGHT;
     this.canvas = canvas;
-    this.c = canvas.getContext('2d');
+    this.c = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT }).getContext('2d');
     this.fall = Array.from({ length: 44 }, () => new Uint8Array(WIDTH).fill(5));
     this.levels = new Float32Array(WIDTH).fill(6);
-    this.show = { unit: '', line: '', big: '', meter: 0, tiles: [], note: '' };
+    this.show = { unit: '', line: '', big: '', meter: null, tiles: [], note: '' };                      // meter: 0 to 1, or null for the band
     this.tick = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (let i = 0; i < 44; i++) this.listen();
     this.draw();
     if (!this.calm) this.timer = setInterval(() => { this.listen(), this.draw(); }, 85);           // the radio's own pace
+  }
+
+  /** Every pixel as a square of whole pixels of the display, at least as large as the picture will be. The browser takes care of the rest. */
+  enlarge() {
+    const wide = this.canvas.clientWidth;
+    if (!wide) return;                                         // not in sight
+    const times = Math.max(1, Math.ceil(wide * devicePixelRatio / WIDTH - 0.01)), out = this.canvas.getContext('2d');
+    if (this.canvas.width !== WIDTH * times) this.canvas.width = WIDTH * times, this.canvas.height = HEIGHT * times;
+    out.imageSmoothingEnabled = false;
+    out.drawImage(this.c.canvas, 0, 0, WIDTH * times, HEIGHT * times);
   }
 
   /** unit: small, at the left. line: what happens. big: a number, as the frequency is. meter: 0 to 1. tiles: [[text, colour]]. note: below it */
@@ -75,8 +98,9 @@ export class Lcd {
     this.print(unit, 3, 18, C.gray);
     this.print(line, 3, 30, C.gold);
     this.right(big, 156, 17, C.text, 2, 3);
-    this.meter(meter);
+    this.meter(meter ?? (this.levels[80] + this.levels[81] + this.levels[72]) / 60);
     this.scope();
+    this.enlarge();
   }
 
   meter(part) {                                                // the S-meter, which goes over the end when all is done
