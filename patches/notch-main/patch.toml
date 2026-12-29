@@ -5,6 +5,6 @@ about = "Notch filter in the received audio, ahead of the AGC and the CW decoder
 src = "hook.c"
 
 [[site]]                # decoder-main hands every sample to this: nop; bx lr
-addr = "clean"
+addr = "notched"
 old = "00bf7047"
 b = "notch"
