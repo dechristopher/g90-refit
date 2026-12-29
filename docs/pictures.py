@@ -7,6 +7,7 @@ flasher shows the release that is in web/firmware.
 """
 import functools
 import http.server
+import json
 import struct
 import sys
 import threading
@@ -186,21 +187,16 @@ def start(callsign="KF1BER"):
 
 
 def zoom():
-    """From stock's only view of the band down to a few stations, with the small window that says how much of it one sees."""
-    d, band, pictures = Focus(on=0, decoder=False, freq=14_061_500, on_filter=4), Band(), []
-    for span in (48000, 25000, 12800, 6400, 3200, 1600):
-        d.h.write(SETTINGS + 0x58, bytes([40 + SPANS.index(span) if span != 48000 else 0]))
-        for n in range(26):
-            d.levels = band.levels(span)
-            d.frame(signal=256 - 73)
-            if n % 2 == 1 and (n > 14 or span != 48000):
-                pictures.append(framed(screen(d.h.lcd), 2, 10))
-    flat = []
-    for p in pictures:
-        q = Image.new("RGB", p.size, (13, 17, 23))
-        q.paste(p, mask=p)
-        flat.append(q.quantize(64, dither=Image.Dither.NONE))
-    flat[0].save(OUT / "zoom.gif", save_all=True, append_images=flat[1:], duration=140, loop=0, optimize=True)
+    """The film of the page (films.py) for the README, which cannot play it: the dial turns, and the small window says how much of the band one sees."""
+    sheet, order = Image.open(ROOT / "web/films/zoom.webp").convert("RGB"), json.loads((ROOT / "web/films/zoom.json").read_text())
+    frames, times = [], order[1::2]
+    for n in order[::2]:
+        x, y = n % 4 * 160, n // 4 * 128
+        p = framed(sheet.crop((x, y, x + 160, y + 128)), 2, 10)
+        flat = Image.new("RGB", p.size, (13, 17, 23))
+        flat.paste(p, mask=p)
+        frames.append(flat.quantize(64, dither=Image.Dither.NONE))
+    frames[0].save(OUT / "zoom.gif", save_all=True, append_images=frames[1:], duration=times, loop=0, optimize=True)
 
 
 def browser(path, width, height, to, look=None, scale=2):
@@ -223,7 +219,7 @@ def browser(path, width, height, to, look=None, scale=2):
 
 
 def flasher():
-    browser("web/", 1240, 842, OUT / "flasher.png", scale=1.5)
+    browser("web/", 1240, 900, OUT / "flasher.png", scale=1.5)
 
 
 def banner():
@@ -250,7 +246,7 @@ def share():
 NOW = 26 + 6 + 22 + 14                                           # letters: K4SWL is sending the report
 PICTURES = {
     "stock-main": stock,
-    "refit-main": lambda: radio(rit=120, xit=0),
+    "refit-main": lambda: radio(span=3200, rit=-420, xit=0, frames=83),               # there is a station
     "stock-menu": stock_menu,
     "refit-menu": lambda: menu(go("CW Tone")),
     "refit-menu-topics": lambda: menu(go("RIT"), EXIT),

@@ -14,13 +14,13 @@ of the 309,520 bytes in Xiegu's firmware, choosing mostly to add on to it.
 
 | Stock 1.81 | Refit 2.0 |
 |:---:|:---:|
-| <img src="docs/images/stock-main.png" width="400" alt="Stock main screen with the 48 kHz scope"> | <img src="docs/images/refit-main.png" width="400" alt="Refit main screen, zoomed in to 16 kHz with RIT on"> |
+| <img src="docs/images/stock-main.png" width="400" alt="Stock main screen with the 48 kHz scope"> | <img src="docs/images/refit-main.png" width="400" alt="Refit main screen, zoomed in to 3.2 kHz with RIT on"> |
 
-Both screens show the same band. The stock scope always shows 48 kHz of it. On the right, Refit shows 16 kHz with RIT on: you transmit on the amber line and listen on the light blue one.
+Both screens show the same band. The stock scope on the left always shows 48 kHz of it. On the right, Refit shows 3.2 kHz with RIT on: you transmit on the amber line and listen on the light blue one, 420 Hz lower. The shaded area around it is your filter, drawn to scale.
 
 <sub>The firmware itself drew the radio screens on this page, in an emulator with a simulated band.</sub>
 
-## What is new
+## What's new
 
 ### Zoom
 
@@ -97,6 +97,7 @@ power by itself. Dim After turns down the backlight while you only listen. And i
 | A worn knob can jump in the wrong direction | The clicks go in the direction that you turn the knob |
 | A stuck PTT key keeps the radio on the air | The radio stops after a time that you set. It also stops for a stuck Morse key |
 | When the screen is off, you cannot turn off the radio with POWER | Hold POWER, and the radio turns off |
+| Every firmware update erases your callsign | Refit keeps a copy and restores it |
 | The CW decoder needs 18 to 22 WPM, exactly on the tone | The decoder copies 8 to 47 WPM, up to 90 Hz off the tone |
 
 The [guide](docs/guide.md) lists all settings and shows where to find them.
@@ -107,8 +108,8 @@ The [guide](docs/guide.md) lists all settings and shows where to find them.
 
 You need the USB cable for G90 updates and a computer with a recent version of Chrome, Edge or Firefox.
 
-1. Download firmware V1.81 [from Xiegu](https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25). Refit is a patch, so it needs the original files.
-2. Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop the download on the page. Your browser checks the files and applies the patch. They stay on your computer.
+1. Download firmware V1.81 [from Xiegu](https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25). Refit is a patch, so it needs the original. You need both files: one for the main unit and one for the head unit.
+2. Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop both files on the page. Your browser checks the files and applies the patch. They stay on your computer.
 3. Follow the steps on the page. Flash the main unit first, and then the head unit.
 
 You can go back to the stock firmware at any time with the same page. The flasher never writes to the bootloader of the radio, so if a transfer stops, you can start it again. [Installing and going back](docs/install.md) also

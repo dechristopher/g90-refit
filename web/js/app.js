@@ -32,7 +32,7 @@ function el(tag, more = {}, ...inside) {
 }
 const icon = (d, box = '0 0 20 14') => `<svg class="arrow" viewBox="${box}" aria-hidden="true"><path d="${d}"/></svg>`;
 const ARROW = icon('M1 7h17M12.5 1.5L18 7l-5.5 5.5'), OUT = icon('M3 11L13 1M5 1h8v8', '0 0 14 12'), CHECK = '<svg viewBox="0 0 16 16" aria-label="Done"><path d="M2.5 8.5l3.5 3.5 7.5 -8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const button = (id, text, on, off) => el('button', { id, class: 'cta', on, disabled: off, html: `${text} ${ARROW}` });
+const button = (id, text, on) => el('button', { id, class: 'cta', on, html: `${text} ${ARROW}` });
 const link = (id, text, on, plain) => el('button', { id, class: plain ? 'link plain' : 'link', on }, text);
 const out = (text, href) => el('a', { href, target: '_blank', rel: 'noopener', html: `${text}${OUT}` });
 
@@ -55,34 +55,51 @@ const GOALS = {
   stock: () => ['OEM 1.81', 'Go back to stock', 'This installs Xiegu\'s original V1.81 on your radio again.'],
   own: () => ['Other firmware', 'Flash your own files', 'Use this for your own builds and for other versions of Xiegu\'s firmware. You can flash one unit or both.'],
 };
+const FILE = { main: 'G90_MainUnit_Fw_V1.81.xgf', head: 'G90_DispUnit_Fw_V1.81.xgf' };
 const OTHER = { refit: 'Install Refit', stock: 'Go back to stock 1.81', own: 'Flash your own files' };
 const ABOUT = {
   main: ['Step 1 of 2', 'Flash the main unit', 'The main unit is the box with the antenna connector.'],
   head: ['Step 2 of 2', 'Flash the head unit', 'The head unit is the front panel with the screen and the knobs.'],
 };
 
+/** A place for the file of each unit, so one sees from the beginning that there are two. A click on one opens the dialog for files. */
+function slots(has, optional) {
+  return el('ul', { class: 'slots', 'aria-live': 'polite' }, ...Object.entries(UNITS).map(([unit, name]) => el('li', {}, el('button', { class: `slot ${has[unit] ? 'here' : optional ? 'optional' : ''}`, type: 'button', id: `slot-${unit}`, on: choose },
+    el('i', { html: has[unit] ? CHECK : '' }), el('b', {}, name), el('span', {}, has[unit] ? optional ? 'Added' : 'Verified' : optional ? 'Optional' : 'Missing'),
+    el('small', {}, has[unit] ? has[unit].name : optional ? 'No file' : FILE[unit])))));
+}
+const choose = () => $('choose').click();
+/** Somebody wants to go on too early: the missing ones light up. */
+function nudge() {
+  for (const slot of document.querySelectorAll('.slot:not(.here)')) slot.classList.remove('look'), void slot.offsetWidth, slot.classList.add('look');
+  document.querySelector('.slot:not(.here)')?.focus({ preventScroll: true });
+}
+
 function files() {
-  const has = chosen(), missing = Object.keys(UNITS).filter(unit => !has[unit]), all = ready(), names = Object.keys(UNITS).filter(unit => has[unit]).map(unit => `${UNITS[unit]}: ${has[unit].name}`);
-  const both = stock.main && stock.head, refit = goal === 'refit', other = unit => unit === 'main' ? 'head' : 'main';
+  const has = chosen(), count = Object.keys(UNITS).filter(unit => has[unit]).length, missing = Object.keys(UNITS).filter(unit => !has[unit]), all = ready();
+  const both = stock.main && stock.head, refit = goal === 'refit', mine = goal === 'own';
   const note = said && el('p', { class: 'say bad', id: 'files-note', role: 'alert' }, said);
-  const pick = link('pick', all ? 'Select other files' : 'Select the file', () => $('choose').click());
+  const pick = text => el('span', { class: 'keep' }, link('pick', text, choose), '.');           // the period stays with it
   const source = out('Download V1.81', XIEGU);
   source.onclick = () => { fetched = true, setTimeout(render); };
-  const first = goal === 'own'
-    ? cell(1, all ? 'done' : 'now', 'Select your files', note || (all ? names.map(name => el('p', { class: 'say' }, name)) : 'Drop them anywhere on this page. The page finds out which unit each file is for.'), pick)
-    : cell(1, both || fetched ? 'done' : 'now', 'Get the stock firmware', `${refit ? 'Refit is a patch, so it needs' : 'You need'} Xiegu's original V1.81 files.`, source);
-  const second = goal === 'own'
+  const first = mine
+    ? cell(1, all ? 'done' : 'now', 'Add your files', [note || el('p', {}, 'Drop them here, or ', pick('select them'), ' One unit is enough.'), slots(has, true)])
+    : cell(1, both || fetched ? 'done' : 'now', 'Get the stock firmware', `${refit ? 'Refit is a patch for Xiegu\'s original V1.81. You need both files:' : 'You need both of Xiegu\'s V1.81 files:'} one for the main unit and one for the head unit.`, source);
+  const second = mine
     ? cell(2, '', 'Check them first', 'This page cannot tell if your own build works. If it does not work, flash the stock firmware again.')
-    : cell(2, both ? 'done' : 'now', both ? 'Files verified' : 'Drop the download here',
-      note || (both ? `Both files are Xiegu's original V1.81.${stock.main.kept ? ' Your browser kept them from last time.' : ''}`
-        : missing.length === 1 ? `The file for the ${other(missing[0])} unit is correct. The file for the ${missing[0]} unit is missing.` : 'You can drop it anywhere on this page. Your browser checks it and applies the patch. The file stays on your computer.'), pick);
+    : cell(2, both ? 'done' : 'now', both ? 'Both files verified' : 'Add both files', [note || (both ? el('p', {}, 'They are Xiegu\'s original V1.81. You can also ', pick('select other files'))
+      : missing.length === 1 ? el('p', { class: 'say' }, `The file for the ${missing[0]} unit is still missing. Drop it here, or `, pick('select it'))
+        : el('p', {}, 'Drop them here, or ', pick('select them'), ' They stay on your computer.')), slots(has)]);
+  const wait = !all && el('span', { class: 'need', id: 'need' }, mine ? 'No file yet' : `${count} of 2 files`);
+  const act = (id, text, on) => { const made = button(id, text, all ? on : nudge); return all || (made.setAttribute('aria-disabled', true), made.setAttribute('aria-describedby', 'need')), made; };
   const third = canFlash()
-    ? cell(3, all ? 'now' : '', 'Flash your radio', `${goal === 'own' ? 'You flash one unit at a time.' : 'You flash the main unit first, and then the head unit.'} You need the USB cable for G90 updates.`, button('go', 'Flash my G90', begin, !all), refit && all && link('save', 'Save files', saveFiles, true))
-    : cell(3, all ? 'now' : '', refit ? 'Save the files' : 'Flash your radio', el('p', { class: 'say' }, `This browser cannot use the USB cable. Open this page in Chrome, Edge or Firefox on a computer. You can also ${refit ? 'save the files and flash them' : 'flash your files'} with g90updatefw.`), refit && button('save', 'Save both files', saveFiles, !all));
+    ? cell(3, all ? 'now' : '', 'Flash your radio', `${mine ? 'You flash one unit at a time.' : 'You flash the main unit first, and then the head unit.'} You need the USB cable for G90 updates.`, act('go', 'Flash my G90', begin), wait || refit && link('save', 'Save files', saveFiles, true))
+    : cell(3, all ? 'now' : '', refit ? 'Save the files' : 'Flash your radio', el('p', { class: 'say' }, `This browser cannot use the USB cable. Open this page in Chrome, Edge or Firefox on a computer. You can also ${refit ? 'save the files and flash them' : 'flash your files'} with g90updatefw.`), refit && act('save', 'Save both files', saveFiles), refit && wait);
   $('panel').replaceChildren(el('div', { class: 'cells' }, first, second, third));
   others(refit && el('a', { href: '#gallery' }, 'See what\'s new'), ...Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
   $('view').innerHTML = front([], true);
-  usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: all ? 'Ready' : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, tiles: [], note: '' });
+  usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: all ? 'Ready' : count ? `${count} of 2 files` : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, note: '',
+    tiles: Object.keys(UNITS).map(unit => [unit.toUpperCase(), has[unit] ? '#00ff00' : '#6a6a70']) });
 }
 
 function unit() {
@@ -165,11 +182,11 @@ async function take(list) {
       const what = await whatIs(bytes, release);
       if (goal !== 'own') {
         if (what.kind === 'stock' && what.version === '1.81') {
-          stock[what.unit] = { name: 'V1.81', bytes };
+          stock[what.unit] = { name: 'Xiegu\'s original V1.81', bytes };
           keep(what.unit, bytes);
         } else others.push(`${name} is ${what.kind === 'stock' ? `V${what.version}` : what.kind === 'refit' ? 'already patched with Refit' : 'not a firmware file that this page knows'}.`);
       } else if (what.unit) {
-        own[what.unit] = { name: `${name}${what.kind === 'unknown' ? '' : what.version ? `, V${what.version}` : ', made from V1.81'}`, bytes };
+        own[what.unit] = { name: `${what.kind === 'unknown' ? '' : what.version ? `V${what.version}: ` : 'Made from V1.81: '}${name}`, bytes };
       } else others.push(`This page does not know ${name} and cannot tell which unit it is for.`);
     }
     if (others.length && !(goal !== 'own' && stock.main && stock.head)) said = goal === 'own' ? others.join(' ') : `${others.join(' ')} ${goal === 'refit' ? 'Refit needs' : 'You need'} V1.81.`;
@@ -178,7 +195,7 @@ async function take(list) {
   } finally {
     $('choose').value = '';
     render();
-    if (ready()) $('go')?.focus({ preventScroll: true, focusVisible: false });          // Enter goes on
+    if (ready() && canFlash()) $('go').focus({ preventScroll: true, focusVisible: false });          // Enter goes on
   }
 }
 
@@ -307,7 +324,7 @@ $('view').onclick = event => {
 // ---- wiring ----
 
 const over = on => {
-  if (step === 'files') lcd.set(on ? { ...shown, line: 'Drop it here', big: '' } : shown);
+  if (step === 'files') lcd.set(on ? { ...shown, line: 'Drop them here', big: '' } : shown);
   for (const each of document.querySelectorAll('.cell:nth-child(-n+2)')) each.classList.toggle('over', on && step === 'files' && !!each.querySelector('#pick'));
 };
 $('choose').onchange = () => take([...$('choose').files]);
@@ -330,6 +347,6 @@ try {
 }
 for (const unit of Object.keys(UNITS)) {
   const bytes = await kept(unit);
-  if (bytes && (await whatIs(bytes, release)).version === '1.81') stock[unit] = { name: 'V1.81', bytes, kept: true };
+  if (bytes && (await whatIs(bytes, release)).version === '1.81') stock[unit] = { name: 'V1.81, kept from last time', bytes };
 }
 render();

@@ -13,6 +13,8 @@ The menu of the radio explains every setting, so you can use Refit without this 
 
 ## What changes immediately
 
+<img align="right" hspace="14" src="images/start.png" width="260" alt="The start-up screen with the logo, a callsign and the version">
+
 After the update, the radio looks almost the same. Most new settings are off or do what the stock firmware does. These things are different:
 
 - The volume has 39 even steps. The highest step is as loud as before, and your radio keeps its volume.
@@ -22,6 +24,8 @@ After the update, the radio looks almost the same. Most new settings are off or 
 - If a Morse key stays closed for 10 seconds, the radio stops the transmission. For voice and data, it stops after 10 minutes. You can change both times or turn them off.
 - The voltage becomes amber and then red when a LiFePO4 battery is low. If you use a different battery, set its type in System, Battery.
 - The start-up screen shows the G90 Refit logo, your callsign if you saved one, and the version. The radio also has new pictures when you turn it off.
+
+<br clear="right">
 
 ## Five things to try first
 

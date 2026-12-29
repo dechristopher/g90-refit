@@ -16,9 +16,9 @@ You need:
 - The USB cable for G90 updates. It has a 3.5 mm plug and a serial chip inside. An ordinary audio cable does not work.
 - A computer with a recent version of Chrome, Edge, Opera or Firefox. Safari and mobile browsers cannot use the cable. If your computer has only Safari, [use another program](#use-another-program).
 - A reliable power supply or a fully charged battery.
-- [Firmware V1.81 from Xiegu](https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25). The flasher can read the download as it is, so you do not have to unpack it.
+- [Firmware V1.81 from Xiegu](https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25). You need both files: `G90_MainUnit_Fw_V1.81.xgf` for the main unit and `G90_DispUnit_Fw_V1.81.xgf` for the head unit. If the download is a ZIP file, you do not have to unpack it.
 
-Take photos of the settings that you need. On the test radio, all settings stayed, but Xiegu recommends a factory reset with each update.
+Take photos of the settings that you need. On the test radio, all settings stayed except the callsign on the start-up screen, but Xiegu recommends a factory reset with each update.
 
 If your radio does not have V1.81 yet, flash the stock V1.81 first. Use "Go back to stock 1.81" on the same page. This also shows that your cable works and that you can go back later.
 
@@ -26,7 +26,7 @@ Refit runs on a G90 with a serial number that starts with V. We have no reports 
 
 ## Install from the browser
 
-Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop Xiegu's download on the page. Your browser checks that the files are the original V1.81 and applies the patch. The files stay on your computer. Then click "Flash my G90".
+Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop both of Xiegu's files on the page. The page shows a check mark for each unit when its file is there. Your browser checks that the files are the original V1.81 and applies the patch. The files stay on your computer. Then click "Flash my G90". The button works only when both files are there.
 
 ### Main unit
 
@@ -52,6 +52,7 @@ The screen of the radio stays dark until the transfer is complete.
 1. Disconnect the USB cable.
 2. Turn on the radio. The start-up screen shows the G90 Refit logo and the version.
 3. Open the menu and go to System, Version. Both units must show the same number.
+4. If you had a callsign on the start-up screen, enter it again. The stock firmware keeps it in a part of the memory that every update erases. Refit has a second copy, so you must do this only the first time.
 
 Disconnect the USB cable for normal use. Xiegu's manual warns that the radio can start an update if the cable is connected when you turn it on.
 
@@ -59,7 +60,7 @@ Disconnect the USB cable for normal use. Xiegu's manual warns that the radio can
 
 To install a later version, do the same steps again. You do not have to remove the old version first. If you use the same browser, it still has Xiegu's files.
 
-Your settings and CW messages stay. The voice messages are in the main unit, and we do not know yet if they stay after an update.
+Your settings, callsign and CW messages stay. A factory reset still deletes the callsign. The voice messages are in the main unit, and we do not know yet if they stay after an update.
 
 ## Go back to the stock firmware
 

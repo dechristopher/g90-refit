@@ -84,19 +84,37 @@ h1 { margin-top: 6px; font: 600 clamp(2.25rem, 5.4vw, 3.5rem)/1.08 var(--head); 
 .cell p.say { color: var(--text); }
 .cell p.bad { color: var(--red); }
 .cell .act { margin-top: auto; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.cell .act:empty { display: none; }
 .num { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--gold); border-radius: 50%; font: 700 .9375rem/1 "Open Sans", sans-serif; color: var(--gold); }
 .now .num, .done .num { background: var(--gold); color: var(--ink); }
 .num svg { width: 15px; }
 .going > .num { width: 44px; height: 44px; font-size: 1.375rem; border-color: var(--red); color: var(--red); }
+.cell p .link { padding: 0; font-weight: 600; outline-offset: 3px; }
+.keep { white-space: nowrap; }
+.slots { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.slot { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 11px; width: 100%; padding: 8px 13px 9px; border: 1px dashed #6b6b6b; border-radius: 10px; background: #ffffff05; color: var(--soft); text-align: left; line-height: 1.45;
+  transition: border-color .15s, background-color .15s; }
+.slot:hover { border-color: var(--gold); background: #ffffff0d; }
+.slot i { grid-row: span 2; width: 20px; height: 20px; display: grid; place-items: center; border: 2px dashed #7a7a7a; border-radius: 50%; }
+.slot b { font-weight: 600; color: var(--white); }
+.slot span { font-size: .8125rem; font-weight: 600; color: var(--gold); }
+.slot small { grid-column: 2 / -1; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot.here { border: 1px solid #f6bb4659; }
+.slot.here i { border: 0; background: var(--gold); color: var(--ink); }
+.slot.here svg { width: 11px; }
+.slot.here span, .slot.optional span { color: var(--soft); }
+.slot.look { animation: look .9s ease-out; }
+@keyframes look { 0%, 45% { border-color: var(--gold); background: #f6bb4640; } 25%, 100% { background: #ffffff05; } }
+.need { font-size: .9375rem; color: var(--soft); }
 .wait { display: inline-flex; align-items: center; gap: 10px; color: var(--gold); font-weight: 600; }
 .wait::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); animation: beckon 1.4s ease-in-out infinite; }
 
 button { font: inherit; cursor: pointer; }
 .cta { display: inline-flex; align-items: center; gap: 9px; margin: 4px; padding: 9px 16px; border: 0; border-radius: 6px; background: var(--gold); color: var(--ink); font-size: 1.0625rem; font-weight: 700; white-space: nowrap;
   box-shadow: 0 0 0 2px #704c05, 0 0 0 4px #fff; transition: background .15s; }
-.cta:hover:not(:disabled) { background: var(--light); color: #000; }
-.cta:active:not(:disabled) { background: #e3a62f; transform: translateY(1px); }
-.cta:disabled { background: #2b2b2b; color: #858585; box-shadow: 0 0 0 1px #444; cursor: not-allowed; }
+.cta:hover:not([aria-disabled]) { background: var(--light); color: #000; }
+.cta:active:not([aria-disabled]) { background: #e3a62f; transform: translateY(1px); }
+.cta[aria-disabled] { background: #2b2b2b; color: #858585; box-shadow: 0 0 0 1px #444; cursor: not-allowed; }
 .cta:focus-visible { outline-offset: 7px; border-radius: 6px; }
 .link { padding: 4px 0; border: 0; background: none; color: var(--gold); font-weight: 600; }
 .link:hover { color: var(--light); }
@@ -184,7 +202,7 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
   .cells { grid-template-columns: 1fr; }
   .cell { padding: 22px 24px; }
   .cell p { margin: 8px 0 12px; }
-  .cell .act:empty { display: none; }
+  .slot { padding-top: 10px; padding-bottom: 11px; }
   .cell + .cell { border-left: 0; border-top: 1px solid #f6bb4659; }
   .panel > * { min-height: 0; }
   .going { grid-template-columns: 1fr; gap: 14px; padding: 26px 24px; }
@@ -206,6 +224,9 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
   header { padding-top: 16px; padding-bottom: 12px; }
   h1 { font-size: 2.75rem; }
   .lead { margin-top: 10px; }
-  .stage { width: 520px; margin: 18px auto 22px; }
+  .stage { width: 480px; margin: 14px auto 18px; }
+  .cell { padding: 20px 28px 22px; }
+  .cell p { margin: 9px 0 14px; }
+  .slot { padding: 5px 12px 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } #lcd.off { opacity: 0; } }

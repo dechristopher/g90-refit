@@ -80,11 +80,29 @@ def main():
         page.set_input_files("#choose", STOCK / "G90_MainUnit_Fw_V1.80b01.xgf")
         expect(page.locator("#files-note")).to_contain_text("is V1.80b01")
         expect(page.locator("#go")).to_be_disabled()
+        slots = [page.locator(f"#slot-{unit}") for unit in ("main", "head")]
+        assert [s.inner_text().split("\n")[1] for s in slots] == ["Missing", "Missing"] and page.locator("#need").inner_text() == "0 of 2 files"
+        page.locator("#go").click(force=True)                                            # too early: it shows what is missing, and stays here
+        expect(page.locator(".slot.look")).to_have_count(2)
+        expect(page.locator("#title")).to_have_text("Refit your G90")
+        page.set_input_files("#choose", files["Disp"])                                   # one of them is not enough
+        expect(slots[1]).to_contain_text("Verified")
+        expect(slots[0]).to_contain_text("Missing")
+        expect(page.locator(".cell.now")).to_contain_text(["", "The file for the main unit is still missing"])
+        expect(page.locator("#need")).to_have_text("1 of 2 files")
+        expect(page.locator("#go")).to_be_disabled()
+        page.wait_for_timeout(300)
+        shoot("1d-one")
+        for wide in (1240, 1000, 900, 390):                                              # the period is not alone on a line
+            page.set_viewport_size({"width": wide, "height": 900})
+            assert page.evaluate("(() => { const k = document.querySelector('.keep'), r = document.createRange(); r.selectNodeContents(k); return new Set([...r.getClientRects()].map(b => Math.round(b.bottom / 9))).size; })()") <= 2
+            assert page.locator(".keep").evaluate("k => k.offsetHeight < 34")
+        page.set_viewport_size({"width": 1240, "height": 860})
         archive = Path(tempfile.mkdtemp()) / "G90_V1.81.zip"
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
             [z.write(f, f"G90 V1.81/{f.name}") for f in files.values()]
         page.set_input_files("#choose", archive)
-        expect(page.get_by_text("Files verified")).to_be_visible()
+        expect(page.get_by_text("Both files verified")).to_be_visible()
         expect(page.locator(".cell.done")).to_have_count(2)
         shoot("2-ready")
         with page.expect_download() as first:
@@ -125,7 +143,7 @@ def main():
         shoot("9-done")
         # next time the stock files are there already
         page.reload()
-        expect(page.get_by_text("kept them from last time")).to_be_visible()
+        expect(page.get_by_text("kept from last time")).to_have_count(2)
         page.click("text=Go back to stock 1.81")
         expect(page.locator("#title")).to_have_text("Go back to stock")
         page.locator('[data-key="FUNC"]').click()                # it tells nothing about Refit there
