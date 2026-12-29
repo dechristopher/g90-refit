@@ -3,7 +3,9 @@
 # requires-python = ">=3.11"
 # dependencies = ["cryptography"]
 # ///
-"""Xiegu G90 firmware tool: inspect, decrypt, re-encrypt and patch official .xgf images.
+"""G90 Refit, an open-source patch set for the Xiegu G90. This tool builds it, and makes and applies its releases.
+
+  uv run g90fw.py apply   REFIT.json STOCK.xgf...             makes the files to flash out of a release and Xiegu's own V1.81. Needs no key
 
   uv run g90fw.py info    FILE.xgf...                         the unit, and for one of ours the version and the commit
   uv run g90fw.py decrypt IN.xgf OUT.bin
@@ -11,12 +13,13 @@
   uv run g90fw.py build   main | head | patches/NAME...       to try it: build/G90_MainUnit_v1.83.xgf. The Version page then says "local"
                           [-o OUT.xgf] [--id 3FA9C1]          and six random digits, or these
   uv run g90fw.py release                                     both units from the last commit, with its hash in them (docs/releasing.md)
+  uv run g90fw.py pack    MAIN.xgf HEAD.xgf OUT.json          what they have that stock V1.81 has not, as a release has it
   uv run g90fw.py check   FILE.xgf...                         builds the commit that a release says it is from, and compares
   uv run g90fw.py sizes                                       of the versions in build/, and the room that is left (docs/sizes.md)
 
-The AES key is read from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
+All but apply need the AES key, from $G90_KEY or ./.g90key (64 hex digits). This tool never talks to the radio.
 """
-import argparse, hashlib, io, os, re, secrets, struct, subprocess, sys, tarfile, tempfile, tomllib
+import argparse, base64, hashlib, io, json, os, re, secrets, struct, subprocess, sys, tarfile, tempfile, tomllib
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
@@ -249,6 +252,55 @@ def write_new(path, data):
     print(f"{path}\n  {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
 
 
+# ---- what a release is ----
+
+# A release has nothing of Xiegu's firmware in it. The files are encrypted 16 bytes at a time, each block for itself, so a block that we have not
+# changed is the same in the stock file and in ours. A release has the others, and whoever has stock V1.81 can put the two together. The web
+# flasher does the same (web/js/refit.js).
+
+BLOCK = 16
+
+
+def changes(old, new):
+    """[[where, bytes in base64]]: the runs of blocks in which new is another file than old, and what comes after its end."""
+    runs = []
+    for at in range(0, len(new), BLOCK):
+        if new[at:at + BLOCK] != old[at:at + BLOCK]:
+            if runs and runs[-1][0] + len(runs[-1][1]) == at:
+                runs[-1][1] += new[at:at + BLOCK]
+            else:
+                runs.append([at, bytearray(new[at:at + BLOCK])])
+    return [[at, base64.b64encode(data).decode()] for at, data in runs]
+
+
+def about_file(name, data):
+    return {"name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def pack(files, version, source):
+    """A release as text. files: {unit: (name, xgf)}."""
+    units = {}
+    for unit, (name, new) in files.items():
+        stock = stock_for(all_patches(unit))[0]
+        old = stock.read_bytes()
+        units[unit] = {"stock": about_file(stock.name, old), "refit": about_file(name, new), "changes": changes(old, new)}
+    return json.dumps({"format": 1, "name": "G90 Refit", "version": version, "stock": "1.81", "source": source, "units": units}, indent=1) + "\n"
+
+
+def put_together(release, old):
+    """(unit, name, the file to flash) out of a release and one of the stock files that it is for."""
+    for unit, about in release["units"].items():
+        if hashlib.sha256(old).hexdigest() == about["stock"]["sha256"]:
+            new = bytearray(old).ljust(about["refit"]["size"], b"\0")
+            for at, data in about["changes"]:
+                data = base64.b64decode(data)
+                new[at:at + len(data)] = data
+            if hashlib.sha256(new).hexdigest() != about["refit"]["sha256"]:
+                die("the result is not what it should be; is the release damaged?")
+            return unit, about["refit"]["name"], bytes(new)
+    die("this is not stock V1.81. The release needs " + " or ".join(about["stock"]["name"] for about in release["units"].values()))
+
+
 # ---- releases ----
 
 def git(*args, **kw):
@@ -293,13 +345,16 @@ def release():
         die("two builds of the same commit are different")
     stock = [stock_for(all_patches(unit))[0] for unit in ("main", "head")]
     clang = subprocess.run(["clang", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
-    sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in made)
+    refit = f"G90_Refit_v{version_here()}.json"
+    text = pack(dict(zip(("main", "head"), made)), version_here(), commit).encode()
+    sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in [(refit, text), *((f"xgf/{name}", data) for name, data in made)])
     about = [f"G90 Refit {version_here()}, commit {git('rev-parse', 'HEAD').decode().strip()}", f"Compiler: {clang}", "Stock files:",
              *(f"  {f.name}, sha256 {hashlib.sha256(f.read_bytes()).hexdigest()}" for f in stock),
              "Check it with: uv run g90fw.py check FILE.xgf", ""]
-    folder.mkdir(parents=True)
-    for name, data in made:
-        write_new(folder / name, data)
+    (folder / "xgf").mkdir(parents=True)
+    write_new(folder / refit, text)
+    for name, data in made:                                   # these are for our own radio: most of what is in them is Xiegu's
+        write_new(folder / "xgf" / name, data)
     (folder / "SHA256SUMS").write_text(sums), (folder / "RELEASE.txt").write_text("\n".join(about))
     print(f"commit {commit}: {git('log', '-1', '--format=%s', commit).decode().strip()}")
 
@@ -335,6 +390,14 @@ def main():
     sub.add_parser("release")
     sub.add_parser("check").add_argument("files", nargs="+", type=Path)
     sub.add_parser("sizes")
+    p = sub.add_parser("pack")
+    p.add_argument("main", type=Path)
+    p.add_argument("head", type=Path)
+    p.add_argument("out", type=Path)
+    p = sub.add_parser("apply")
+    p.add_argument("release", type=Path)
+    p.add_argument("stock", nargs="+", type=Path)
+    p.add_argument("--into", type=Path, default=Path("."), help="the folder for the new files")
     a = ap.parse_args()
     if a.cmd == "info":
         for f in a.files:
@@ -350,6 +413,18 @@ def main():
         image = a.src.read_bytes()
         unit_of(image)
         write_new(a.dst, encrypt(image))
+    elif a.cmd == "pack":
+        files = {unit: (path.name, path.read_bytes()) for unit, path in (("main", a.main), ("head", a.head))}
+        for unit, (name, data) in files.items():
+            if unit_of(decrypt(data)) != unit:
+                die(f"{name} is not for the {unit} unit")
+        sources = {source_of(decrypt(data)) for _, data in files.values()}
+        write_new(a.out, pack(files, version_here(), "/".join(sorted(map(str, sources)))).encode())
+    elif a.cmd == "apply":
+        release_ = json.loads(a.release.read_text())
+        for unit, name, data in [put_together(release_, path.read_bytes()) for path in a.stock]:
+            write_new(a.into / name, data)
+            print(f"  for the {unit} unit")
     elif a.cmd == "sizes":
         print(sizes())
     elif a.cmd == "release":

@@ -1,9 +1,13 @@
 """What shows that this is not the stock firmware: the words on the start-up screen, and the Version line of the system menu."""
+import base64
 import hashlib
+import json
 import re
 import shutil
 import struct
 import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,6 +18,7 @@ import g90fw
 
 STOCK, GOLD, GRAY, WHITE = 2, 0xF6BA41, 0x949194, 0xFFFFFF                 # the nearest to #f6bc45 and #909090 that the screen has
 LARGE, SMALL = (0x080210AC, 8, 14), (0x08022E34, 6, 8)
+STOCK_FILES = {"main": g90fw.STOCK / "G90_MainUnit_Fw_V1.81.xgf", "head": g90fw.STOCK / "G90_DispUnit_Fw_V1.81.xgf"}
 VERSION = int(re.search(r"#define VERSION (\w+)", (ROOT / "patches/version.h").read_text())[1], 0)
 
 
@@ -203,7 +208,7 @@ def test_the_word_is_written_as_its_letters_come():
         cells = [row[:, 6 * i:6 * i + 5] for i in range(12)]
         n = next(i for i, cell in enumerate(cells) if not cell.any() or (cell == AMBER).all() or DARK in cell)
         assert text(p, RIGHT_X, MAIN_ROW + BUILT_ROW, n, SMALL)[0] == "8e0147c1d"[:n] if n else True
-        assert text(p, 3, MAIN_ROW + 9, 5, DIGITS)[0] == g90fw.number(VERSION)[:5]
+        assert text(p, 3, MAIN_ROW + 9, 5, DIGITS)[0].rstrip() == g90fw.number(VERSION)
         dots = [i for i in range(n + 1, 5) if set(np.unique(row[:, 6 * i:6 * i + 6]).tolist()) == {0, DARK}]
         assert dots == list(range(n + 1, 5)) and not row[:, 6 * max(n + 1, 5):].any()            # as many as "local" has
         blinks.add(bool((row[:, 6 * n:6 * n + 5] == AMBER).all())), seen.append(n)
@@ -279,12 +284,18 @@ def test_a_release_has_the_hash_of_its_commit(repository, monkeypatch, capsys):
     g90fw.release()
     folder, = (repository / "build").iterdir()
     assert folder.name == f"release-v{g90fw.number(VERSION)}-{commit[:7]}"
-    files = {f.name: f for f in folder.iterdir()}
-    names = [f"G90_{unit}_v{g90fw.number(VERSION)}.xgf" for unit in ("DispUnit", "MainUnit")]
-    assert sorted(files) == [*names, "RELEASE.txt", "SHA256SUMS"] and commit in files["RELEASE.txt"].read_text()
-    for name in names:
+    files = {str(f.relative_to(folder)): f for f in folder.rglob("*") if f.is_file()}
+    names = [f"xgf/G90_{unit}_v{g90fw.number(VERSION)}.xgf" for unit in ("DispUnit", "MainUnit")]
+    refit = f"G90_Refit_v{g90fw.number(VERSION)}.json"
+    assert sorted(files) == [refit, "RELEASE.txt", "SHA256SUMS", *names] and commit in files["RELEASE.txt"].read_text()
+    for name in (*names, refit):
+        assert f"{hashlib.sha256(files[name].read_bytes()).hexdigest()}  {name}\n" in files["SHA256SUMS"].read_text()
+    made = json.loads(files[refit].read_text())
+    assert made["source"] == commit[:7] and made["version"] == g90fw.number(VERSION)
+    for name, unit in zip(names, ("head", "main")):              # what is published makes the same files out of the stock ones
         data = files[name].read_bytes()
-        assert g90fw.source_of(g90fw.decrypt(data)) == commit[:7] and f"{hashlib.sha256(data).hexdigest()}  {name}\n" in files["SHA256SUMS"].read_text()
+        assert g90fw.source_of(g90fw.decrypt(data)) == commit[:7]
+        assert g90fw.put_together(made, STOCK_FILES[unit].read_bytes()) == (unit, Path(name).name, data)
     with pytest.raises(SystemExit, match="already exists"):
         g90fw.release()
     # it can be built again, also after the next commit
@@ -298,6 +309,45 @@ def test_a_release_has_the_hash_of_its_commit(repository, monkeypatch, capsys):
     dirs = g90fw.all_patches("head")
     (repository / "local.xgf").write_bytes(g90fw.encrypt(g90fw.apply(g90fw.stock_for(dirs)[1], dirs, "local 123abc")))
     assert not g90fw.check(repository / "local.xgf") and "no release" in capsys.readouterr().out
+
+
+def test_a_release_has_nothing_of_the_stock_firmware(repository, tmp_path, monkeypatch):
+    """Only blocks of 16 bytes that are not in the stock file at that place. And it needs exactly that file."""
+    new = {}
+    for unit, old in STOCK_FILES.items():
+        dirs = g90fw.all_patches(unit)
+        new[unit] = f"{unit}.xgf", g90fw.encrypt(g90fw.apply(g90fw.stock_for(dirs)[1], dirs, "local 123abc"))
+    release = json.loads(g90fw.pack(new, "2.0", "local 123abc"))
+    for unit, path in STOCK_FILES.items():
+        old, about = path.read_bytes(), release["units"][unit]
+        blocks, inside = {old[i:i + 16] for i in range(0, len(old), 16)}, 0
+        for at, data in about["changes"]:
+            data = base64.b64decode(data)
+            assert at % 16 == len(data) % 16 == 0 and data
+            for i in range(0, len(data), 16):
+                assert data[i:i + 16] != old[at + i:at + i + 16]
+                inside += at + i < len(old)
+                assert data[i:i + 16] not in blocks or at + i >= len(old)
+        assert 0 < inside < 0.02 * len(old) / 16                 # so little of it changes
+        assert g90fw.put_together(release, old) == (unit, f"{unit}.xgf", new[unit][1])
+        with pytest.raises(SystemExit, match="not stock V1.81"):
+            g90fw.put_together(release, old[:-1] + bytes([old[-1] ^ 1]))
+        about["changes"][3][0] += 16
+        with pytest.raises(SystemExit, match="damaged"):
+            g90fw.put_together(release, old)
+
+
+def test_the_command_that_needs_no_key(tmp_path):
+    """From another folder, and without the key, as somebody has it who has only downloaded the tool."""
+    dirs = {unit: g90fw.all_patches(unit) for unit in STOCK_FILES}
+    new = {unit: (f"new-{unit}.xgf", g90fw.encrypt(g90fw.apply(g90fw.stock_for(d)[1], d))) for unit, d in dirs.items()}
+    (tmp_path / "refit.json").write_text(g90fw.pack(new, "2.0", "local"))
+    shutil.copy(ROOT / "g90fw.py", tmp_path)
+    stock = [str(path.resolve()) for path in STOCK_FILES.values()]
+    done = subprocess.run([sys.executable, "g90fw.py", "apply", "refit.json", *stock], cwd=tmp_path, capture_output=True, text=True, env={"PATH": "/usr/bin"})
+    assert done.returncode == 0, done.stderr
+    for unit, (name, data) in new.items():
+        assert (tmp_path / name).read_bytes() == data and f"for the {unit} unit" in done.stdout
 
 
 def test_a_release_needs_two_builds_that_are_the_same(repository, monkeypatch):
