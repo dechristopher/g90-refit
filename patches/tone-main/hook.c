@@ -4,6 +4,8 @@
  *
  * While the knob turns on, one tone goes on and follows it: starting again for every step would click. While you are sending there is
  * the sidetone to hear, and the end of the test tone would switch that off, so there is none then. */
+#include "../direct.h"
+
 #define SETTINGS ((volatile unsigned char *)0x2000d968)       /* last good frame from the head */
 #define CW_TONE (*(volatile unsigned *)(SETTINGS + 0x50) >> 4 & 0xfff)       /* Hz */
 #define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
@@ -11,7 +13,7 @@
 
 struct note { int tenths_of_hz, ms; };                        /* a negative one ends the tune */
 struct tune { const struct note *notes; int repeat, unknown; };
-#define play ((void (*)(const struct tune *))0x0800f125)      /* the 1 ms timer then reads the notes one by one */
+void play(const struct tune *) AT(0x0800f125);                /* the 1 ms timer then reads the notes one by one */
 struct player { const struct note *notes; int next, ms_left, playing; };
 #define PLAYER ((volatile struct player *)0x2000d9c8)
 #define OSCILLATOR (*(volatile float *)0x20003020)            /* radians per sample */

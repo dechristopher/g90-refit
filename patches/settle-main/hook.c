@@ -63,7 +63,9 @@ struct state {
 static float limited(float x, float low, float high) { return x < low ? low : x > high ? high : x; }
 static float root(float x) { __asm__("vsqrt.f32 %0, %0" : "+t"(x)); return x; }
 
-static float no_dc(struct channel *c, float x, float a)       /* two filters y = x - x' + a y' */
+/* Two filters y = x - x' + a y'. Where all of a block goes through it, c is a copy on the stack: the compiler keeps that in registers, but would
+ * write what is behind a pointer to memory for each sample. That takes twice as long, and the audio interrupt has no time to spare. */
+static float no_dc(struct channel *c, float x, float a)
 {
     float y = x - c->x + a * c->y;
     c->z = y - c->y + a * c->z;
@@ -100,12 +102,14 @@ void correct(void)                                            /* receiving, ever
     }
 
     float cross = 0, i = 0, q = 0;
+    struct channel raw_i = s->raw[0], raw_q = s->raw[1];
     for (int n = 0; n < 64; n += 2) {
-        float a = no_dc(&s->raw[0], (float)RAW[n] * 0x1p-31f, HZ_300), b = no_dc(&s->raw[1], (float)RAW[n + 1] * 0x1p-31f, HZ_300);
+        float a = no_dc(&raw_i, (float)RAW[n] * 0x1p-31f, HZ_300), b = no_dc(&raw_q, (float)RAW[n + 1] * 0x1p-31f, HZ_300);
         cross += a > 0 ? -b : b;
         i += a > 0 ? a : -a;
         q += b > 0 ? b : -b;
     }
+    s->raw[0] = raw_i, s->raw[1] = raw_q;
     if (!muted) {
         float most = 8 * 32 * (s->i + s->q) + 1e-5f, weight = 0.003f / 32;
         if (i + q > most)
@@ -140,13 +144,19 @@ void clean(void)                                              /* what the demodu
         }
         return;
     }
-    for (int n = 0; n < 64; n++) {
-        struct channel *c = &s->audio[n & 1];
-        if (unheard)
-            c->x = RECEIVED[n], c->y = c->z = RECEIVED[n] = 0;
-        else
-            RECEIVED[n] = no_dc(c, RECEIVED[n], HZ_38);
+    if (unheard) {
+        for (int n = 0; n < 2; n++)
+            s->audio[n] = (struct channel){RECEIVED[62 + n], 0, 0};
+        for (int n = 0; n < 64; n++)
+            RECEIVED[n] = 0;
+        return;
     }
+    struct channel i = s->audio[0], q = s->audio[1];
+    for (int n = 0; n < 64; n += 2) {
+        RECEIVED[n] = no_dc(&i, RECEIVED[n], HZ_38);
+        RECEIVED[n + 1] = no_dc(&q, RECEIVED[n + 1], HZ_38);
+    }
+    s->audio[0] = i, s->audio[1] = q;
 }
 __attribute__((naked)) void clean_hook(void)                  /* r3 = the address of a flag that is to be tested */
 {

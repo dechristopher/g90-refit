@@ -7,6 +7,7 @@
  * also checks the band. The microphone's key or a paddle stops the message; with the microphone's key held, it just goes on live.
  * Keeping: each message has a sector of 128 KB in the upper half of the flash, far behind the firmware. Erasing one takes a second or two,
  * and all of the processor waits for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE. */
+#include "../direct.h"
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../voice.h"
@@ -30,8 +31,8 @@
 #define MICROPHONE (*(const unsigned *const volatile *)0x20001eac)            /* this block: 32 times left and right, halves swapped */
 #define RECEIVED ((float *)0x20004be8)                        /* this block of received audio, on its way to the volume control */
 #define SIDETONE ((float *)0x20002f9c)
-#define to_float ((void (*)(const int *, float *, int))0x0800f24d)
-#define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
+void to_float(const int *, float *, int) AT(0x0800f24d);
+int pin_is_high(unsigned, unsigned) AT(0x08012505);
 
 enum { RATE = 8000, MOST = VOICE_SECONDS * RATE, BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
 enum { FULL_POWER = 4600 };                                  /* the loudest sample that this takes. From there on the meter is amber */

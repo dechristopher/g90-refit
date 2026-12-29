@@ -25,6 +25,7 @@
  *
  * What the filters let through goes along with the scope. A station that has just come in is in the ring for a moment only, which looks like
  * a wide one, so that part of the scope stays empty until all of the ring has heard it. */
+#include "../direct.h"
 #include "../zoom.h"
 #include "../qsk.h"
 
@@ -44,10 +45,10 @@
 #define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
 #define TUNER 0xc0ffff                                        /* its relays: coils, capacitors, their side, in or out. The rest: band filter */
 #define DC_FILTER ((volatile float *)0x20005c4c)              /* x', y' of I, then of Q */
-#define cfft ((void (*)(const void *, float *, int, int))0x0800fd91)
+void cfft(const void *, float *, int, int) AT(0x0800fd91);
 #define cfft_1024 ((const void *)0x08029504)
 #define PLACE (*(volatile unsigned *)(0x2000d7f0 + PLACE_WORD))               /* in the frame to the head */
-#define cmplx_mag ((void (*)(const float *, float *, unsigned))0x08010d11)
+void cmplx_mag(const float *, float *, unsigned) AT(0x08010d11);
 
 /* Half-band low-pass filters: Kaiser window, every other tap 0, 4 * pairs - 1 taps. The view uses at most 0.4 of the final
  * rate, so only the last stage needs a sharp filter (flat to 0.2 of its input rate, -88 dB from 0.3). The stages before it

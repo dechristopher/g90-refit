@@ -11,6 +11,7 @@
  * Automatic notch, only in SSB: a whistle is a tone whose phase goes on evenly from step to step, for a quarter of a second. The phase also
  * says what pitch it has, to a fraction of a Hz, so the notch can be deep and narrow. It is ahead of the AGC, where notch-main is, so the
  * whistle no longer turns the receiver down. */
+#include "../direct.h"
 #include "../extra.h"
 
 #define FRAME ((const volatile unsigned char *)0x2000d968)    /* last good frame from the head */
@@ -24,11 +25,11 @@ enum { LSB, LSB_DATA, USB, USB_DATA, CW, CWR, FM, AM };
 #define FIXED_GAIN (*(const float *)0x0800a758)               /* without AGC */
 #define BLOCK ((float *)0x20004be8)                           /* 32 samples at 48 kHz, on their way through all of this */
 
-#define audio_filter ((void (*)(float *, float *, float *, int))0x080078bd)
-#define cosine ((float (*)(float))0x08010f69)
-#define exponential ((float (*)(float))0x080165a5)
+void audio_filter(float *, float *, float *, int) AT(0x080078bd);
+float cosine(float) AT(0x08010f69);
+float exponential(float) AT(0x080165a5);
 struct interpolator { unsigned char by; unsigned short taps; const float *filter; float *last; };
-#define interpolate ((void (*)(const struct interpolator *, const float *, float *, int))0x0800fe85)
+void interpolate(const struct interpolator *, const float *, float *, int) AT(0x0800fe85);
 #define STOCKS_FILTER ((const float *)0x20000320)             /* 36 taps, for the same step from 12 to 48 kHz ahead of the AGC */
 #define INTERPOLATED 4.07f                                    /* makes up for its gain */
 #define CIRCLE ((const float *)0x08029524)                    /* cosine and sine of k/1024 of a turn */

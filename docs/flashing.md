@@ -612,5 +612,12 @@ V1.149 (the head is enough if the main unit has V1.137):
 328. After flashing, the callsign is gone once more. Enter it, switch off and on: it is there. Then flash the head once again, with the same file: the callsign is there without entering it.
 329. Delete the callsign in its editor, switch off and on: only the logo and the version.
 
+V1.150 (both units; it should look and sound exactly like V1.149):
+
+330. The usual screen on a noisy band: turn the dial quickly, then the filter knob. Does the scope go along more smoothly than before? Do its colors look the same, with the see-through area under the curve and the passband?
+331. System menu: go through a few topics. Is every help text complete, without strange letters? Hold FUNC, then MW: the list says what each choice does.
+332. Listen for a while in CW and SSB, with and without Digital NR, Notch and Peak Filter. Send some CW with the paddle: the sidetone begins and ends as softly as before.
+333. CW Focus: the waterfall, the red marks at the ends of the license, and the text at the bottom.
+
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

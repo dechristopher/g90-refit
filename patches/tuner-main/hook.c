@@ -3,6 +3,7 @@
  *
  * Stock still does all around it: 5 W, the switching, and saving the result for these 100 kHz if we return 1. Its own search is only left for
  * antennas that ours does not get below 1.6. The better one of the two counts. */
+#include "../direct.h"
 #include "../sensors.h"
 
 void show_swr(float swr);                                     /* meter-main */
@@ -15,11 +16,11 @@ static void move_relays(unsigned word);
 #define VFO_NOW (*(const volatile unsigned char *)(FRAME + 0x36))
 #define DIAL (*(const volatile unsigned *)(FRAME + 4 + 16u * VFO_NOW))
 #define RELAYS (*(volatile unsigned *)0x20001ed0)
-#define send_relays ((void (*)(unsigned))0x080073d5)
-#define wait_us ((void (*)(int))0x0800df85)                   /* times 0.978 */
+void send_relays(unsigned) AT(0x080073d5);
+void wait_us(int) AT(0x0800df85);                             /* times 0.978 */
 #define CONVERTER ((const volatile unsigned short *)0x200016a0)               /* it writes there all the time: supply voltage, forward, back */
-#define memory ((int (*)(unsigned, unsigned char *, int))0x0800e17d)          /* Hz; coils, capacitors, side; 1 = read. Returns 0 if there is none */
-#define stock_search ((int (*)(void))0x0800deb1)
+int memory(unsigned, unsigned char *, int) AT(0x0800e17d); /* Hz; coils, capacitors, side; 1 = read. Returns 0 if there is none */
+int stock_search(void) AT(0x0800deb1);
 #define FOUND ((volatile unsigned char *)0x2000d680)          /* of that; stock saves bytes 4 to 6 */
 enum { SAVED = 1, NOT_SAVED = 3 };                            /* what stock's search returns */
 

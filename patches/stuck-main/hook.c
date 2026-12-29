@@ -1,4 +1,5 @@
 /* A stuck key or PTT, main unit V1.81. stuck.h explains it. */
+#include "../direct.h"
 #include "../qsk.h"
 #include "../stuck.h"
 
@@ -6,7 +7,7 @@
 #define SWITCHED (*(volatile unsigned char *)0x20005ae8)      /* 1 while transmitting */
 #define REPLY (*(volatile unsigned *)0x2000d7f8)              /* third word of the frame to the head */
 #define FRAME_ON_ITS_WAY (*(volatile unsigned *)0x2000d74c == 1)
-#define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
+int pin_is_high(unsigned, unsigned) AT(0x08012505);
 #define ACCESSORY_IS_OFF pin_is_high(0x40020800, 0x2000)      /* the PTT in the socket on the back */
 
 enum { CONTACTS = 4, REST = 10, SECOND = 1071 };              /* ms open that are more than a bounce; the timer's "ms" in a second */

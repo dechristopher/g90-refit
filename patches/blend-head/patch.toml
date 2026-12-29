@@ -1,0 +1,10 @@
+name = "blend-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "The scope is painted in a fraction of the time: the see-through columns under the curve no longer take 14 calls of the graphics library for each pixel. Every pixel is the same as before."
+src = "hook.c"
+
+[[site]]                # the graphics library draws a vertical line that is see-through
+addr = 0x0801588c
+old = "2de9f041"
+b = "see_through_column"

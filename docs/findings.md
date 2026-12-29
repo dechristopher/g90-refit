@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| Faster and smaller, and nothing looks or sounds different (V1.150). The owner asked for it: the scope is painted in a third of the time, the audio interrupt has more to spare, and the head has 25 KB free instead of 15 | **emulated**: the same pixels and the same audio as V1.149, compared one by one | `G90_{Main,Disp}Unit_v1.150.xgf`; either one works with the other of V1.149 |
 | The callsign is still there after flashing (V1.149). The owner noticed that it was gone each time, and the CW messages were not | **emulated**, with the page erased as the bootloader seems to do it | `G90_DispUnit_v1.149.xgf`; the main unit only has the new number |
 | The logo of G90 Refit at power-on, and a choice of how CW Focus shows decoded text: Thin or Big (V1.148). The owner's wishes | **emulated** only | `G90_DispUnit_v1.148.xgf`; the main unit only has the new number |
 | With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
@@ -123,8 +124,15 @@ Two builds had faults that only the radio showed:
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
 - Room in the head (V1.144). Our patches for it had grown to 95.6 KB, and 3 KB of flash were left. Compiled with `-Oz` instead of `-O2` they need 81 KB. Painting a picture takes as long as before: 43.4 instead of
   43.5 ms on the usual screen, 15.8 instead of 15.6 ms in CW Focus, at most 0.6 ms more with Daylight, and the timer interrupt is two instructions shorter (**emulated**). Most of that time is
-  stock's graphics library and the pixels on their way. Other ways, not used yet: 1.6 KB of stock's code are never reached any more (the SWR scanner and a part of the menu), and patches begin at multiples of 16,
-  which wastes 0.2 KB. The main unit has room, and its audio interrupt has no time to spare, so that stays `-O2`.
+  stock's graphics library and the pixels on their way. The main unit has room, and its audio interrupt has no time to spare, so that stays `-O2`.
+- Room in the head (V1.150): 10.6 KB less, by the build tool and the sources, not by another setting of the compiler. The help of the menu is packed (letters that often stand side by side are one byte) and its
+  tables have one text for each line instead of up to 20 pointers: 7.6 KB. What two patches have in common, or stock has already, is only there once: 1.6 KB, and more since the drawing helpers are in one file,
+  `patches/draw.h`. Stock's functions are called directly instead of through a pointer: 1.6 KB. How all of this works is in `g90fw.py`, "Linking" and "Packed texts". Not used: 1.6 KB of stock's code that are never
+  reached any more (the SWR scanner and a part of the menu).
+- **Time for the picture** (V1.150). A new one comes every 85 ms. With noise at level 8 of 36, where the main unit puts it, painting it took 82 ms, so the head had hardly any time left for knobs and keys. (The 43 ms above
+  were for an almost empty scope.) More than half of that went into the see-through area under the curve: some 6000 pixels, and for each one the graphics library locks the picture, works out the address, unlocks it, mixes the
+  colours, and does the first half again to write it, 800 clock cycles. `blend-head` replaces the function for one column (`0x0801588c`) and does the same arithmetic with a pointer: 45 cycles. A picture takes 30 ms now, and
+  every pixel is the same. In CW Focus it is 16.5 instead of 19.7 ms, and two thirds of that are pixels on their way to the screen (all **emulated**: instructions and pixels, without waiting for the flash).
 - How large ours are, version by version, and what is left: `docs/sizes.md`. The build tool refuses an image that would reach `0x0803c800` in the head, where flashing
   has erased but the settings come soon after, or `0x08080000` in the main unit, where the voice messages are. Whether the main unit's bootloader takes an image of
   more than 289,488 bytes is not known.
@@ -1225,7 +1233,8 @@ it stops. The sign is a small notch. The notch filter by hand is another one: it
 They share one transform of 256 points at 12 kHz, 12 to 13 steps of work that take one block each, so that no block gets long. Estimated for 180 MHz, which is what the start-up
 code sets (**static**), and without waiting for the flash: the audio interrupt takes 54 % of the time in stock, 60 % with our other patches, 67 % with noise reduction (73 % in the longest block),
 and 76 % (82 %) with the blanker, the notch, the peak filter and the smallest span on top. That is the least room there has been so far. If the sound crackles
-or the picture gets slow on the radio, this is the first suspect.
+or the picture gets slow on the radio, this is the first suspect. V1.150 made our part cheaper without changing a bit of the sound: 57.2 instead of 59.7 % with everything off, and 74.3 instead of 76.8 % in the longest block of
+CW with all that can be on (counted with the same table as before; stock is at 53.8). Three quarters of the time are stock's own filters, which are ARM's library and as fast as they get.
 
 **Voice messages.** Four, of up to 15 s each, in LSB, USB, AM and FM, with the keys of the CW messages: hold MODE or BAND to send one, FUNC and then the same key for its page.
 
@@ -1475,7 +1484,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4266 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4321 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

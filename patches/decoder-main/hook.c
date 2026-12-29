@@ -10,13 +10,15 @@
  * received, so the decoder is given silence then: that brings out the last letters, before the first ones of our own keying.
  * With break-in off we hear ourselves: the receiver goes on, and a trace of the sidetone gets into it, just where the decoder listens. So it
  * does the same whenever there is a sidetone, and nothing of that gets in. */
+#include "../direct.h"
+
 static inline float root(float v)
 {
     __asm__("vsqrt.f32 %0, %1" : "=t"(v) : "t"(v));
     return v;
 }
-#define sine ((float (*)(float))0x08010ee1)
-#define cosine ((float (*)(float))0x08010f69)
+float sine(float) AT(0x08010ee1);
+float cosine(float) AT(0x08010f69);
 static char meaning(unsigned code);
 #include "../prosign.h"
 #include "../sidetone.h"

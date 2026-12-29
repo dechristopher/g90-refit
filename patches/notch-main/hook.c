@@ -6,11 +6,12 @@
  *
  * From 500 Hz on it is for a station. That kind would be deep over a third of the width only, so this is an elliptic band stop of four
  * sections: 40 dB over 0.62 of the width, and no more than 0.5 dB beside it. */
+#include "../direct.h"
 #include "../notch.h"
 #include "../zoom.h"
 
 #define WORD(off) (*(volatile unsigned *)(0x2000d968 + (off)))                /* last good frame from the head */
-#define cosine ((float (*)(float))0x08010f69)
+float cosine(float) AT(0x08010f69);
 #define RATE 12000.0f
 #define PI 3.14159265f
 
@@ -94,6 +95,26 @@ static void make(struct state *s, unsigned code)
     s->gain = gain;
 }
 
+/* By themselves, because they need registers that have to be saved: while the notch is off, that would be most of the work. */
+__attribute__((noinline)) static float filtered(struct state *s, float audio)
+{
+    for (int k = 0; k < s->sections; k++) {
+        struct section *t = &s->section[k];
+        float out = audio + t->b1 * t->x1 + t->x2 - t->a1 * t->y1 - t->a2 * t->y2;
+        t->x2 = t->x1;
+        t->x1 = audio;
+        t->y2 = t->y1;
+        t->y1 = out;
+        audio = out;
+    }
+    return audio * s->gain;
+}
+__attribute__((noinline)) static float changed(struct state *s, unsigned code, float audio)
+{
+    make(s, code);
+    return s->gain ? filtered(s, audio) : audio;
+}
+
 float notch(float audio)                                      /* receive interrupt, every 12 kHz sample */
 {
     struct state *s = S;
@@ -106,17 +127,6 @@ float notch(float audio)                                      /* receive interru
     if (code == s->code || word >> NOTCH_AWAY)                /* while a message plays, these bits are its text */
         s->wait = 0;
     else if (++s->wait > LATE)
-        make(s, code);
-    if (!s->gain)
-        return audio;
-    for (int k = 0; k < s->sections; k++) {
-        struct section *t = &s->section[k];
-        float out = audio + t->b1 * t->x1 + t->x2 - t->a1 * t->y1 - t->a2 * t->y2;
-        t->x2 = t->x1;
-        t->x1 = audio;
-        t->y2 = t->y1;
-        t->y1 = out;
-        audio = out;
-    }
-    return audio * s->gain;
+        return changed(s, code, audio);
+    return s->gain ? filtered(s, audio) : audio;
 }

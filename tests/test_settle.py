@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 import pytest
-from emu import DATA, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, g90fw
+from emu import DATA, UC_ARM_REG_LR, UC_ARM_REG_R0, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, build, g90fw
 from test_keyer import MAIN
 from test_volume import Main
 
@@ -575,3 +575,19 @@ def test_the_key_is_as_quick_right_after_the_tuner():
             assert r.at - start < 48000
         delay[stock] = r.at - start
     assert delay[False] == delay[True]
+
+
+@pytest.mark.parametrize("mode", [USB, CW])
+def test_what_our_code_costs_in_every_block(mode):
+    """The audio interrupt has 0.67 ms, and stock needs more than half of it. Ours took 6,500 instructions up to V1.149, with all of our filters
+    switched off, and 4,600 since then."""
+    r, count = Radio(mode=mode).ready(), [0]
+    first = g90fw.BASE + len(build("main")[0])
+    blocks = [0, 0]
+    r.u.hook_add(UC_HOOK_CODE, lambda *_: blocks.__setitem__(0, 1), begin=0x0800880C, end=0x0800880C)
+    r.u.hook_add(UC_HOOK_CODE, lambda *_: count.__setitem__(0, count[0] + blocks[0]), begin=first, end=first + 0x10000)
+    for _ in range(24):
+        blocks[0] = 0
+        r.block()
+        blocks[1] += 1
+    assert 2000 < count[0] / blocks[1] < 5000

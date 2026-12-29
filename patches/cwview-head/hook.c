@@ -590,15 +590,20 @@ struct rectangle { int x0, y0, x1, y1; };                     /* all of them inc
 
 static void waterfall_part(const struct state *s, const struct places *p, const unsigned short *colours, int x0, int y0, int x1, int y1)
 {
-    unsigned short line[WIDE];
+    unsigned short line[WIDE + 1];                            /* a byte has two columns, and WIDE is odd */
     if (x0 > x1 || y0 > y1)
         return;
     window(x0, x1, y0, y1);
     begin_pixels();
     for (int y = y0 - TOP; y <= y1 - TOP; y++) {
         const unsigned char *row = RING[(s->newest + y) % RING_ROWS];
-        for (int x = 0; x < WIDE; x++)
-            line[x] = y % 5 < 3 && is_end(s, x) ? lcd_colour(RED) : colours[code_at(row, x)];
+        for (unsigned short *to = line; to < line + WIDE; to += 2, row++) {                   /* most of the time goes here */
+            to[0] = colours[*row & 15];
+            to[1] = colours[*row >> 4];
+        }
+        for (int i = 0; i <= WIDE / 32 && y % 5 < 3; i++)
+            for (unsigned ends = s->ends[i]; ends; ends &= ends - 1)
+                line[32 * i + __builtin_ctz(ends)] = lcd_colour(RED);
         if (!(y & 1)) {
             unsigned short edge = lcd_colour(EDGE);
             if (visible(p->low) >= 0)

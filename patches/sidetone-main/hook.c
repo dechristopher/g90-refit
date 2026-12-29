@@ -8,6 +8,7 @@
  * A new choice plays a sample, dit dah dit, at the pitch of the CW tone.
  *
  * It also makes the part of the CW volume that the amplifier cannot make (cwvolume.h). */
+#include "../direct.h"
 #include "../cwvolume.h"
 #include "../sidetone.h"
 #include "../zoom.h"
@@ -24,8 +25,8 @@
 #define STOCK_GAIN 0.005f
 #define HALF_DB_DOWN 0.94406088f
 #define A_LITTLE 1.0072f                                      /* 1/16 dB */
-#define sine ((float (*)(float))0x08010ee1)
-#define copy ((void (*)(const float *, float *, int))0x0800f401)
+float sine(float) AT(0x08010ee1);
+void copy(const float *, float *, int) AT(0x0800f401);
 
 enum { BLOCK = 32, UNIT = 90 };                               /* samples; blocks of 0.67 ms in a dit of the sample, 60 ms */
 
@@ -84,7 +85,10 @@ void sidetone(const float *from, float *to, int count)
     if (on)                                                   /* it fades with the pitch it had */
         s->step = ON ? STEP : (float)CW_TONE * RADIANS_PER_HZ;
     float change = straight ? 1 / 240.0f : on ? 1 / 384.0f : 1 / 576.0f;
-    for (int i = 0; i < BLOCK; i++) {
+    int silent = !on && s->level <= 0;                        /* mostly, and then there is nothing to work out */
+    for (int i = 0; i < BLOCK && silent; i++)
+        TONE[i] = 0;
+    for (int i = 0; i < BLOCK && !silent; i++) {
         float p = s->level + (on ? change : -change), out = 0;
         s->level = p = p > 1 ? 1 : p < 0 ? 0 : p;
         if (p > 0) {

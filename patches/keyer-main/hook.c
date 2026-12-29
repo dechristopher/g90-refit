@@ -12,6 +12,7 @@
  * A second key can be in the jack on the side of the head (sidejack.h), and both work at any time. If both are paddles, or both straight keys,
  * they are like one key with two contacts in parallel. If not, the keyer changes over to the one that is touched while the other one rests.
  * What it keys is always decoded: for the editor, or else for the line of text that the stock CW decoder writes. */
+#include "../direct.h"
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../prosign.h"
@@ -34,7 +35,7 @@
 #define TO_COME (*(volatile unsigned *)0x4002642c)            /* ... so many bytes are still missing ... */
 #define ARRIVED ((unsigned *)0x2000d6d0)                      /* ... of FRAME_SIZE here ... */
 #define PATIENCE (*(volatile unsigned *)0x2000d73c)           /* ... and stock starts again when nothing has come for so many ms, 10 at first */
-#define receive ((void (*)(void *, int))0x0800709d)           /* from the first byte on */
+void receive(void *, int) AT(0x0800709d);                     /* from the first byte on */
 enum { FRAME_SIZE = 0x60 };
 
 struct keyer {                                                /* stock, at 0x2000bcf8 */
@@ -46,14 +47,14 @@ struct keyer {                                                /* stock, at 0x200
 };
 enum { STRAIGHT, PADDLE, SWAPPED };                           /* mode */
 _Static_assert(__builtin_offsetof(struct keyer, break_in) == 0x20 && __builtin_offsetof(struct keyer, element) == 0x40, "layout");
-#define stock_keyer ((void (*)(struct keyer *))0x0800e025)
-#define stock_paddle ((unsigned (*)(void))0x0800ad1d)
+void stock_keyer(struct keyer *) AT(0x0800e025);
+unsigned stock_paddle(void) AT(0x0800ad1d);
 
-#define stock_decoded ((int (*)(void *, char *))0x0800cbdd)   /* takes one received character, 0 = there is none */
+int stock_decoded(void *, char *) AT(0x0800cbdd);             /* takes one received character, 0 = there is none */
 #define DECODER_TABLE ((const char *)0x08017edc)              /* by code, as in morse[]; 0 = unknown */
 #define DECODER_CODES 0x76
 #define LINE ((volatile char *)0x2000d804)                    /* what has been decoded, 27 characters, on its way to the head */
-#define pin_is_high ((int (*)(unsigned, unsigned))0x08012505)
+int pin_is_high(unsigned, unsigned) AT(0x08012505);
 
 struct ear {                                                  /* turns keying into characters */
     unsigned heard;                                           /* as in keyer.h, from bit 0 */

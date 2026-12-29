@@ -4,6 +4,7 @@
  * the match for another bad antenna, so at most one of them can be blind at a time, and the antenna follows from what comes back, as in the
  * search. It goes through all frequencies with one setting, and back again with the next: the relays need much longer than the synthesizer.
  * Stock has switched to transmitting on the dial's frequency, which is in this band. */
+#include "../direct.h"
 #include "../sweep.h"
 
 enum { LOOKS = 4, SETTLES = 24, SLOWEST = 12, FAR = 16, TOO_SLOW = 600, STEADY = 60 };  /* half ms */
@@ -119,7 +120,7 @@ static void work_out(struct sweep *s)                         /* afterwards: 2 m
 #define ASKED (*(const volatile unsigned *)(FRAME + SWEEP_ASKED_AT))
 #define ANSWER (*(volatile unsigned *)0x2000d7fc)             /* fourth word of the frame to the head */
 #define FRAME_ON_ITS_WAY (*(volatile unsigned *)0x2000d74c == 1)
-#define stock_tuner ((void (*)(void))0x0800e215)              /* puts the tuner in or out, and sets it to what is saved */
+void stock_tuner(void) AT(0x0800e215);                        /* puts the tuner in or out, and sets it to what is saved */
 
 static void hear(struct sweep *s, unsigned item, unsigned value)              /* a new word */
 {

@@ -688,7 +688,7 @@ def test_the_boundaries_of_the_license():
     d = Focus(freq=14_025_600)
     d.h.write(SETTINGS + 0x59, bytes([2 << 2])), d.h.write(SETTINGS + 0x58, bytes([50])), d.levels.fill(0), d.frame(60)
     seen = []
-    for away in -600, -600, -600, -900, -900:                    # they stand still while the waterfall runs, and move with the dial at once
+    for away in -600, -600, -600, -900, -900, -2300, 2300:       # they stand still while the waterfall runs, and move with the dial at once
         if d.h.word(SETTINGS + 4) != 14_025_000 - away:
             d.h.write(SETTINGS + 4, 14_025_000 - away), d.h.call(0x0800D2B8)
         x = squeezed(column(away, 50, 0))
@@ -697,7 +697,7 @@ def test_the_boundaries_of_the_license():
         others = [c for c in range(129) if c != x and any(same(int(v), RED) for v in fall(d)[:, c])]
         assert not others
         seen.append(x), d.frame()
-    assert len(set(seen)) == 2
+    assert len(set(seen)) == 4 and min(seen) < 10 and max(seen) > 118
 
 
 def test_the_span_is_below_it_if_there_is_no_text():
@@ -1385,6 +1385,17 @@ def test_there_is_no_hole_where_a_card_was():
     d.h.write(TICKS, d.now), d.h.call(0x0800D2B8)
     assert waterfall_is_free(d)
     whole(d)
+
+
+def test_a_shorter_word_on_a_card_covers_the_longer_one():
+    d = Focus()
+    text = 0x20009000
+    for word in b"LONG WORDS", b"NO", b"SHORT":
+        d.h.write(text, word + b"\0")
+        assert d.h.call("tuner_card", text, text, GREEN) == 1
+        d.frame()
+        assert card(d)[1:3] == (word.decode(), word.decode())
+        whole(d)
 
 
 def test_the_notch_belongs_to_the_mode():

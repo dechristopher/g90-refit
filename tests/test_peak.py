@@ -57,6 +57,23 @@ def test_the_shape(tone, width):
     assert max(curve) < 0.01 and -15.7 < min(curve) and curve[-1] < -15.4              # and never less than a sixth is left
 
 
+def test_it_begins_anew_after_it_was_off():
+    """Else it would play what was left in it from the last time."""
+    r = Radio()
+    frame = bytearray(r.settings)
+    frame[9] = CW
+    struct.pack_into("<I", frame, 0x50, 700 << 4)
+    out = []
+    for on, value, n in (1, 1.0, 50), (0, 0.0, 1), (1, 0.0, 50):
+        frame[EXTRA] = setting(80) * on
+        r.write(r.FRAME, bytes(frame))
+        for _ in range(n):
+            r.u.reg_write(UC_ARM_REG_S0, struct.unpack("<I", struct.pack("<f", value))[0])
+            r.call("peak_filter")
+            out.append(struct.unpack("<f", struct.pack("<I", r.u.reg_read(UC_ARM_REG_S0)))[0])
+    assert any(out[:50]) and out[50:] == [0] * 51
+
+
 def tone(x, hz):
     x, t = x - x.mean(), np.arange(len(x)) / 48000
     w = np.hanning(len(x))

@@ -118,6 +118,10 @@ static inline complex unit(complex a)                         /* keeps rounding 
 
 /* ---- interrupt ---- */
 
+struct four { complex z[4]; };                                /* copied at once, that is twice as fast as one after the other */
+struct six { complex z[6]; };
+_Static_assert(FIRST % 6 == 0 && SECOND % 4 == 0, "so the filters' memory can move on by whole ones");
+
 static void wide(complex z);                                  /* gets what comes out of the first filter, 2 kHz, for finder.h */
 
 static void received(struct front *f, float audio)
@@ -134,8 +138,8 @@ static void received(struct front *f, float audio)
         sum.re += first_half[i] * (a->re + b->re);
         sum.im += first_half[i] * (a->im + b->im);
     }
-    for (int i = 0; i < FIRST; i++)
-        f->first[i] = f->first[i + 6];
+    for (int i = 0; i < FIRST; i += 6)
+        *(struct six *)&f->first[i] = *(const struct six *)&f->first[i + 6];
     f->second[SECOND + f->second_at] = sum;
     wide(sum);
     if (++f->second_at < 4)
@@ -147,8 +151,8 @@ static void received(struct front *f, float audio)
         sum.re += second_half[i] * (a->re + b->re);
         sum.im += second_half[i] * (a->im + b->im);
     }
-    for (int i = 0; i < SECOND; i++)
-        f->second[i] = f->second[i + 4];
+    for (int i = 0; i < SECOND; i += 4)
+        *(struct four *)&f->second[i] = *(const struct four *)&f->second[i + 4];
     f->iq[f->in % IQ] = sum;
     f->in++;
 }

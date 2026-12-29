@@ -3,6 +3,7 @@ import atexit
 import ctypes
 import functools
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -55,6 +56,7 @@ void hear(struct both *b, const float *x, int n, char *out)
     }
     *out = 0;
 }
+void only_filter(struct both *b, const float *x, int n) { while (n--) received(&b->f, *x++); }
 /* Noise, then so often a gap in our own keying that is heard, and then the rest: what comes out of that? */
 void again(struct both *b, const float *x, int before, int gaps, int gap, int n, char *out)
 {
@@ -92,6 +94,7 @@ def host():
     lib = ctypes.CDLL(str(folder / "host.dylib"))
     lib.start.restype, lib.start.argtypes = ctypes.c_void_p, [ctypes.c_float] * 3 + [ctypes.c_uint]
     lib.hear.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p]
+    lib.only_filter.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
     lib.again.argtypes = [ctypes.c_void_p] * 2 + [ctypes.c_int] * 4 + [ctypes.c_char_p]
     lib.search.argtypes = [ctypes.c_float] * 3 + [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
     return lib
@@ -101,6 +104,26 @@ def decode(audio, tone=TONE, low=-100, high=100, at=0):
     x, out = np.ascontiguousarray(audio, "<f4"), ctypes.create_string_buffer(1000 + len(audio) // 100)
     host().hear(host().start(tone, low, high, at), x.ctypes.data, len(x), out)
     return out.value.decode()
+
+
+def test_the_samples_that_the_decoder_gets():
+    """Two filters make 500 samples a second out of 12000. All of their taps have the samples that belong to them, which a decoder that works does not prove:
+    it would not mind if the last four were old ones."""
+    source = (ROOT / "patches/decoder-main/decoder.h").read_text()
+    first, second = (np.array([float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?(?=f)", re.search(rf"{name}\[.*?\] = {{(.*?)}}", source, re.S)[1])])
+                     for name in ("first_half", "second_half"))
+    first, second = np.r_[first, first[::-1]], np.r_[second, second[::-1]]
+    assert (len(first), len(second)) == (36, 56)
+    x = np.random.default_rng(1).standard_normal(4800).astype("<f4")
+    both = host().start(TONE, -100, 100, 0)
+    host().only_filter(both, x.ctypes.data, len(x))              # the decoder would limit what crackles
+    at = 8 * 2 + 4 * 2 + 8 * (36 + 6) + 8 * (56 + 4)             # struct front
+    count, = struct.unpack("<I", ctypes.string_at(both + at, 4))
+    got = np.frombuffer(ctypes.string_at(both + at + 4, 8 * count), "<c8")
+    z = np.r_[np.zeros(35), x * np.exp(-2j * np.pi * TONE / FS * np.arange(len(x)))]
+    y = np.r_[np.zeros(55), [first @ z[n:n + 36] for n in range(5, len(x), 6)]]
+    want = np.array([second @ y[n:n + 56] for n in range(3, len(x) // 6, 4)])
+    assert count == len(want) == 200 and abs(got - want).max() < 5e-5 < 0.1 < abs(want).max()
 
 
 def errors(sent, printed):

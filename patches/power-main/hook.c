@@ -7,6 +7,7 @@
  * the radio, which one hears. The answer is with the head up to 0.1 s later. If the head asks for TOGETHER, the receiver goes on until the cut
  * (unless there is a tune to hear), the cut comes as soon as the tune is over, and at the moment when the whole answer is on its way. So the
  * head's picture and the sound go at once. The processor itself is not switched off. */
+#include "../direct.h"
 #include "../extra.h"
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
@@ -17,13 +18,13 @@
 #define SWITCHED_OFF 4u
 #define SENDING (*(volatile int *)0x2000d74c)                 /* that frame: 0 = goes next, 1 = on its way, 32 ms, 2 = a pause of 50 */
 #define PLAYING (*(volatile int *)0x2000d9d4)                 /* a tune */
-#define amplifier ((void (*)(int, int))0x0800561d)            /* 2: speaker and phones; dB, below -6 is off */
-#define save ((void (*)(void))0x0800ea85)
-#define delay_ms ((void (*)(int))0x0800dfad)
+void amplifier(int, int) AT(0x0800561d);                      /* 2: speaker and phones; dB, below -6 is off */
+void save(void) AT(0x0800ea85);
+void delay_ms(int) AT(0x0800dfad);
 
 struct note { int tenths_of_hz, ms; };                        /* 0 Hz is silence; a negative one ends the tune */
 struct tune { const struct note *notes; int repeat, unknown; };
-#define play ((void (*)(const struct tune *))0x0800f125)      /* the 1 ms timer then reads the notes one by one */
+void play(const struct tune *) AT(0x0800f125);                /* the 1 ms timer then reads the notes one by one */
 #define NOTES ((struct note *)0x2002c590)                     /* unused SRAM, after tone-main's */
 
 enum { LETTER_SPACE = 3, UNITS = 1 + LETTER_SPACE + 1, SLOWEST = 300, ENOUGH = 900 };        /* dits; ms */

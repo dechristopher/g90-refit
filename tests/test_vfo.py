@@ -400,6 +400,17 @@ def test_an_interrupt_cannot_come_in_between(by):
 
 # ---- choosing it ----
 
+def test_split_in_the_menu_changes_the_xit_at_once():
+    """It belongs to the VFO that sends, and that is the other one now. The radio may be made to transmit while the menu is still open."""
+    d = having(BASIC)
+    d.system(go("XIT"), knob(30), CLOSE)
+    xit = lambda: struct.unpack("<h", d.h.read(SETTINGS + 0x56, 2))[0] // 2
+    seen = []
+    d.system(go("XIT"), lambda: seen.append(xit()), CLOSE)
+    d.system(go("Split"), knob(1), lambda: seen.append(xit()), knob(-1), lambda: seen.append(xit()), CLOSE)
+    assert seen[0] == seen[2] != 0 == seen[1]
+
+
 def test_passing_off_in_the_menu_loses_nothing():
     d = having(FULL)
     d.hold(DIAL), d.turn(80), d.press(AB)

@@ -3,13 +3,14 @@
  *
  * AUX OUT, which only works in the data modes, shares the converter channel with the speaker. There the cut is left out, or the
  * level would depend on the volume. */
+#include "../direct.h"
 #include "../volume.h"
 
 #define SETTINGS ((const unsigned char *)0x2000d968)          /* last good frame from the head; r8 in the main loop */
 #define VOLUME (*(const unsigned *)(SETTINGS + VOLUME_WORD))
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 1 and 3: LSB and USB data */
 #define AUDIO (*(volatile float *)0x200001cc)
-#define amplifier ((void (*)(int, int))0x0800561d)            /* 2: speaker and phones; dB, below -6 is off */
+void amplifier(int, int) AT(0x0800561d);                      /* 2: speaker and phones; dB, below -6 is off */
 #define HALF_DB_DOWN 0.94406088f
 
 static int data_mode(void) { return (MODE & ~2) == 1; }
