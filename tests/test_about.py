@@ -36,6 +36,32 @@ def started(names, callsign="", power_on=0, then=None):
     return h.rgb().astype(int) @ [0x10000, 0x100, 1]
 
 
+def logo():
+    """What logo.h has to say, read without the firmware: 0 to 3 for each pixel."""
+    code = [int(n) for n in re.search(r"logo\[\] = \{(.*?)\}", (ROOT / "patches/boot-head/logo.h").read_text(), re.S)[1].split(",")]
+    rows, row = [], []
+    for c in code:
+        row = [*rows[-1][:83]] if not c else row + [c >> 6] * (c & 63)
+        assert len(row) <= 110
+        if len(row) == 110:
+            rows, row = rows + [row], []
+    assert not row
+    return np.array(rows)
+
+
+def test_the_shapes_of_the_logo():
+    """It is made by docs/logo.py, which the tests cannot run. So here is what one can see: round ends that are alike, and straight strokes."""
+    g, nine, zero, refit = (logo()[:, a:b] for a, b in ((0, 25), (29, 54), (58, 83), (89, 110)))
+    assert logo().shape == (50, 110) and not logo()[:, [*range(25, 29), *range(54, 58), *range(83, 89)]].any()
+    assert (zero == zero[::-1]).all() and (zero == zero[:, ::-1]).all()
+    assert (g[:10, :18] == zero[:10, :18]).all() and (g[40:] == zero[40:]).all() and (nine[:10] == zero[:10]).all() and (nine[40:] == zero[40:]).all()
+    assert (zero[14:36, :7] == 3).all() and (zero[16:34, 11:14] == 3).all() and not zero[14:36, 7:11].any()
+    along = refit[::-1].T                                        # as one reads it: 50 wide, 21 high
+    for x0, x1 in (0, 3), (13, 16), (24, 27), (35, 38), (44, 47):               # the upright strokes of R, E, F, I and T
+        assert (along[:, x0:x1] == 3).all()
+    assert (along[:3, 13:21] == 3).all() and (along[18:, 13:21] == 3).all() and (along[:3, 24:32] == 3).all() and (along[:3, 41:50] == 3).all()
+
+
 def centred(text, font):
     """These words on an empty screen, one pixel left of the middle if they cannot be in it, as stock does it."""
     h, (address, width, height) = Head("head"), font
@@ -48,16 +74,28 @@ def centred(text, font):
 
 @pytest.mark.parametrize("callsign", ["", "N0CALL", "W1AW/P", "N0CALL/QRP"])
 def test_the_words_below_the_logo(callsign):
-    """What this firmware is and its version, and never XIEGU. A callsign stays what one sees first."""
-    ours, stock = started(HEAD, callsign, STOCK), started(["head"], callsign)
-    number = "v" + g90fw.number(VERSION)
+    """Neither Xiegu's logo nor XIEGU. G90 is golden, REFIT and the line in the zero are white. Then the callsign, if there is one, and the version."""
+    ours, stock, bitmap = started(HEAD, callsign, STOCK), started(["head"], callsign), logo()
+    top, detail = (19, 101) if callsign else (28, 93)
     want = np.zeros((128, 160), int)
-    want[24:70] = stock[38:84]                                   # the logo, higher than stock has it
-    want[75:89] = np.where(centred(callsign or "G90 Refit", LARGE), GOLD, 0)
-    want[95:103] = np.where(centred(f"G90 Refit {number}" if callsign else number, SMALL), GRAY, 0)
-    assert (ours == want).all() and (want[:72] == WHITE).sum() > 500 and (want == GOLD).sum() > 150 and (want == GRAY).sum() > 40
+    white = np.zeros(bitmap.shape, bool)
+    white[:, 89:], white[16:34, 69:72] = True, True
+    for level in 1, 2, 3:
+        for where, colour in (white, WHITE), (~white, GOLD):
+            bright = [(colour >> s & 255) * level / 3 for s in (16, 8, 0)]
+            seen = ours[top:top + 50, 25:135][(bitmap == level) & where]
+            assert len(set(seen)) == (level == 3 or where is not white or len(seen) > 0)
+            for s, b in zip((16, 8, 0), bright):
+                assert (abs((seen >> s & 255) - b) <= 9).all()   # as near as 5 bits come
+            want[top:top + 50, 25:135][(bitmap == level) & where] = seen[0] if len(seen) else 0
+    if callsign:
+        want[81:95] = np.where(centred(callsign, LARGE), GOLD, 0)
+    want[detail:detail + 8] = np.where(centred("v" + g90fw.number(VERSION), SMALL), GRAY, 0)
+    assert (ours == want).all() and (want == GOLD).sum() > 1800 and (want == WHITE).sum() > 400 and (want == GRAY).sum() > 40
     assert all(abs((GOLD >> s & 255) - (0xF6BC45 >> s & 255)) <= 4 for s in (0, 8, 16))
-    assert (stock[:38] == WHITE).sum() > 200 and not ours[:24].any()              # "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
+    lit = np.flatnonzero(ours.any(1))
+    assert abs(lit[0] - (127 - lit[-1])) <= 1                    # in the middle
+    assert (stock[:38] == WHITE).sum() > 200 and not ours[:19].any()              # "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
 
 
 def test_the_question_of_the_reset_looks_as_in_stock():

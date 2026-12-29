@@ -1,6 +1,6 @@
 # Checks on the radio
 
-Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). A build of your own goes in with "Flash files of my own" on the
+Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). A build of your own goes in with "Flash files of your own" on the
 page (`python3 -m http.server -d web`, then http://localhost:8000), or with g90updatefw.
 
 For radios whose serial number starts with V. The stock bootloader is never touched, which should always leave a way back.
@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.147.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.147.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.148.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.148.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -219,7 +219,7 @@ Power On, Power Off and "dit dit" (V1.99, "Noise" V1.100; the pictures only need
 94. Switch off: the screen collapses to a line, then to a dot that fades, and the light goes out. Switch on: a line opens into the logo. The two technical lines above
     it are gone. Is it smooth? If it flickers or jerks, say which part.
 95. Switch off with the CW decoder on, with RIT on, and with a different palette: what collapses is the screen as it was.
-96. System menu, System: Power Off "Band fade" and Power On "Dish", off and on. The same with Power On "Noise": static clears, and
+96. System menu, System: Power Off "Band fade" and Power On "Refit", off and on. The same with Power On "Noise": static clears, and
     the logo is in it. Then "Stock": BYE and the logo, as before. Set what you like best.
 97. Switch on and press a key at once: the main screen comes early, as before.
 98. System menu, System, "ON/OFF Beep": "dit dit". Switch off in CW and in SSB: two dits at your CW tone and speed, and nothing at power-on. "Enable" and "Disable" as before.
@@ -590,15 +590,22 @@ V1.147 (the head is enough if the main unit has V1.137):
 315. The Version page again: are the larger numbers and the two small lines beside them right?
 316. Daylight, outside if you can: small orange letters, such as "Button: POW" in the menu, XIT, or your own text in the decoder's lines. Can you tell them from black ones at once?
 
-The web flasher, with V1.147:
+The web flasher, with V1.148:
 
-317. Open the page, drop Xiegu's download on it as it is: both units are "verified". Continue.
+317. Open the page and drop Xiegu's download on it as it is. It should say "Files verified". Then "Flash my G90".
 318. Main unit, exactly as the page says: does it notice the radio by itself when you press POWER, and do the steps and pictures fit what you see on the radio?
-319. Head: let go of VOL when the page says that it erases. Does the page say so soon enough?
+319. Head: release VOL when the page shows "Erasing". Does the page say so soon enough?
 320. System menu, System, Version: the same number for both units.
 321. "Go back to stock 1.81" with both units, then Refit again. Which of your settings, messages and favorites are still there?
-322. Something that goes wrong on purpose, once: start the head without holding VOL. The page should say that the radio started as usual, and go on when you try again.
+322. Something that goes wrong on purpose, once: start the head without holding VOL. The page should say that the radio started normally, and go on when you try again.
 323. If you have another computer or browser, Firefox or Windows above all: does the page find the cable?
+
+V1.148 (the head is enough if the main unit has V1.137):
+
+324. Switch on: the logo of G90 Refit, your callsign, and the version. Is the logo sharp, is REFIT easy to read on its side, and are the gold and the white right on the real screen?
+325. System menu, System, Power On: "Refit" puts the logo together piece by piece. Try the others, too. Does all of it stay long enough?
+326. CW Focus with the decoder on: the text is one thin line now. Send something and listen to a station: yours is amber, the other one green. Is it large enough to read while you operate?
+327. System menu, CW, Decoder Style: Big, and back to Thin. The text is still there after each change.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

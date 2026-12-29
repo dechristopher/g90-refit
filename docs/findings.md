@@ -5,7 +5,7 @@ What is known about the official V1.81 images, and what our patches do to them. 
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-28
+## Status on 2026-12-29
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| The logo of G90 Refit at power-on, and a choice of how CW Focus shows decoded text: Thin or Big (V1.148). The owner's wishes | **emulated** only | `G90_DispUnit_v1.148.xgf`; the main unit only has the new number |
 | With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
 | A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
 | Holding POWER switches the radio off, also with the screen off (V1.145). The owner noticed that it did nothing | **emulated**: stock does nothing, ours switches off | `G90_DispUnit_v1.145.xgf`; the main unit only has the new number |
@@ -271,7 +272,7 @@ Two builds had faults that only the radio showed:
 | `cwvolume-main` | main | Notices the steps between stock's; `sidetone-main` makes them |
 | `voltage-head` | head | The supply voltage turns amber, then red, with limits for the kind of battery |
 | `milliwatt-head` | head | 0.5, 0.2 and 0.1 W as settings |
-| `boot-head` | head | G90 Refit instead of XIEGU at power-on, and the version; a saved callsign stays |
+| `boot-head` | head | The logo of G90 Refit instead of Xiegu's at power-on, and the version; a saved callsign stays |
 | `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
@@ -633,7 +634,7 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 | Power Off | | Power On | |
 |---|---|---|---|
 | CRT | The screen stands still until the supply is cut. Then it is squeezed to a bright line, the line to a dot, and the dot fades: 0.85 s | CRT | A line grows in the middle and opens into the logo: 0.4 s |
-| Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Dish | The dish appears and sends its three waves twice, the newest in gold. Then the name comes letter by letter, and the small line: 0.9 s |
+| Band fade | The stations sink into the noise, the noise and the S-meter follow, then the light goes down: 0.9 s | Refit (V1.148) | G, 9 and 0 come up one after the other, REFIT grows beside them, and the white line runs out in the zero. Then the callsign, letter by letter, and the version: 0.7 s, or 0.9 s with a callsign |
 | | | Noise | Static, and piece by piece the logo and the words take its place: 0.55 s |
 | | | Fade in (V1.116) | The logo is there, and the light comes up from dark to what "Backlight" says: 0.7 s |
 | Stock | BYE | Stock | The logo |
@@ -641,20 +642,19 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 - Switching off takes no longer than in stock (**emulated**: 1.15 s after the settings are saved), because stock waits anyway
   for the main unit, which needs 1 s. It is now asked at the start instead of after BYE. If it needs longer, the screen stays dark (or, with CRT, stands still) and the
   head waits as before, up to 3 s.
-- The start-up screen is there for 1.1 s, as in stock, and from V1.117 on for at least 0.7 s when nothing moves any more: 1.6 s in all with "Dish".
+- The start-up screen is there for 1.1 s, as in stock, and from V1.117 on for at least 0.7 s when nothing moves any more: 1.6 s in all with "Refit" and a callsign. "Refit" is saved as 1, as "Dish" was, which it replaces.
 - Any key but POWER still ends the start-up picture at once, and FUNC still leads to stock's reset.
 - The two lines at power-on, "WorkParam=96 Bytes" and "BandGroup=0 Bytes", are gone with every choice.
 - When the supply is cut, nothing plays: there is no time for it, and stock shows no BYE then either.
 
-**Start-up screen (V1.117).** Three parts, in the middle of the screen: the logo, a golden line in large letters, a grey one in small letters.
+**Start-up screen (V1.117, the logo V1.148).** In the middle of the screen: the logo of G90 Refit with REFIT upright at its right, 110 x 50 pixels, the callsign in gold and in large letters if one is saved, and
+the version in small grey ones. Without a callsign the other two move together.
 
-| | Golden | Grey |
-|---|---|---|
-| No callsign saved | G90 Refit | v1.117 |
-| With a callsign | the callsign | G90 Refit v1.117 |
-
-- Stock shows XIEGU or the callsign. The owner wanted the project's name and the version there. A callsign keeps its place, since they had asked for it in gold before.
-- It is the same with every choice of "Power On", also with Stock, which only means that nothing moves. The logo is 14 rows higher than in stock, for the third line.
+- Stock has its dish and XIEGU or the callsign there. Up to V1.147 the dish was still there, and "G90 Refit" where the callsign goes, or in the small line. The owner wanted the logo instead.
+- `docs/logo.py` makes the logo for the page and for the radio. The one for the radio is not the other one made smaller: it is drawn on the grid of the screen, with strokes of 7 pixels (REFIT: 3), so that all straight
+  edges are sharp. `boot-head/logo.h` has it as runs, 675 bytes, with four levels of brightness. Which pixels are white and which golden follows from where they are.
+- The logo, the callsign and the version have 72 rows, 4 more than the memory for a picture had. Those are in the memory of stock's waterfall, which stock clears before it shows the main screen.
+- It is the same with every choice of "Power On", also with Stock, which only means that nothing moves.
 - Then the light goes down in 0.16 s, the main screen is drawn in the dark, and the light comes up on it in 0.24 s. That is also the same with every choice.
 - Stock clears the logo and draws the main screen within 65 ms, in plain sight, with 00.0V and -256dBm until the first frame of the main unit is there. Now the light waits for this
   frame, but not longer than 0.3 s, so a head without a main unit is not dark. Usually it has long arrived, and it is dark for about 80 ms (all **emulated**).
@@ -850,8 +850,11 @@ flashing, and then every pixel is as in V1.122 (**emulated**).
   frame what CW Auto Tune asks once. The answer needs half a second after the dial has moved, so the head keeps the station as a frequency, and the mark goes along with the dial at once.
   Beyond 500 Hz, or 2.5 s after the last answer, it is empty.
 - Middle: the waterfall, with the scope's 160 columns in 129; of two that fall together the stronger one is seen. The bar above is the passband, and dots mark its edges.
-  49 rows are about 4 s, 73 without the decoder 6 s.
-- Bottom: two lines of 16 characters, white or as "Decoder" says for what is received, amber for our own. A word that does not fit goes to the next line as a whole.
+  69 rows are about 6 s, 49 with large text 4 s, and 73 without the decoder 6 s.
+- Bottom: the decoded text, green or as "Decoder" says for what is received, amber for our own. "Decoder Style" (V1.148, the owner's idea) is Thin or Big. Thin is one line of 21 small letters that enter at the right,
+  as on the usual screen, and the waterfall has 69 rows. Big is what there was until V1.147: two lines of 16 large letters, where a word that does not fit goes to the next line as a whole. A radio starts with Thin.
+  The text is kept for both, so one can change over at any time and nothing is lost. The main unit only says of the last 7 characters whose they are, and stock clears our memory for every menu. So up to V1.147 older letters of
+  our own were green after a menu. Now `0x200097f0` has whose the last 27 are, and the last four characters to find them again. A prosign that has moved out at the left in part is not shown any more, as on the usual screen.
 - Right: the S-meter with the highest value lately, or power and beside it SWR.
 
 **What has just been changed** is in the corner at the top right, in place of the signal strength (V1.137): the value large and its unit small, the name in green below it, and a bar that shows where it is
@@ -1361,7 +1364,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Favorites | what you have pinned |
 | Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, CW Message |
+| CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, Decoder Style, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
 | Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, License |
 | Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
@@ -1466,7 +1469,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4183 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4247 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

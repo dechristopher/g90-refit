@@ -19,6 +19,7 @@ MORE = SETTINGS + 0x59                                           # menu.h
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
 PIXELS, PICTURE, HIGH, COLOURS = 0x20008968, 0x200097C8, 0x200098C0, 0x2000B4E0
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT, TOGETHER = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8, 0x80
+WATERFALL = 0x20005A5C                                           # stock's; at power-on it has the last rows of the picture
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
 WIDTH, HEIGHT = 160, 128
@@ -401,6 +402,9 @@ def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0, 
     h.call(0x08017280), h.call(0x0801720C)
     h.returns(0, 0x0801315C, 0x08006F68, 0x080072D0, 0x080101A8, 0x08010D40, 0x0800F8E8, 0x08005980)
     h.write(0x4000082C, struct.pack("<H", 999)), h.write(0x40000840, struct.pack("<H", 300)), h.write(0x2000800C, bright)
+    for at, rows in (PIXELS, 23), (HIGH, 45), (WATERFALL, 4):    # nobody clears this memory at power-on
+        h.write(at, b"\x5A" * WIDTH * rows)
+    h.write(COLOURS, b"\x5A" * 0x200)                            # and the colours that they stand for
     width, lit, at_logo = [], [], []
     h.stub(LIGHT, LIGHT, lambda on, *_: lit.append((c.ms, on)))
     h.u.hook_add(UC_HOOK_MEM_WRITE, lambda uc, k, a, s, v, _: width.append((c.ms, v)), begin=0x40000840, end=0x40000841)
@@ -426,7 +430,7 @@ def test_all_of_them_end_with_the_logo_and_the_words(callsign):
     stock = started(STOCK, callsign)
     assert len(stock["frames"]) == 1 and (stock["last"] != 0).sum() > 600
     lit = np.flatnonzero(stock["last"].any(1))
-    assert (lit[0], lit[-1]) == (25, 101)                        # in the middle: 25 empty rows above, 26 below
+    assert (lit[0], lit[-1]) == ((19, 107) if callsign else (28, 99))             # in the middle
     for choice in (CRT, OTHER, NOISE, FADE):
         r = started(choice, callsign)
         if choice == FADE:                                       # it does not move, and has its own test
@@ -462,27 +466,31 @@ def test_a_line_opens():
     assert all(a < b for a, b in zip(high[6:10], high[7:11])) and max(high) > 80
 
 
-@pytest.mark.parametrize("callsign,left", [("", 43), ("W1AW/P", 55), ("N0CALL", 55), ("N0CALL/QRP", 39)])
-def test_the_dish_sends_and_then_the_words_come(callsign, left):
-    """left: where stock would begin to write the name."""
-    letters = (callsign or "G90 Refit").replace(" ", "")
-    logo, name, detail = slice(0, 72), slice(72, 92), slice(92, 128)
+@pytest.mark.parametrize("callsign,left", [("", 0), ("W1AW/P", 55), ("N0CALL", 55), ("N0CALL/QRP", 39)])
+def test_the_logo_is_put_together_and_then_the_words_come(callsign, left):
+    """G, 9, 0, then REFIT from the bottom to the top, then the line in the zero. left: where stock would begin to write the name."""
+    top, below = (19, 101) if callsign else (28, 93)
+    name, detail = slice(81, 95) if callsign else slice(0, 0), slice(below, below + 8)
     final = started(OTHER, callsign)["last"]
     frames = [f for _, f in started(OTHER, callsign)["frames"]]
-    gold = np.bincount(final[name].ravel())[1:].argmax() + 1
-    waves = [int((f[logo] == gold).sum()) for f in frames]
-    assert (final[logo] == gold).sum() == 0 and sum(w > 0 for w in waves) == 6
-    sent = [w for w in waves if w]
-    assert sent[:3] == sent[3:] and sent[0] < sent[1] < sent[2]
-    lit = [int((f[logo] != 0).sum()) for f in frames]
-    sending = [n for n, w in zip(lit, waves) if w]
-    assert lit[-1] == max(lit) and sending[0] < sending[1] < sending[2] == lit[-1] and sending[:3] == sending[3:]          # one more each time
-    columns = [int(f[name].any(0).sum()) for f in frames]
-    grows = sorted(set(columns) - {0})
-    assert columns == sorted(columns) and not any(n for n, w in zip(columns, waves) if w) and len(grows) == len(letters)
+    line = np.s_[top + 16:top + 34, 94:97]
+    parts = {**{letter: np.s_[top:top + 50, 25 + 29 * i:50 + 29 * i] for i, letter in enumerate("G90")}, "REFIT": np.s_[top:top + 50, 114:135]}
+    masked = lambda f: np.where(np.isin(np.arange(128 * 160).reshape(128, 160), np.arange(128 * 160).reshape(128, 160)[line]), 0, f)
+    begun = {part: next(n for n, f in enumerate(frames) if masked(f)[at].any()) for part, at in parts.items()}
+    ready = {part: next(n for n, f in enumerate(frames) if (masked(f)[at] == masked(final)[at]).all()) for part, at in parts.items()}
+    begun["line"], ready["line"] = (next(n for n, f in enumerate(frames) if test(f[line])) for test in (np.any, lambda f: (f == final[line]).all()))
+    order = ["G", "9", "0", "REFIT", "line"]
+    assert all(ready[a] < begun[b] for a, b in zip(order, order[1:])) and final[line].all()
+    for part in "G90":                                           # each comes up as a whole, in 5 steps
+        steps = [f[parts[part]] for f in frames[begun[part]:ready[part] + 1]]
+        assert len(steps) == 5 and [int(f.max() & 31) for f in steps] == sorted({int(f.max() & 31) for f in steps})
+    grows = [int(np.flatnonzero(f[parts["REFIT"]].any(1))[0]) for f in frames[begun["REFIT"]:ready["REFIT"] + 1]]
+    assert grows == sorted(grows, reverse=True) and len(set(grows)) == 10 and grows[-1] == 0
+    runs = [np.flatnonzero(f[line].any(1)) for f in frames[begun["line"]:ready["line"] + 1]]
+    assert [len(r) for r in runs] == [*range(2, 19, 2)] and all(r[0] + r[-1] == 17 for r in runs)                             # out of its middle
     writing = [f for f in frames if f[name].any() and not f[detail].any()]
-    assert len(writing) == len(letters)
-    for f, end in zip(writing, (n for n, c in enumerate(callsign or "G90 Refit", 1) if c != " ")):       # a letter at a time, and each of them whole
+    assert len(writing) == len(callsign) and not any(f[name].any() for f in frames[:ready["line"] + 1])
+    for f, end in zip(writing, range(1, 99)):                    # a letter at a time, and each of them whole
         assert (f[name, :left + 8 * end] == final[name, :left + 8 * end]).all() and not f[name, left + 8 * end:].any()
     small = [f[detail] for f in frames if f[detail].any()]       # then the small line comes up, all of it
     assert len(small) == 5 and all(((f != 0) == (final[detail] != 0)).all() for f in small) and (small[-1] == final[detail]).all()
@@ -490,11 +498,18 @@ def test_the_dish_sends_and_then_the_words_come(callsign, left):
     assert greens == sorted(set(greens))
 
 
+@pytest.mark.parametrize("callsign", ["", "N0CALL"])
+@pytest.mark.parametrize("after", [30, 150, 330, 480, 650, 800])
+def test_a_key_leaves_the_whole_logo_there(callsign, after):
+    """FUNC leads to stock's reset, which asks its question below what is there then."""
+    assert (started(OTHER, callsign, key=(0x21, after))["last"] == started(OTHER, callsign)["last"]).all()
+
+
 @pytest.mark.parametrize("callsign", ["", "N0CALL/QRP"])
 def test_the_noise_clears_and_the_logo_is_in_it(callsign):
     r = started(NOISE, callsign)
     times, frames = zip(*r["frames"][1:])                        # the first is still empty
-    final = r["last"]
+    final, free = r["last"], 18 if callsign else 24                # rows above the logo
     assert not r["frames"][0][1].any() and len(frames) == 18 and np.ptp(np.diff(times)) < 2 and times[-1] < 600
     back = final == 0
     noisy = [float((f[back] != 0).mean()) for f in frames]       # the darkest grains are black
@@ -502,13 +517,13 @@ def test_the_noise_clears_and_the_logo_is_in_it(callsign):
     there = [float((f == final)[~back].mean()) for f in frames]
     assert there[0] < 0.02 and there[-1] == 1 and there[8] > 0.3 and np.corrcoef(there, noisy)[0, 1] < -0.99
     for f in frames[:12]:                                        # static has no pattern: not across, not down, and below not from one to the next
-        grains = f[:24:2, ::2].astype(int) >> 5 & 63             # above the logo, by their green
-        assert (f[:24:2, ::2] == f[1:24:2, 1::2]).all()
+        grains = f[:free:2, ::2].astype(int) >> 5 & 63             # by their green
+        assert (f[:free:2, ::2] == f[1:free:2, 1::2]).all()
         for a, b in ((grains[:, 1:], grains[:, :-1]), (grains[1:], grains[:-1]), (grains[:, 2:], grains[:, :-2])):
             assert abs(np.corrcoef(a.ravel(), b.ravel())[0, 1]) < 0.12
-        red, blue = f[:24] & 31, f[:24] >> 11
+        red, blue = f[:free] & 31, f[:free] >> 11
         assert red.max() <= blue.max() <= 24                     # a cold grey, and not glaring
-    greens = [(f[:24:2, ::2].astype(int) >> 5 & 63).ravel() for f in frames[:12]]
+    greens = [(f[:free:2, ::2].astype(int) >> 5 & 63).ravel() for f in frames[:12]]
     assert all(abs(np.corrcoef(a, b)[0, 1]) < 0.12 for a, b in zip(greens, greens[1:]))
 
 
@@ -693,7 +708,7 @@ def test_any_choice_can_follow_any_other():
 def test_the_memory_for_the_picture_is_used_by_nothing_else():
     """A pattern in it is still there after a session with menus, lists and the main screen, and the stack stays clear of it."""
     d = desk()
-    free = [(PIXELS, 23 * WIDTH), (PICTURE, 0x38), (HIGH, 45 * WIDTH), (COLOURS, 0x200)]
+    free = [(PIXELS, 23 * WIDTH), (PICTURE, 0x28), (HIGH, 45 * WIDTH), (COLOURS, 0x200)]
     for at, size in free:
         d.h.write(at, b"\xA5" * size)
     d.h.write(KEEPING, b"\0")

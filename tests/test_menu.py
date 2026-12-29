@@ -121,7 +121,7 @@ def test_all_settings():
          ("Notch Pitch", "1000 Hz"), ("Notch Width", "200 Hz"), ("Notch Follow", "On"), ("Peak Filter", "Off"), ("Peak Width", "80 Hz")],
         [("Speed", "15 WPM"), ("Key Type", "Straight"), ("Side Jack", "CAT"), ("Iambic Mode", "A"), ("Dah Ratio", "3.0"), ("Key Debounce", "5 ms"),
          ("Stuck Key", "10 s"), ("Break-In", "On"),
-         ("BK Delay", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"),
+         ("BK Delay", "200 ms"), ("RX Delay", "53 ms"), ("CW Tone", "800 Hz"), ("CW Volume", "50 %"), ("Sidetone", "Soft"), ("CW Decoder", "Off"), ("CW Focus", "Off"), ("Decoder Style", "Thin"),
          ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
@@ -264,7 +264,7 @@ def test_every_line_of_the_help_fits():
     assert len(texts) > 150 and all(0 < len(part) <= 26 and part == part.strip() for part in parts)
 
 
-CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "VFO A/B Split": 3,
+CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Decoder Style": 2, "VFO A/B Split": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
            "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
@@ -426,19 +426,19 @@ def test_after_an_older_firmware_they_are_as_usual(left):
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][7:]      # all but the last seven, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][8:]      # all but the last eight, because there is room for 80
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
     pinned = set(d.h.read(FAVORITES, 80))
-    assert len(names) == len(pinned) == 80 and len(LINES) == 87 and pinned < {*range(1, 89)} - {FIRMWARE, WAS_JACK_TEST}
+    assert len(names) == len(pinned) == 80 and len(LINES) == 88 and pinned < {*range(1, 90)} - {FIRMWARE, WAS_JACK_TEST}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
     assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
 @pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
                                        (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["Contrast"])])
+                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["Decoder Style"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
@@ -487,6 +487,7 @@ def test_nothing_is_written_if_nothing_changed():
     ("Dim After", 2, {NEWER + 1: 2}, "30 s"), ("Dim After", -1, {NEWER + 1: 6}, "10 min"),
     ("Low Batt Power", 5, {NEWER + 2: 5}, "5 W"), ("Low Batt Power", 25, {NEWER + 2: 20}, "20 W"),
     ("CW Focus", 1, {NEWER + 3: 1}, "On"), ("CW Focus", -1, {NEWER + 3: 0}, "Off"),
+    ("Decoder Style", 1, {NEWER + 3: 2}, "Big"), ("Decoder Style", -1, {NEWER + 3: 0}, "Thin"),
     ("Stuck Key", 1, {NEWER + 4: 0xF4}, "20 s"), ("Stuck Key", -2, {NEWER + 4: 0xF1}, "Off"), ("Stuck Key", 9, {NEWER + 4: 0xF6}, "60 s"),
     ("Contrast", 1, {NEWER + 4: 0xDF}, "Medium"), ("Contrast", 2, {NEWER + 4: 0xEF}, "High"),
     ("TX Limit", -1, {NEWER + 5: 0xF5}, "5 min"), ("TX Limit", -5, {NEWER + 5: 0xF1}, "Off"), ("TX Limit", 9, {NEWER + 5: 0xF9}, "30 min"),
@@ -495,7 +496,7 @@ def test_nothing_is_written_if_nothing_changed():
     ("Palette", 9, {0x20007FDB: 9}, "Pink"), ("Decoder", -1, {0x20007FDB: 7 << 4}, "Red"),
     ("AUX IN Volume", 2, {0x20008014: 10}, "10"), ("AUX OUT Volume", -4, {0x20008010: 11}, "11"), ("ON/OFF Beep", -1, {0x20008070: 0}, "Disable"),
     ("ON/OFF Beep", 3, {}, "Enable"), ("ON/OFF Beep", 1, {0x20008070: 0, OURS + 1: 0x80}, "dit dit"),
-    ("Power On", 1, {OURS: 1 << 6}, "Dish"), ("Power On", 2, {OURS: 3 << 6}, "Noise"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
+    ("Power On", 1, {OURS: 1 << 6}, "Refit"), ("Power On", 2, {OURS: 3 << 6}, "Noise"), ("Power On", -1, {OURS: 2 << 6}, "Stock"),
     ("Power On", 3, {OURS - 2: 8}, "Fade in"),
     ("Power Off", 1, {OURS: 1 << 4}, "Band fade"), ("Power Off", -1, {OURS: 2 << 4}, "Stock"),
     ("Sidetone", 1, {OURS + 1: 1 << 4}, "Warm"), ("Sidetone", -1, {OURS + 1: 2 << 4}, "Stock"),

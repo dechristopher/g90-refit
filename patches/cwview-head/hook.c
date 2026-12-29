@@ -4,7 +4,8 @@
  *   left      tiles: BK for Break-In, and RIT/XIT are always there, below them what is on or needs attention, and then what was used last, dimmed
  *   top       VFO, mode, speed, filter width, battery; the frequency; signal strength, or power and SWR; how far a station is from the CW tone
  *   middle    the waterfall, all of the scope's 160 columns squeezed into 129, with the passband as a bar above it
- *   bottom    two lines of decoded text, large: what is received, and in amber what is sent. Without the decoder the waterfall goes on
+ *   bottom    decoded text: what is received, and in amber what is sent. One thin line that moves to the left, or with "Decoder Style" on Big two
+ *             lines with large letters. Without the decoder the waterfall goes on
  *   right     the S-meter, or power and beside it SWR
  *
  * What stock has in small windows, and the volume and the filter, is in the corner in place of the signal strength for a moment after each change, so
@@ -140,6 +141,8 @@ enum field {                                                  /* what can change
 };
 enum { SEGMENTS = 42, LETTERS = 16, IN_FRAME = 27 };          /* of the meter; in a line of text; in the main unit's line */
 struct words { char c[LETTERS]; unsigned short own, sign; unsigned char length, ended; };       /* own, sign: a bit for each letter */
+enum { MANY = 21 };                                           /* letters in the thin line */
+struct ticker { char c[MANY]; unsigned own, sign, first; };   /* the latest at the end, and in bit 0; first: of a prosign */
 struct top { unsigned char value, left; };                    /* the highest value lately, and frames until it falls */
 enum readout { NONE, WINDOW, LOUDNESS, FILTER };
 enum popup { CLOSED, NEW, OPEN, WARNS };                      /* stock's window. NEW: not yet known whether it is a warning */
@@ -159,6 +162,7 @@ struct state {                                                /* all 0 before an
     unsigned char has_text, count;
     char text[IN_FRAME];                                      /* as it was in the last frame */
     struct words line[2];
+    struct ticker ticker;                                     /* the same text. Both are kept, so the style can change at any time */
     unsigned volume;
     unsigned readout_until, card_until;                       /* ticks */
     unsigned char readout, popup, part;                       /* what is in the corner; enum popup; where its value is, of BAR, NO_BAR = none */
@@ -264,9 +268,14 @@ APART static unsigned blend(unsigned a, unsigned b, int part)       /* of 256 */
 enum { FAR = 500 };                                           /* Hz: a station that is not worth to be shown as one to be tuned */
 enum {
     LEFT = 19, RIGHT = LEFT + WIDE - 1,                       /* the waterfall, and all between the tiles and the meter */
-    TOP = 46, SHORT = 49, LONG = RING_ROWS,                   /* its rows with the decoder, and without */
+    TOP = 46, SHORT = 49, MEDIUM = 69, LONG = RING_ROWS,      /* its rows with large text, with the thin line, and without the decoder */
     CORNER = 97, CORNER_END = 146,
 };
+
+/* Two settings in one byte: bit 0 = this screen is on, bit 1 = large text. Never saved: 255, and that is off and thin. A head from before V1.148 only
+ * knows 1 as on. */
+static unsigned choices(void) { return NEWER->cw_view < 4 ? NEWER->cw_view : 0; }
+static int layout_now(void) { return FLAGS & DECODING ? choices() & 2 ? SHORT : MEDIUM : LONG; }              /* rows of the waterfall */
 
 static int squeezed(int x)                                    /* from a column of the scope to one of ours. The middle stays there */
 {
@@ -646,7 +655,7 @@ static void waterfall_part(const struct state *s, const struct places *p, const 
 
 static void waterfall(const struct state *s, const struct places *p, const struct rectangle *card)              /* and not where the card is */
 {
-    int bottom = TOP + (FLAGS & DECODING ? SHORT : LONG) - 1;
+    int bottom = TOP + layout_now() - 1;
     unsigned short colours[SHADES];
     for (int i = 0; i < SHADES; i++)
         colours[i] = lcd_colour(waterfall_colour(10 * shades[i]));
@@ -725,12 +734,25 @@ static void break_line(struct state *s)                       /* the word that i
     l->ended = 0;
 }
 
+static void push(struct ticker *t, char c, int own, int sign, int first)
+{
+    if (c == ' ' && t->c[MANY - 1] <= ' ')                    /* 0: nothing yet */
+        return;
+    for (int i = 0; i < MANY - 1; i++)
+        t->c[i] = t->c[i + 1];
+    t->c[MANY - 1] = c;
+    t->own = t->own << 1 | (unsigned)own;
+    t->sign = t->sign << 1 | (unsigned)sign;
+    t->first = t->first << 1 | (unsigned)first;
+}
+
 static void add_character(struct state *s, unsigned c, int own)
 {
     struct words *l = &s->line[1];
     const char *letters = 0;
     int n = 1;
     if (c == ' ') {
+        push(&s->ticker, ' ', 0, 0, 0);
         if (l->length == LETTERS)
             l->ended = 1;                                     /* there is no room for the space, but the word is complete */
         if (!l->length || l->length == LETTERS || l->c[l->length - 1] == ' ')
@@ -747,6 +769,8 @@ static void add_character(struct state *s, unsigned c, int own)
         l->own = (unsigned short)(own ? l->own | bit : l->own & ~bit);
         l->sign = (unsigned short)(letters ? l->sign | bit : l->sign & ~bit);
         l->c[l->length++] = letters ? letters[i] : c > ' ' && c < 127 ? (char)c : ' ';
+        if (c != ' ')
+            push(&s->ticker, l->c[l->length - 1], own != 0, letters != 0, letters && !i);
     }
 }
 
@@ -758,6 +782,23 @@ static int follows(const struct state *s, int n)              /* the frame has n
     return 1;
 }
 
+/* The frame only says of the last seven characters whose they are. All else that is known is in memory that stock clears for every menu, and then the
+ * older ones of our own would be green. So whose they are is kept here, with the last four characters and the count to find them again. */
+struct before { unsigned own; unsigned char tail[4], count; };                 /* own: bit 0 = the last one */
+#define BEFORE ((volatile struct before *)0x200097f0)         /* unused, after power-head's. Not cleared at start-up */
+_Static_assert(0x200097f0 + sizeof(struct before) <= 0x20009800, "filter-head has the memory after it");
+
+static unsigned whose_before(unsigned count)
+{
+    int since = (int)((count - BEFORE->count) & TAKEN_BITS), from = IN_FRAME - since - 4;
+    if (from < 0)
+        return 0;                                             /* too long ago */
+    for (int i = 0; i < 4; i++)
+        if (TEXT[from + i] != BEFORE->tail[i])
+            return 0;
+    return BEFORE->own << since;
+}
+
 static void take_text(struct state *s)                        /* with every frame. It has the last 27 characters of all */
 {
     enum { NEAR = 2 };                                        /* the count and the text can be from slightly different moments */
@@ -765,6 +806,7 @@ static void take_text(struct state *s)                        /* with every fram
     unsigned count = REPLY >> TAKEN & TAKEN_BITS, own = REPLY >> OWN & OWN_BITS;
     if (!TEXT[0])                                             /* the decoder has not begun yet */
         return;
+    unsigned before = counts && !s->has_text ? whose_before(count) : 0, all = BEFORE->own;
     if (s->has_text) {                                        /* as many as the main unit says, if that can be; else the fewest that fit */
         int told = counts ? (int)((count - s->count) & TAKEN_BITS) : 0;
         for (int i = 0; i <= NEAR + IN_FRAME; i++) {
@@ -778,12 +820,17 @@ static void take_text(struct state *s)                        /* with every fram
     }
     for (int i = IN_FRAME - n; i < IN_FRAME; i++) {
         int back = most(IN_FRAME - 1 - i - off, 0);           /* from the last one that is counted */
-        add_character(s, TEXT[i], counts ? back < 7 && own >> back & 1 : s->has_text && ON_AIR);
+        int ours = counts ? (back < 7 ? own : before) >> back & 1 : s->has_text && ON_AIR;
+        add_character(s, TEXT[i], ours);
+        all = all << 1 | (unsigned)ours;
     }
+    BEFORE->own = all;
     for (int i = 0; i < IN_FRAME; i++)
         s->text[i] = (char)TEXT[i];
+    for (int i = 0; i < 4; i++)
+        BEFORE->tail[i] = TEXT[IN_FRAME - 4 + i];
     if (counts || !s->has_text)
-        s->count = (unsigned char)((count + (unsigned)off) & TAKEN_BITS);
+        s->count = BEFORE->count = (unsigned char)((count + (unsigned)off) & TAKEN_BITS);
     s->has_text = 1;
 }
 
@@ -813,6 +860,31 @@ static void text_line(struct state *s, int n)
     pixels(below, LETTERS * 8);
     if (n && l->length < LETTERS)                             /* where the next one comes */
         box(X + 8 * l->length + 1, y + 11, X + 8 * l->length + 6, y + 12, decoder_colour());
+}
+
+static void thin_line(const struct state *s)                  /* it enters at the right, as on the usual screen */
+{
+    enum { X = 21, Y = 117, UNDERLINE = 125, PITCH = 6 };
+    const struct ticker *t = &s->ticker;
+    unsigned colours[2] = {decoder_colour(), AMBER}, h = mix(mix(mix(colours[0], t->own), t->sign), t->first);
+    int cut = 1;                                              /* a prosign is there as a whole or not at all */
+    for (int i = 0; i < MANY; i++)
+        h = mix(h, (unsigned char)t->c[i]);
+    if (!news(F_LINE_1, h))
+        return;
+    unsigned short below[MANY * PITCH];
+    for (int i = 0; i < MANY; i++) {
+        unsigned bit = 1u << (MANY - 1 - i), colour = colours[(t->own & bit) != 0];
+        int sign = (t->sign & bit) != 0, goes_on = t->sign & bit >> 1 && !(t->first & bit >> 1);
+        cut = cut && sign && !(t->first & bit);
+        char letter[2] = {cut || !t->c[i] ? ' ' : t->c[i], 0};
+        put(letter, X + PITCH * i, Y, &small, colour, BLACK);
+        for (int x = 0; x < PITCH; x++)
+            below[PITCH * i + x] = sign && !cut && (x < PITCH - 1 || goes_on) ? lcd_colour(colour) : 0;
+    }
+    window(X, X + MANY * PITCH - 1, UNDERLINE, UNDERLINE);
+    begin_pixels();
+    pixels(below, MANY * PITCH);
 }
 
 /* ---- the meter ---- */
@@ -1175,10 +1247,15 @@ int memory_to_save(void)
 
 /* ---- all of it ---- */
 
-static int view_now(int which) { return (void)which, NEWER->cw_view == 1; }   /* 255 = never saved */
-static void choose_view(int which, int n) { (void)which, NEWER->cw_view = (unsigned char)n; }
-static const char *view_name(int which, int n, char *room) { return (void)which, (void)room, n ? "On" : "Off"; }
+static int view_now(int which) { return choices() >> which & 1; }
+static void choose_view(int which, int n) { NEWER->cw_view = (unsigned char)((choices() & ~(1u << which)) | (unsigned)n << which); }
+static const char *view_name(int which, int n, char *room)
+{
+    static const char names[][2][5] = {{"Off", "On"}, {"Thin", "Big"}};
+    return (void)room, names[which][n];
+}
 const struct setting cw_view = {0, 1, view_now, choose_view, view_name, 0};
+const struct setting cw_text = {1, 1, view_now, choose_view, view_name, 0};
 
 static int wanted(void) { return view_now(0) && (MODE & ~1) == 4 && !VIEW->lent; }
 
@@ -1283,7 +1360,7 @@ int paint_view(void)                                          /* every pass of t
     s->begun = 1;
     v->fresh = 0;
 
-    unsigned layout = FLAGS & DECODING ? 2 : 1;
+    int layout = layout_now();
     water = new_frame;
     if (s->drawn != layout) {
         draw_all_again(s);
@@ -1305,9 +1382,11 @@ int paint_view(void)                                          /* every pass of t
     water |= draw_card(s, &card);
     if (water)
         waterfall(s, &places, &card);
-    if (FLAGS & DECODING) {
+    if (layout == SHORT) {
         text_line(s, 0);
         text_line(s, 1);
+    } else if (layout == MEDIUM) {
+        thin_line(s);
     } else {
         span_line();
     }

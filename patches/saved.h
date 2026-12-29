@@ -25,7 +25,7 @@ struct newer {
     unsigned char daylight;                                   /* daylight-head: 1 = on */
     unsigned char dim_after;                                  /* dim-head: in times[] */
     unsigned char low_power;                                  /* voltage-head: watts, 0 = no limit */
-    unsigned char cw_view;                                    /* cwview-head: 1 = on */
+    unsigned char cw_view;                                    /* cwview-head: 1 = on; and 2 = the text is large */
     unsigned char stuck_key : 4;                              /* stuck-head: 1 + the choice, 0 = the usual one */
     unsigned char contrast : 2, contrast_by_day : 2;          /* colour-head: steps up from Stock; steps down from High. 3 = never saved */
     unsigned char time_limit : 4, recenter : 4;               /* the same; scroll-head: 1 to 3, else it is off */

@@ -21,14 +21,14 @@ ANSWER, NOT_YET, WAIT = 1 << 27, 0x7FF, object()
 class Focus(Two):
     """A radio that shows it, with frames as the main unit sends them."""
 
-    def __init__(self, on=1, decoder=True, on_filter=0, on_volume=0, simple=1, mode=CW, rit=0, xit=0, bits=0, **kw):
+    def __init__(self, on=1, big=1, decoder=True, on_filter=0, on_volume=0, simple=1, mode=CW, rit=0, xit=0, bits=0, **kw):
         kw.setdefault("freq", 14_061_500), kw.setdefault("pitch", 600)
         self.off, self.said, self.own, self.line, self.version, self.tx, self.data, self.playing = None, 0, 0, "", 0x1123, 0, {}, 0
         self.levels, self.now = np.full(160, 4), 5000
         super().__init__(on_filter, on_volume, simple, **kw)
         for vfo in 0, 1:
             self.h.write(SETTINGS + 16 * vfo + 9, bytes([mode]))
-        self.h.write(CW_VIEW, bytes([on])), self.h.write(SETTINGS + 0x54, struct.pack("<hh", rit, 2 * xit))
+        self.h.write(CW_VIEW, bytes([on | 2 * big if on < 2 else on])), self.h.write(SETTINGS + 0x54, struct.pack("<hh", rit, 2 * xit))
         self.flag(DECODER, decoder), self.flag(bits)
         self.frame()
 
@@ -269,10 +269,29 @@ def test_the_menu_switches_it_on_and_off():
     assert not d.in_view and (d.picture[:76] == off.picture[:76]).all()
 
 
-@pytest.mark.parametrize("junk", [2, 0x7F, 0xFF])
-def test_only_one_means_on(junk):
+@pytest.mark.parametrize("junk", [2, 4, 5, 0x7F, 0xFF])
+def test_what_was_never_saved_is_off(junk):
     d = Focus(junk)
     assert not d.in_view
+
+
+def test_the_menu_chooses_the_style_of_the_text():
+    """Thin is what a radio has that never saved it, also when CW Focus is switched on for the first time. The two choices leave each other alone."""
+    from test_menu import CLOSE, go, knob
+    d = Focus(0xFF)
+    d.system(go("CW Focus"), knob(1), CLOSE), d.hear("CQ CQ")
+    assert d.in_view and d.h.read(CW_VIEW, 1) == b"\1" and ticker(d)[0].endswith("CQ CQ")
+    d.system(go("Decoder Style"), knob(1), CLOSE), d.frame()
+    assert d.in_view and d.h.read(CW_VIEW, 1) == b"\3" and words(d) == ["", "CQ CQ"]          # nothing is lost
+    whole(d)
+    d.hear(" DE")
+    d.system(go("CW Focus"), knob(-1), CLOSE), d.frame()
+    assert not d.in_view and d.h.read(CW_VIEW, 1) == b"\2"
+    d.system(go("CW Focus"), knob(1), CLOSE), d.frame()
+    assert d.in_view and d.h.read(CW_VIEW, 1) == b"\3"
+    d.system(go("Decoder Style"), knob(-1), CLOSE), d.frame()
+    assert d.in_view and d.h.read(CW_VIEW, 1) == b"\1"
+    whole(d)
 
 
 # ---- what is on it ----
@@ -773,13 +792,69 @@ def test_prosigns_have_their_letters_with_a_line():
     check(d, [(c, False) for c in "TU \1 73 \2 \6 "])
 
 
+# ---- the same as a thin line ----
+
+def ticker(d):
+    """(what it says, {a letter's number: its color}, which are underlined, whether the line goes on to the next letter), of 21 letters."""
+    cells = [cell(d.h.lcd, 21 + 6 * i, 117, SMALL) for i in range(21)]
+    assert all(paper == 0 for _, _, paper in cells)
+    line = d.h.lcd[125, 21:147].reshape(21, 6)
+    return ("".join(c for c, _, _ in cells), {i: ink for i, (c, ink, _) in enumerate(cells) if c != " "},
+            [bool(part[:5].all()) for part in line], [bool(part[5]) for part in line])
+
+
+def last_letters(characters):
+    """What it should say: [(letter, own, underlined, goes on)], the latest at the end."""
+    line = []
+    for c, own in characters:
+        if c == " " and (not line or line[-1][0] == " "):
+            continue
+        group = PROSIGNS.get(c, c)
+        line += [(x, own, c in PROSIGNS, c in PROSIGNS and i < len(group) - 1, i) for i, x in enumerate(group)]
+    cut = line[-21:]
+    while cut and cut[0][2] and cut[0][4]:                       # the rest of a prosign that is no longer there as a whole
+        cut.pop(0)
+    return cut
+
+
+def check_ticker(d, characters):
+    said, inks, under, on = ticker(d)
+    want = last_letters(characters)
+    want = [(" ", False, False, False, 0)] * (21 - len(want)) + want
+    assert said == "".join(c for c, *_ in want), characters
+    for i, (c, own, sign, goes_on, _) in enumerate(want):
+        assert under[i] == sign and on[i] == goes_on, (i, c)
+        assert c == " " or same(inks[i], AMBER if own else GREEN), (i, c)
+
+
+def test_the_thin_line_moves_to_the_left():
+    """And the waterfall above it is 20 rows longer than with large text."""
+    d, sent = Focus(big=0), []
+    d.frame(80)
+    assert not d.picture[115:, 19:148].any() and fall(d, 114).any(1).all()
+    for text, own in ("CQ POTA DE KF1BER K", True), (" K4SWL", False), (" K4SWL UR 599 \2", True), (" \2 TU 579 NC \2", False), (" \3\1  \6", False):
+        for letter in text:
+            sent.append((letter, own)), d.hear(letter, own)
+            check_ticker(d, sent)
+    assert not d.picture[126:, 19:148].any() and not d.picture[115:117, 19:148].any() and not d.picture[115:126, 19:21].any()
+    whole(d)
+
+
+def test_its_colour_is_that_of_the_setting():
+    d = Focus(big=0)
+    d.hear("CQ").hear("K", own=True)
+    d.h.write(0x20007FDB, bytes([2 << 4])), d.frame()                # "Decoder" on White
+    assert same(ticker(d)[1][19], WHITE) and same(ticker(d)[1][20], AMBER)
+
+
+@pytest.mark.parametrize("big", [0, 1])
 @pytest.mark.parametrize("seed", range(6))
 @pytest.mark.parametrize("version", [0x1123, 0x200, 0x1122, 0x181])
-def test_whatever_comes(seed, version):
+def test_whatever_comes(seed, version, big):
     """Up to four characters in a frame, received and our own. From an older main unit they are told apart by who sends, and it
     cannot tell how many there are if they repeat."""
     rng = np.random.default_rng(seed)
-    d, all_of_it = Focus(), []
+    d, all_of_it, right = Focus(big=big), [], check if big else check_ticker
     d.version = version
     new = version in (0x1123, 0x200)
     alphabet = "EEEETTTAN5  \1\2\5" if new else "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
@@ -796,8 +871,8 @@ def test_whatever_comes(seed, version):
         if step == 0:
             all_of_it = [(c, own if new else False) for c, own in all_of_it]
         if step % 5 == 0:
-            check(d, all_of_it)
-    check(d, all_of_it)
+            right(d, all_of_it)
+    right(d, all_of_it)
     whole(d)
 
 
@@ -845,6 +920,9 @@ def test_a_count_that_is_not_quite_right_is_a_better_hint_than_none():
     assert len(before) and len(line) == (27 + 3 - 1) % 16 + 1 and line.endswith("TET")
 
 
+BEFORE = 0x200097F0
+
+
 def test_a_menu_does_not_lose_it():
     d = Focus()
     d.hear("CQ CQ DE K1ABC K1ABC PSE K")
@@ -854,6 +932,41 @@ def test_a_menu_does_not_lose_it():
     d.hear(" EE")
     assert words(d) == ["CQ CQ DE K1ABC", "K1ABC PSE K EE"]
     whole(d)
+
+
+@pytest.mark.parametrize("big", [0, 1])
+@pytest.mark.parametrize("menus", [1, 3])
+@pytest.mark.parametrize("meanwhile", ["", " TU", " UR 599 NC \2"])
+def test_nor_whose_the_letters_are(big, menus, meanwhile):
+    """The main unit only says so of the last seven. meanwhile: what comes while the menu is open."""
+    d, sent = Focus(big=big), []
+    d.h.write(BEFORE, b"\x5A" * 16)                              # as after power-on
+    for text, own in ("CQ CQ DE K1ABC K", True), (" W1AW", False), (" W1AW UR 599 \2", True), (" \2 TU", False):
+        d.hear(text, own)
+        sent += [(c, own) for c in text]
+    for _ in range(menus):
+        d.system(0x24)
+        for c in meanwhile:
+            d.line, d.said, d.own = (d.line + c)[-27:], d.said + 1, d.own << 1 & 127
+            sent.append((c, False))
+        d.frame(2)
+        there = len(sent) - 27                                    # the rest is no longer in a frame
+        (check if big else check_ticker)(d, sent[there:])
+    whole(d)
+
+
+def test_what_is_not_the_same_text_is_not_taken_for_it():
+    """More has come than fits into a frame, and the count goes only up to 31: 32 later it is the same again."""
+    d = Focus(big=0)
+    d.hear("CQ CQ DE K1ABC K1ABC PSE K", True)
+    d.system(0x24)
+    d.line, d.said, d.own = "THE QUICK BROWN FOX JUMPS O", d.said + 32, 0
+    d.frame(2)
+    check_ticker(d, [(c, False) for c in d.line])
+    d.hear("ABC").system(0x24)
+    d.line, d.said, d.own = d.line, d.said + 25, 0                # and a count that would be right, but only two of the old ones are left
+    d.frame(2)
+    assert not any(same(ink, AMBER) for ink in ticker(d)[1].values())
 
 
 def test_nothing_is_decoded_yet():
@@ -1399,7 +1512,7 @@ def test_nothing_is_left_behind(seed):
             lambda: switch(d, str(rng.choice(names)), bool(rng.integers(0, 2))), lambda: d.flag(DECODER, bool(rng.integers(0, 4))),
             lambda: d.h.write(SETTINGS + 0x58, bytes([int(rng.integers(40, 56))])),
             lambda: d.h.write(SETTINGS + 9, bytes([int(rng.choice([4, 4, 5]))])),
-            lambda: setattr(d, "off", int(rng.integers(-200, 200))), lambda: setattr(d, "off", None)]
+            lambda: d.h.write(CW_VIEW, bytes([1 | 2 * int(rng.integers(0, 2))])), lambda: setattr(d, "off", int(rng.integers(-200, 200))), lambda: setattr(d, "off", None)]
     for step in range(60):
         d.tx = int(rng.random() < 0.15)
         d.levels = rng.integers(0, 37, 160)
@@ -1471,11 +1584,11 @@ def test_daylight():
     assert (d.picture[96:, 19:148] != 0xFFFF).sum() > 100        # the same letters
 
 
-@pytest.mark.parametrize("decoder,busy", [(True, ""), (False, ""), (True, "filter"), (True, "sending")])
+@pytest.mark.parametrize("decoder,busy", [(True, ""), (True, "big"), (False, ""), (True, "filter"), (True, "sending")])
 def test_the_picture_that_collapses_is_this_one(decoder, busy):
     """When the radio is switched off, power-head paints the screen once more to keep it."""
     from test_power import keep_only, kept
-    d = Focus(decoder=decoder)
+    d = Focus(decoder=decoder, big=int(busy == "big"))
     rng = np.random.default_rng(8)
     d.off = 30
     for _ in range(60):
@@ -1499,10 +1612,11 @@ def test_the_picture_that_collapses_is_this_one(decoder, busy):
         assert (picture == want[rows]).all()
 
 
+@pytest.mark.parametrize("big", [0, 1])
 @pytest.mark.parametrize("day", [False, True])
-def test_there_is_room_for_the_stack_when_it_is_switched_off(day):
+def test_there_is_room_for_the_stack_when_it_is_switched_off(day, big):
     from test_power import COLOURS, CRT, LIGHT, Clock, choose
-    d = Focus()
+    d = Focus(big=big)
     h = d.h
     d.hear("CQ CQ DE K1ABC"), d.volume(1)
     h.write(0x20008948, bytes([day])), h.call("use_daylight")
@@ -1529,14 +1643,16 @@ def test_the_light_comes_up_on_it():
     assert dark[-1] - r["cleared"] < 200
 
 
-def test_painting_takes_less_time_than_stocks():
+@pytest.mark.parametrize("big", [0, 1])
+def test_painting_takes_less_time_than_stocks(big):
     took = {}
     for on in 0, 1:
-        d = Focus(on)
+        d = Focus(on, big=big)
         clock = d.h.clock(lambda ms: None, 0x2000B000)
         rng, frames = np.random.default_rng(6), []
         for i in range(6):
             d.levels = rng.integers(0, 36, 160)
+            d.line, d.said = (d.line + "KF1BER"[i])[-27:], d.said + 1                  # and a new letter
             d.send()
             start = clock.us
             d.h.call(0x0800C170)
@@ -1553,9 +1669,10 @@ def test_painting_takes_less_time_than_stocks():
     assert took[1][0] < 20 < 35 < took[0][0] and took[1][1] < 1 and everything < 75, (took, everything)
 
 
-def test_it_stays_in_its_memory():
+@pytest.mark.parametrize("big", [0, 1])
+def test_it_stays_in_its_memory(big):
     """And it does not need more of the stack than the rest of the firmware does (test_keyer.py)."""
-    d = Focus()
+    d = Focus(big=big)
     d.h.stack = 0x2000BFF8
     first, last = 0x200098AC, 0x2000AC00                             # behind the heap and where the scope is
     d.h.write(first, b"\xa5" * (last - first))

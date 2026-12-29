@@ -12,7 +12,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, LINES
 };
 
 static const char *const what_a_button_does[HELD_END - 1] = {
@@ -141,7 +141,9 @@ static const struct line {
     [CW_VOLUME] = {"CW Volume", &cw_volume, .help = "How loud you hear your\nown keying. Usual: 50 %", .button = "Button: FUNC, KEY",
         .knob = TURN_CW_VOLUME},
     [CW_DECODER] = {"CW Decoder", &stock[DECODER_ON], .help = "Shows CW as text, what you\nhear and what you send.", .button = "Button: hold KEY"},
-    [CW_VIEW] = {"CW Focus", &cw_view, .help = "A screen made for CW: big\ntext, waterfall and icons.\nOther modes look as usual."},
+    [CW_VIEW] = {"CW Focus", &cw_view, .help = "A screen made for CW: tall\nwaterfall, text and icons.\nOther modes look as usual."},
+    [CW_TEXT] = {"Decoder Style", &cw_text, .help = "Decoded text in CW Focus:",
+        EACH("one thin line that moves", "two lines of large letters")},
     [CW_MESSAGE] = {"CW Message", &messages[IN_CW], .help = "Press to write or change:", .tell = about_message, .buttons = holds_for_a_message,
         .open = open_message},
     [KEY_DEBOUNCE] = {"Key Debounce", &key_debounce, .help = "Ignores contacts that\nbounce. Raise it if dits\nare doubled or broken up."},
@@ -216,7 +218,7 @@ static const struct line {
     [MIC_F2] = {"Mic F2", &stock[F2], .help = "F2 on the hand mic:", .each = what_f1_and_f2_do},
 
     [POWER_ON] = {"Power On", &power_on, .help = "What you see when you\nswitch it on.",
-        EACH("A line opens to the logo", "The dish sends its waves", "The logo out of static", "The light comes up slowly", "The logo")},
+        EACH("A line opens to the logo", "The logo is put together", "The logo out of static", "The light comes up slowly", "The logo")},
     [POWER_OFF] = {"Power Off", &power_off, .help = "What you see when you\nswitch it off.",
         EACH("Like an old TV", "The stations fade away", "BYE")},
     [BEEP] = {"ON/OFF Beep", &on_off_beep, .help = "What you hear when you\nswitch it on or off.",
@@ -243,7 +245,7 @@ static const struct topic {
     TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
           NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
     TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, IAMBIC, DAH_RATIO,
-          KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_MESSAGE),
+          KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_TEXT, CW_MESSAGE),
     TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
           VOX_DELAY, VOICE_MESSAGE),
     TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, LICENSE),

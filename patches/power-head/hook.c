@@ -3,7 +3,7 @@
  *   off   CRT        the screen is squeezed to a bright line, and that to a dot that fades
  *         Band fade  the stations sink into the noise, the noise and the S-meter follow, and the light goes out
  *   on    CRT        a line opens into the logo
- *         Dish       the logo sends its waves, then the name appears letter by letter
+ *         Refit      the logo is put together, letter by letter, then the callsign and the version come
  *         Noise      static that clears, and the logo is in it
  *         Fade in    the light comes up, and the logo is there
  *         any        then the light goes down, and comes up again on the main screen
@@ -47,7 +47,6 @@
 #define leds ((void (*)(void))0x0800c105)                     /* receive and transmit, with every frame */
 #define look_at_power ((void (*)(void))0x0800c02d)            /* has it been held for 0.75 s? Then it calls switch_off(), and does not come back */
 #define show_bye ((void (*)(void))0x08009979)
-#define draw_bitmap ((void (*)(const void *, int, int))0x08016bad)
 #define paint_screen ((void (*)(void))0x0800c171)             /* all that a new frame changes, and what is marked as changed */
 #define backlight ((void (*)(int))0x08013131)                 /* percent, 10 to 100 */
 #define light ((void (*)(int))0x08013115)                     /* 1 = on, 0 = off */
@@ -88,7 +87,7 @@ static void choose_power(int which, int n)
 }
 static const char *power_name(int which, int n, char *room)
 {
-    static const char names[][ON_CHOICES][10] = {{"CRT", "Band fade", "Stock"}, {"CRT", "Dish", "Noise", "Fade in", "Stock"}};
+    static const char names[][ON_CHOICES][10] = {{"CRT", "Band fade", "Stock"}, {"CRT", "Refit", "Noise", "Fade in", "Stock"}};
     return (void)room, names[which][n];
 }
 const struct setting power_on = {ON, ON_CHOICES - 1, power_now, choose_power, power_name, 0};
@@ -115,10 +114,11 @@ unsigned beep_bits(void)                                      /* for the main un
 
 /* ---- the picture ---- */
 
-enum { WIDTH = 160, HEIGHT = 128, LOW_ROWS = 23, HIGH_ROWS = 45, MOST = 128 };
+enum { WIDTH = 160, HEIGHT = 128, LOW_ROWS = 23, HIGH_ROWS = 45, ALL_ROWS = LOGO_ROWS + NAME_ROWS + DETAIL_ROWS, MOST = 128 };
 #define LOW ((unsigned char *)0x20008968)                     /* unused, up to filter-head's. Not cleared at start-up */
 #define PICTURE ((struct picture *)0x200097c8)
 #define HIGH ((unsigned char *)0x200098c0)                    /* unused, after knob-head's */
+#define MORE_ROWS ((unsigned char *)0x20005a5c)               /* stock's waterfall. It is cleared before the main screen is there */
 #define COLOURS ((unsigned short *)0x2000b4e0)
 #define TINTED ((unsigned short *)0x2000b5e0)                 /* the same, as they are shown now. The stack has 2.3 KB above it */
 struct picture {
@@ -126,15 +126,19 @@ struct picture {
     int x0, x1, y0, x, y;                                     /* the window, and where the next pixel goes */
     unsigned char command, count, given[4];
 };
-_Static_assert(LOW_ROWS * WIDTH <= 0x200097c8 - 0x20008968 && sizeof(struct picture) <= 0x20009800 - 0x200097c8, "filter-head has the memory after it");
+_Static_assert(LOW_ROWS * WIDTH <= 0x200097c8 - 0x20008968 && sizeof(struct picture) <= 0x200097f0 - 0x200097c8, "cwview-head has the memory after it");
 _Static_assert(HIGH_ROWS * WIDTH <= 0x2000b4e0 - 0x200098c0, "then the colours");
-_Static_assert(LOGO_ROWS + NAME_ROWS + DETAIL_ROWS <= LOW_ROWS + HIGH_ROWS && HEIGHT / 2 <= LOW_ROWS + HIGH_ROWS, "they fit");
+_Static_assert(ALL_ROWS - LOW_ROWS - HIGH_ROWS <= 30 && HEIGHT / 2 <= LOW_ROWS + HIGH_ROWS, "they fit");
 
-static unsigned char *row(int n) { return n < LOW_ROWS ? LOW + n * WIDTH : HIGH + (n - LOW_ROWS) * WIDTH; }
+static unsigned char *row(int n)
+{
+    int high = n - LOW_ROWS, more = high - HIGH_ROWS;
+    return high < 0 ? LOW + n * WIDTH : more < 0 ? HIGH + high * WIDTH : MORE_ROWS + more * WIDTH;
+}
 
 static unsigned char *kept(int y)                             /* this row of the screen; 0 if it is empty */
 {
-    static const struct { unsigned char top, rows; } parts[] = {{LOGO_TOP, LOGO_ROWS}, {NAME_TOP, NAME_ROWS}, {DETAIL_TOP, DETAIL_ROWS}};
+    const struct { int top, rows; } parts[] = {{logo_top(), LOGO_ROWS}, {NAME_TOP, is_called() ? NAME_ROWS : 0}, {detail_top(), DETAIL_ROWS}};
     if (PICTURE->whole)
         return row(y / 2);
     for (int i = 0, n = 0; i < 3; n += parts[i++].rows)
@@ -152,7 +156,7 @@ static void keep(int whole)                                   /* from now on not
     PICTURE->whole = whole;
     PICTURE->colours = 1;
     COLOURS[0] = shown(0);
-    for (int i = 0; i < LOW_ROWS + HIGH_ROWS; i++)
+    for (int i = 0; i < (whole ? HEIGHT / 2 : ALL_ROWS); i++)
         for (int x = 0; x < WIDTH; x++)
             row(i)[x] = 0;
     ON_THE_WAY |= KEPT;
@@ -427,15 +431,14 @@ void switch_off(void)                                         /* replaces the ca
 
 /* ---- on ---- */
 
-enum { WAVES = 3, FAINT = 5 };                                /* of the logo; steps in which something comes up */
+enum { FAINT = 5 };                                           /* steps in which something comes up */
 enum { TIME = 1100, TO_READ = 700 };                          /* ms: as long as stock shows it, and at least so long when it stands still */
 
-void draw_logo(const void *bitmap, int x, int y)              /* replaces the call for the logo. boot-head draws the words after it */
+void keep_logo(void)                                          /* boot-head is about to draw it, and then the words */
 {
     int choice = chosen(ON);
     if (choice != STOCK && choice != FADE)
         keep(0);
-    draw_bitmap(bitmap, x, y);
 }
 
 static int key_down(void) { return KEYS && KEYS != POWER_KEY; }               /* stock then goes on at once; FUNC leads to its reset */
@@ -455,53 +458,61 @@ static void crt_on(unsigned time)
     }
 }
 
-/* A part of the logo with its first waves, or of the words. The newest wave is golden. */
-enum { WAVES_END = LOGO_TOP + 21 };
-static void draw_part(int x0, int x1, int y0, int y1, int waves, int newest)
+static void draw_part(int x0, int x1, int y0, int y1)
 {
-    static const unsigned short gold = 30 | 46 << 5 | 8 << 11;                                 /* as the name is, see boot-head */
     unsigned short line[WIDTH];
     window(x0, x1, y0, y1);
     begin();
     for (int y = y0; y <= y1; y++) {
         const unsigned char *from = kept(y);
-        for (int x = x0; x <= x1; x++) {
-            int out = x - y - (LOGO_X - LOGO_TOP) - 2;        /* across the waves, which run down to the right: 17 to 20, 23 to 27 and 31 to 34 */
-            int wave = y >= WAVES_END || out < 14 ? 0 : out < 22 ? 1 : out < 29 ? 2 : 3, n = from ? from[x] : 0;
-            line[x - x0] = wave > waves ? 0 : n && wave && wave == newest ? gold : TINTED[n];
-        }
+        for (int x = x0; x <= x1; x++)
+            line[x - x0] = TINTED[from ? from[x] : 0];
         pixels(line, x1 - x0 + 1);
     }
 }
 
-static void dish(unsigned time)
+/* G, 9 and 0 come up one after the other, REFIT grows beside them, and the line runs out in the zero. Then the callsign, letter by letter. */
+static void put_together(unsigned time)
 {
-    enum { X0 = LOGO_X, X1 = X0 + LOGO_WIDTH - 1, Y1 = LOGO_TOP + LOGO_ROWS - 1 };
-    enum { SENDING = 60, NAMING = 240 };                      /* ms for each wave, and for the whole name */
-    int letters = CALLSIGN[0] == 0xaa ? CALLSIGN[1] : (int)sizeof PROJECT - 1;
-    letters = letters < 1 ? 1 : letters > 19 ? 19 : letters;
-    int left = (WIDTH - 1 - 8 * letters) / 2;                 /* as stock centres it */
-    for (int bright = 1; bright <= FAINT && !key_down(); bright++) {
-        tint(bright * 256 / FAINT, 0);
-        draw_part(X0, X1, LOGO_TOP, Y1, 0, 0);
-        time = pace(time, FRAME);
+    enum { GROWING = 200, STEPS = 10, RUNNING = 14, NAMING = 180 };           /* ms, in so many steps; ms for each row on both sides; ms */
+    int top = logo_top(), bottom = top + LOGO_ROWS - 1, line = LOGO_X + LINE_X, middle = top + LINE_Y + LINE_HEIGHT / 2;
+    for (int i = 0; i < 3; i++)
+        for (int bright = 1; bright <= FAINT && !key_down(); bright++) {
+            int x = LOGO_X + i * LETTER_PITCH;
+            tint(bright * 256 / FAINT, 0);
+            if (i < 2) {
+                draw_part(x, x + LETTER - 1, top, bottom);
+            } else {                                          /* the zero, but not yet its line */
+                draw_part(x, line - 1, top, bottom);
+                draw_part(line, line + LINE_WIDTH - 1, top, top + LINE_Y - 1);
+                draw_part(line, line + LINE_WIDTH - 1, top + LINE_Y + LINE_HEIGHT, bottom);
+                draw_part(line + LINE_WIDTH, x + LETTER - 1, top, bottom);
+            }
+            time = pace(time, FRAME);
+        }
+    tint(256, 0);
+    for (int i = 1; i <= STEPS && !key_down(); i++) {         /* it reads from the bottom to the top */
+        draw_part(LOGO_X + REFIT_X, LOGO_X + LOGO_WIDTH - 1, bottom + 1 - LOGO_ROWS * i / STEPS, bottom);
+        time = pace(time, GROWING / STEPS);
     }
-    for (int i = 0; i < 2 * (WAVES + 1) && !key_down(); i++) {
-        int waves = i % (WAVES + 1);
-        draw_part(X0 + 27, X1, LOGO_TOP, WAVES_END - 1, waves, waves);
-        time = pace(time, SENDING);
+    for (int i = 1; i <= LINE_HEIGHT / 2 && !key_down(); i++) {
+        draw_part(line, line + LINE_WIDTH - 1, middle - i, middle + i - 1);
+        time = pace(time, RUNNING);
     }
-    draw_part(X0 + 27, X1, LOGO_TOP, WAVES_END - 1, WAVES, 0);
-    for (int i = 0; i < letters && !key_down(); i++) {
-        draw_part(left + 8 * i, left + 8 * i + 7, NAME_TOP, NAME_TOP + NAME_ROWS - 1, WAVES, 0);
-        time = pace(time, NAMING / letters);
+    draw_part(LOGO_X, LOGO_X + LOGO_WIDTH - 1, top, bottom);  /* if a key has ended it */
+    if (is_called()) {
+        int letters = CALLSIGN[1] < 1 ? 1 : CALLSIGN[1] > 19 ? 19 : CALLSIGN[1], left = (WIDTH - 1 - 8 * letters) / 2;             /* as stock centres it */
+        for (int i = 0; i < letters && !key_down(); i++) {
+            draw_part(left + 8 * i, left + 8 * i + 7, NAME_TOP, NAME_TOP + NAME_ROWS - 1);
+            time = pace(time, NAMING / letters);
+        }
+        draw_part(0, WIDTH - 1, NAME_TOP, NAME_TOP + NAME_ROWS - 1);
     }
-    draw_part(0, WIDTH - 1, NAME_TOP, NAME_TOP + NAME_ROWS - 1, WAVES, 0);
     for (int bright = 1; bright <= FAINT; bright++) {
         if (key_down())
             bright = FAINT;
         tint(bright * 256 / FAINT, 0);
-        draw_part(0, WIDTH - 1, DETAIL_TOP, DETAIL_TOP + DETAIL_ROWS - 1, WAVES, 0);
+        draw_part(0, WIDTH - 1, detail_top(), detail_top() + DETAIL_ROWS - 1);
         time = pace(time, FRAME);
     }
 }
@@ -564,7 +575,7 @@ int switch_on(int ms)                                         /* replaces a wait
     case CRT: crt_on(start); break;
     case NOISE: noise_clears(start); break;
     case FADE: light_rises(start); break;
-    default: dish(start);
+    default: put_together(start);
     }
     int left = TIME - (int)(TICKS - start);
     return (left > TO_READ ? left : TO_READ) / 10;            /* a key ends that, too */
