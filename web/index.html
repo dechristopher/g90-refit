@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G90 Refit: flash your Xiegu G90</title>
+<meta name="description" content="Installs G90 Refit, an open-source patch set for the Xiegu G90, from your browser. No drivers of its own, no program to install.">
+<meta name="theme-color" content="#101113">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><b>G90</b> Refit</a>
+  <p id="edition">for OEM 1.81 · by KF1BER</p>
+  <nav><a href="https://github.com/dechristopher/g90-refit#readme">What is it?</a><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Guide</a><a href="https://github.com/dechristopher/g90-refit">Source</a></nav>
+</header>
+
+<main>
+  <section class="card" aria-live="off">
+    <div id="step-files">
+      <h1 id="files-title">Install Refit</h1>
+      <p id="files-about"></p>
+      <label id="drop" class="drop">
+        <input type="file" id="choose" multiple accept=".xgf,.zip">
+        <span><b>Drop the download here</b>, or choose it<br><small>the zip as it is, or the two .xgf files</small></span>
+      </label>
+      <ul id="units" class="units"></ul>
+      <p id="files-note" class="note" role="alert"></p>
+      <div class="row"><button id="go" class="primary">Continue</button><button id="save" class="quiet">Save the files instead</button></div>
+      <fieldset class="goals">
+        <legend>What do you want to do?</legend>
+        <label><input type="radio" name="goal" value="refit" checked> Install Refit</label>
+        <label><input type="radio" name="goal" value="stock"> Go back to stock 1.81</label>
+        <label><input type="radio" name="goal" value="own"> Flash files of my own</label>
+      </fieldset>
+    </div>
+
+    <div id="step-unit" hidden>
+      <h1 id="unit-title"></h1>
+      <figure id="picture"></figure>
+      <ol id="todo"></ol>
+      <p id="now" class="now" role="status"></p>
+      <div class="row"><button id="start" class="primary">Start</button><button id="stop" hidden>Stop</button><button id="skip" class="quiet">Skip this unit</button><button id="back" class="quiet">Back</button></div>
+    </div>
+
+    <div id="step-done" hidden>
+      <h1>That's it. 73!</h1>
+      <div id="done-about"></div>
+      <div class="row"><button id="again" class="quiet">Start over</button></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="radio">
+      <div class="silk"><b>G90</b><span>REFIT</span></div>
+      <div class="bezel"><canvas id="lcd" role="img" aria-label="A screen like the G90's, which shows the progress"></canvas></div>
+      <ol class="keys" id="keys"><li data-step="files">FILES</li><li data-step="main">MAIN</li><li data-step="head">HEAD</li><li data-step="done">DONE</li></ol>
+    </div>
+    <details class="log"><summary>What the radio says</summary><pre id="log"></pre><button id="copy" class="quiet">Copy</button></details>
+  </aside>
+</main>
+
+<footer>
+  <p>Your firmware files stay on this computer. Nothing is uploaded.</p>
+  <p>Refit is a hobby project by KF1BER and is not affiliated with Xiegu. You flash your radio at your own risk; the bootloader is never touched, so you can always go back to stock.</p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

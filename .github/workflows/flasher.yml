@@ -1,0 +1,38 @@
+# Puts web/ on GitHub Pages, with the files of the latest release in it. In the repository's settings, Pages, choose "GitHub Actions" as the source.
+name: Flasher
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main, master]
+    paths: [web/**, .github/workflows/flasher.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+        working-directory: web
+      - name: Get the latest release
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'G90_Refit_v*.json' --output web/firmware/refit.json --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v5
