@@ -6,6 +6,7 @@
  *
  * It transmits 2 W, only when SWEEP is pressed, and only on frequencies of stock's band table that the License setting allows, too. For the time
  * of a sweep the dial is on that band. */
+#include "../direct.h"
 #include "../sweep.h"
 #define TICKS (*(const volatile unsigned *)0x200055d4)        /* of half a ms */
 
@@ -17,7 +18,7 @@ int licensed(int class, int mode, int hz);                    /* license-head */
 #define ON_AIR (*(volatile unsigned char *)0x200071c7)
 #define LIGHTS ((volatile unsigned *)0x40010c10)              /* on, off: 1 receive, 2 transmit */
 #define PICTURE ((const volatile struct result *)0x200056a8)  /* the levels in the last frame */
-#define delay_ms ((void (*)(int))0x0800a465)
+void delay_ms(int) AT(0x0800a465);
 enum { SPLIT_BIT = 2, TUNE_BITS = 0x2080, PERMITTED = 1 << 17, TUNING = 2 };
 
 enum { SWEEP_BANDS = 10, SIXTY = 2, ALL_BANDS = SWEEP_BANDS, FINE = POINTS, COARSE = 16, INSIDE = 100, EXTRA_CLASS = 4, CW_MODE = 4 };
@@ -38,7 +39,6 @@ static int last_of(const struct swept *s) { return (s->count ? s->count : FINE) 
 
 enum { X0 = 4, X1 = 155, TOP = 21, BOTTOM = 95, ROWS_OF_10 = BOTTOM - TOP, STRIP = 97, NUMBERS = 102 };         /* of the curve, and below it */
 enum { ZONE = 0x081800, LINE = 0x3e3634, LINE_OF_2 = 0x206000, TILE = 0x3e3634, OUT = 0x1e1a1a };
-static const struct font tiny = {(const void *)0x08023788, 4, 6};
 
 static int least(int a, int b) { return a < b ? a : b; }
 static int most(int a, int b) { return a > b ? a : b; }
@@ -247,13 +247,13 @@ static void draw_cursor(const struct swept *s, int was, int at)
             box(x - 1, y + 1, x + 1, y + 3, colour_of(swr));
         }
         mhz_text(hz_at(s, at), room);
-        write(room, 31, 1, &large, WHITE, BLACK);
+        write_large(room, 31, 1, WHITE);
     }
     for (unsigned i = 0; i < sizeof levels / sizeof *levels; i++)
         write(levels[i].name, X0 + 2, row_of(levels[i].tenths * 10u) - 3, &tiny, LIGHT, BLACK);
     swr_text(swr, room);
-    write("SWR", 112, 6, &small, GRAY, BLACK);
-    write(room, 133, 1, &large, swr ? colour_of(swr) : GRAY, BLACK);
+    write_small("SWR", 112, 6, GRAY);
+    write_large(room, 133, 1, swr ? colour_of(swr) : GRAY);
 }
 
 static void draw_numbers(const struct swept *s)               /* round ones, below the curve */
@@ -282,7 +282,7 @@ static int draw_band(int band)                                /* returns where t
         for (int i = 0; i < 4; i++)
             box(x - 3 + i, 16 + i, x + 3 - i, 16 + i, AMBER);
         mhz_text(dial, room);
-        write(room, 31, 1, &large, GRAY, BLACK);
+        write_large(room, 31, 1, GRAY);
     }
     if (s->count) {
         struct best b = best_of(s);
@@ -295,7 +295,7 @@ static int draw_band(int band)                                /* returns where t
             format(room, b.beyond < 0 ? "< too long" : "too short >");
         write(room, b.beyond > 0 && swr < 1000 ? 82 : 14, BOTTOM - 12, &small, AMBER, darker(RED));
     } else {
-        write("SWEEP sends 2 W for 1 s", 14, 48, &small, GRAY, BLACK);
+        write_small("SWEEP sends 2 W for 1 s", 14, 48, GRAY);
     }
     draw_cursor(s, at, at);
     return at;
@@ -338,7 +338,7 @@ static void draw_all(int marked)
     int known = 0;
     for (int band = 0; band < SWEEP_BANDS; band++)
         known |= SWEPT[band].count;
-    write(known ? "SWR" : "sends 2 W", known ? 138 : 102, 6, &small, GRAY, BLACK);
+    write_small(known ? "SWR" : "sends 2 W", known ? 138 : 102, 6, GRAY);
     for (int band = 0; band < SWEEP_BANDS; band++)
         draw_tile(band, BLACK);
     draw_tile(marked, WHITE);                                 /* last, because neighbours share a side */
@@ -351,7 +351,7 @@ static void draw_page(int at, const char *trouble, int marked, int *cursor)
     char room[8];
     box(0, 0, 159, KEY_ROW - 1, BLACK);
     if (at == ALL_BANDS) {
-        write("All bands", 3, 1, &large, WHITE, BLACK);
+        write_large("All bands", 3, 1, WHITE);
     } else {
         int n = format(room, "%sm", metres[at]);
         tile(2, 2, 6 * n + 5, 12, TILE);

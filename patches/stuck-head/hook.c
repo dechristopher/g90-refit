@@ -2,6 +2,7 @@
  *
  * What is here has to let go is only the microphone's key and CAT. They count again when the key has been up, and it has to have been up once since
  * power-on, too. CAT has to ask again. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../messages.h"
 #include "../qsk.h"
@@ -15,9 +16,9 @@
 #define DIAL_FUNCTION (*(volatile int *)0x200071b0)           /* 0 = tuning */
 #define POPUP_SHOWN (*(volatile unsigned char *)0x200071c6)   /* stock then puts the filter icon back after ... */
 #define POPUP_TIME (*(volatile int *)0x200071bc)              /* ... so many ticks. It also runs when the window is closed already */
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+int format(char *, const char *, ...) AT(0x0801baed);
 
 /* ---- the settings ---- */
 

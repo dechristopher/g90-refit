@@ -255,19 +255,28 @@ def test_a_line_looks_the_same_whichever_way_one_gets_there():
 
 # ---- the help ----
 
-TEXTS = (Path(__file__).parent.parent / "patches/menu-head/topics.h").read_text().replace('" name "', "A/B").replace('" name,', 'A/B",')
+TEXTS = (Path(__file__).parent.parent / "patches/menu-head/topics.h").read_text().replace('" name "', "A/B").replace('" name)', 'A/B")')
 
 
 def test_every_line_of_the_help_fits():
-    texts = re.findall(r'"((?:[^"\\]|\\.)*)"', TEXTS)
-    parts = sum((text.split("\\n") for text in texts), [])
-    assert len(texts) > 150 and all(0 < len(part) <= 26 and part == part.strip() for part in parts)
+    code = re.sub(r"(?s)/\*.*?\*/|_Static_assert\(.*?;", "", TEXTS)
+    texts = [text.removeprefix("|") for text in re.findall(r'"((?:[^"\\]|\\.)*)"', code)]
+    lines = [text.split("\\n") for text in texts if text]
+    assert len(lines) > 150 and all(len(text) <= 3 and all(0 < len(line) <= 26 and line == line.strip() for line in text) for text in lines)
+
+
+def words_of():
+    """{name: [what it is good for, its button, what each choice does...]}, each with its lines."""
+    code = re.sub(r"(?s)/\*.*?\*/", "", TEXTS)
+    texts = ("".join(re.findall(r'"((?:[^"\\]|\\.)*)"', t)) for t in re.findall(r'TEXT\(((?:"(?:[^"\\]|\\.)*"\s*)+)\)', code))
+    return {name: [part.split("\\n") for part in parts] for name, *parts in (text.split("|") for text in texts)}
 
 
 CHOICES = {"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Decoder Style": 2, "VFO A/B Split": 3,
            "Fast Dial": 4, "Band Stack": 2, "VFO Scroll": 4, "KNOB": 16,
            "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3,
            "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
+IN_SOURCE = words_of()
 TELLS = "Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"             # why not. test_settings.py has more
 
 
@@ -289,6 +298,17 @@ def test_the_help_of(name):
         assert len({tuple(part(p, GREEN)) for p in pages}) == count and all(part(p, GREEN) for p in pages)
     else:
         assert bool(part(pages[0], GREEN)) == (name in TELLS)
+    if name not in IN_SOURCE:                                      # MW to NB: made by a macro
+        assert part(pages[0], LIGHT) == [f"Hold {name} for a second:"]
+        return
+    purpose, button, *each = [*IN_SOURCE[name], [], []][:max(2, len(IN_SOURCE[name]))]
+    assert part(pages[0], LIGHT) == purpose
+    for p in pages:
+        amber = part(p, AMBER)
+        assert amber in ([], button) or amber[0].startswith(("Button: hold ", "Knob: hold ", "Send it: hold "))
+    if each:                                                     # they are in the order of the source, from any one on
+        green = [part(p, GREEN) for p in pages]
+        assert green in [each[n:] + each[:n] for n in range(count)]
 
 
 def test_what_the_knobs_and_buttons_do_is_told_in_the_right_order():
@@ -314,6 +334,13 @@ def test_what_break_in_does_is_told_in_the_words_of_other_radios():
     assert [text for text, _ in off] == ["Xiegu's QSK. When you key:", "practice. Hold PTT to send", "Button: hold A/B"]
     first, usual = (page(p).help for p in d.system(go("BK Delay"), knob(-20), knob(1), CLOSE)[1:3])
     assert first[-1] == ("0 ms is the closest to QSK", GREEN) and usual[-1] == ("Button: KEY 5 times", AMBER) and len(first) == len(usual) == 3
+
+
+def test_a_value_beyond_its_end_is_shown_as_the_last_one():
+    """Whatever is in the memory: no number that cannot be chosen, and no name from behind the list."""
+    d = desk()
+    d.h.write(SETTINGS + 0x3C, b"\xff"), d.h.write(SETTINGS + 8, b"\xff"), d.h.write(SETTINGS + 0x2D, b"\xff")
+    assert [marked(d.system(go(name), CLOSE)[0])[1] for name in ("Speed", "PRE/ATT", "Squelch")] == ["50 WPM", "Attenuator", "9"]
 
 
 def test_the_battery_help_has_the_limits_that_count():
@@ -802,9 +829,9 @@ def test_the_sample_in_a_list_follows_and_comes_back():
 def long_list(count, at=0):
     """A radio with so many choices for User define 2, named 0 to count - 1."""
     d, state = desk(), [at]
-    h, setting = d.h, d.h.syms["knob_settings"] + 24
-    _, _, now, choose, name, _ = struct.unpack("<6I", h.read(setting, 24))
-    h.write(setting + 4, struct.pack("<I", count - 1))
+    h, setting = d.h, d.h.syms["knob_settings"] + 20
+    _, _, now, choose, name, _ = struct.unpack("<2h4I", h.read(setting, 20))
+    h.write(setting + 2, struct.pack("<h", count - 1))
 
     def write(_, n, room, *__):
         h.write(room, f"Choice {n}".encode() + b"\0")

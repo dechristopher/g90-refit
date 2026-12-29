@@ -72,4 +72,4 @@ b = "send_repeat"
 [[site]]                # the one that sends pixels
 addr = 0x080134f8
 old = "0f4b10b4"
-b = "send_pixels"
+b = "pixels_or_other"

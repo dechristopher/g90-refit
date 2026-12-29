@@ -8,6 +8,8 @@
  * the radio refuses to transmit by itself, outside the bands, the digits stay white.
  *
  * On the scope and the waterfall dashed lines show where the segments end, for the mode that is set. The signal has to stay between them. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../menu.h"
 #include "../zoom.h"
@@ -24,9 +26,7 @@ struct vfo { int hz; unsigned char gap, mode; };
 int may_transmit(int hz);                                     /* xit-head: the radio does, XIT included */
 #define XIT xit_of(*(const unsigned *)(SETTINGS + RIT_WORD))
 
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x080153dd)
-#define vline ((void (*)(int, int, int))0x080164a5)
+void vline(int, int, int) AT(0x080164a5);
 #define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* the waterfall: stock's 15 rows, a ring */
 #define NEWEST (*(const unsigned char *)0x200001f8)           /* the one that has just been made */
 int column(int away);                                         /* zoom-head: where that is on the scope, so many Hz from the dial */

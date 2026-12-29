@@ -1,5 +1,6 @@
 /* The power below 1 W, head unit V1.81: 0.5, 0.2 and 0.1 W come after 1 W, with the POW button, "PO Level" on a knob and in the menu. Stock's byte
  * is 1 then, and which one it is stays in a byte of ours. CAT only knows stock's: with 1 W it is again what it was. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../milliwatt.h"
 #include "../saved.h"
@@ -7,8 +8,8 @@
 _Static_assert(0x20008948 + __builtin_offsetof(struct newer, less_power) == 0x2000894f, "LESS_POWER");
 
 #define WATTS (*(volatile unsigned char *)0x20005818)         /* SETTINGS + 0x2c */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
+int format(char *, const char *, ...) AT(0x0801baed);
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
 enum { MOST_WATTS = 20, ONE_WATT = MILLIWATTS - 1, LAST = ONE_WATT - 1 + MOST_WATTS };         /* the choices: 0.1, 0.2, 0.5, then 1 W and so on */
 
 static int power_choice(int which)

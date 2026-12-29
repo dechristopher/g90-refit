@@ -1,5 +1,7 @@
 /* The SWR as a number, above stock's bar for it: "SWR 1.7" while the radio transmits and for 2 s after that, else only "SWR". meter-main has
  * worked it out (it knows the sensors), and CW Focus has a number of its own. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../milliwatt.h"
 
 #define SWR (*(const volatile unsigned char *)0x2000567a)     /* from the main unit: (SWR - 1) * 14.66, 44 is 4.0 or more */
@@ -9,12 +11,7 @@ struct number { unsigned char tenths; unsigned short since; };                /*
 #define NUMBER ((struct number *)0x200098b6)                  /* unused, after tuner-head's */
 _Static_assert(sizeof(struct number) == 4 && 0x200098b6 + 4 <= 0x200098c0, "power-head's memory follows");
 
-#define print ((void (*)(const char *, int, int))0x08016d95)
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x080153dd)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+int format(char *, const char *, ...) AT(0x0801baed);
 #define TINY ((const void *)0x08023788)                       /* 4 pixels a letter */
 #define WHITE 0xffffffu
 enum { STAYS = 4000 / 64, TOP = 53, MIDDLE = 134, LEFT = 114, RIGHT = 158 };

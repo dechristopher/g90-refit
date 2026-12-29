@@ -18,6 +18,8 @@
  * as it was: news() remembers. What stock has only while its own screen is there, and clears before that comes back, is free meanwhile: the memory
  * of its waterfall and of its scope. */
 #pragma clang attribute push(__attribute__((minsize)), apply_to = function)     /* it is long, and fast enough */
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../filter.h"
 #include "../menu.h"
@@ -80,25 +82,16 @@ enum {
 #define SELECTED (*(volatile unsigned char *)0x200071a8)      /* the filter knob sets the filter now */
 #define WINDOW_TEXT ((const char *)0x20000270)                /* what has just been written into the small window, or below the filter icon */
 
-#define main_screen ((void (*)(void))0x0800bcc1)
-#define stock_paint ((void (*)(void))0x0800c171)
-#define clear_screen ((void (*)(void))0x0801720d)
-#define show_picture ((void (*)(int, int, int))0x08014661)    /* copy it from memory to the screen; x, y */
-#define digits ((void (*)(int, int, const void *, int))0x0800ae75)            /* a frequency; the digit in a box, or -1; font; y */
-#define passband ((const int *(*)(int, int))0x08008c6d)       /* its low and high end in Hz, for a mode and a CW tone */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x080153dd)
-#define print ((void (*)(const char *, int, int))0x08016d95)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define window ((void (*)(int, int, int, int))0x080118a5)     /* x0, x1, y0, y1 */
-#define begin_pixels ((void (*)(void))0x08011ab1)             /* they follow, row by row */
-#define pixels ((void (*)(const unsigned short *, int))0x080134f9)
+void main_screen(void) AT(0x0800bcc1);
+void stock_paint(void) AT(0x0800c171);
+void show_picture(int, int, int) AT(0x08014661);              /* copy it from memory to the screen; x, y */
+void digits(int, int, const void *, int) AT(0x0800ae75);      /* a frequency; the digit in a box, or -1; font; y */
+const int *passband(int, int) AT(0x08008c6d);                 /* its low and high end in Hz, for a mode and a CW tone */
+int format(char *, const char *, ...) AT(0x0801baed);
 #define LED_PORT ((void *)0x40010c00)
 #define LED_PIN 0x800
-#define led_on ((void (*)(void *, int))0x08005981)
-#define led_off ((void (*)(void *, int))0x0800597d)
+void led_on(void *, int) AT(0x08005981);
+void led_off(void *, int) AT(0x0800597d);
 
 /* ---- other patches ---- */
 
@@ -184,8 +177,6 @@ _Static_assert(sizeof(struct state) <= 0x20007048 - 0x20006dc8, "layout");
 
 enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, AMBER = 0x00bfff, RED = 0x4040ff, LIGHT_BLUE = 0xffcc66, GRAY = 0x928c8c, DIM = 0x4a4646,
        TILE_ON = 0x227000, TILE_MIND = 0x00548c, EMPTY = 0x282424, HAIRLINE = 0x2c2828, EDGE = 0xe0c090 };
-struct font { const void *font; unsigned char width, height; };
-static const struct font tiny = {(const void *)0x08023788, 4, 6}, small = {(const void *)0x08022e34, 6, 8}, large = {(const void *)0x080210ac, 8, 14};
 #define DIGITS ((const void *)0x080219dc)
 
 static unsigned mix(unsigned hash, unsigned value) { return (hash ^ value) * 16777619u; }
@@ -209,13 +200,6 @@ static int least(int a, int b) { return a < b ? a : b; }
 static int most(int a, int b) { return a > b ? a : b; }
 static int limited(int v, int low, int high) { return most(low, least(v, high)); }
 static int distance(int v) { return v < 0 ? -v : v; }
-static int length(const char *s)
-{
-    int n = 0;
-    while (s[n])
-        n++;
-    return n;
-}
 static int copied(char *to, const char *from, int size)
 {
     int n = 0;
@@ -225,34 +209,6 @@ static int copied(char *to, const char *from, int size)
     return n;
 }
 
-APART static void box(int x0, int y0, int x1, int y1, unsigned colour)
-{
-    if (x0 > x1 || y0 > y1)
-        return;
-    set_colour(colour);
-    fill(x0, y0, x1, y1);
-}
-APART static void put(const char *text, int x, int y, const struct font *f, unsigned ink, unsigned paper)            /* covers what was there */
-{
-    set_font(f->font);
-    set_colour(ink);
-    set_background(paper);
-    print(text, x, y);
-}
-APART static void say(int field, const char *text, int x, int y, const struct font *f, unsigned ink)
-{
-    if (news(field, hash(text, ink)))
-        put(text, x, y, f, ink, BLACK);
-}
-APART static void centred(int field, const char *text, int x0, int x1, int y, const struct font *f, unsigned ink, unsigned paper)
-{
-    int wide = f->width * length(text), x = (x0 + x1 + 1 - wide) / 2;
-    if (!news(field, hash(text, ink)))
-        return;
-    box(x0, y, x - 1, y + f->height - 1, paper);
-    put(text, x, y, f, ink, paper);
-    box(x + wide, y, x1, y + f->height - 1, paper);
-}
 APART static unsigned blend(unsigned a, unsigned b, int part)       /* of 256 */
 {
     unsigned c = 0;
@@ -312,6 +268,12 @@ static void find_places(struct places *p)
 
 enum { BLINK = 1000 };                                        /* ticks: half a second */
 
+APART static void status(int field, const char *text, int x, unsigned ink)
+{
+    if (news(field, hash(text, ink)))
+        write_small(text, x, 2, ink);
+}
+
 static void status_line(const struct state *s)
 {
     char t[16];
@@ -324,11 +286,11 @@ static void status_line(const struct state *s)
     }
     if (news(F_VFO, hash(t, 0))) {
         box(LEFT, 2, 29, 9, BLACK);
-        put(t, memory ? LEFT : LEFT + 2, 2, memory ? &tiny : &small, AMBER, BLACK);
+        write(t, memory ? LEFT : LEFT + 2, 2, memory ? &tiny : &small, AMBER, BLACK);
     }
-    say(F_MODE, MODE == CWR ? "CWR" : "CW ", 30, 2, &small, GRAY);
+    status(F_MODE, MODE == CWR ? "CWR" : "CW ", 30, GRAY);
     format(t, "%2dWPM", WPM);
-    say(F_SPEED, t, 51, 2, &small, WHITE);
+    status(F_SPEED, t, 51, WHITE);
     const int *edges = passband(MODE, TONE);
     format(t, "W%d", edges[1] - edges[0]);
     int lit = SELECTED && !(s->edited_at && (TICKS - s->edited) / BLINK & 1);  /* the knob changes it; it blinks as long as nothing else is done */
@@ -337,7 +299,7 @@ static void status_line(const struct state *s)
         box(83, 1, 114, 10, BLACK);
         if (lit)
             box(83, 1, end - 1, 10, LIGHT_BLUE);
-        put(t, 84, 2, &small, lit ? BLACK : LIGHT_BLUE, lit ? LIGHT_BLUE : BLACK);
+        write(t, 84, 2, &small, lit ? BLACK : LIGHT_BLUE, lit ? LIGHT_BLUE : BLACK);
     }
 }
 
@@ -350,7 +312,7 @@ static void voltage(struct state *s, int new_frame)           /* the readings di
         s->volts_left = 11;
     }
     format(t, "%2d.%dV", s->volts / 10, s->volts % 10);
-    say(F_VOLTS, t, 117, 2, &small, colours[VOLTS_COLOUR]);
+    status(F_VOLTS, t, 117, colours[VOLTS_COLOUR]);
 }
 
 static void frequency(void)
@@ -361,27 +323,30 @@ static void frequency(void)
     set_background(BLACK);
 }
 
-APART static void at_the_right(int field, const char *text, int y, int height, const struct font *f, unsigned ink)
+/* The corner has three lines, the first one in large letters. */
+enum { ROW_0 = 12, ROW_1 = 27, ROW_2 = 35 };
+APART static void in_corner(int field, const char *text, const struct font *f, unsigned ink)                  /* at its right end */
 {
-    int x = CORNER_END + 1 - f->width * length(text);
+    int x = CORNER_END + 1 - f->width * length(text), y = field == F_ROW_2 ? ROW_2 : field == F_ROW_1 ? ROW_1 : ROW_0;
+    int bottom = y + (y == ROW_0 ? 13 : 7);
     if (!news(field, hash(text, ink)))
         return;
-    box(CORNER, y, x - 1, y + height - 1, BLACK);
+    box(CORNER, y, x - 1, bottom, BLACK);
     if (*text)
-        put(text, x, y, f, ink, BLACK);
-    box(x, y + f->height, CORNER_END, y + height - 1, BLACK);
+        write(text, x, y, f, ink, BLACK);
+    box(x, y + f->height, CORNER_END, bottom, BLACK);
 }
+APART static void nothing_in_corner(int field) { in_corner(field, "", &small, 0); }
 
-static void show_offset(int field, int y, const char *name, int hz, unsigned ink)
+APART static void show_offset(int field, const char *name, int hz, unsigned ink)
 {
     char t[16];
     format(t, "%s %s%d", name, hz > 0 ? "+" : "", hz);
-    at_the_right(field, t, y, 8, &small, ink);
+    in_corner(field, t, &small, ink);
 }
 
 enum { BEAT = 1500 };                                         /* ticks: 0.75 s after the last change the corner is as it was */
 enum { WARNING = 8000, WARNED = 400 };                        /* a warning has 4 s in stock's window, and so many of them can be over already */
-enum { ROW_0 = 12, ROW_1 = 27, ROW_2 = 35 };                  /* of the corner */
 enum { FRAME_COLOUR = 0x524642, BAR = 42, NO_BAR = 255 };
 
 static void read_out(struct state *s, enum readout what)
@@ -401,11 +366,11 @@ void draw_value(const char *t, int x0, int x1, int y)         /* a number is lar
         char number[12];
         int x = x1 + 1 - small.width * length(unit), from = x - large.width * n;
         copied(number, t, n + 1);
-        put(number, from - (from > x0), y, &large, GREEN, BLACK);
-        put(unit, x, y + 5, &small, GREEN, BLACK);
+        write_large(number, from - (from > x0), y, GREEN);
+        write_small(unit, x, y + 5, GREEN);
     } else if (*t) {
         const struct font *f = all * large.width <= wide ? &large : all * small.width <= wide ? &small : &tiny;
-        put(t, x1 + 1 - f->width * all, y, f, GREEN, BLACK);
+        write(t, x1 + 1 - f->width * all, y, f, GREEN, BLACK);
     }
 }
 void draw_bar(int part, int middle, int x1, int y)
@@ -448,14 +413,14 @@ static int is_reading_out(struct state *s)                    /* 1 = the corner 
     if (what == FILTER) {                                     /* what gets through; stock has two filters */
         const struct filter *f = CLASSES[2];
         format(t, "%d-%d Hz", most(f->low1, f->low2) + TONE, least(f->high1, f->high2) + TONE);
-        at_the_right(F_ROW_2, t, ROW_2, 8, &tiny, GRAY);
+        in_corner(F_ROW_2, t, &tiny, GRAY);
     } else if (part == NO_BAR) {
-        at_the_right(F_ROW_2, "", ROW_2, 8, &small, 0);
+        nothing_in_corner(F_ROW_2);
     } else {
         small_bar(part, what == WINDOW && s->middle);
     }
     copied(t, title, 9);
-    at_the_right(F_ROW_1, t, ROW_1, 8, &small, GREEN);
+    in_corner(F_ROW_1, t, &small, GREEN);
     return 1;
 }
 
@@ -476,41 +441,41 @@ static void corner(struct state *s)
             format(t, "%d.%dW", tenths / 10, tenths % 10);
         else
             format(t, "%dW", (tenths + 5) / 10);
-        at_the_right(F_STRENGTH, t, ROW_0, 14, &large, AMBER);
+        in_corner(F_STRENGTH, t, &large, AMBER);
         tenths = 10 + s->swr * 682 / 1000;
         format(t, "SWR %d.%d", tenths / 10, tenths % 10);
-        at_the_right(F_ROW_1, less ? "" : t, ROW_1, 8, &small, tenths > 30 ? RED : AMBER);
+        in_corner(F_ROW_1, less ? "" : t, &small, tenths > 30 ? RED : AMBER);
     } else {
         int db = s->signal.value, over = (db - S9 + 5) / 10 * 10;
         format(t, over > 0 ? "S9+%d" : "S%d", over > 0 ? over : least((db + 7) / 6, 9));
-        at_the_right(F_STRENGTH, t, ROW_0, 14, &large, WHITE);
+        in_corner(F_STRENGTH, t, &large, WHITE);
         if (rit && (split || xit)) {
-            show_offset(F_ROW_1, ROW_1, "RIT", rit, LIGHT_BLUE);
+            show_offset(F_ROW_1, "RIT", rit, LIGHT_BLUE);
         } else if (!s->sure || distance(away) > FAR) {
-            at_the_right(F_ROW_1, "", ROW_1, 8, &small, 0);
+            nothing_in_corner(F_ROW_1);
         } else if (distance(away) <= 5) {
-            at_the_right(F_ROW_1, "TUNED", ROW_1, 8, &small, GREEN);
+            in_corner(F_ROW_1, "TUNED", &small, GREEN);
         } else {
             format(t, "%s%d HZ", away > 0 ? "+" : "", away);
-            at_the_right(F_ROW_1, t, ROW_1, 8, &small, GRAY);
+            in_corner(F_ROW_1, t, &small, GRAY);
         }
     }
     if (offset) {
         copied(t, s->title, 4);
-        show_offset(F_ROW_2, ROW_2, t, t[0] == 'R' ? rit : xit, GREEN);
+        show_offset(F_ROW_2, t, t[0] == 'R' ? rit : xit, GREEN);
     } else if (split) {                                       /* where exactly it sends */
         int hz = HZ(VFO_IN_USE ^ 1) + xit, near = hz / 100000 == HZ(VFO_IN_USE) / 100000;
         if (near)                                             /* the digits that can differ, and larger */
             format(t, "TX %02d.%02d", hz / 1000 % 100, hz / 10 % 100);
         else
             format(t, "%d.%03d.%02d", hz / 1000000, hz / 1000 % 1000, hz / 10 % 100);
-        at_the_right(F_ROW_2, t, ROW_2, 8, near ? &small : &tiny, NOT_LICENSED >> 2 & 3 ? RED : AMBER);
+        in_corner(F_ROW_2, t, near ? &small : &tiny, NOT_LICENSED >> 2 & 3 ? RED : AMBER);
     } else if (xit) {
-        show_offset(F_ROW_2, ROW_2, "XIT", xit, AMBER);
+        show_offset(F_ROW_2, "XIT", xit, AMBER);
     } else if (rit) {
-        show_offset(F_ROW_2, ROW_2, "RIT", rit, LIGHT_BLUE);
+        show_offset(F_ROW_2, "RIT", rit, LIGHT_BLUE);
     } else {
-        at_the_right(F_ROW_2, "", ROW_2, 8, &small, 0);
+        nothing_in_corner(F_ROW_2);
     }
 }
 
@@ -560,7 +525,7 @@ static void tuning_line(struct state *s)
                 c = colour;
             line[i] = ON_AIR ? 0 : lcd_colour(c);
         }
-        pixels(line, COLUMNS);
+        send_pixels(line, COLUMNS);
     }
 }
 
@@ -649,7 +614,7 @@ static void waterfall_part(const struct state *s, const struct places *p, const 
             if (p->hears >= 0)
                 line[p->hears] = lcd_colour(LIGHT_BLUE);
         }
-        pixels(line + x0 - LEFT, x1 - x0 + 1);
+        send_pixels(line + x0 - LEFT, x1 - x0 + 1);
     }
 }
 
@@ -688,7 +653,7 @@ static int passband_bar(const struct state *s, const struct places *p)       /* 
             line[p->hears] = lcd_colour(LIGHT_BLUE);
         if (p->sends >= 0)
             line[p->sends] = lcd_colour(AMBER);
-        pixels(line, WIDE);
+        send_pixels(line, WIDE);
     }
     return 1;
 }
@@ -703,7 +668,7 @@ static void span_line(void)                                   /* below it, when 
         return;
     int half = tiny.width * length(t) / 2, middle = LEFT + WIDE / 2;
     box(LEFT, Y, RIGHT, Y + 7, BLACK);
-    put(t, middle - half + 1, Y, &tiny, GRAY, BLACK);
+    write(t, middle - half + 1, Y, &tiny, GRAY, BLACK);
     box(LEFT, MIDDLE, middle - half - 4, MIDDLE, DIM);
     box(middle + half + 4, MIDDLE, RIGHT, MIDDLE, DIM);
     box(LEFT, MIDDLE - 2, LEFT, MIDDLE + 2, GRAY);
@@ -851,13 +816,13 @@ static void text_line(struct state *s, int n)
         char letter[2] = {i < l->length ? l->c[i] : ' ', 0};
         unsigned colour = colours[l->own >> i & 1];
         int sign = i < l->length && l->sign >> i & 1, last = i + 1 >= l->length || !(l->sign >> (i + 1) & 1);
-        put(letter, X + 8 * i, y, &large, colour, BLACK);
+        write_large(letter, X + 8 * i, y, colour);
         for (int x = 0; x < 8; x++)
             below[8 * i + x] = sign && !(last && x == 7) ? lcd_colour(colour) : 0;
     }
     window(X, X + LETTERS * 8 - 1, y + 14, y + 14);
     begin_pixels();
-    pixels(below, LETTERS * 8);
+    send_pixels(below, LETTERS * 8);
     if (n && l->length < LETTERS)                             /* where the next one comes */
         box(X + 8 * l->length + 1, y + 11, X + 8 * l->length + 6, y + 12, decoder_colour());
 }
@@ -878,13 +843,13 @@ static void thin_line(const struct state *s)                  /* it enters at th
         int sign = (t->sign & bit) != 0, goes_on = t->sign & bit >> 1 && !(t->first & bit >> 1);
         cut = cut && sign && !(t->first & bit);
         char letter[2] = {cut || !t->c[i] ? ' ' : t->c[i], 0};
-        put(letter, X + PITCH * i, Y, &small, colour, BLACK);
+        write_small(letter, X + PITCH * i, Y, colour);
         for (int x = 0; x < PITCH; x++)
             below[PITCH * i + x] = sign && !cut && (x < PITCH - 1 || goes_on) ? lcd_colour(colour) : 0;
     }
     window(X, X + MANY * PITCH - 1, UNDERLINE, UNDERLINE);
     begin_pixels();
-    pixels(below, MANY * PITCH);
+    send_pixels(below, MANY * PITCH);
 }
 
 /* ---- the meter ---- */
@@ -983,9 +948,8 @@ static void tile(int slot, int picture, const char *name, int state)
     int y = slot * PITCH + (slot > 1 ? GAP : 0), last = SIZE - 1;
     if (!news(F_TILES + slot, picture < 0 ? 0 : hash(name, mix((unsigned)picture + 1, (unsigned)state))))
         return;
-    unsigned paper = papers[state], ink = state ? WHITE : DIM;
-    unsigned short line[SIZE];
-    box(0, y, last, y + last, paper);
+    unsigned short line[SIZE], paper = lcd_colour(papers[state]), ink = lcd_colour(state ? WHITE : DIM);
+    box(0, y, last, y + last, papers[state]);
     if (picture < 0)
         return;
     if (state)
@@ -997,16 +961,16 @@ static void tile(int slot, int picture, const char *name, int state)
     begin_pixels();
     for (int row = 0; row < 8; row++) {
         for (int x = 0; x < 8; x++)
-            line[x] = lcd_colour(tiles[picture].rows[row] & 0x80 >> x ? ink : paper);
-        pixels(line, 8);
+            line[x] = tiles[picture].rows[row] & 0x80 >> x ? ink : paper;
+        send_pixels(line, 8);
     }
     int wide = 5 * length(name) - 1;
     window((SIZE - wide) / 2, (SIZE - wide) / 2 + wide - 1, y + 10, y + 14);
     begin_pixels();
     for (int row = 0; row < 5; row++) {
         for (int x = 0; x < wide; x++)
-            line[x] = lcd_colour(x % 5 < 4 && letter(name[x / 5]) & 0x80000u >> (4 * row + x % 5) ? ink : paper);
-        pixels(line, wide);
+            line[x] = x % 5 < 4 && letter(name[x / 5]) & 0x80000u >> (4 * row + x % 5) ? ink : paper;
+        send_pixels(line, wide);
     }
 }
 
@@ -1106,6 +1070,17 @@ static const char *filter_value(char *value)                  /* from the label 
     return CLASSES[2]->second ? "BPF 2" : "BPF 1";
 }
 
+APART static void on_card(int field, const char *text, int y, const struct font *f, unsigned ink)              /* in the middle */
+{
+    enum { X0 = CARD_LEFT + 2, X1 = CARD_RIGHT - 2 };
+    int wide = f->width * length(text), x = (X0 + X1 + 1 - wide) / 2, bottom = y + f->height - 1;
+    if (!news(field, hash(text, ink)))
+        return;
+    box(X0, y, x - 1, bottom, PAPER);
+    write(text, x, y, f, ink, PAPER);
+    box(x + wide, y, X1, bottom, PAPER);
+}
+
 static int draw_card(struct state *s, struct rectangle *r)    /* where it is, with a border around it. 1 = the waterfall has another shape now */
 {
     int own = s->card && (int)(TICKS - s->card_until) < 0, card = own || s->popup == WARNS, below = own && *s->below;
@@ -1124,10 +1099,10 @@ static int draw_card(struct state *s, struct rectangle *r)    /* where it is, wi
         for (int field = F_TITLE; field < FIELDS; field++)
             s->as[field] = 0;
     }
-    centred(F_TITLE, own ? s->card : s->title, CARD_LEFT + 2, CARD_RIGHT - 2, y + 4, &small, TITLE, PAPER);
-    centred(F_VALUE, own ? s->large : s->value, CARD_LEFT + 2, CARD_RIGHT - 2, y + 14, &large, own ? s->card_colour : AMBER, PAPER);
+    on_card(F_TITLE, own ? s->card : s->title, y + 4, &small, TITLE);
+    on_card(F_VALUE, own ? s->large : s->value, y + 14, &large, own ? s->card_colour : AMBER);
     if (below)
-        centred(F_BELOW, s->below, CARD_LEFT + 2, CARD_RIGHT - 2, y + 30, &small, s->card_colour, PAPER);
+        on_card(F_BELOW, s->below, y + 30, &small, s->card_colour);
     return other;
 }
 

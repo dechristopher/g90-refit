@@ -2,17 +2,17 @@
 #include "../menu.h"
 #include "../sidetone.h"
 
-enum { AT = 4 };                                              /* in the byte of the battery */
+enum { SHIFT = 4 };                                           /* in the byte of the battery */
 
 static int sound_now(int which)
 {
-    int n = OUR_BYTES[1] >> AT & 3;
+    int n = OUR_BYTES[1] >> SHIFT & 3;
     return (void)which, n < SOUNDS ? n : SOFT;
 }
 static void choose_sound(int which, int n)
 {
     (void)which;
-    OUR_BYTES[1] = (unsigned char)((OUR_BYTES[1] & ~(3 << AT)) | n << AT);
+    OUR_BYTES[1] = (unsigned char)((OUR_BYTES[1] & ~(3 << SHIFT)) | n << SHIFT);
 }
 static const char *sound_name(int which, int n, char *room)
 {

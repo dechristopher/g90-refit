@@ -3,6 +3,8 @@
  * Holding the button switches the noise reduction on or off; while the popup still shows how much, a press of the same button sets the
  * next one. All of it is saved, so what is on stays on. Neither does anything in the data modes, and the notch only works in SSB. A sign
  * at the top, between the AGC and the voltage, says what is at work now: N, a notch, or both. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../define.h"
 #include "../extra.h"
 #include "../menu.h"
@@ -16,11 +18,9 @@
 #define DRAW_SIGNS 0x20u
 #define DRAWN (*(unsigned char *)0x20008877)                  /* bits 4-5 the signs: 0 after power-on. The rest is license-head's */
 
-#define compare ((int (*)(const char *, const char *, int))0x0801bc83)        /* at most so many letters */
-#define set_colour ((void (*)(unsigned))0x080153e1)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
+int compare(const char *, const char *, int) AT(0x0801bc83); /* at most so many letters */
 struct bitmap { short width, height, bytes, bits; const unsigned char *rows; const void *palette, *method; };
-#define draw ((void (*)(const struct bitmap *, int, int))0x08016bad)
+void draw(const struct bitmap *, int, int) AT(0x08016bad);
 #define PALETTE ((const void *)0x08020e00)                    /* that of the sign for the noise blanker: black and the colour set */
 
 enum { LOW, MEDIUM, HIGH, AMOUNTS };

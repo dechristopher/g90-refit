@@ -1,5 +1,7 @@
 /* Colours of the scope, the waterfall and the decoder's text, head unit V1.81: palettes, contrast, and what Daylight needs. Three lines of the
  * system menu. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../daylight.h"
 #include "../define.h"
@@ -10,12 +12,8 @@
 #define STOCK_WATERFALL ((const unsigned *)0x0801f1d4)        /* ten colours for each level ... */
 #define STOCK_LAST 383                                        /* ... and this one for all above */
 #define LEVELS 36
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* the top byte is transparency */
-#define set_alpha ((int (*)(int))0x08015489)                  /* for all that is drawn from now on: 0 = it covers, 0x80 = half */
-#define set_font ((void (*)(const void *))0x080153c5)
+int set_alpha(int) AT(0x08015489);                            /* for all that is drawn from now on: 0 = it covers, 0x80 = half */
 #define TEXT_FONT ((const void *)0x08022e34)                  /* the decoder's */
-#define print ((void (*)(const char *, int, int))0x08016d95)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
 
 /* 0xRRGGBB here, because everybody writes them so. The waterfall goes evenly from the first to the last of its colours. Noise is at 8 of
  * 36, so it lies between the second and the third. */

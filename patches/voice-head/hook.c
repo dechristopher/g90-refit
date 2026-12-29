@@ -1,6 +1,8 @@
 /* Voice messages, head unit V1.81: the keys and the page. The main unit has the messages and does the work; voice.h has what we tell each other.
  *
  * Hold MODE or BAND in LSB, USB, AM or FM: send a message, as in CW. FUNC, then the same key: its page. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../voice.h"
@@ -13,16 +15,10 @@
 #define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
 
-#define turned ((int (*)(int))0x08012ea5)                     /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
-#define delay_ms ((void (*)(int))0x0800a465)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define clear_screen ((void (*)(void))0x0801720d)
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x08015015)
-#define hline ((void (*)(int, int, int))0x08016ac5)           /* y, x0, x1 */
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define print ((void (*)(const char *, int, int))0x08016d95)
+int turned(int) AT(0x08012ea5);                               /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
+void delay_ms(int) AT(0x0800a465);
+int format(char *, const char *, ...) AT(0x0801baed);
+void hline(int, int, int) AT(0x08016ac5);                     /* y, x0, x1 */
 #define SMALL ((const void *)0x08022e34)                      /* 6 x 8 */
 #define LARGE ((const void *)0x080210ac)                      /* 8 x 14 */
 #define WHITE 0xffffff

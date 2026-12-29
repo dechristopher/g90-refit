@@ -1,5 +1,6 @@
 /* User define 3 to 7, head unit V1.81: what holding the MW, A/B, PRE, CMP and NB buttons does. Stock does nothing then. They switch or do
  * something, and the result is shown for 3 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it. */
+#include "../direct.h"
 #include "../define.h"
 #include "../menu.h"
 #include "../zoom.h"
@@ -21,7 +22,7 @@ enum { ZOOM_5_KHZ = 10, FFT_SPAN = 4 };                       /* in span_hz[], i
 #define REDRAW (*(unsigned *)0x200071a4)
 #define DRAW_MODE 4u                                          /* Break-In too */
 #define DRAW_NB 0x20u
-#define draw_what_changed ((void (*)(void))0x0800c171)        /* the screen update of the main loop */
+void draw_what_changed(void) AT(0x0800c171);                  /* the screen update of the main loop */
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
 
 extern const struct setting filter_mode;                      /* filter-head */

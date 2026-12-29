@@ -1,5 +1,6 @@
 /* More functions for "User define", head unit V1.81. With stock's, the dial also sets the value for the next 30 s. With ours it goes on
  * tuning, unless it was setting the same thing already, and the popup is gone after 3 s. */
+#include "../direct.h"
 #include "../define.h"
 #include "../filter.h"
 #include "../zoom.h"
@@ -15,11 +16,11 @@
 #define POPUP_SHOWN (*(unsigned char *)0x200071c6)            /* stock then puts the filter icon back after ... */
 #define POPUP_MS (*(volatile int *)0x200071bc)
 
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
-#define tune ((int (*)(int))0x08008b31)                       /* change in Hz */
-#define stock_span ((int (*)(int))0x0800ad95)
-#define stock_cw ((int (*)(int))0x0800b615)
+int tune(int) AT(0x08008b31);                                 /* change in Hz */
+int stock_span(int) AT(0x0800ad95);
+int stock_cw(int) AT(0x0800b615);
 #define CW_PAGE (*(unsigned char *)0x20006d1e)                /* what stock_cw sets: 0 = volume, 1 = tone */
 
 enum { TUNING = 0, RIT = 3, CW = 9, XIT = 13 };               /* DIAL_FUNCTION */

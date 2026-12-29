@@ -10,6 +10,7 @@
  * from the middle, 45 columns at 32 kHz, 19 at 40 and 3 at 48, and at 48 and 40 kHz Page does as Straight does.
  *
  * "Recenter" is for these two: when the dial has rested for some seconds, the scope glides until the passband is in the middle again. */
+#include "../direct.h"
 #include "../colours.h"
 #include "../menu.h"
 #include "../saved.h"
@@ -18,9 +19,9 @@
 #define SETTINGS ((const unsigned char *)0x200057ec)
 #define SPLIT (*(const unsigned *)(SETTINGS + 0x24) & 2)
 #define LEVELS ((unsigned short *)0x20006f08)                 /* on the scope now; stock lets them fall slowly to the new ones */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+int format(char *, const char *, ...) AT(0x0801baed);
 #define HISTORY ((unsigned short (*)[COLUMNS])0x20005a5c)     /* the waterfall: 15 rows, a ring */
-#define passband ((const int *(*)(int, int))0x08008c6d)       /* its low and high end in Hz, for a mode and a CW tone */
+const int *passband(int, int) AT(0x08008c6d);                 /* its low and high end in Hz, for a mode and a CW tone */
 enum { COLUMNS = 160, ROWS = 15, MIDDLE = 80, MARGIN = 16 };  /* MARGIN: columns between the passband and the edge */
 enum { REACH = 25200 };                                       /* Hz that the receiver hears to both sides, as in zoom-main */
 

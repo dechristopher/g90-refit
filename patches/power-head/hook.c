@@ -15,6 +15,8 @@
  *
  * The screen cannot be read. So to squeeze it, it is drawn once more, but what goes to the screen is kept in unused memory: a number
  * for the colour of each pixel, and only every other row, because that is what fits. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../boot.h"
 #include "../daylight.h"
 #include "../extra.h"
@@ -42,21 +44,17 @@
 #define DATA_NOT_COMMAND (*(volatile unsigned *)0x4001080c & 8)       /* the pin that tells the screen */
 #define LAST_KEYS (*(volatile unsigned *)0x200071a0)          /* the same, when the start-up or the main loop looked at them last */
 
-#define delay_ms ((void (*)(int))0x0800a465)
+void delay_ms(int) AT(0x0800a465);
 #define SCREEN_OFF (*(const volatile unsigned char *)0x200071c9)              /* by a click of POWER. Another key or a knob ends that */
-#define leds ((void (*)(void))0x0800c105)                     /* receive and transmit, with every frame */
-#define look_at_power ((void (*)(void))0x0800c02d)            /* has it been held for 0.75 s? Then it calls switch_off(), and does not come back */
-#define show_bye ((void (*)(void))0x08009979)
-#define paint_screen ((void (*)(void))0x0800c171)             /* all that a new frame changes, and what is marked as changed */
-#define backlight ((void (*)(int))0x08013131)                 /* percent, 10 to 100 */
-#define light ((void (*)(int))0x08013115)                     /* 1 = on, 0 = off */
-#define clear_screen ((void (*)(void))0x0801720d)
-#define main_loop ((void (*)(void))0x0800d2b9)                /* once */
-#define look_at_keys ((void (*)(void))0x080132c1)
-#define window ((void (*)(int, int, int, int))0x080118a5)     /* x0, x1, y0, y1 */
-#define begin ((void (*)(void))0x08011ab1)                    /* the pixels follow, row by row */
-#define pixels ((void (*)(const unsigned short *, int))0x080134f9)
-#define repeat ((void (*)(const unsigned short *, int))0x080134ad)            /* one colour so many times */
+void leds(void) AT(0x0800c105);                               /* receive and transmit, with every frame */
+void look_at_power(void) AT(0x0800c02d);                      /* has it been held for 0.75 s? Then it calls switch_off(), and does not come back */
+void show_bye(void) AT(0x08009979);
+void paint_screen(void) AT(0x0800c171);                       /* all that a new frame changes, and what is marked as changed */
+void backlight(int) AT(0x08013131);                           /* percent, 10 to 100 */
+void light(int) AT(0x08013115);                               /* 1 = on, 0 = off */
+void main_loop(void) AT(0x0800d2b9);                          /* once */
+void look_at_keys(void) AT(0x080132c1);
+void repeat(const unsigned short *, int) AT(0x080134ad);      /* one colour so many times */
 
 /* ---- settings ---- */
 
@@ -246,7 +244,7 @@ void other_pixels(const unsigned short *from, int count)
 _Static_assert(KEPT == 1 && TURNED == 2, "the shifts");
 ENTRY(send_bytes, 31, 0x08013461, keep_bytes)
 ENTRY(send_repeat, 30, 0x080134b1, other_repeat)
-ENTRY(send_pixels, 30, 0x080134fd, other_pixels)
+ENTRY(pixels_or_other, 30, 0x080134fd, other_pixels)
 
 /* ---- drawing it ---- */
 
@@ -264,7 +262,7 @@ static void blank(int y0, int y1)
     if (y0 > y1)
         return;
     window(0, WIDTH - 1, y0, y1);
-    begin();
+    begin_pixels();
     repeat(&black, WIDTH * (y1 - y0 + 1));
 }
 
@@ -287,7 +285,7 @@ static void squeeze(int height, int white)                    /* the whole pictu
     int y0 = HEIGHT / 2 - height / 2, drawn = -1;
     tint(256, white);
     window(0, WIDTH - 1, y0, y0 + height - 1);
-    begin();
+    begin_pixels();
     for (int i = 0; i < height; i++) {
         int y = (2 * i + 1) * (HEIGHT / 2) / height;
         if (y != drawn) {
@@ -298,7 +296,7 @@ static void squeeze(int height, int white)                    /* the whole pictu
                 line[x] = TINTED[0];
         }
         drawn = y;
-        pixels(line, WIDTH);
+        send_pixels(line, WIDTH);
     }
 }
 
@@ -315,7 +313,7 @@ static void bright_line(int length, int bright)               /* in the middle, 
         colour[i] = pack(glow[i][0] * bright >> 11, glow[i][1] * bright >> 10, glow[i][2] * bright >> 11);
     colour[FAR] = 0;
     window(0, WIDTH - 1, LINE_TOP, LINE_TOP + LINE_ROWS - 1);
-    begin();
+    begin_pixels();
     for (int y = LINE_TOP; y < LINE_TOP + LINE_ROWS; y++) {
         for (int x = 0; x < WIDTH; x++) {                     /* in half pixels */
             int across = 2 * x - (WIDTH - 1), down = 2 * y - (HEIGHT - 1);
@@ -323,7 +321,7 @@ static void bright_line(int length, int bright)               /* in the middle, 
             int square = ((across > 0 ? across * across : 0) + down * down) >> 2;
             line[x] = colour[square < FAR ? square : FAR];
         }
-        pixels(line, WIDTH);
+        send_pixels(line, WIDTH);
     }
 }
 
@@ -462,12 +460,12 @@ static void draw_part(int x0, int x1, int y0, int y1)
 {
     unsigned short line[WIDTH];
     window(x0, x1, y0, y1);
-    begin();
+    begin_pixels();
     for (int y = y0; y <= y1; y++) {
         const unsigned char *from = kept(y);
         for (int x = x0; x <= x1; x++)
             line[x - x0] = TINTED[from ? from[x] : 0];
-        pixels(line, x1 - x0 + 1);
+        send_pixels(line, x1 - x0 + 1);
     }
 }
 
@@ -530,7 +528,7 @@ static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, 
             grey[i] = pack(bright * 8 / 10 * 31 >> 8, bright * 9 / 10 * 63 >> 8, bright * 31 >> 8);
         }
         window(0, WIDTH - 1, 0, HEIGHT - 1);
-        begin();
+        begin_pixels();
         for (int y = 0; y < HEIGHT; y++) {
             const unsigned char *logo = kept(y);
             unsigned grain = random;                          /* the same ones for both rows */
@@ -542,7 +540,7 @@ static void noise_clears(unsigned time)              /* grains of 2 x 2 pixels, 
             }
             if (y & 1)
                 random = grain;
-            pixels(line, WIDTH);
+            send_pixels(line, WIDTH);
         }
         time = pace(time, EACH);
     }

@@ -2,6 +2,8 @@
  *
  * Hold the knob and it sets that function, shown in the usual popup, while the bar is grey. A press, holding it again, 30 s
  * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: the menu to choose the function. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../define.h"
 #include "../volume.h"
 
@@ -19,11 +21,9 @@
 #define POPUP_MS (*(volatile int *)0x200071bc)
 #define SECOND_VALUE (*(unsigned char *)0x20006d2b)           /* the power function can also set the SWR limit */
 
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
 
 /* ---- volume ---- */
 

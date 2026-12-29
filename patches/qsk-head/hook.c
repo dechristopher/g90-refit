@@ -2,15 +2,16 @@
  *
  * Stock calls it QSK Time and keeps it in tenths of a second, 0 to 10, and its main unit makes 50 ms of the 0. So 50 ms is what that choice is
  * called here, and the real 0 is the same with a bit of ours, which an older main unit does not know: 50 ms there. */
+#include "../direct.h"
 #include "../qsk.h"
 #include "../menu.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define HANG SETTINGS[0x33]
 #define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
+int format(char *, const char *, ...) AT(0x0801baed);
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
 
 enum { LONGEST = 11 };                                        /* 0, 50, 100, 200 ... 1000 ms */

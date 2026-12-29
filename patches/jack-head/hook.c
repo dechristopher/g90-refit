@@ -7,19 +7,20 @@
  *
  * All of this is in the timer interrupt, around stock's function for the link: a message needs the time between two frames. Frames wait for
  * the moment after a change while somebody keys, because the next change is far away then; but not for long, as the settings are in them. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../saved.h"
 #include "../sidejack.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define KEY_TYPE (SETTINGS[0x3d] & 3)                         /* 0 straight key, 1 "Paddle L", 2 "Paddle R" */
-#define stock_link ((void (*)(void))0x0800f915)
+void stock_link(void) AT(0x0800f915);
 #define SENDING (*(volatile unsigned *)0x200075fc)            /* 0 = starts a frame, 1 = sends it, 2 = pause ... */
 #define PAUSE (*(volatile unsigned *)0x200075f8)              /* ... for so many ticks */
-#define start_sending ((void (*)(const void *, int))0x080137d9)
+void start_sending(const void *, int) AT(0x080137d9);
 #define SENT_FLAGS (*(volatile unsigned *)0x40020004)         /* DMA1: writing a bit clears it */
 #define MAIN_VERSION (*(const volatile unsigned short *)0x2000567e)          /* as in version.h, from its frame. Stock: 0x181 */
-#define jack_pins ((void (*)(int))0x0801315d)                 /* 1 = two inputs, 0 = the CAT port */
+void jack_pins(int) AT(0x0801315d);                           /* 1 = two inputs, 0 = the CAT port */
 #define PIN_MODES (*(volatile unsigned *)0x40011004)          /* bits 8 and 9: PC10 is an output */
 #define CAT ((volatile unsigned short *)0x40004800)           /* USART3: state, data at +4, control at +12 */
 #define MESSAGE ((volatile struct jack_message *)0x200098ac)  /* unused, after scroll-head's */

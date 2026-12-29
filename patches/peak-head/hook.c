@@ -2,6 +2,8 @@
  *
  * Holding a button (button-head) switches it on or off. While the popup still shows the width, a press of the same button sets the next
  * one. It is off after power-on; the width is saved. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../define.h"
 #include "../peak.h"
 
@@ -17,10 +19,9 @@ enum { DEFAULT = 1 };
 #define ICON_CORNERS ((const short *)(ICON + 0x18))           /* x and y, four of each filter window, from the right foot to the left */
 #define AMBER 0x46bcf6                                        /* 0xBBGGRR */
 
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define compare ((int (*)(const char *, const char *, int))0x0801bc83)        /* at most so many letters */
-#define set_colour ((void (*)(unsigned))0x080153e1)
-#define vline ((void (*)(int, int, int))0x080164a5)           /* x, y0, y1 */
+int format(char *, const char *, ...) AT(0x0801baed);
+int compare(const char *, const char *, int) AT(0x0801bc83); /* at most so many letters */
+void vline(int, int, int) AT(0x080164a5);                     /* x, y0, y1 */
 
 static int in_cw(void) { return (MODE & ~1) == 4; }
 static unsigned width(void) { return WIDTH == (3 ^ DEFAULT) ? DEFAULT : WIDTH ^ DEFAULT; }     /* there is no fourth */

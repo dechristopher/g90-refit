@@ -7,6 +7,8 @@
  * stays at one pitch. In AM and FM it always does, because there the pitch of a whistle does not depend on the dial.
  *
  * CW, SSB, data, and AM with FM each have their own. What the dial has set is saved, but not that it is on. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../menu.h"
 #include "../notch.h"
 #include "../saved.h"
@@ -27,13 +29,11 @@ _Static_assert(sizeof ((struct saved *)0)->notch == 2 * GROUPS && NOTCH_WIDTHS =
 
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
 #define DIAL_MS (*(int *)0x200071bc)                          /* until it goes back to tuning */
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define passband ((const int *(*)(int, int))0x08008c6d)       /* mode, pitch -> lowest and highest audio; AM and FM: -half, whole */
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
+int format(char *, const char *, ...) AT(0x0801baed);
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
+const int *passband(int, int) AT(0x08008c6d);                 /* mode, pitch -> lowest and highest audio; AM and FM: -half, whole */
 #define WHITE 0xffffff
 #define GRAY 0x909090
 

@@ -51,47 +51,46 @@ static void ask_for_built(int likely)                         /* letters */
         BUILT_KNOWN = answers && (n == BUILT_LETTERS || !BUILT[n] || BUILT[n] == ',');
         if (BUILT_KNOWN || !answers)
             break;
-        write(BUILT + n++, x, MAIN_Y + BUILT_ROW, &small, GOLD, BLACK);
+        write_small(BUILT + n++, x, MAIN_Y + BUILT_ROW, GOLD);
         x += small.width;
     }
     ASK = 0;
     BUILT[n] = 0;
     box(BUILT_KNOWN ? x : RIGHT_X, MAIN_Y + BUILT_ROW, 159, MAIN_Y + BUILT_ROW + 6, BLACK);     /* a part of it could be taken for all */
     if (!BUILT_KNOWN && !KEYS)
-        write("no answer", RIGHT_X, MAIN_Y + BUILT_ROW, &small, GRAY, BLACK);
+        write_small("no answer", RIGHT_X, MAIN_Y + BUILT_ROW, GRAY);
 }
 
 static void draw_unit(const char *name, int y, unsigned has, const char *built)
 {
     char room[12];
-    write(name, 3, y, &small, GRAY, BLACK);
+    write_small(name, 3, y, GRAY);
     if (!has)                                                 /* the main unit is silent */
         return;
     format(room, "%X.%X", MAJOR(has), MINOR(has));
     write(room, 3, y + NUMBER_ROW, &digits, GOLD, BLACK);
-    write(has == STOCKS_VERSION ? "stock" : "g90-refit", RIGHT_X, y + PROJECT_ROW, &small, LIGHT, BLACK);
-    write(built, RIGHT_X, y + BUILT_ROW, &small, GOLD, BLACK);
+    write_small(has == STOCKS_VERSION ? "stock" : "g90-refit", RIGHT_X, y + PROJECT_ROW, LIGHT);
+    write_small(built, RIGHT_X, y + BUILT_ROW, GOLD);
 }
 
-static int show_version(int which)
+static void show_version(void)
 {
     static const char regions[][6] = {"CHN", "JP", "ASIA", "EU", "NA", "OTHER"};
     unsigned main = MAIN_VERSION, keys;
     char built[BUILT_LETTERS + 1];
-    (void)which;
     clear_screen();
-    write("Version", 3, 0, &large, WHITE, BLACK);
+    write_large("Version", 3, 0, WHITE);
     box(0, 16, 159, 16, GRAY);
     int letters = copy_word(built, version_text);
     draw_unit("Head unit", HEAD_Y, VERSION, built);
     draw_unit("Main unit", MAIN_Y, main, BUILT_KNOWN && main != STOCKS_VERSION ? BUILT : "");
-    write("from stock V1.81", 3, FROM_Y, &small, LIGHT, BLACK);
+    write_small("from stock V1.81", 3, FROM_Y, LIGHT);
     if (REGION < sizeof regions / sizeof *regions) {          /* not every radio has one */
         int x = 157 - small.width * length(regions[REGION]);
-        write(regions[REGION], x, 6, &small, GRAY, BLACK);
-        write("region", x - 7 * small.width, 6, &small, GRAY, BLACK);
+        write_small(regions[REGION], x, 6, GRAY);
+        write_small("region", x - 7 * small.width, 6, GRAY);
     }
-    write("EXIT", 86, KEY_ROW, &large, WHITE, BLACK);
+    write_large("EXIT", 86, KEY_ROW, WHITE);
     keys = keys_at_start();
     while (KEYS)                                              /* the one that has opened the page */
         delay_ms(1);
@@ -99,5 +98,4 @@ static int show_version(int which)
         ask_for_built(letters);
     while (key(&keys) == NOTHING)
         no_steps();
-    return 1;
 }

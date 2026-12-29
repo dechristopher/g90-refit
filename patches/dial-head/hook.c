@@ -3,6 +3,7 @@
  *
  * Only tuning gets faster, not what else the dial can set. Turned slowly, it is as exact as ever. The frequency moves in whole steps, so
  * its last digits stay what they were. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../saved.h"
 
@@ -11,7 +12,7 @@
 #define MEMORY 0x40u                                          /* a memory is selected: the dial goes through them */
 #define STEP (*(const unsigned char *)(SETTINGS + 0x34))      /* a click is 10 Hz for 0, 100 Hz for 1, and so on */
 #define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+int format(char *, const char *, ...) AT(0x0801baed);
 
 enum { OFF, LOW, MEDIUM, HIGH };
 enum { SLOW = 15, WINDOW = 128, UNIT = 16, ONE = 256, FURTHEST = 10000 };     /* clicks in 1000 ticks; ticks; FURTHEST: Hz a click may go */

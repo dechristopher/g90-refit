@@ -4,8 +4,8 @@
  * filter mode, the battery, the debounce time and the last span. They have other things in their upper bits. */
 #pragma once
 struct setting {
-    int which;                                                /* for the functions, if several settings share them */
-    int last;                                                 /* the choices are 0 to this one, in the order of the menu */
+    short which;                                              /* for the functions, if several settings share them */
+    short last;                                               /* the choices are 0 to this one, in the order of the menu */
     int (*now)(int which);
     void (*choose)(int which, int n);                         /* takes effect at once; menu-head can put it back */
     const char *(*name)(int which, int n, char *room);        /* up to 13 letters; those that are not constant go into room[16] */

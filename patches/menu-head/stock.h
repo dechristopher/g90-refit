@@ -1,11 +1,13 @@
 /* Stock's own settings, for topics.h: those of its system menu, and those that it only has on buttons, a small window for each. They stay
  * where stock keeps them, so the menu, the buttons and the main unit always mean the same value. */
 
+#include "../direct.h"
+
 #define SETTINGS 0x200057ecu                                  /* saved at power-off, and sent to the main unit about 20 times a second */
 #define VFO_B (*(const unsigned char *)(SETTINGS + 0x36) & 1)
 #define MODE (*(const unsigned char *)(SETTINGS + 16 * VFO_B + 9))            /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
-#define backlight ((void (*)(int))0x08013131)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+void backlight(int) AT(0x08013131);
+int format(char *, const char *, ...) AT(0x0801baed);
 
 enum {
     UP_DOWN, F1, F2, LIGHT_LEVEL, AUX_IN_LEVEL, AUX_OUT_LEVEL, RCLK, BANDS,                         /* stock's system menu */
@@ -14,107 +16,107 @@ enum {
     FIELDS
 };
 void refit(void);                                             /* filter-head: the CW tone is another one now */
-static void new_tone(int hz) { (void)hz, refit(); }
 void follow_vfo(void);                                        /* vfo-head: XIT belongs to the VFO that transmits */
-static void new_split(int on) { (void)on, follow_vfo(); }
 
-/* Choice n is low + n * step in the word, and shown as that number times "times", plus "plus". */
+/* Choice n is low + n * step in the word, and shown as that number times "times", plus "plus". There are many of these, so they are kept small. */
 static const struct field {
-    unsigned address;                                         /* of the word */
-    unsigned char shift, bits;                                /* the lowest bit, and how many */
-    unsigned char of_vfo;                                     /* each VFO has one, and the address is VFO A's */
-    short low;
-    unsigned char step, times, plus;
-    unsigned char point;                                      /* before the last digit */
-    const char *unit;
-    const char *zero;                                         /* what the first choice is called, if it is not a number like the others */
-    const char *const *names;                                 /* or of all of them */
-    void (*apply)(int);
+    unsigned address : 16;                                    /* of the word, from the beginning of the RAM on */
+    unsigned last : 11;                                       /* choice */
+    unsigned step : 4;
+    unsigned of_vfo : 1;                                      /* each VFO has one, and the address is VFO A's */
+    int low : 11;
+    unsigned shift : 5, bits : 6;                             /* the lowest bit, and how many */
+    unsigned times : 2, plus : 5;
+    unsigned point : 1;                                       /* before the last digit */
+    unsigned off : 1;                                         /* the first choice is "Off" */
+    unsigned named : 1;                                       /* they are no numbers: */
+    const char *words;                                        /* the names, with a 0 between them; or what is behind the number */
 } fields[FIELDS] = {
-#define NAMES(...) .names = (const char *const[]){__VA_ARGS__}
+#define RAM(address) ((address) & 0xffff)
+#define SET(offset) RAM(SETTINGS + (offset))
 #define NUMBER .step = 1, .times = 1
-#define SWITCH(bit) {SETTINGS + 0x24, bit, 1, NUMBER, NAMES("Off", "On")}
-    [UP_DOWN] = {0x20007fe0, 0, 32, NUMBER, NAMES("Frequency", "Band", "Volume")},
-    [F1] = {0x20007fe4, 0, 32, NUMBER, NAMES("PRE/ATT", "SPLT", "NB", "COMP", "AGC")},
-    [F2] = {0x20007fe8, 0, 32, NUMBER, NAMES("PRE/ATT", "SPLT", "NB", "COMP", "AGC")},
-    [LIGHT_LEVEL] = {0x2000800c, 0, 32, NUMBER, .low = 10, .unit = " %", .apply = backlight},
-    [AUX_IN_LEVEL] = {0x20008014, 0, 32, NUMBER},
-    [AUX_OUT_LEVEL] = {0x20008010, 0, 32, NUMBER},
-    [RCLK] = {0x20008068, 0, 32, NUMBER, .low = -1000, .unit = " Hz"},
-    [BANDS] = {0x2000806c, 0, 32, NUMBER, NAMES("HAM", "Full")},
+#define NAMES(names) .step = 1, .named = 1, .words = names
+#define SWITCH(bit) {SET(0x24), 1, .shift = bit, .bits = 1, NAMES("Off\0On")}
+    [UP_DOWN] = {RAM(0x20007fe0), 2, .bits = 32, NAMES("Frequency\0Band\0Volume")},
+    [F1] = {RAM(0x20007fe4), 4, .bits = 32, NAMES("PRE/ATT\0SPLT\0NB\0COMP\0AGC")},
+    [F2] = {RAM(0x20007fe8), 4, .bits = 32, NAMES("PRE/ATT\0SPLT\0NB\0COMP\0AGC")},
+    [LIGHT_LEVEL] = {RAM(0x2000800c), 90, .bits = 32, NUMBER, .low = 10, .words = " %"},
+    [AUX_IN_LEVEL] = {RAM(0x20008014), 15, .bits = 32, NUMBER, .words = ""},
+    [AUX_OUT_LEVEL] = {RAM(0x20008010), 15, .bits = 32, NUMBER, .words = ""},
+    [RCLK] = {RAM(0x20008068), 2000, .bits = 32, NUMBER, .low = -1000, .words = " Hz"},
+    [BANDS] = {RAM(0x2000806c), 1, .bits = 32, NAMES("HAM\0Full")},
 
-    [AGC_SPEED] = {SETTINGS + 8, 16, 8, 1, NUMBER, NAMES("Off", "Slow", "Fast", "Auto")},
-    [PRE_ATT] = {SETTINGS + 8, 0, 8, 1, NUMBER, NAMES("Off", "Preamp", "Attenuator")},
-    [RF_LEVEL] = {SETTINGS + 0x28, 19, 7, NUMBER, .low = 1, .unit = " %"},
-    [SQL_LEVEL] = {SETTINGS + 0x2c, 8, 8, NUMBER, .zero = "Off"},
+    [AGC_SPEED] = {SET(8), 3, .of_vfo = 1, .shift = 16, .bits = 8, NAMES("Off\0Slow\0Fast\0Auto")},
+    [PRE_ATT] = {SET(8), 2, .of_vfo = 1, .bits = 8, NAMES("Off\0Preamp\0Attenuator")},
+    [RF_LEVEL] = {SET(0x28), 99, .shift = 19, .bits = 7, NUMBER, .low = 1, .words = " %"},
+    [SQL_LEVEL] = {SET(0x2c), 9, .shift = 8, .bits = 8, NUMBER, .off = 1, .words = ""},
     [NB_ON] = SWITCH(4),
-    [NB_LEVEL] = {SETTINGS + 0x2c, 20, 4, NUMBER},
-    [NB_WIDTH] = {SETTINGS + 0x2c, 16, 4, NUMBER},
-    [WPM] = {SETTINGS + 0x3c, 0, 8, NUMBER, .low = 5, .unit = " WPM"},
-    [KEY] = {SETTINGS + 0x3c, 8, 2, NUMBER, NAMES("Straight", "Paddle L", "Paddle R")},
-    [MODE_A_B] = {SETTINGS + 0x3c, 10, 2, NUMBER, NAMES("A", "B")},
-    [RATIO] = {SETTINGS + 0x3c, 12, 4, NUMBER, .plus = 20, .point = 1},
+    [NB_LEVEL] = {SET(0x2c), 10, .shift = 20, .bits = 4, NUMBER, .words = ""},
+    [NB_WIDTH] = {SET(0x2c), 10, .shift = 16, .bits = 4, NUMBER, .words = ""},
+    [WPM] = {SET(0x3c), 45, .bits = 8, NUMBER, .low = 5, .words = " WPM"},
+    [KEY] = {SET(0x3c), 2, .shift = 8, .bits = 2, NAMES("Straight\0Paddle L\0Paddle R")},
+    [MODE_A_B] = {SET(0x3c), 1, .shift = 10, .bits = 2, NAMES("A\0B")},
+    [RATIO] = {SET(0x3c), 15, .shift = 12, .bits = 4, NUMBER, .plus = 20, .point = 1, .words = ""},
     [BREAK_IN_ON] = SWITCH(16),
-    [TONE_HZ] = {SETTINGS + 0x50, 4, 12, .low = 300, .step = 10, .times = 1, .unit = " Hz", .apply = new_tone},
+    [TONE_HZ] = {SET(0x50), 80, .shift = 4, .bits = 12, .low = 300, .step = 10, .times = 1, .words = " Hz"},
     [DECODER_ON] = SWITCH(20),
-    [MIC_LEVEL] = {SETTINGS + 0x30, 8, 8, NUMBER},
-    [LINE_IN] = {SETTINGS + 0x24, 18, 1, NUMBER, NAMES("Mic", "Line")},
+    [MIC_LEVEL] = {SET(0x30), 20, .shift = 8, .bits = 8, NUMBER, .words = ""},
+    [LINE_IN] = {SET(0x24), 1, .shift = 18, .bits = 1, NAMES("Mic\0Line")},
     [CMP_ON] = SWITCH(3),
     [VOX_ON] = SWITCH(19),
-    [VOX_LEVEL] = {SETTINGS + 0x28, 0, 7, NUMBER},
-    [VOX_ANTI] = {SETTINGS + 0x28, 7, 7, NUMBER},
-    [VOX_TIME] = {SETTINGS + 0x28, 14, 5, NUMBER, .point = 1, .unit = " s"},
-    [SWR_THR] = {SETTINGS + 0x50, 16, 4, .step = 1, .times = 2, .plus = 18, .point = 1},
-    [SPLIT_ON] = {SETTINGS + 0x24, 1, 1, NUMBER, NAMES("Off", "On"), .apply = new_split},
+    [VOX_LEVEL] = {SET(0x28), 100, .bits = 7, NUMBER, .words = ""},
+    [VOX_ANTI] = {SET(0x28), 100, .shift = 7, .bits = 7, NUMBER, .words = ""},
+    [VOX_TIME] = {SET(0x28), 20, .shift = 14, .bits = 5, NUMBER, .point = 1, .words = " s"},
+    [SWR_THR] = {SET(0x50), 9, .shift = 16, .bits = 4, .step = 1, .times = 2, .plus = 18, .point = 1, .words = ""},
+    [SPLIT_ON] = SWITCH(1),
     [TUNER_ON] = SWITCH(5),
-    [AVE] = {SETTINGS + 0x30, 20, 4, NUMBER, .low = 1},
+    [AVE] = {SET(0x30), 9, .shift = 20, .bits = 4, NUMBER, .low = 1, .words = ""},
 };
-
-static const struct setting stock[FIELDS];
 
 static int limited(int n, int last) { return n < 0 ? 0 : n > last ? last : n; }
 
-static volatile unsigned *word_of(const struct field *f) { return (volatile unsigned *)(f->address + (f->of_vfo ? 16u * VFO_B : 0)); }
-static unsigned mask_of(const struct field *f) { return f->bits < 32 ? (1u << f->bits) - 1 : ~0u; }
+static volatile unsigned *word_of(const struct field *f)
+{
+    return (volatile unsigned *)(0x20000000 + f->address + (f->of_vfo ? 16u * VFO_B : 0));
+}
+static unsigned mask_of(const struct field *f) { return ~0u >> (32 - f->bits); }
 
 static int field_now(int which)
 {
     const struct field *f = &fields[which];
     int value = (int)(*word_of(f) >> f->shift & mask_of(f));
-    return limited((value - f->low) / f->step, stock[which].last);
+    return limited((value - f->low) / (int)f->step, (int)f->last);
 }
 static void choose_field(int which, int n)
 {
     const struct field *f = &fields[which];
-    int value = f->low + n * f->step;
+    int value = f->low + n * (int)f->step;
     *word_of(f) = (*word_of(f) & ~(mask_of(f) << f->shift)) | ((unsigned)value & mask_of(f)) << f->shift;
-    if (f->apply)
-        f->apply(value);
+    if (which == LIGHT_LEVEL)                                 /* and those that have to do something at once */
+        backlight(value);
+    if (which == TONE_HZ)
+        refit();
+    if (which == SPLIT_ON)
+        follow_vfo();
 }
 static const char *field_name(int which, int n, char *room)
 {
     const struct field *f = &fields[which];
-    int value = (f->low + n * f->step) * f->times + f->plus;
-    const char *unit = f->unit ? f->unit : "";
-    if (f->names)
-        return f->names[n];
-    if (!n && f->zero)
-        return f->zero;
+    const char *words = f->words;
+    int value = (f->low + n * (int)f->step) * (int)f->times + (int)f->plus;
+    if (f->named) {
+        while (n)
+            n -= !*words++;
+        return words;
+    }
+    if (!n && f->off)
+        return "Off";
     if (f->point)
-        format(room, "%d.%d%s", value / 10, value % 10, unit);
+        format(room, "%d.%d%s", value / 10, value % 10, words);
     else
-        format(room, "%d%s", value, unit);
+        format(room, "%d%s", value, words);
     return room;
 }
-
-#define FIELD(which, last) [which] = {which, last, field_now, choose_field, field_name, 0}
-static const struct setting stock[FIELDS] = {
-    FIELD(UP_DOWN, 2), FIELD(F1, 4), FIELD(F2, 4), FIELD(LIGHT_LEVEL, 90), FIELD(AUX_IN_LEVEL, 15), FIELD(AUX_OUT_LEVEL, 15), FIELD(RCLK, 2000),
-    FIELD(BANDS, 1), FIELD(AGC_SPEED, 3), FIELD(PRE_ATT, 2), FIELD(RF_LEVEL, 99), FIELD(SQL_LEVEL, 9), FIELD(NB_ON, 1), FIELD(NB_LEVEL, 10),
-    FIELD(NB_WIDTH, 10), FIELD(WPM, 45), FIELD(KEY, 2), FIELD(MODE_A_B, 1), FIELD(RATIO, 15), FIELD(BREAK_IN_ON, 1),
-    FIELD(TONE_HZ, 80), FIELD(DECODER_ON, 1), FIELD(MIC_LEVEL, 20), FIELD(LINE_IN, 1), FIELD(CMP_ON, 1), FIELD(VOX_ON, 1),
-    FIELD(VOX_LEVEL, 100), FIELD(VOX_ANTI, 100), FIELD(VOX_TIME, 20), FIELD(SWR_THR, 9), FIELD(SPLIT_ON, 1), FIELD(TUNER_ON, 1),
-    FIELD(AVE, 9)};
 
 /* ---- RIT and XIT, which share a word (zoom.h), and the span ---- */
 

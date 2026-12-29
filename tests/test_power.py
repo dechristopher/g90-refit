@@ -691,14 +691,14 @@ def test_the_list_ends_with_stock():
         for n, want in enumerate(wanted):
             h = Head(*HEAD)
             choose(h, **{"on" if on else "off": n})
-            _, last, now = struct.unpack("<3I", h.read(h.syms["power_on" if on else "power_off"], 12))
+            _, last, now = struct.unpack("<2hI", h.read(h.syms["power_on" if on else "power_off"], 8))
             assert last == 2 + 2 * on and h.call(now & ~1, on) == want
 
 
 def test_any_choice_can_follow_any_other():
     """One of them is saved in another place than the rest."""
     h = Head(*HEAD)
-    _, last, now, change = struct.unpack("<4I", h.read(h.syms["power_on"], 16))
+    _, last, now, change = struct.unpack("<2h2I", h.read(h.syms["power_on"], 12))
     for n in (3, 4, 3, 0, 3, 1, 3, 2, 4, 2, 3, 3, 0):
         off = h.read(OURS, 1)[0] & 0x3F
         h.call(change & ~1, 1, n)

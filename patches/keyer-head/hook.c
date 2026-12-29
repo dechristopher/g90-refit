@@ -2,6 +2,8 @@
  *
  * Hold MODE or BAND in CW: send a message. FUNC, then the same key: edit it. The texts live in a flash page of their own.
  * keyer.h explains how they reach the main unit, which does the sending. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../zoom.h"
 #include "../keyer.h"
 #include "../menu.h"
@@ -20,33 +22,27 @@
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
 #define KEY_USED (*(volatile unsigned char *)0x200071c1)      /* stock: this press has done something, ignore the release */
 
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
 #define POPUP_SHOWN (*(unsigned char *)0x200071c6)            /* stock then puts the filter icon back after ... */
 #define POPUP_MS (*(volatile int *)0x200071bc)
 
-#define crc_reset ((void (*)(void))0x080052dd)
-#define mic_key ((unsigned (*)(void))0x08012e71)
-#define turned ((int (*)(int))0x08012ea5)                     /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
-#define delay_ms ((void (*)(int))0x0800a465)
-#define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
+void crc_reset(void) AT(0x080052dd);
+unsigned mic_key(void) AT(0x08012e71);
+int turned(int) AT(0x08012ea5);                               /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
+void delay_ms(int) AT(0x0800a465);
+int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* it has been pressed */
-#define main_screen ((void (*)(void))0x0800bcc1)
-#define flash_unlock ((void (*)(void))0x08005405)
-#define flash_erase ((int (*)(const void *))0x0800542d)
-#define flash_word ((int (*)(const void *, unsigned))0x080054f9)
-#define flash_lock ((void (*)(void))0x0800541d)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+void main_screen(void) AT(0x0800bcc1);
+void flash_unlock(void) AT(0x08005405);
+int flash_erase(const void *) AT(0x0800542d);
+int flash_word(const void *, unsigned) AT(0x080054f9);
+void flash_lock(void) AT(0x0800541d);
+int format(char *, const char *, ...) AT(0x0801baed);
 
-#define clear_screen ((void (*)(void))0x0801720d)
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x08015015)
-#define hline ((void (*)(int, int, int))0x08016ac5)           /* y, x0, x1 */
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define print_char ((void (*)(int, int, int))0x08016f55)
-#define print ((void (*)(const char *, int, int))0x08016d95)
+void hline(int, int, int) AT(0x08016ac5);                     /* y, x0, x1 */
+void print_char(int, int, int) AT(0x08016f55);
 #define FONT ((const void *)0x08022e34)                       /* 6 x 8, fixed width */
 #define WHITE 0xffffff
 #define AMBER 0x00bfff

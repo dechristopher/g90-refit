@@ -14,6 +14,8 @@
  * should be closed, not the other way round. So where B was closed is certain, and a click counts if the knob went through it: in on
  * one side and out on the other. Every whole click of a good knob counts as in stock, and at the same time. */
 
+#include "../direct.h"
+
 struct pins { volatile unsigned *a_port; unsigned a; volatile unsigned *b_port; unsigned b; };
 struct knob {                                                 /* stock's */
     const struct pins *pins;
@@ -35,7 +37,7 @@ struct click {                                                /* in looks, while
     int start;                                                /* B closed: from then on without a break */
 };
 #define CLICKS ((struct click *)0x20009820)                   /* unused, after filter-head's. Not cleared at start-up, but set when A closes */
-#define stock_read_knobs ((void (*)(void))0x08012edd)
+void stock_read_knobs(void) AT(0x08012edd);
 
 enum {
     SURE = 4,                                                 /* stock counts the step 4 samples after the last one with A closed */

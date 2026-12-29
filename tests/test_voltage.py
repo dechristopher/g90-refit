@@ -235,9 +235,9 @@ def test_it_does_not_change_while_transmitting():
 def test_another_battery_starts_again():
     s = Low(5)
     s.run(11.3, 10)
-    s.h.call(s.h.word(s.h.syms["battery_type"] + 12) & ~1, 0, LI_ION)
+    s.h.call(s.h.word(s.h.syms["battery_type"] + 8) & ~1, 0, LI_ION)
     assert s.sent == 20 and s.run(11.3, 20) == [WHITE] and s.sent == 20
-    s.h.call(s.h.word(s.h.syms["battery_type"] + 12) & ~1, 0, OFF)
+    s.h.call(s.h.word(s.h.syms["battery_type"] + 8) & ~1, 0, OFF)
     assert s.run(10.5, 60) == [WHITE] and s.sent == 20
 
 

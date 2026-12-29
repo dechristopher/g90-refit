@@ -6,6 +6,8 @@
  * five, so nothing is cut off, and the labels at the top stay where they are. Band noise is at 8 of 36 levels, with peaks at 12 to 16,
  * and the RIT and XIT label ends 15 rows below the top: with one section less they stay apart, with two they would not. */
 
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../prosign.h"
 
@@ -19,17 +21,16 @@ enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are f
 #define LEVELS ((const unsigned short *)0x20006f08)           /* what stock hands to its waterfall */
 #define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* stock's 15 rows, a ring */
 #define NEWEST (*(unsigned char *)0x200001f8)                 /* the one to write next */
-#define lcd_window ((void (*)(int, int, int, int))0x08011979) /* x0, x1, y0, y1 */
-#define lcd_pixels ((void (*)(const unsigned short *, int))0x08011a79)
-#define print ((void (*)(const char *, int, int))0x08016d95)
+void lcd_window(int, int, int, int) AT(0x08011979);           /* x0, x1, y0, y1 */
+void lcd_pixels(const unsigned short *, int) AT(0x08011a79);
 
 #define FLAGS (*(unsigned *)(0x200057ec + 0x24))
 #define DECODER 0x100000u
 #define SPECTRUM_TOP 76
 struct picture { int gap[2]; short width, height; };          /* of the graphics library, held in memory: 160 x 37 */
-#define lock ((struct picture *(*)(int))0x08017ab9)
-#define unlock ((void (*)(struct picture **))0x08017ad5)
-#define show ((void (*)(int, int, int))0x08014661)            /* copy it to the screen; x, y */
+struct picture *lock(int) AT(0x08017ab9);
+void unlock(struct picture **) AT(0x08017ad5);
+void show(int, int, int) AT(0x08014661);                      /* copy it to the screen; x, y */
 
 static int resize(int handle, int height)                     /* returns the old height */
 {

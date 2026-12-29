@@ -3,6 +3,7 @@
  * All of it is in the timer interrupt, after stock's look at the knobs and keys, so it works on every page and in every menu. A touch, or
  * a transmission, brings the light back before the main loop has even seen the key. So the first touch also does what it always does, and
  * the LOCK key, which goes through steps of brightness, finds the step that was there. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../saved.h"
 
@@ -12,7 +13,7 @@
 #define TRANSMITTING (*(volatile unsigned *)0x20005680 >> 30 & 1)             /* in the last frame from the main unit */
 #define PWM_PERIOD (*(volatile unsigned short *)0x4000082c)
 #define PWM_WIDTH (*(volatile unsigned short *)0x40000840)
-#define count_down ((void (*)(void))0x0800bfc5)
+void count_down(void) AT(0x0800bfc5);
 
 struct hands {
     unsigned touched;                                         /* when, in ticks */

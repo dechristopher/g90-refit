@@ -7,6 +7,7 @@
  * Every setting stays where it always was, so nothing that shows, changes or sends one has to know about this. There it belongs to the VFO that
  * is in use, and what the other one has is kept in saved.h. When the VFO changes, the two are exchanged. Only XIT belongs to the VFO that
  * transmits, which with split is the other one. */
+#include "../direct.h"
 #include "../filter.h"
 #include "../menu.h"
 #include "../notch.h"
@@ -36,9 +37,9 @@ enum { RIT, XIT };
 #define DIAL_MS (*(volatile int *)0x200071bc)                 /* until it goes back to tuning */
 enum { NOTCH_DIAL = 14 };
 
-#define copy_vfo ((void (*)(const void *, void *))0x08008bf1)
-#define clicks_of ((int (*)(int))0x08012ea5)
-#define save_settings ((void (*)(void))0x0800ff45)
+void copy_vfo(const void *, void *) AT(0x08008bf1);
+int clicks_of(int) AT(0x08012ea5);
+void save_settings(void) AT(0x0800ff45);
 void mode_chosen(int);                                        /* filter-head: makes the filters fit the filter mode and the CW tone */
 int volume_step(void);                                        /* volume-head */
 int change_volume(int);

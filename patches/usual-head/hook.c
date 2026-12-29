@@ -9,6 +9,8 @@
  *
  * The grey zero of 07.030.00 is license-head's, which has the colours of the digits. */
 #pragma clang attribute push(__attribute__((minsize)), apply_to = function)
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../milliwatt.h"
 #include "../zoom.h"
@@ -20,30 +22,17 @@
 #define WINDOW_TEXT ((const char *)0x20000270)
 #define OFFSETS (*(const unsigned *)(0x200057ec + RIT_WORD))
 
-#define print ((void (*)(const char *, int, int))0x08016d95)
-#define print_char ((void (*)(int, int, int))0x08016f55)
-#define print_next ((void (*)(int))0x08016f51)                /* a character, behind the last one */
-#define print_number ((void (*)(int, int, int))0x080152cb)    /* the same. How many characters; how many of them behind the point */
-#define print_in ((void (*)(const char *, const short *, int))0x08016d8b)     /* a rectangle */
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x080153dd)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define draw_bitmap ((void (*)(const void *, int, int))0x08016bad)
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+void print_char(int, int, int) AT(0x08016f55);
+void print_next(int) AT(0x08016f51);                          /* a character, behind the last one */
+void print_number(int, int, int) AT(0x080152cb);              /* the same. How many characters; how many of them behind the point */
+void print_in(const char *, const short *, int) AT(0x08016d8b);  /* a rectangle */
+void draw_bitmap(const void *, int, int) AT(0x08016bad);
+int format(char *, const char *, ...) AT(0x0801baed);
 #define SMALL_FONT ((const void *)0x08022e34)
 enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, RED = 0x4040ff, AMBER = 0x00bfff, LIGHT_BLUE = 0xffcc66, PITCH = 6, LARGE_PITCH = 8 };
 void draw_value(const char *value, int x0, int x1, int y);    /* cwview-head: 14 rows */
 void draw_bar(int part, int middle, int x1, int y);           /* 6 rows */
 void boxed_x(int x, int y);                                   /* xit-head: in the present colour, which is another one after that */
-
-static int length(const char *s)
-{
-    int n = 0;
-    while (s[n])
-        n++;
-    return n;
-}
 
 /* ---- TX ---- */
 

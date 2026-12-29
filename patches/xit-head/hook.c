@@ -1,6 +1,8 @@
 /* XIT, head unit V1.81. Holding the dial opens RIT, as in stock; after FUNC it opens XIT, which works the same way.
  * While receiving, an inverted X and the offset are shown where stock shows an inverted R and the offset for RIT.
  * XIT is saved and sent to the main unit in the high half of the RIT word (zoom.h). */
+#include "../direct.h"
+#include "../draw.h"
 #include "../colours.h"
 #include "../zoom.h"
 
@@ -11,17 +13,15 @@
 #define DIAL_MS (*(int *)0x200071bc)                          /* until it goes back to tuning */
 #define BAND_CHECKED (*(unsigned *)0x200071cc)                /* the dial frequency that was last looked up in the band table */
 
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
-#define in_a_band ((int (*)(int))0x0800dd95)
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
+int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
+int in_a_band(int) AT(0x0800dd95);
 
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR; the painter draws no background here */
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define go_to ((void (*)(int, int))0x080161c1)
-#define print_char ((void (*)(int, int, int))0x08016f55)
-#define print_signed ((void (*)(int, int))0x0801536d)         /* value, characters */
+void go_to(int, int) AT(0x080161c1);
+void print_char(int, int, int) AT(0x08016f55);
+void print_signed(int, int) AT(0x0801536d);                   /* value, characters */
 #define BOXED_R 0xae                                          /* stock's sign for RIT in this font: a 3 x 5 R cut out of a 5 x 7 box */
 
 enum { RIT = 3, XIT = 13 };

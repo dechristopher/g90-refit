@@ -8,6 +8,8 @@
  *
  * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
 #pragma clang attribute push(__attribute__((noinline, minsize)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
+#include "../direct.h"
+#include "../draw.h"
 #include "../daylight.h"
 #include "../define.h"
 #include "../menu.h"
@@ -19,53 +21,29 @@
 #include "../keyer.h"
 #include "stock.h"
 
+/* A text that g90fw.py packs, see there. The 1 is only for it, and not in the radio any more. */
+#define TEXT(text) "\x01" text
+extern const unsigned char text_pairs[][2];                   /* what the bytes from 0x80 on stand for; they can be such bytes, too */
+enum { DEEPEST = 8 };                                         /* and be inside each other so often at most */
+
 /* ---- stock ---- */
 
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* that are down now */
 #define REGION (*(unsigned *)0x20007fdc)
 #define MAIN_VERSION (*(const volatile unsigned *)0x2000567c >> 16)           /* in every frame */
 
-#define turned ((int (*)(int))0x08012ea5)                     /* steps of a knob since the last call: 0 volume, 1 filter, 2 dial */
-#define reload ((void (*)(void))0x0800fd59)                   /* what the menus save, 39 words at 0x20007fd8 */
-#define check ((void (*)(void))0x08010d41)                    /* puts back what is out of its range */
-#define save ((void (*)(void))0x0800fd6d)
+int turned(int) AT(0x08012ea5);                               /* steps of a knob since the last call: 0 volume, 1 filter, 2 dial */
+void reload(void) AT(0x0800fd59);                             /* what the menus save, 39 words at 0x20007fd8 */
+void check(void) AT(0x08010d41);                              /* puts back what is out of its range */
+void save(void) AT(0x0800fd6d);
 #define WORDS_NOW ((const unsigned *)0x20007fd8)
 #define WORDS_SAVED ((const volatile unsigned *)0x0803e800)
 enum { WORDS_COUNT = 39 };
-#define func_key ((int (*)(int))0x0800b111)                   /* 1 = toggle FUNC */
-#define main_screen ((void (*)(void))0x0800bcc1)
+int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
+void main_screen(void) AT(0x0800bcc1);
 
-#define clear_screen ((void (*)(void))0x0801720d)
-#define set_font ((void (*)(const void *))0x080153c5)
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define set_background ((void (*)(unsigned))0x080153dd)
-#define fill ((void (*)(int, int, int, int))0x080161ed)       /* x0, y0, x1, y1 */
-#define print ((void (*)(const char *, int, int))0x08016d95)
-struct font { const void *address; int width, height; };
-static const struct font small = {(const void *)0x08022e34, 6, 8}, large = {(const void *)0x080210ac, 8, 14};
 enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050, LIGHT = 0xd0d0d0, AMBER = 0x46bcf6, BROWN = 0x0070c0 };
 enum { KEY_ROW = 112, HELP_LETTERS = 26 };                    /* what the keys below the screen do; a line of small letters */
-
-static int length(const char *s)
-{
-    int n = 0;
-    while (s[n])
-        n++;
-    return n;
-}
-static void box(int x0, int y0, int x1, int y1, unsigned colour)
-{
-    set_colour(colour);
-    if (x0 <= x1 && y0 <= y1)
-        fill(x0, y0, x1, y1);
-}
-static void write(const char *s, int x, int y, const struct font *f, unsigned ink, unsigned paper)
-{
-    set_font(f->address);
-    set_colour(ink);
-    set_background(paper);
-    print(s, x, y);
-}
 
 static void show_sample(const struct setting *s, int y)
 {
@@ -96,14 +74,36 @@ static void name_keys(int turning, const char *left, const char *right)
 {
     box(0, KEY_ROW, 159, 127, BLACK);
     if (turning) {
-        write("PREV", 2, KEY_ROW, &large, WHITE, BLACK);
-        write("NEXT", 126, KEY_ROW, &large, WHITE, BLACK);
+        write_large("PREV", 2, KEY_ROW, WHITE);
+        write_large("NEXT", 126, KEY_ROW, WHITE);
     }
-    write(left, 60 - 4 * length(left), KEY_ROW, &large, WHITE, BLACK);        /* where stock has SAVE and EXIT */
-    write(right, 102 - 4 * length(right), KEY_ROW, &large, WHITE, BLACK);
+    write_large(left, 60 - 4 * length(left), KEY_ROW, WHITE);        /* where stock has SAVE and EXIT */
+    write_large(right, 102 - 4 * length(right), KEY_ROW, WHITE);
 }
 
 enum { HELP = 84, HELP_PITCH = 9, SAMPLE = 98 };              /* three lines from here to the keys, or one and a sample */
+enum { PART = 3 * (HELP_LETTERS + 1), NAME_LETTERS = 18 };    /* room for the longest part of a text, and for a name */
+
+static char *part_of(const char *text, int n, char *room)     /* part n of a TEXT(), unpacked. Empty if it has not so many */
+{
+    unsigned char later[DEEPEST];
+    int waiting = 0;
+    char *to = room;
+    while (n && *text)                                        /* a | is never in a pair */
+        n -= *text++ == '|';
+    for (;;) {
+        unsigned letter = waiting ? later[--waiting] : (unsigned char)*text++;
+        while (letter >= 0x80) {
+            const unsigned char *pair = text_pairs[letter - 0x80];
+            later[waiting++] = pair[1];
+            letter = pair[0];
+        }
+        *to = 0;
+        if (!letter || letter == '|')
+            return room;
+        *to++ = (char)letter;
+    }
+}
 
 static int help_text(const char *s, int y, unsigned ink)      /* the next line is at ... */
 {
@@ -117,7 +117,7 @@ static int help_text(const char *s, int y, unsigned ink)      /* the next line i
         while (n < HELP_LETTERS)
             room[n++] = ' ';                                  /* over what was there, so that it does not flicker */
         room[n] = 0;
-        write(room, 2, y, &small, ink, BLACK);
+        write_small(room, 2, y, ink);
         y += HELP_PITCH;
     }
     return y;
@@ -182,9 +182,16 @@ static int open_message(int which) { return its_mode(which) && (edit_message(mes
 static int sweep_now(int which) { return (void)which, 0; }
 static const char *sweep_name(int which, int n, char *room) { return (void)which, (void)n, (void)room, "Open"; }
 static const struct setting sweep_line = {0, 0, sweep_now, choose_version, sweep_name, 0};
-static int open_sweep(int which) { return (void)which, swr_page(), 1; }
 
 #include "topics.h"
+
+static struct setting setting_of(const struct line *line)     /* stock's have none of their own, but they are all alike */
+{
+    int field = (int)line->stocks - 1;
+    if (field < 0)
+        return *line->setting;
+    return (struct setting){(short)field, (short)fields[field].last, field_now, choose_field, field_name, 0};
+}
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
 _Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892c, "vfo-head has the memory after it");
@@ -233,36 +240,56 @@ static void pin(int line)                                     /* behind the othe
 
 static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
 {
+    char name[NAME_LETTERS];
     for (int i = 0; line->held && i < 5; i++)
-        if (button_settings[i].now(i + 1) + 1 == line->held) {
-            format(room, "Button: hold %s", lines[MW + i].name);
+        if (button_settings[i].now(i + 1) + 1 == (int)line->held) {
+            format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
             return room;
         }
     for (int i = 0; line->knob && i < 2; i++)
-        if (knob_settings[i].now(i + 1) + 1 == line->knob)
-            return i ? "Knob: hold VOL, turn it" : "Knob: hold KNOB, turn it";
-    return line->buttons ? line->buttons[line->setting->now(line->setting->which)] : line->button;
+        if (knob_settings[i].now(i + 1) + 1 == (int)line->knob)
+            return part_of(TEXT("Knob: hold KNOB, turn it" "|Knob: hold VOL, turn it"), i, room);
+    if (line->page == MESSAGE_PAGE)
+        return part_of(HOLDS_FOR_A_MESSAGE, message_now(line->setting->which), room);
+    return part_of(line->text, BUTTON, room);
 }
-static const char *about(const struct line *line, char *room)                 /* the present choice */
+
+static int each_has_words(const struct line *line) { return line->says && line->says < NEARLY_QSK; }
+static const char *what_it_does(const struct line *line, int n, char *room)   /* choice n of such a setting */
 {
-    const struct setting *s = line->setting;
-    int n = s->now(s->which);
-    return line->each ? line->each[n] : line->tell ? line->tell(s->which, n, room) : 0;
+    return line->says == EACH_CHOICE ? part_of(line->text, FIRST_CHOICE + n, room) : part_of(shared[line->says - WHAT_A_BUTTON_DOES], n, room);
+}
+static const char *news(const struct line *line, char *room)  /* what nobody could know beforehand. 0 = nothing */
+{
+    struct setting s = setting_of(line);
+    int n = s.now(s.which);
+    if (line->says == NEARLY_QSK)
+        return n ? 0 : "0 ms is the closest to QSK";
+    if (line->says == WHY_NO_FILTER)
+        return no_filter(s.which);
+    if (line->says == WHY_NO_LIMIT)
+        return battery_type.now(0) == battery_type.last ? "Set Battery first" : 0;
+    if (line->says != THE_MESSAGE)
+        return 0;
+    if (s.which == BY_VOICE)
+        return its_mode(BY_VOICE) ? 0 : "Only in LSB, USB, AM, FM";
+    message_text(n + 1, room, HELP_LETTERS + 1);
+    return !its_mode(IN_CW) ? "Only in CW and CWR" : *room ? room : "(empty)";
 }
 
 static void draw_help(const struct line *line, int fresh)     /* fresh: another line's is still there */
 {
-    const struct setting *s = line->setting;
-    char room[HELP_LETTERS + 1];
+    struct setting s = setting_of(line);
+    char room[PART];
     if (fresh)
         box(0, HELP - 1, 159, KEY_ROW - 1, BLACK);
-    int y = help_text(line->help, HELP, LIGHT);
-    y = help_text(about(line, room), y, GREEN);
+    int y = help_text(part_of(line->text, PURPOSE, room), HELP, LIGHT);
+    y = help_text(each_has_words(line) ? what_it_does(line, s.now(s.which), room) : news(line, room), y, GREEN);
     if (y < KEY_ROW - HELP_PITCH)
         y = help_text(button_for(line, room), y, AMBER);
-    while ((line->each || line->tell) && y < KEY_ROW - HELP_PITCH)
+    while (line->says && y < KEY_ROW - HELP_PITCH)
         y = help_text(" ", y, BLACK);                         /* another choice may have had more */
-    show_sample(s, SAMPLE);                                   /* a little away from the text, and from the keys */
+    show_sample(&s, SAMPLE);                                  /* a little away from the text, and from the keys */
 }
 
 /* ---- the list of all choices ---- */
@@ -300,10 +327,11 @@ static void describe(const struct list *l)                    /* the marked choi
 {
     int top = LIST_TOP + (l->seen == 1 ? 15 : 13) * l->rows + 5, y = HELP;
     show_sample(l->setting, top);                             /* so 10 choices at most with a sample */
-    if (!l->line->each || l->seen > 1 || l->rows > 5)
+    if (!each_has_words(l->line) || l->seen > 1 || l->rows > 5)
         return;
     y += l->rows == 5 ? 2 * HELP_PITCH : 0;
-    for (y = help_text(l->line->each[l->at], y, LIGHT); y < KEY_ROW - HELP_PITCH;)
+    char room[PART];
+    for (y = help_text(what_it_does(l->line, l->at, room), y, LIGHT); y < KEY_ROW - HELP_PITCH;)
         y = help_text(" ", y, BLACK);
 }
 
@@ -319,9 +347,10 @@ static void draw_list(const struct list *l)
 
 static int choose_from_list(const struct line *line)          /* 0 = it stays what it was */
 {
-    const struct setting *s = line->setting;
-    struct list l = {line, s, s->now(s->which), 0, 0, 1, 1, 0};
-    int count = s->last + 1;
+    struct setting s = setting_of(line);
+    struct list l = {line, &s, s.now(s.which), 0, 0, 1, 1, 0};
+    int count = s.last + 1, defines = (int)(line - lines) - KNOB, n = 0;
+    char title[13 + NAME_LETTERS + 2], name[NAME_LETTERS];
     unsigned keys = keys_at_start();
     l.at = l.was;
     l.rows = count;
@@ -331,7 +360,11 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
         l.seen = 2;
     }
     clear_screen();
-    write(line->title ? line->title : line->name, 3, 0, &large, WHITE, BLACK);
+    part_of(line->text, NAME, name);
+    if (defines >= 0 && defines <= NB - KNOB)                 /* as on stock's: User define 1 has no number */
+        n = format(title, defines ? "User define %d: " : "User define: ", defines + 1);
+    format(title + n, "%s", name);
+    write_large(title, 3, 0, WHITE);
     name_keys(0, "OK", "EXIT");
     for (int drawn = -1;;) {
         int column = l.at / l.rows, left = l.left;
@@ -354,8 +387,8 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
         if (l.at < 0)
             l.at += count;
         int back = action == RIGHT || action == CLOSE, done = back || action == LEFT || action >= PRESS, to = back ? l.was : l.at;
-        if ((done || (l.at != drawn && s->sample)) && to != s->now(s->which))
-            s->choose(s->which, to);                          /* one with a sample already when it is marked, to hear or see it */
+        if ((done || (l.at != drawn && s.sample)) && to != s.now(s.which))
+            s.choose(s.which, to);                            /* one with a sample already when it is marked, to hear or see it */
         if (done)
             return !back;
     }
@@ -438,15 +471,15 @@ static void draw_line(const struct menu *m, int n)
 {
     int id = line_at(m->topic, n), y = 12 + (n - first_seen(m)) * ROW, marked = n == m->line, digit = marked ? m->digit : 0, at = 0;
     const struct line *line = &lines[id];
-    const struct setting *s = line->setting;
-    char room[16];
-    const char *value = s->name(s->which, s->now(s->which), room);
+    struct setting s = setting_of(line);
+    char room[16], name[NAME_LETTERS];
+    const char *value = s.name(s.which, s.now(s.which), room);
     if (digit && value == room)
-        at = pad(room, digit + line->zeros) - digit - line->zeros;
-    int end = 3 + 8 * length(line->name), start = RIGHT_END - 8 * length(value), editing = marked && m->editing;
+        at = pad(room, digit + (int)line->zeros) - digit - (int)line->zeros;
+    int end = 3 + 8 * length(part_of(line->text, NAME, name)), start = RIGHT_END - 8 * length(value), editing = marked && m->editing;
     unsigned paper = marked && !editing ? WHITE : BLACK;
     box(0, y, 2, y + ROW - 1, paper);
-    write(line->name, 3, y, &large, WHITE ^ paper, paper);
+    write(name, 3, y, &large, WHITE ^ paper, paper);
     box(end, y, start - 1, y + ROW - 1, paper);
     if (m->topic != FAVORITES && pinned(id))
         star(end + 1, y + 4, paper ? BROWN : AMBER);
@@ -456,7 +489,7 @@ static void draw_line(const struct menu *m, int n)
     box(RIGHT_END, y, RIGHT_END + 1, y + ROW - 1, paper);
     if (digit && value == room) {                             /* stock's cursor: the digit is the other way round */
         char one[2] = {value[at], 0};
-        write(one, start + 8 * at, y, &large, editing ? GREEN : WHITE, BLACK);
+        write_large(one, start + 8 * at, y, editing ? GREEN : WHITE);
     }
 }
 
@@ -476,14 +509,23 @@ static void draw_pin(const struct menu *m)
     name_keys(1, !m->count ? "" : pinned(line_at(m->topic, m->line)) ? "UNPIN" : "PIN", "EXIT");
 }
 
+static const char *topic_name(int topic, char *room) { return part_of(topics[topic % TOPICS].text, NAME, room); }
+static void describe_topic(const struct menu *m)
+{
+    char room[PART];
+    for (int y = help_text(part_of(topics[m->topic].text, PURPOSE, room), HELP, LIGHT); y < KEY_ROW - HELP_PITCH;)
+        y = help_text(" ", y, BLACK);
+}
+
 static void draw_topic(const struct menu *m)
 {
-    const char *before = topics[(m->topic + TOPICS - 1) % TOPICS].name, *here = topics[m->topic].name, *after = topics[(m->topic + 1) % TOPICS].name;
+    char before[NAME_LETTERS], here[NAME_LETTERS], after[NAME_LETTERS];
+    topic_name(m->topic + TOPICS - 1, before), topic_name(m->topic, here), topic_name(m->topic + 1, after);
     int width = 6 * length(here), x = 80 - width / 2, left = 2 + 6 * length(before) + 8, right = 158 - 6 * length(after) - 8 - width;
     x = x < left ? left : x > right ? right : x;              /* the names beside it are long */
     box(0, 0, 159, KEY_ROW - 1, BLACK);
-    write(before, 2, 1, &small, GRAY, BLACK);
-    write(after, 158 - 6 * length(after), 1, &small, GRAY, BLACK);
+    write_small(before, 2, 1, GRAY);
+    write_small(after, 158 - 6 * length(after), 1, GRAY);
     box(x - 4, 0, x + width + 3, 10, WHITE);
     write(here, x, 1, &small, BLACK, WHITE);
     box(0, 11, 159, 11, GRAY);
@@ -491,23 +533,18 @@ static void draw_topic(const struct menu *m)
     if (m->count)
         draw_help(marked_line(m), 0);
     else
-        help_text("Nothing is pinned yet.\n\n", 28, WHITE), help_text(topics[m->topic].help, HELP, LIGHT);
+        help_text("Nothing is pinned yet.\n\n", 28, WHITE), describe_topic(m);
     draw_pin(m);
 }
 
 static void draw_choice_of_topic(const struct menu *m, int n)
 {
-    int x = n / SEEN * 82, y = 12 + n % SEEN * ROW, marked = n == m->topic, end = x + 4 + 8 * length(topics[n].name);
+    char name[NAME_LETTERS];
+    int x = n / SEEN * 82, y = 12 + n % SEEN * ROW, marked = n == m->topic, end = x + 4 + 8 * length(topic_name(n, name));
     unsigned paper = marked ? WHITE : BLACK;
     box(x, y, x + 3, y + ROW - 1, paper);
-    write(topics[n].name, x + 4, y, &large, marked ? BLACK : WHITE, paper);
+    write(name, x + 4, y, &large, marked ? BLACK : WHITE, paper);
     box(end, y, x + 77, y + ROW - 1, paper);
-}
-
-static void describe_topic(const struct menu *m)
-{
-    for (int y = help_text(topics[m->topic].help, HELP, LIGHT); y < KEY_ROW - HELP_PITCH;)
-        y = help_text(" ", y, BLACK);
 }
 
 static void draw_topics(const struct menu *m)
@@ -515,8 +552,8 @@ static void draw_topics(const struct menu *m)
     char room[16];
     version_name(0, 0, room);
     box(0, 0, 159, KEY_ROW - 1, BLACK);
-    write("Menu", 2, 1, &small, WHITE, BLACK);
-    write(room, 158 - 6 * length(room), 1, &small, GRAY, BLACK);
+    write_small("Menu", 2, 1, WHITE);
+    write_small(room, 158 - 6 * length(room), 1, GRAY);
     box(0, 11, 159, 11, GRAY);
     for (int n = 0; n < TOPICS; n++)
         draw_choice_of_topic(m, n);
@@ -526,18 +563,18 @@ static void draw_topics(const struct menu *m)
 
 static void change(const struct menu *m, int clicks)
 {
-    const struct setting *s = marked_line(m)->setting;
+    struct setting s = setting_of(marked_line(m));
     char room[16];
-    int n = s->now(s->which), count = s->last + 1;
+    int n = s.now(s.which), count = s.last + 1;
     for (int d = m->digit; d > 1; d--)
         clicks *= 10;
-    if (count < 3 || s->name(s->which, s->last, room) == room) {              /* switches and numbers have two ends */
-        n = limited(n + clicks, s->last);
+    if (count < 3 || s.name(s.which, s.last, room) == room) {                 /* switches and numbers have two ends */
+        n = limited(n + clicks, s.last);
     } else {                                                  /* names go round */
         n = (n + clicks) % count;
         n += n < 0 ? count : 0;
     }
-    s->choose(s->which, n);
+    s.choose(s.which, n);
 }
 
 /* The two small knobs are always at the marked setting. The dial goes from one to the next, so its first press only gets it there, where there
@@ -545,10 +582,10 @@ static void change(const struct menu *m, int clicks)
 static int press(struct menu *m, int dial)
 {
     const struct line *line = marked_line(m);
-    const struct setting *s = line->setting;
+    struct setting s = setting_of(line);
     char room[HELP_LETTERS + 1];
-    int number = s->last > 1 && s->name(s->which, s->last, room) == room, was_editing = m->editing;
-    if (!line->open && line->tell && line->tell(s->which, s->now(s->which), room))
+    int number = s.last > 1 && s.name(s.which, s.last, room) == room, was_editing = m->editing;
+    if (!line->page && news(line, room))
         return 0;                                             /* it says why there is nothing to set */
     if (dial && number && !was_editing) {
         m->editing = 1;
@@ -556,12 +593,14 @@ static int press(struct menu *m, int dial)
         return 0;
     }
     if (line->digits)
-        m->digit = m->digit % line->digits + 1;
-    m->editing = was_editing && line->digits && m->digit != line->first;
-    if (line->open)
-        return line->open(s->which);
-    if (s->last == 1)
-        s->choose(s->which, !s->now(s->which));
+        m->digit = m->digit % (int)line->digits + 1;
+    m->editing = was_editing && line->digits && m->digit != (int)line->first;
+    if (line->page == MESSAGE_PAGE)
+        return open_message(s.which);
+    if (line->page)
+        return line->page == SWEEP_PAGE ? swr_page() : show_version(), 1;
+    if (s.last == 1)
+        s.choose(s.which, !s.now(s.which));
     else if (!number)
         return choose_from_list(line), 1;
     return 0;

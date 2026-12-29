@@ -12,6 +12,8 @@
  * of it, and must not get the full power again for that. The setting for the power stays as it is. Only the frame to the main unit has
  * less, and a window says so, once when it begins, and in place of stock's when POW is pressed. */
 
+#include "../direct.h"
+#include "../draw.h"
 #include "../menu.h"
 #include "../messages.h"
 #include "../milliwatt.h"
@@ -20,9 +22,8 @@
 #define VOLTS (*(const unsigned char *)0x2000567b)            /* in tenths, as shown */
 #define TRANSMITTING (*(const unsigned *)0x20005680 >> 30 & 1)        /* in the same frame */
 #define WATTS (*(const volatile unsigned char *)0x20005818)   /* SETTINGS + 0x2c: what is set */
-#define set_colour ((void (*)(unsigned))0x080153e1)           /* 0xBBGGRR */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+int format(char *, const char *, ...) AT(0x0801baed);
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
 #define DIAL_FUNCTION (*(volatile int *)0x200071b0)           /* 0 = tuning */
 #define POPUP_SHOWN (*(volatile unsigned char *)0x200071c6)   /* stock then puts the filter icon back after ... */

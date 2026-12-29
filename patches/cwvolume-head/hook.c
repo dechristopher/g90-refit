@@ -2,14 +2,15 @@
  *
  * A percent is what the ear makes of it. 10 dB less sound half as loud, so with stock's loudest as 100 % its default is 50 %, and its
  * quietest 14 %. The steps are finer at the low end, where one percent is much: no click changes the sound by more than 3 dB. */
+#include "../direct.h"
 #include "../cwvolume.h"
 #include "../menu.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define WORD (*(volatile unsigned *)(SETTINGS + CW_VOLUME_WORD))
-#define clamp ((int (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
+int format(char *, const char *, ...) AT(0x0801baed);
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
 
 /* 23 dB + 10 dB * log2(percent / 100), in half dB of the amplifier: the nearest that cwvolume.h can say. Below -5 dB that is every 1.5 dB. */

@@ -4,6 +4,7 @@
  * means sliding one against the other. In our modes both windows are kept equal, and the filter knob sets the passband directly: its
  * WIDTH or its CENTRE in Simple, its LOW or its HIGH end in Edges. A press swaps between the two. AM and FM only have a width.
  * The main unit is not involved: it is sent low and high edges in 50 Hz steps. */
+#include "../direct.h"
 #include "../menu.h"
 #include "../filter.h"
 
@@ -14,7 +15,7 @@ enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 0 LSB 1 L-D 2 USB 3 U-D 4 CW 5 CWR 6 NFM 7 AM */
 #define SELECTED (*(unsigned char *)0x200071a8)               /* filter knob is active */
 #define POPUP (*(int *)0x200071b0)
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define TIMEOUT_MS (*(int *)0x200071bc)
 #define POPUP_SHOWN (*(volatile unsigned char *)0x200071c6)
 #define FUNC (*(volatile unsigned char *)0x200071a9)
@@ -23,11 +24,11 @@ enum { STOCK, SIMPLE, EDGES, LAST_MODE = EDGES };
 enum { SSB, DIGITAL, CW, AM, NFM };
 enum { EDGES_FROM = 120, EDGES_LAST = 300 };                  /* steps of 50 Hz in the menu: -6000 to 9000 Hz */
 
-#define filter_for ((struct filter *(*)(int))0x08008c05)
-#define draw_icon ((void (*)(void *, struct filter *, int))0x08009b31)
-#define reset_windows ((void (*)(int, int))0x08008cc9)        /* mode, bit 0 = BPF1, bit 1 = BPF2 */
-#define check_windows ((void (*)(void))0x08008db1)            /* puts back stock windows wherever a width is not the stock one */
-#define format ((int (*)(char *, const char *, ...))0x0801baed)
+struct filter *filter_for(int) AT(0x08008c05);
+void draw_icon(void *, struct filter *, int) AT(0x08009b31);
+void reset_windows(int, int) AT(0x08008cc9);                  /* mode, bit 0 = BPF1, bit 1 = BPF2 */
+void check_windows(void) AT(0x08008db1);                      /* puts back stock windows wherever a width is not the stock one */
+int format(char *, const char *, ...) AT(0x0801baed);
 
 static int min(int a, int b) { return a < b ? a : b; }
 static int max(int a, int b) { return a > b ? a : b; }

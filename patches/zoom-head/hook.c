@@ -2,17 +2,19 @@
  * The knob handler and the popup are the stock ones, so SPAN works wherever FFT Scale did.
  * The passband also moves with RIT, over a spectrum that zoom-main holds still. An amber line marks the transmit frequency, and while
  * that is not the receive frequency, a light blue one marks that. In CW a station there has the CW tone, wherever the filter is. */
+#include "../direct.h"
+#include "../draw.h"
 #include "../scroll.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)               /* saved to flash and sent to the main unit */
 #define ZOOM (*(SETTINGS + ZOOM_WORD))                        /* the rest of the word: MORE in menu.h */
 #define POPUP_CTX ((void *)0x20000224)
-#define popup ((void (*)(void *, const char *, const char *, ...))0x08009a55)
-#define clamp ((void (*)(int *, int, int, int))0x080117a1)     /* value, change, lowest, highest */
-#define paint_spectrum ((void (*)(struct spectrum *))0x0800955d)
-#define set_colour ((void (*)(unsigned))0x080153e1)          /* 0xBBGGRR; the top byte is transparency */
-#define set_alpha ((void (*)(int))0x08015489)                 /* for everything drawn; the stock painter is at 0x80 here */
-#define vline ((void (*)(int, int, int))0x080164a5)
+void popup(void *, const char *, const char *, ...) AT(0x08009a55);
+void clamp(int *, int, int, int) AT(0x080117a1);              /* value, change, lowest, highest */
+struct spectrum;
+void paint_spectrum(struct spectrum *) AT(0x0800955d);
+void set_alpha(int) AT(0x08015489);                           /* for everything drawn; the stock painter is at 0x80 here */
+void vline(int, int, int) AT(0x080164a5);
 #define AMBER 0x00bfff
 #define LIGHT_BLUE 0xffcc66
 #define PASSBAND 0x80a6a600                                   /* stock */
