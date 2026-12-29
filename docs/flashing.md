@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.148.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.148.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.149.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.149.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -590,9 +590,9 @@ V1.147 (the head is enough if the main unit has V1.137):
 315. The Version page again: are the larger numbers and the two small lines beside them right?
 316. Daylight, outside if you can: small orange letters, such as "Button: POW" in the menu, XIT, or your own text in the decoder's lines. Can you tell them from black ones at once?
 
-The web flasher, with V1.148:
+The web flasher, with V1.149:
 
-317. Open the page and drop Xiegu's download on it as it is. It should say "Files verified". Then "Flash my G90".
+317. Open the page and drop Xiegu's download on it as it is. It should show a check mark for the main unit and for the head unit. Then "Flash my G90".
 318. Main unit, exactly as the page says: does it notice the radio by itself when you press POWER, and do the steps and pictures fit what you see on the radio?
 319. Head: release VOL when the page shows "Erasing". Does the page say so soon enough?
 320. System menu, System, Version: the same number for both units.
@@ -606,6 +606,11 @@ V1.148 (the head is enough if the main unit has V1.137):
 325. System menu, System, Power On: "Refit" puts the logo together piece by piece. Try the others, too. Does all of it stay long enough?
 326. CW Focus with the decoder on: the text is one thin line now. Send something and listen to a station: yours is amber, the other one green. Is it large enough to read while you operate?
 327. System menu, CW, Decoder Style: Big, and back to Thin. The text is still there after each change.
+
+V1.149 (the head is enough if the main unit has V1.137):
+
+328. After flashing, the callsign is gone once more. Enter it, switch off and on: it is there. Then flash the head once again, with the same file: the callsign is there without entering it.
+329. Delete the callsign in its editor, switch off and on: only the logo and the version.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

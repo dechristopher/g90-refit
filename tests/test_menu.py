@@ -413,7 +413,7 @@ def test_the_newer_settings_survive_a_power_cycle():
     d.h.call(0x0800FF44)
     d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
     assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
-    assert d.h.read(0x0803E400 + 0x88, 0x40) == b"\xff" * 0x40                 # and nothing beyond them is written
+    assert d.h.read(0x0803E400 + 0xA4, 0x40) == b"\xff" * 0x40                 # and nothing beyond them and the callsign is written
 
 
 @pytest.mark.parametrize("left", (b"\xff" * 8, bytes(8)))

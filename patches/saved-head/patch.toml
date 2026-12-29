@@ -1,7 +1,7 @@
 name = "saved-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Room for more settings of ours, saved and loaded together with stock's. Needs keyer-head before it."
+about = "Room for more settings of ours, saved and loaded together with stock's. And the callsign is still there after flashing. Needs keyer-head before it."
 src = "hook.c"
 
 [[site]]                # the end of saving the settings: bl flash_lock
@@ -13,3 +13,13 @@ bl = "save_ours"
 addr = 0x080100ac
 old = "fdf76aff"
 bl = "load_ours"
+
+[[site]]                # power-on, all has been loaded: strd r1,r2,[r3,#20]; then pop {r4,pc}
+addr = 0x080101e8
+old = "c3e90512"
+b = "callsign_is_read"
+
+[[site]]                # the callsign editor: bl 0x0800fed4, which saves it
+addr = 0x0800f87a
+old = "00f02bfb"
+bl = "callsign_is_edited"

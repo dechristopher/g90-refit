@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| The callsign is still there after flashing (V1.149). The owner noticed that it was gone each time, and the CW messages were not | **emulated**, with the page erased as the bootloader seems to do it | `G90_DispUnit_v1.149.xgf`; the main unit only has the new number |
 | The logo of G90 Refit at power-on, and a choice of how CW Focus shows decoded text: Thin or Big (V1.148). The owner's wishes | **emulated** only | `G90_DispUnit_v1.148.xgf`; the main unit only has the new number |
 | With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
 | A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
@@ -114,6 +115,11 @@ Two builds had faults that only the radio showed:
   ends far below it. `keyer-head` now uses `0x0803f000`, which no stock version we have refers to, and which saving and a factory
   reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), and
   so did a message (**radio**, later that day).
+- What flashing the head erases (**radio**): `0x0803c800` is gone, where the messages were first, and `0x0803d800`, where stock has the callsign. `0x0803e000` with the settings and all behind it stays. So the bootloader seems
+  to erase everything below `0x0803e000`, 232 KB, also in stock: Xiegu put the callsign into the last page of that.
+- **The callsign** is 7 words at `0x2000587c`: `0xaa`, its length, up to 19 letters. Its editor reads the page `0x0803d800` (`0x0800ff0c`) and writes it (`0x0800fed4`). Deleted is 0, and a factory reset leaves all bits 1, like
+  an erased page. Since V1.149 `saved-head` has a copy at `0x0803e488`, behind our other settings. It is written with the settings, and at once when the editor saves. If stock's page is blank at power-on and the copy is a callsign,
+  it goes back to stock's page, once. What was deleted or reset is not in the copy either. The first flash of a firmware with this still loses it, because there is no copy yet.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
 - Room in the head (V1.144). Our patches for it had grown to 95.6 KB, and 3 KB of flash were left. Compiled with `-Oz` instead of `-O2` they need 81 KB. Painting a picture takes as long as before: 43.4 instead of
   43.5 ms on the usual screen, 15.8 instead of 15.6 ms in CW Focus, at most 0.6 ms more with Daylight, and the timer interrupt is two instructions shorter (**emulated**). Most of that time is
@@ -248,7 +254,7 @@ Two builds had faults that only the radio showed:
 | `volume-main` | main | Volume down to -29 dB |
 | `define-head` | head | Ten more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
-| `saved-head` | head | Room for more settings of ours, saved and loaded together with stock's |
+| `saved-head` | head | Room for more settings of ours, saved and loaded together with stock's, and a copy of the callsign for the time after flashing |
 | `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch or do something, or for the notch's settings |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
 | `notch-head` | head | Its settings on the dial, for each kind of mode, and its place on the scope |
@@ -1469,7 +1475,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4247 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4266 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
