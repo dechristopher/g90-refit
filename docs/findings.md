@@ -1,12 +1,11 @@
 # G90 V1.81 findings
 
-What is known about the official V1.81 images, and what our patches do to them. Supersedes `research.md` where they disagree. How
-the patches came about is in the git history.
+What is known about the official V1.81 images, and what our patches do to them. How the patches came about is in the git history.
 
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-27
+## Status on 2026-12-28
 
 | Feature | Evidence | Build |
 |---|---|---|
@@ -52,6 +51,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The CRT picture collapses at the moment when the supply is cut; "Fade in" at power-on (V1.116) | **radio**: "everything aligns properly and it feels great" | `on-radio-2026-12-26-v1.117`, both units needed |
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
+| Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
 | With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
 | A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
 | Holding POWER switches the radio off, also with the screen off (V1.145). The owner noticed that it did nothing | **emulated**: stock does nothing, ours switches off | `G90_DispUnit_v1.145.xgf`; the main unit only has the new number |
@@ -91,9 +91,9 @@ Two builds had faults that only the radio showed:
   the main unit's own loop. A hook and its test must not share an assumed address.
 - The first Simple filter got stuck after the CW tone was lowered; see below.
 
-## Corrections to research.md
+## What we believed at first
 
-| research.md said | What we found |
+| Our first notes said | What we found |
 |---|---|
 | Recover the AES key with an SWD RAM dump | Not needed. The key is published in the source of `sstjohn/x6100-rxhold`. It decrypts every official image we have, and V1.81 re-encrypts byte for byte. |
 | FFT Scale was a span/zoom control that got disabled | It was only ever a vertical "spectrum reference level". The V1.78 manual fixes the span at 48 kHz. V1.79b02 pinned the scale to AUTO. |
@@ -121,6 +121,18 @@ Two builds had faults that only the radio showed:
 - How large ours are, version by version, and what is left: `docs/sizes.md`. The build tool refuses an image that would reach `0x0803c800` in the head, where flashing
   has erased but the settings come soon after, or `0x08080000` in the main unit, where the voice messages are. Whether the main unit's bootloader takes an image of
   more than 289,488 bytes is not known.
+
+## Releases and the web flasher
+
+- ECB encrypts every 16 bytes on their own, so a block that we leave alone is the same in Xiegu's file and in ours. A release is therefore a list of the blocks that are different, and can be put together with the stock file
+  without the key: in V1.147 69 of the main unit's 11,054 blocks and 119 of the head's 8,291, and what we add behind them. Inside those blocks 636 bytes of stock's are another, 247 in the main unit and 389 in the head.
+- `web/` is a page without a build step or libraries. `js/bootloader.js` is the only part that talks to the radio, over Web Serial at 115200 baud, 8N1. A stock file or a release only goes to the radio if its SHA-256 is right, and the page knows the units apart by the
+  first 16 bytes of the file, which no program before looked at.
+- The dialog of the bootloader, from g90updatefw, xg-flasher and our own logs: the main unit counts down ("Hit a key to abort booting", other builds say "abort bootting.."), and any key opens the menu. The head opens it
+  only if VOL is held at power-on, and says "Normal boot" else. `1` chooses "Update FW", it counts "Erasing", says "Wait FW file", and sends `C` until XMODEM-1K with CRC begins. "Complete!" comes after the end.
+- g90updatefw does not throw away late answers before it sends a block again, so one glitch can use up all ten tries (**radio**: once in four transfers). The page empties the line first.
+- `web/tests` has a bootloader in virtual time that loses, repeats and garbles bytes, and `web/tests/page.py` flashes both units in a real browser through it and compares every byte (**emulated**). What the real bootloader does with a
+  block that it gets twice is taken from the XMODEM rules.
 
 ## Main unit V1.81
 
@@ -1454,7 +1466,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4181 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4183 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

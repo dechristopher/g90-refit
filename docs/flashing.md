@@ -1,48 +1,9 @@
-# Flashing
+# Checks on the radio
 
-For radios whose serial number starts with V. All three steps below were done from a Mac on 2026-12-21, and the owner reports that
-zoom and the Simple filter work well and reliably. The stock bootloader is never touched, which should always leave a way back.
+Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). A build of your own goes in with "Flash files of my own" on the
+page (`python3 -m http.server -d web`, then http://localhost:8000), or with g90updatefw.
 
-You need stock V1.81 for both units (`firmware/stock/`), the two files in `build/`, the USB cable, a 13.8 V supply, and
-[g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) v1.9 (or any terminal program that can send XMODEM-1K at 115200 baud).
-Write down your menu settings first: the vendor asks for a factory reset before and after every update (cable unplugged,
-radio off, hold FUNC, press POWER, confirm with PRE/ATT).
-
-## Setting up the Mac
-
-    go install github.com/DaleFarnsworth/g90updatefw@752d5e2     # v1.9; @latest gives an older version
-    g90updatefw --version
-    ls /dev/cu.*                                                  # before and after plugging in the cable
-
-Use the `/dev/cu.` name that appears, called `PORT` below. macOS has its own drivers for the usual USB serial chips.
-
-## Flashing one unit
-
-Only have the cable in the radio while flashing. The manual warns that powering on with it plugged in can start an update.
-
-**Main unit:** cable in the COMM jack on the back.
-
-1. Radio off, unplug DC power for a minute.
-2. `g90updatefw firmware/stock/G90_MainUnit_Fw_V1.81.xgf PORT`
-3. Reconnect DC and press POWER. Do not hold the volume knob: the program always says to, but on the G90 that is for the head.
-   The display blinks "COMM LOST" during the update; that is normal.
-4. After `Complete!`, power off, wait 15 seconds, unplug the cable, power on.
-
-**Head unit:** cable in the lower jack on the left of the head.
-
-1. Radio off, unplug DC power.
-2. `g90updatefw firmware/stock/G90_DispUnit_Fw_V1.81.xgf PORT`
-3. Reconnect DC, hold the volume knob in and press POWER. Let go when `Erasing` appears. The display stays black.
-4. The radio restarts by itself after `Complete!`. Unplug the cable.
-
-**Did it work?** Look for `Complete!`, which comes from the radio. `Upload complete.` comes from the program, which prints it even
-after giving up. An `R` among the dots is a block sent again. After ten of those it gives up.
-This happened once in four uploads: it stuck on block 27, whose bytes are the same in the stock file, and the same command worked
-on the second try. The program does not clear old replies before resending, so one glitch may be enough to use up all ten.
-
-**If not:** press Ctrl-C, switch the radio off and start that unit again. The old firmware is erased before the new one is
-written, so a failed attempt leaves that unit without working firmware until one succeeds. Do not cut the power during a transfer.
-`Invalid RAM address!0x20030000` means the main unit's file was sent to the head; neither the program nor the bootloader checks first.
+For radios whose serial number starts with V. The stock bootloader is never touched, which should always leave a way back.
 
 ## Order
 
@@ -628,6 +589,16 @@ V1.147 (the head is enough if the main unit has V1.137):
 
 315. The Version page again: are the larger numbers and the two small lines beside them right?
 316. Daylight, outside if you can: small orange letters, such as "Button: POW" in the menu, XIT, or your own text in the decoder's lines. Can you tell them from black ones at once?
+
+The web flasher, with V1.147:
+
+317. Open the page, drop Xiegu's download on it as it is: both units are "verified". Continue.
+318. Main unit, exactly as the page says: does it notice the radio by itself when you press POWER, and do the steps and pictures fit what you see on the radio?
+319. Head: let go of VOL when the page says that it erases. Does the page say so soon enough?
+320. System menu, System, Version: the same number for both units.
+321. "Go back to stock 1.81" with both units, then Refit again. Which of your settings, messages and favorites are still there?
+322. Something that goes wrong on purpose, once: start the head without holding VOL. The page should say that the radio started as usual, and go on when you try again.
+323. If you have another computer or browser, Firefox or Windows above all: does the page find the cable?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
