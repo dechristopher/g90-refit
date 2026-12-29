@@ -52,8 +52,9 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| The callsign is kept in a safer place (V1.151). With V1.150 it was gone again after flashing, on the owner's radio | **emulated**: also if the power fails at any word of the emergency save | `G90_DispUnit_v1.151.xgf`; the main unit only has the new number |
 | Faster and smaller, and nothing looks or sounds different (V1.150). The owner asked for it: the scope is painted in a third of the time, the audio interrupt has more to spare, and the head has 25 KB free instead of 15 | **emulated**: the same pixels and the same audio as V1.149, compared one by one | `G90_{Main,Disp}Unit_v1.150.xgf`; either one works with the other of V1.149 |
-| The callsign is still there after flashing (V1.149). The owner noticed that it was gone each time, and the CW messages were not | **emulated**, with the page erased as the bootloader seems to do it | `G90_DispUnit_v1.149.xgf`; the main unit only has the new number |
+| The callsign is still there after flashing (V1.149). The owner noticed that it was gone each time, and the CW messages were not | **radio**: it was not. See "The callsign" below | `G90_DispUnit_v1.149.xgf`; the main unit only has the new number |
 | The logo of G90 Refit at power-on, and a choice of how CW Focus shows decoded text: Thin or Big (V1.148). The owner's wishes | **emulated** only | `G90_DispUnit_v1.148.xgf`; the main unit only has the new number |
 | With the screen off, holding POWER switches the radio off without a picture; Version page with larger numbers and whose firmware it is; burnt orange instead of dark amber in Daylight (V1.147). The owner's wishes | **emulated** only | `G90_DispUnit_v1.147.xgf`; the main unit only has the new number |
 | A new Version page: head unit and main unit, each with its version and commit in the amber of the start-up screen, and there at once (V1.146). The owner's wishes | **emulated**: both units | `G90_DispUnit_v1.146.xgf`; the main unit only has the new number |
@@ -119,8 +120,14 @@ Two builds had faults that only the radio showed:
 - What flashing the head erases (**radio**): `0x0803c800` is gone, where the messages were first, and `0x0803d800`, where stock has the callsign. `0x0803e000` with the settings and all behind it stays. So the bootloader seems
   to erase everything below `0x0803e000`, 232 KB, also in stock: Xiegu put the callsign into the last page of that.
 - **The callsign** is 7 words at `0x2000587c`: `0xaa`, its length, up to 19 letters. Its editor reads the page `0x0803d800` (`0x0800ff0c`) and writes it (`0x0800fed4`). Deleted is 0, and a factory reset leaves all bits 1, like
-  an erased page. Since V1.149 `saved-head` has a copy at `0x0803e488`, behind our other settings. It is written with the settings, and at once when the editor saves. If stock's page is blank at power-on and the copy is a callsign,
-  it goes back to stock's page, once. What was deleted or reset is not in the copy either. The first flash of a firmware with this still loses it, because there is no copy yet.
+  an erased page. V1.149 and V1.150 had a copy at `0x0803e488`, the last words of the settings, and on the **radio** it was gone after the flash from one to the other. Likely, but not proven: the DC cable was pulled while the
+  head was running (next point). Then the end of the settings is missing, and stock's part before it is whole, so nothing shows it until the next flash (**emulated**). Since V1.151 the copy is at `0x0803f7e0`, at the end of
+  the page with the CW messages, which survives flashing (**radio**). That page is only written when a message or the callsign is edited. If there is neither a callsign nor a deleted one in stock's page at power-on,
+  whatever else is there, the copy goes back. What was deleted or reset is not in the copy either. The first flash of a firmware with this still loses it, because there is no copy yet.
+- **When the supply fails** (**static**). The head watches its 3.3 V from the end of the start-up screen on (PVD, 2.9 V, interrupt 1 at `0x08009054`): it turns the lights off, erases the page of the settings, writes all 261 words again, and
+  resets. That takes 50 ms or more, and whether the power lasts so long nobody has measured. Ours are the last 34 of these words. In V1.149 the callsign came behind them, as words 262 to 268. Holding POWER is safe: it switches this off, saves, and only then
+  asks the main unit to cut the supply. If the main unit does not answer within 3 s, the head resets when POWER is let go, and the radio is on again. That is when the DC cable has to be pulled: after a transfer
+  that stopped, or when the units do not hear each other. For flashing it is not needed otherwise (**radio**), so the main unit's processor has no power either while the radio is off.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
 - Room in the head (V1.144). Our patches for it had grown to 95.6 KB, and 3 KB of flash were left. Compiled with `-Oz` instead of `-O2` they need 81 KB. Painting a picture takes as long as before: 43.4 instead of
   43.5 ms on the usual screen, 15.8 instead of 15.6 ms in CW Focus, at most 0.6 ms more with Daylight, and the timer interrupt is two instructions shorter (**emulated**). Most of that time is
@@ -676,7 +683,7 @@ the version in small grey ones. Without a callsign the other two move together.
 - With a key held it goes on at once and the light stays on, for stock's reset.
 
 **The moment of the cut (V1.116).** Stock's main unit silences the speaker as soon as it hears that it should switch off (`0x0800c486`), saves its calibration, waits for 1 s (`0x0800c4a0`),
-sets bit 2 in its answer, and switches off the audio amplifier (PC8) and 1 ms later the supply of the radio (PB8). Its processor stays on. So there are two things to hear, 1 s apart: the band
+sets bit 2 in its answer, and switches off the audio amplifier (PC8) and 1 ms later the supply of the radio (PB8). Its program goes on as long as POWER is held. So there are two things to hear, 1 s apart: the band
 goes silent, and then comes the click. Up to V1.115 the picture collapsed at the first of them and was dark 0.1 to 0.3 s before the second.
 
 With CRT the head now sets bit 7 of byte `0x37` in the frames that ask to switch off, and the main unit does it differently: the band goes on, a tune or "dit dit" is played to its end, and there is no second of waiting. It sets the
@@ -1484,7 +1491,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4321 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4343 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

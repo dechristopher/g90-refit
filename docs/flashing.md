@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.149.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.149.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.151.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.151.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -618,6 +618,15 @@ V1.150 (both units; it should look and sound exactly like V1.149):
 331. System menu: go through a few topics. Is every help text complete, without strange letters? Hold FUNC, then MW: the list says what each choice does.
 332. Listen for a while in CW and SSB, with and without Digital NR, Notch and Peak Filter. Send some CW with the paddle: the sidetone begins and ends as softly as before.
 333. CW Focus: the waterfall, the red marks at the ends of the license, and the text at the bottom.
+
+V1.151 (the head is enough if the main unit has V1.137). Turn the radio off with POWER for these, and leave the DC cable connected unless a check says otherwise:
+
+334. Flash both units by the new steps on the page. Does POWER turn the radio off every time, also between the two units? If not, what is on the screen?
+335. Enter the callsign, then flash the head again with the same file: the callsign is there. The CW messages and the Favorites are, too.
+336. Turn the radio on, wait until the main screen is there, and pull the DC cable. Connect it and turn the radio on: are the callsign, the Favorites and CW Focus as before? If the Favorites are gone, the power does not last until
+     our settings are written, and they need a better place as well.
+337. Pull the DC cable as in 336 and then flash the head: the callsign is there.
+338. Change one of the CW messages, delete the callsign, turn the radio off and on: no callsign, and all messages as they should be.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

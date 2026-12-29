@@ -605,15 +605,14 @@ def test_nothing_else_in_the_page_changes():
         h.write(0x0803E000, b"\xA5" * 0x800), h.write(0x0803E800, b"\x12" * 16)
         h.write(SETTINGS, bytes(range(1, 97))), h.write(0x200071DC, bytes(range(256)) * 2 + bytes(range(160)))
         h.write(0x20008880, bytes(range(100, 228))), h.write(0x20008948, bytes(range(1, 9)))         # ours, in both places
-        h.write(0x2000587C, bytes(range(200, 228)))              # the callsign, of which there is a copy behind them
+        h.write(0x2000587C, bytes(range(200, 228)))              # the callsign: V1.149 had a copy behind them
         h.call(0x0800FF44)
         pages.append(h.read(0x0803E000, 0x810))
     ours, stock = pages
-    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x4A4:] == stock[0x4A4:]
-    assert ours[0x488:0x4A4] == bytes(range(200, 228))
+    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x488:] == stock[0x488:]
     assert ours[0x400:0x488] == bytes(range(100, 228)) + bytes(range(1, 9))
     assert len(set(stock[0x60:0x300])) == 256 and stock[0x800:] == b"\x12" * 16
-    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * (34 + 7) + ["close"]
+    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 34 + ["close"]
 
 
 def test_a_factory_reset_leaves_them():

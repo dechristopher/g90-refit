@@ -2,6 +2,7 @@
  *
  * Hold MODE or BAND in CW: send a message. FUNC, then the same key: edit it. The texts live in a flash page of their own.
  * keyer.h explains how they reach the main unit, which does the sending. */
+#include "../callsign.h"
 #include "../direct.h"
 #include "../draw.h"
 #include "../zoom.h"
@@ -58,6 +59,7 @@ struct store { unsigned magic; struct message message[4]; unsigned sum; };
 #define MAGIC 0x314d5743
 #define WORDS (sizeof(struct store) / 4)
 _Static_assert(sizeof(struct message) == MAX_TEXT + 5, "as it is in the flash of radios that have one");
+_Static_assert(0x0803f000 + sizeof(struct store) <= 0x0803f7e0, "the callsign is at the end of the page: callsign.h");
 
 static unsigned sum_of(const struct store *s)
 {
@@ -68,6 +70,12 @@ static unsigned sum_of(const struct store *s)
 }
 static int valid(const struct store *s) { return s->magic == MAGIC && s->sum == sum_of(s); }
 
+static void add_callsign(void)                                /* the flash is open, and its place erased */
+{
+    for (int i = 0; i < CALLSIGN_WORDS && is_callsign(CALLSIGN); i++)
+        flash_word((const void *)(CALLSIGN_COPY + i), CALLSIGN[i]);
+}
+
 static int save(struct store *s)
 {
     s->sum = sum_of(s);
@@ -75,6 +83,7 @@ static int save(struct store *s)
     flash_erase(STORE);
     for (unsigned i = 0; i < WORDS; i++)
         flash_word((const unsigned *)STORE + i, ((const unsigned *)s)[i]);
+    add_callsign();
     flash_lock();
     return valid(STORE) && STORE->sum == s->sum;
 }
@@ -85,6 +94,19 @@ static void load(struct store *s)
     for (unsigned i = 0; i < WORDS; i++)
         ((volatile unsigned *)s)[i] = loaded ? ((const unsigned *)STORE)[i] : 0;
     s->magic = MAGIC;
+}
+
+void keep_callsign(void)
+{
+    struct store s;
+    if (CALLSIGN_COPY[0] == ~0u) {                                     /* there has not been any: the messages can stay as they are */
+        flash_unlock();
+        add_callsign();
+        flash_lock();
+        return;
+    }
+    load(&s);
+    save(&s);
 }
 
 int voice_pause(int n) { return valid(STORE) ? STORE->message[n - 1].voice_pause : 0; }
