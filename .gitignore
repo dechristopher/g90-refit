@@ -10,3 +10,9 @@ settings.txt
 
 # what the tuner said on the COMM jack, V1.127 to V1.130
 logs/
+
+# the owner's own notes
+todo.txt
+research.md
+
+.idea/
