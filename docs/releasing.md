@@ -12,7 +12,7 @@ need the key.
 1. Change `VERSION` in `patches/version.h`.
 2. Run all tests: `uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -n 8 tests`, and `npm test` in `web/`.
 3. Build both units with `uv run g90fw.py build main` and `uv run g90fw.py build head`. Flash them and do the checks in `flashing.md`.
-4. Update `README.md` and `docs/`. Use `uv run g90fw.py sizes > docs/sizes.md` for the sizes `docs/pictures.py` for the pictures, and `docs/films.py` for the films on the page. Commit everything.
+4. Update `README.md` and `docs/`. Use `uv run g90fw.py sizes > docs/sizes.md` for the sizes, `docs/maps.py` for the memory maps and `patches.md`, `docs/pictures.py` for the pictures, and `docs/films.py` for the films on the page. Commit everything.
 5. Run `uv run g90fw.py release`. The command stops if `patches/` or `g90fw.py` have changes that are not committed. It builds both units twice from the last commit and compares the results. Then it makes a new folder,
    for example `build/release-v2.0-8e0147c/`:
 

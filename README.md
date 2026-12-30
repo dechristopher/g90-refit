@@ -133,6 +133,8 @@ You need a Mac with Apple's command line tools and [uv](https://docs.astral.sh/u
 Each patch is a folder in `patches/`, with a few C files and a list of the places where it hooks into Xiegu's code. [findings.md](docs/findings.md) is a map of that code. [releasing.md](docs/releasing.md) explains how to
 make a release, and how to check that a release was built from this source.
 
+Do you want to help? [CONTRIBUTING.md](CONTRIBUTING.md) tells you how, with or without code.
+
 ## Thanks
 
 - Xiegu, for a radio that is worth all this work.

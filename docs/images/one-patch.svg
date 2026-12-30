@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 357" width="920" height="357" role="img" aria-label="How a patch gets into the firmware" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>How a patch gets into the firmware. The code of all patches is behind Xiegu&#x27;s. A site is a place where an instruction becomes a jump to it.</title>
+<defs><pattern id="sometimes" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#3a2c0c"/><rect width="2.4" height="7" fill="#d28e05"/></pattern><pattern id="boot" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#2b2b2b"/><rect width="1.6" height="7" fill="#3f4349"/></pattern><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9ca3af"/></marker><marker id="arrow-white" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#ffffff"/></marker></defs>
+<rect width="920" height="357" rx="12" fill="#1a1a1a"/>
+<text x="28.0" y="40.0" font-size="17" fill="#ffffff" font-weight="600">How a patch gets into the firmware</text>
+<text x="28.0" y="60.0" font-size="12.5" fill="#9ca3af">The code of all patches is behind Xiegu&#x27;s. A site is a place where an instruction becomes a jump to it.</text>
+<rect x="28.0" y="110.0" width="358.0" height="112.0" rx="3.0" fill="#6b7280"/>
+<text x="38.0" y="131.0" font-size="12.5" fill="#ffffff" font-weight="600">Xiegu&#x27;s firmware V1.81</text>
+<rect x="388.0" y="110.0" width="222.0" height="112.0" rx="3.0" fill="#d28e05"/>
+<text x="398.0" y="131.0" font-size="12.5" fill="#1a1a1a" font-weight="600">power-head</text>
+<rect x="612.0" y="110.0" width="58.0" height="112.0" rx="3.0" fill="#d28e05"/>
+<text x="622.0" y="131.0" font-size="12.5" fill="#1a1a1a" font-weight="600">...</text>
+<rect x="672.0" y="110.0" width="172.0" height="112.0" rx="3.0" fill="#d28e05"/>
+<text x="682.0" y="131.0" font-size="12.5" fill="#1a1a1a" font-weight="600">menu-head</text>
+<rect x="846.0" y="110.0" width="44.0" height="112.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<text x="856.0" y="131.0" font-size="12.5" fill="#9ca3af" font-weight="600">free</text>
+<rect x="42.0" y="146.0" width="250.0" height="20.0" rx="3.0" fill="#1a1a1a"/>
+<text x="50.0" y="160.0" font-size="11" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x08009414  bl main_loop_once</text>
+<rect x="42.0" y="186.0" width="250.0" height="20.0" rx="3.0" fill="#1a1a1a"/>
+<text x="50.0" y="200.0" font-size="11" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x0800d2b8  the main loop</text>
+<rect x="402.0" y="146.0" width="146.0" height="20.0" rx="3.0" fill="#1a1a1a"/>
+<text x="410.0" y="160.0" font-size="11" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">main_loop_once()</text>
+<rect x="402.0" y="186.0" width="146.0" height="20.0" rx="3.0" fill="#1a1a1a"/>
+<text x="410.0" y="200.0" font-size="11" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">started()</text>
+<rect x="686.0" y="146.0" width="124.0" height="20.0" rx="3.0" fill="#1a1a1a"/>
+<text x="694.0" y="160.0" font-size="11" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">first_start()</text>
+<path d="M260 144V90H514V144" fill="none" stroke="#ffffff" stroke-width="1.5" marker-end="url(#arrow-white)"/>
+<circle cx="364" cy="90" r="9" fill="#ffffff"/>
+<text x="364.0" y="94.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">1</text>
+<path d="M400 160H348V196H295" fill="none" stroke="#ffffff" stroke-width="1.5" marker-end="url(#arrow-white)"/>
+<circle cx="348" cy="178" r="9" fill="#ffffff"/>
+<text x="348.0" y="182.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">2</text>
+<path d="M475 208V242H748V169" fill="none" stroke="#ffffff" stroke-width="1.5" marker-end="url(#arrow-white)"/>
+<circle cx="642.0" cy="242" r="9" fill="#ffffff"/>
+<text x="642.0" y="246.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">3</text>
+<circle cx="37" cy="276" r="9" fill="#ffffff"/>
+<text x="37.0" y="280.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">1</text>
+<text x="56.0" y="280.0" font-size="12.5" fill="#d1d5db">A site in patch.toml: the call of the main loop now goes to power-head. The build tool first checks that the old bytes are there.</text>
+<circle cx="37" cy="301" r="9" fill="#ffffff"/>
+<text x="37.0" y="305.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">2</text>
+<text x="56.0" y="305.0" font-size="12.5" fill="#d1d5db">power-head calls the main loop itself. AT(address) in direct.h gives a function of Xiegu&#x27;s a name.</text>
+<circle cx="37" cy="326" r="9" fill="#ffffff"/>
+<text x="37.0" y="330.0" font-size="11.5" fill="#1a1a1a" text-anchor="middle" font-weight="600">3</text>
+<text x="56.0" y="330.0" font-size="12.5" fill="#d1d5db">started() does nothing in power-head. A site of menu-head, with the name instead of an address, makes it jump to first_start().</text>
+</svg>

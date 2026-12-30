@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 574" width="920" height="574" role="img" aria-label="Main unit: 192 KB of RAM, and 64 KB more" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Main unit: 192 KB of RAM, and 64 KB more. Room for the large tables: the zoom, the decoder and the noise reduction.</title>
+<defs><pattern id="sometimes" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#3a2c0c"/><rect width="2.4" height="7" fill="#d28e05"/></pattern><pattern id="boot" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#2b2b2b"/><rect width="1.6" height="7" fill="#3f4349"/></pattern><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#9ca3af"/></marker><marker id="arrow-white" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#ffffff"/></marker></defs>
+<rect width="920" height="574" rx="12" fill="#1a1a1a"/>
+<text x="28.0" y="40.0" font-size="17" fill="#ffffff" font-weight="600">Main unit: 192 KB of RAM, and 64 KB more</text>
+<text x="28.0" y="60.0" font-size="12.5" fill="#9ca3af">Room for the large tables: the zoom, the decoder and the noise reduction.</text>
+<rect x="28.0" y="84.0" width="244.6" height="40.0" rx="3.0" fill="#6b7280"/>
+<text x="36.0" y="101.0" font-size="12.5" fill="#ffffff" font-weight="600">Xiegu&#x27;s variables</text>
+<text x="36.0" y="116.0" font-size="11" fill="#ffffff">55 KB</text>
+<text x="28.0" y="139.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x20000000</text>
+<rect x="274.6" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<text x="274.6" y="139.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2000db30</text>
+<rect x="275.5" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="275.6" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="275.6" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="275.7" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="275.9" y="84.0" width="11.1" height="40.0" rx="3.0" fill="#6b7280"/>
+<rect x="289.0" y="84.0" width="6.9" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="297.9" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="298.0" y="84.0" width="12.9" height="40.0" rx="3.0" fill="#d28e05"/>
+<rect x="312.9" y="84.0" width="2.1" height="40.0" rx="1.0" fill="#212121"/>
+<rect x="316.0" y="84.0" width="3.4" height="40.0" rx="1.7" fill="#d28e05"/>
+<rect x="321.1" y="84.0" width="73.9" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<text x="329.1" y="101.0" font-size="12.5" fill="#9ca3af" font-weight="600">free</text>
+<text x="329.1" y="116.0" font-size="11" fill="#9ca3af">17 KB</text>
+<rect x="397.0" y="84.0" width="61.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="405.0" y="101.0" font-size="12.5" fill="#1a1a1a" font-weight="600">noise</text>
+<text x="405.0" y="116.0" font-size="11" fill="#1a1a1a">14 KB</text>
+<text x="397.0" y="139.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x20014800</text>
+<rect x="460.0" y="84.0" width="146.1" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="468.0" y="101.0" font-size="12.5" fill="#1a1a1a" font-weight="600">zoom</text>
+<text x="468.0" y="116.0" font-size="11" fill="#1a1a1a">33 KB</text>
+<rect x="608.1" y="84.0" width="11.9" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<text x="608.1" y="139.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x200203a0</text>
+<rect x="622.0" y="84.0" width="201.6" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="630.0" y="101.0" font-size="12.5" fill="#1a1a1a" font-weight="600">decoder</text>
+<text x="630.0" y="116.0" font-size="11" fill="#1a1a1a">45 KB</text>
+<rect x="825.6" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="826.0" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="826.2" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="826.3" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="826.8" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="827.4" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="827.9" y="84.0" width="3.8" height="40.0" rx="1.9" fill="#d28e05"/>
+<rect x="833.6" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="833.8" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="833.9" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="834.1" y="84.0" width="9.5" height="40.0" rx="3.0" fill="#d28e05"/>
+<rect x="845.6" y="84.0" width="4.5" height="40.0" rx="2.2" fill="#212121" stroke="#383838"/>
+<rect x="852.1" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="852.8" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#212121"/>
+<rect x="853.2" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
+<rect x="853.7" y="84.0" width="1.5" height="40.0" rx="0.8" fill="#212121"/>
+<rect x="856.0" y="84.0" width="2.4" height="40.0" rx="1.2" fill="#d28e05"/>
+<rect x="859.6" y="84.0" width="21.4" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="883.0" y="84.0" width="7.0" height="40.0" rx="3.0" fill="#338ced"/>
+<path d="M825.6 124L28 178H892L892.0 124z" fill="#ffffff" fill-opacity=".05"/>
+<path d="M30.3 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="26.0" y="182.0" width="35.8" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="28.0" y="192.0" font-size="11.5" fill="#d1d5db">settle</text>
+<path d="M35.8 268V207.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="33.3" y="196.0" width="28.9" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="35.3" y="206.0" font-size="11.5" fill="#d1d5db">tone</text>
+<path d="M39.2 268V221.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="34.2" y="210.0" width="38.8" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="36.2" y="220.0" font-size="11.5" fill="#d1d5db">power</text>
+<path d="M45.6 268V235.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="40.6" y="224.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="42.6" y="234.0" font-size="11.5" fill="#d1d5db">notch</text>
+<path d="M60.3 268V249.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="55.3" y="238.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="57.3" y="248.0" font-size="11.5" fill="#d1d5db">clean</text>
+<path d="M135.2 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="132.2" y="182.0" width="32.0" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="134.2" y="192.0" font-size="11.5" fill="#d1d5db">peak</text>
+<path d="M140.8 268V207.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="135.8" y="196.0" width="48.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="137.8" y="206.0" font-size="11.5" fill="#d1d5db">decoder</text>
+<path d="M375.1 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="370.1" y="182.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="372.1" y="192.0" font-size="11.5" fill="#d1d5db">clean</text>
+<path d="M389.8 268V207.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="384.8" y="196.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="386.8" y="206.0" font-size="11.5" fill="#d1d5db">clean</text>
+<path d="M426.4 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="421.4" y="182.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="423.4" y="192.0" font-size="11.5" fill="#d1d5db">voice</text>
+<path d="M777.8 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
+<rect x="772.8" y="182.0" width="35.4" height="13.0" rx="0.0" fill="#1a1a1a"/>
+<text x="774.8" y="192.0" font-size="11.5" fill="#d1d5db">stack</text>
+<rect x="28.0" y="270.0" width="3.1" height="28.0" rx="1.5" fill="#d28e05"/>
+<rect x="32.6" y="270.0" width="1.8" height="28.0" rx="0.9" fill="#212121"/>
+<rect x="35.3" y="270.0" width="1.0" height="28.0" rx="0.5" fill="#d28e05"/>
+<rect x="36.2" y="270.0" width="4.4" height="28.0" rx="2.2" fill="#d28e05"/>
+<rect x="42.6" y="270.0" width="6.2" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="50.9" y="270.0" width="4.4" height="28.0" rx="2.2" fill="#212121" stroke="#383838"/>
+<rect x="57.3" y="270.0" width="72.1" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="131.4" y="270.0" width="1.8" height="28.0" rx="0.9" fill="#212121"/>
+<rect x="134.2" y="270.0" width="1.4" height="28.0" rx="0.7" fill="#d28e05"/>
+<rect x="136.2" y="270.0" width="1.1" height="28.0" rx="0.5" fill="#212121"/>
+<rect x="137.8" y="270.0" width="148.1" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="287.9" y="270.0" width="82.2" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="372.1" y="270.0" width="7.2" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="381.3" y="270.0" width="3.7" height="28.0" rx="1.8" fill="#212121"/>
+<rect x="386.8" y="270.0" width="4.4" height="28.0" rx="2.2" fill="#d28e05"/>
+<rect x="393.2" y="270.0" width="28.2" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="423.4" y="270.0" width="44.7" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="470.1" y="270.0" width="302.8" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="774.8" y="270.0" width="115.2" height="28.0" rx="3.0" fill="#338ced"/>
+<text x="28.0" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002c500</text>
+<text x="189.1" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002d000</text>
+<text x="423.4" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002e000</text>
+<text x="657.7" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002f000</text>
+<text x="28.0" y="350.0" font-size="13" fill="#ffffff" font-weight="600">In front of the heap, from 0x2000db30: 288 bytes that are cleared when the radio starts</text>
+<rect x="28.0" y="362.0" width="646.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="36.0" y="379.0" font-size="12.5" fill="#1a1a1a" font-weight="600">keyer</text>
+<text x="36.0" y="394.0" font-size="11" fill="#1a1a1a">216 bytes</text>
+<text x="28.0" y="417.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2000db30</text>
+<rect x="676.0" y="362.0" width="10.0" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<text x="681.0" y="379.0" font-size="12.5" fill="#9ca3af" font-weight="600"></text>
+<text x="676.0" y="417.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2000dc08</text>
+<rect x="688.0" y="362.0" width="34.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="693.0" y="379.0" font-size="12.5" fill="#1a1a1a" font-weight="600">qsk</text>
+<rect x="724.0" y="362.0" width="70.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="732.0" y="379.0" font-size="12.5" fill="#1a1a1a" font-weight="600">sidetone</text>
+<text x="732.0" y="394.0" font-size="11" fill="#1a1a1a">24 bytes</text>
+<rect x="796.0" y="362.0" width="94.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="804.0" y="379.0" font-size="12.5" fill="#1a1a1a" font-weight="600">stuck</text>
+<text x="804.0" y="394.0" font-size="11" fill="#1a1a1a">32 bytes</text>
+<text x="796.0" y="417.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2000dc30</text>
+<text x="28.0" y="450.0" font-size="13" fill="#ffffff" font-weight="600">RAM that only the processor can reach. Xiegu&#x27;s firmware does not use it</text>
+<rect x="28.0" y="462.0" width="286.0" height="40.0" rx="3.0" fill="#d28e05"/>
+<text x="36.0" y="479.0" font-size="12.5" fill="#1a1a1a" font-weight="600">voice</text>
+<text x="36.0" y="494.0" font-size="11" fill="#1a1a1a">64 KB</text>
+<text x="28.0" y="517.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x10000000</text>
+<rect x="28.0" y="539.0" width="11.0" height="11.0" rx="2.0" fill="#6b7280"/>
+<text x="45.0" y="549.0" font-size="12" fill="#d1d5db">Xiegu</text>
+<rect x="100.9" y="539.0" width="11.0" height="11.0" rx="2.0" fill="#d28e05"/>
+<text x="117.9" y="549.0" font-size="12" fill="#d1d5db">Refit</text>
+<rect x="167.4" y="539.0" width="11.0" height="11.0" rx="2.0" fill="#338ced"/>
+<text x="184.4" y="549.0" font-size="12" fill="#d1d5db">stack</text>
+<rect x="239.1" y="539.0" width="11.0" height="11.0" rx="2.0" fill="#212121" stroke="#383838"/>
+<text x="256.1" y="549.0" font-size="12" fill="#d1d5db">free</text>
+</svg>

@@ -1,0 +1,147 @@
+# Who has which part of the memory, in both units. docs/maps.py makes memory.md and its pictures from this file, and tests/test_memory.py compares it
+# with the sources: the regions follow each other without a gap, every fixed address in patches/ is in a region that somebody has, and every structure
+# fits into its region.
+#
+# If a patch needs memory, change a "free" region here first. An entry begins where the one before it ends:
+#
+#     {to = 0x..., owner = "NAME-head", what = "..."}
+#
+# owner       a patch, or several; "Xiegu" for the stock firmware; "bootloader"; "Refit" for the code of all patches; "free"
+# to          the first address behind the region. "end" is where the image of this version ends
+# sometimes   the memory is only in use at certain times. Without it: always
+
+[head.flash]
+name = "Head unit, flash"
+from = 0x08000000
+regions = [
+    {to = 0x08004000, owner = "bootloader", what = "Receives new firmware. Nothing of ours ever writes here"},
+    {to = 0x08024630, owner = "Xiegu", what = "The stock firmware V1.81, with about 400 bytes changed"},
+    {to = "end", owner = "Refit", what = "The patches, one behind the other, in the order of `patches/order.toml`"},
+    {to = 0x0803c800, owner = "free", what = "Room for the image. `g90fw.py` refuses a larger one"},
+    {to = 0x0803d800, owner = "free", what = "Not used. Flashing the head erases these two pages"},
+    {to = 0x0803e000, owner = "Xiegu", what = "The callsign. Flashing the head erases it"},
+    {to = 0x0803e38c, owner = "Xiegu", what = "The settings, the bands and the filters: 227 words. The page is written at power-off, and in a hurry when the DC power fails"},
+    {to = 0x0803e400, owner = "free", what = "Erased with this page"},
+    {to = 0x0803e4c0, owner = "saved-head", what = "Our settings, one entry"},
+    {to = 0x0803e800, owner = "free", what = "Erased with this page"},
+    {to = 0x0803e89c, owner = "Xiegu", what = "What the menus save: 39 words"},
+    {to = 0x0803e8a0, owner = "free", what = ""},
+    {to = 0x0803ef60, owner = "saved-head", what = "Our settings again, a log of 9 entries. This is the copy that survives when the DC power fails"},
+    {to = 0x0803f000, owner = "free", what = ""},
+    {to = 0x0803f7e0, owner = "keyer-head", what = "The four CW messages"},
+    {to = 0x0803f7fc, owner = "keyer-head", what = "A copy of the callsign (`callsign.h`)"},
+    {to = 0x0803f800, owner = "free", what = ""},
+    {to = 0x08040000, owner = "Xiegu", what = "The memory channels"},
+]
+
+[head.ram]
+name = "Head unit, RAM"
+from = 0x20000000
+regions = [
+    {to = 0x20008854, owner = "Xiegu", what = "Variables. While CW Focus is open, `cwview-head` uses the waterfall's (`0x20005a5c`, 4,800 bytes) and the scope's (`0x20006dc8`, 640 bytes)"},
+    {to = 0x20008858, owner = "stuck-head", what = "What it has told the main unit"},
+    {to = 0x2000885d, owner = ["keyer-head", "voice-head"], what = "The message that plays, and the open page (`messages.h`)"},
+    {to = 0x2000885e, owner = "volume-head", what = "The volume knob sets something else"},
+    {to = 0x20008860, owner = "voltage-head", what = "The color of the voltage"},
+    {to = 0x20008864, owner = ["button-head", "vfo-head"], what = "The last RIT and XIT"},
+    {to = 0x20008866, owner = "power-head", what = "How far the light has come up"},
+    {to = 0x20008874, owner = "jack-head", what = "The key in the side jack (`sidejack.h`)"},
+    {to = 0x20008875, owner = "peak-head", what = "The peak filter is on"},
+    {to = 0x20008876, owner = "autotune-head", what = "It asks for the station (`station.h`)"},
+    {to = 0x20008877, owner = ["daylight-head", "power-head"], what = "What happens to pixels on their way to the screen (`daylight.h`)"},
+    {to = 0x20008878, owner = "license-head", what = "Which frequency is amber"},
+    {to = 0x20008880, owner = "dial-head", what = "The speed of the dial"},
+    {to = 0x20008900, owner = "saved-head", what = "Settings that are saved (`struct saved` in `saved.h`)"},
+    {to = 0x2000891c, owner = "notch-head", what = "The notch in use (`notch.h`)"},
+    {to = 0x2000892a, owner = "menu-head", what = "The place where the menu was left"},
+    {to = 0x2000892c, owner = "free", what = ""},
+    {to = 0x20008948, owner = "vfo-head", what = "What each VFO keeps until power-off"},
+    {to = 0x20008950, owner = "saved-head", what = "More settings that are saved (`struct newer` in `saved.h`)"},
+    {to = 0x20008958, owner = "dim-head", what = "When something was last touched"},
+    {to = 0x20008968, owner = "cwview-head", what = "Its tiles and flags"},
+    {to = 0x200097c8, owner = "power-head", what = "The picture, while it moves at power-on and power-off", sometimes = true},
+    {to = 0x200097f0, owner = "power-head", what = "The colors of that picture", sometimes = true},
+    {to = 0x200097fc, owner = "cwview-head", what = "What it has drawn before"},
+    {to = 0x20009800, owner = "free", what = ""},
+    {to = 0x20009814, owner = "filter-head", what = "The filter that was asked for"},
+    {to = 0x2000981c, owner = "filter-head", what = "The filter while it is edited (`filter.h`)"},
+    {to = 0x20009820, owner = "free", what = ""},
+    {to = 0x20009898, owner = "knob-head", what = "The contacts of the three knobs"},
+    {to = 0x200098a0, owner = "free", what = ""},
+    {to = 0x200098ac, owner = "scroll-head", what = "Where the scope is (`scroll.h`)"},
+    {to = 0x200098b4, owner = "jack-head", what = "The message to the main unit"},
+    {to = 0x200098b5, owner = "tuner-head", what = "TUNE has begun"},
+    {to = 0x200098b6, owner = "free", what = ""},
+    {to = 0x200098ba, owner = "meter-head", what = "The SWR as a number"},
+    {to = 0x200098bb, owner = "usual-head", what = "TX is on the screen"},
+    {to = 0x200098bc, owner = "free", what = ""},
+    {to = 0x200098c0, owner = "saved-head", what = "Since when the settings are the same"},
+    {to = 0x20009900, owner = "power-head", what = "The picture, while it moves", sometimes = true},
+    {to = 0x20009c00, owner = ["power-head", "menu-head"], what = "The picture, while it moves. The curves of the SWR sweep, while its page is open", sometimes = true},
+    {to = 0x2000b4e0, owner = "power-head", what = "The picture, while it moves", sometimes = true},
+    {to = 0x2000b6e0, owner = "power-head", what = "Its colors on the way to black", sometimes = true},
+    {to = 0x2000c000, owner = "stack", what = "2.3 KB. The most that the tests have seen is 1.9 KB"},
+]
+
+[main.flash]
+name = "Main unit, flash"
+from = 0x08000000
+regions = [
+    {to = 0x08004000, owner = "bootloader", what = "Receives new firmware. Nothing of ours ever writes here"},
+    {to = 0x0802f2e0, owner = "Xiegu", what = "The stock firmware V1.81, with about 250 bytes changed"},
+    {to = "end", owner = "Refit", what = "The patches, one behind the other, in the order of `patches/order.toml`"},
+    {to = 0x08080000, owner = "free", what = "Room for the image. `g90fw.py` refuses a larger one"},
+    {to = 0x080a0000, owner = "voice-main", what = "Voice message 1. One sector of 128 KB each, because that is the least that can be erased"},
+    {to = 0x080c0000, owner = "voice-main", what = "Voice message 2"},
+    {to = 0x080e0000, owner = "voice-main", what = "Voice message 3"},
+    {to = 0x08100000, owner = "voice-main", what = "Voice message 4"},
+]
+
+[main.ram]
+name = "Main unit, RAM"
+from = 0x20000000
+regions = [
+    {to = 0x2000db30, owner = "Xiegu", what = "Variables"},
+    {to = 0x2000dc08, owner = "keyer-main", what = "The message that plays, and the decoder for your own keying"},
+    {to = 0x2000dc0c, owner = "free", what = ""},
+    {to = 0x2000dc18, owner = ["keyer-main", "settle-main"], what = "The break-in times (`qsk.h`)"},
+    {to = 0x2000dc30, owner = "sidetone-main", what = "The curve of the sidetone"},
+    {to = 0x2000dc50, owner = "stuck-main", what = "How long a key has been down"},
+    {to = 0x2000e800, owner = "Xiegu", what = "The heap. The highest address that the tests have seen in use is `0x2000e7b4`"},
+    {to = 0x2000eff0, owner = "free", what = ""},
+    {to = 0x2000f000, owner = "meter-main", what = "The SWR meter"},
+    {to = 0x2000fd40, owner = "tuner-main", what = "The search for a match"},
+    {to = 0x20010000, owner = "free", what = ""},
+    {to = 0x20010490, owner = "tuner-main", what = "The SWR sweep"},
+    {to = 0x20014800, owner = "free", what = ""},
+    {to = 0x20018000, owner = "noise-main", what = "Noise reduction and the automatic notch"},
+    {to = 0x200203a0, owner = "zoom-main", what = "The second FFT, for the zoom"},
+    {to = 0x20021000, owner = "free", what = ""},
+    {to = 0x2002c500, owner = "decoder-main", what = "The CW decoder"},
+    {to = 0x2002c550, owner = "settle-main", what = "The receiver after a transmission"},
+    {to = 0x2002c580, owner = "free", what = ""},
+    {to = 0x2002c590, owner = "tone-main", what = "The test tone"},
+    {to = 0x2002c600, owner = "power-main", what = "The dits at power-off"},
+    {to = 0x2002c690, owner = "notch-main", what = "The notch filter"},
+    {to = 0x2002c700, owner = "free", what = ""},
+    {to = 0x2002cc10, owner = "clean-main", what = "The limiter for SSB"},
+    {to = 0x2002cc40, owner = "free", what = ""},
+    {to = 0x2002cc64, owner = "peak-main", what = "The peak filter"},
+    {to = 0x2002cc80, owner = "free", what = ""},
+    {to = 0x2002d6c0, owner = "decoder-main", what = "The search for a station, for CW Auto Tune"},
+    {to = 0x2002dc80, owner = "free", what = ""},
+    {to = 0x2002dd20, owner = "clean-main", what = "The power of the first dits"},
+    {to = 0x2002dd80, owner = "free", what = ""},
+    {to = 0x2002ddf0, owner = "clean-main", what = "Power below 1 W"},
+    {to = 0x2002e000, owner = "free", what = ""},
+    {to = 0x2002e330, owner = "voice-main", what = "The voice messages: state and buffers"},
+    {to = 0x2002f800, owner = "free", what = ""},
+    {to = 0x20030000, owner = "stack", what = "2 KB, and the tests have seen less than that in use"},
+]
+
+[main.ccm]
+name = "Main unit, RAM that only the processor can reach"
+from = 0x10000000
+regions = [
+    {to = 0x10010000, owner = "voice-main", what = "A voice message, while you record it and until it is saved"},
+]

@@ -159,6 +159,8 @@ Two builds had faults that only the radio showed:
 - `web/tests` has a bootloader in virtual time that loses, repeats and garbles bytes, and `web/tests/page.py` flashes both units in a real browser through it and compares every byte (**emulated**). What the real bootloader does with a
   block that it gets twice is taken from the XMODEM rules.
 
+Which part of the memory is whose: [memory.md](memory.md), with maps. How the patches work together: [architecture.md](architecture.md).
+
 ## Main unit V1.81
 
 | Address | What |

@@ -45,12 +45,13 @@ All but apply need the AES key, from $G90_KEY or ./.g90key (64 hex digits). This
 #
 # There is no linker script and no libc. The linker here is small because it has only one job: put read-only code and constants at the end of an
 # image. Patches have no variables of the usual kind, as there is no start-up code that would set them. Their RAM is at fixed addresses, written
-# in the sources, and docs/findings.md has the map of what is free.
+# in the sources, and docs/memory.md has the maps of what is free. docs/architecture.md explains all of this at more length.
 #
 # A new patch, step by step:
 #
-#     1. Find the place in Xiegu's program with a disassembler. docs/findings.md says what is known about it, and which RAM is free.
-#     2. Make the folder patches/NAME-head or patches/NAME-main with the two files, and put its name into patches/order.toml.
+#     1. Find the place in Xiegu's program with a disassembler. docs/findings.md says what is known about it.
+#     2. Make the folder patches/NAME-head or patches/NAME-main with the two files, and put its name into patches/order.toml. Memory that it needs is
+#        entered in docs/memory.toml.
 #     3. Call Xiegu's functions as in patches/direct.h, and draw with patches/draw.h. A setting for the menu: patches/menu.h and
 #        patches/menu-head/topics.h.
 #     4. Write a test, tests/test_NAME.py. tests/emu.py runs what combine() returns in an emulator, next to Xiegu's program.
