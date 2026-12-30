@@ -274,7 +274,7 @@ def test_a_main_unit_that_does_not_answer():
 @pytest.mark.parametrize("region,shown", ((0, "CHN"), (3, "EU"), (4, "NA"), (5, "OTHER"), (6, None), (0xFFFFFFFF, None)))
 def test_the_region_if_there_is_one(region, shown):
     h = Head(*HEAD)
-    h.write(0x200080E4, b"\1"), h.write(0x0803E804, region)       # the menu loads it from there
+    h.write(0x200080E4, b"\1"), h.write(0x20007FDC, region)
     page, = h.system_menu("Version", 0x101, "look", 0x24, 0x21)
     assert about(page)["region"] == shown
 

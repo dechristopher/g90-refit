@@ -426,7 +426,7 @@ def test_what_it_begins_with(saved, region, want):
     """Where stock says that the radio was sold. In the memory can be anything that an older firmware had there, such as favorites."""
     from test_menu import CLOSE, desk, go, marked
     d = desk()
-    d.h.write(0x0803E804, struct.pack("<I", region)), d.h.write(COUNTRY, bytes(saved))
+    d.h.write(0x20007FDC, struct.pack("<I", region)), d.h.write(COUNTRY, bytes(saved))
     assert marked(d.system(go("Country"), CLOSE)[0])[1] == want
 
 
@@ -469,7 +469,7 @@ def first(d, *acts):
 def test_the_first_start_asks_once(answers, country, license):
     from screen import SMALL, text
     from test_menu import CLOSE, desk, go, marked
-    from test_power_loss import entries
+    from flash import saved
     d = desk()
     d.h.write(COUNTRY, b"\0\0"), d.h.write(0x20008864, bytes(2)), d.h.write(0x20005678 + 4, struct.pack("<I", 0x11530000))
     d.h.write(MORE, bytes(1)), d.h.write(0x20007FDC, struct.pack("<I", 4))
@@ -481,7 +481,7 @@ def test_the_first_start_asks_once(answers, country, license):
     if len(seen) > 1:
         words = [text(seen[0], 2, y, 26, SMALL)[0].strip() for y in (92, 101)]
         assert text(seen[0], 3, 0, 7)[0] == "Country" and words == ["Marks where you may send.", "EXIT: not now"]
-    assert d.h.call("is_set_up") and entries(d.h)[-1][1][21] >> 16 & 0x80                   # saved at once
+    assert d.h.call("is_set_up") and saved(d.h).log[231 + 21] >> 16 & 0x80                  # saved at once
     assert first(d) == ([], False)                               # the next pass of the main loop
     assert [marked(p)[1] for name in ("Country", "License") for p in d.system(go(name), CLOSE)] == [country, license]
 

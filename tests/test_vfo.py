@@ -573,10 +573,9 @@ def test_the_cw_tone_changes_while_the_other_vfo_waits():
 
 def off_and_on(d):
     saving_and_power_on(d)
-    assert d.h.read(LOST, 28) == bytes(28)
-    page = d.h.read(0x0803E000, 0x800)
+    pages = d.h.read(0x0803E000, 0x1000)
     d = desk()                                                   # one with a screen
-    d.h.write(0x0803E000, page), d.h.call(0x0800FFE0), d.passes(3)
+    d.h.write(0x0803E000, pages), d.h.call(0x080101A8), d.passes(3)
     return d
 
 
@@ -597,7 +596,7 @@ def test_power_off_and_on(vfo, split):
     there = settings(d)
     d.press(AB)
     d = off_and_on(d)
-    lost = {"notch": bytes(24), "notch on": b"\0", "peak on": b"\0", "RIT, the button": bytes(2), "XIT, the button": bytes(2)}
+    lost = {"RIT, the button": bytes(2), "XIT, the button": bytes(2)}
     assert settings(d) == here | lost and active(d) == vfo
     d.press(AB)
     assert settings(d) == there | lost

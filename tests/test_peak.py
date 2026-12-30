@@ -255,18 +255,19 @@ def test_only_in_cw():
     assert state(d) == 80
 
 
-def test_the_width_is_saved_and_it_starts_switched_off():
+def test_the_width_is_saved_and_that_it_is_on():
     d = Desk()
     d.hold(CMP), d.press(CMP)
     d.h.call(0x0800FD6C), d.h.call(0x0800FF44)                   # saved, reset, power on
     d.h.write(SETTINGS, bytes(0x60))
     d.h.run_code(0x08011818, 0x08011842, d.h.stack)
     power_on(d.h)
-    assert state(d) is None and d.h.read(MODE, 1) == bytes([1 | (2 ^ 1) << 2])
-    kept, d = d.settings, Desk()
-    d.h.write(SETTINGS, kept)
-    d.hold(CMP)
+    assert state(d) == 150 and d.h.read(MODE, 1) == bytes([1 | (2 ^ 1) << 2])
+    pages, d = d.h.read(0x0803E000, 0x1000), Desk()
+    d.h.write(0x0803E000, pages), d.h.call(0x080101A8)
     assert state(d) == 150
+    d.hold(CMP)
+    assert state(d) is None
 
 
 def test_the_filter_mode_in_the_same_byte():

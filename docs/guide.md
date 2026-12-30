@@ -25,6 +25,7 @@ After the update, the radio looks almost the same. Most new settings are off or 
 - If a Morse key stays closed for 10 seconds, the radio stops the transmission. For voice and data, it stops after 10 minutes. You can change both times or turn them off.
 - The voltage becomes amber and then red when a LiFePO4 battery is low. If you use a different battery, set its type in System, Battery.
 - The start-up screen shows the G90 Refit logo, your callsign if you saved one, and the version. The radio also has new pictures when you turn it off.
+- The radio saves a setting about one second after you change it, and a loss of DC power does not reset it. The frequency is saved when you stay on it for 30 seconds.
 
 <br clear="right">
 

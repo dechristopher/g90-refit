@@ -21,7 +21,7 @@ static const unsigned short notch_hz[NOTCH_WIDTHS] = {50, 100, 200, 300, 500, 70
 static inline unsigned notch_to_word(unsigned code) { return (code & NOTCH_BITS) << NOTCH_AT | code >> 14 << NOTCH_WIDE_AT; }
 static inline unsigned notch_from_word(unsigned word) { return (word >> NOTCH_AT & NOTCH_BITS) | (word >> NOTCH_WIDE_AT & 1) << 14; }
 
-struct notch {                                                /* the head's. 0 after power-on; keyer-head makes room here */
+struct notch {                                                /* the head's. saved-head saves all but the last three; keyer-head makes room here */
     int frequency[4];                                         /* on the air, in Hz: this is what stays while it follows a carrier */
     short pitch[4];                                           /* in the audio, in Hz: this is what stays otherwise. 0 = not yet needed */
     unsigned char on;                                         /* a bit for each group of modes, see notch-head */

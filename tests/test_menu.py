@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from emu import SETTINGS, UC_ARM_REG_R0, UC_HOOK_CODE, Head
+from flash import saved
 from screen import AMBER, GREEN, LARGE, LIGHT, SMALL, TOPICS, choices, page, text, topics
 from test_about import VERSION, about
 from test_define import power_on
@@ -17,7 +18,7 @@ NEXT, PREV, FILTER, MW, AB, PRE, CMP, NB = 0x22, 0x14, 0x102, 0x44, 0x42, 0x14, 
 PIN = OPEN = OK = 0x12                                           # the second key below the screen
 EXIT, CLOSE = 0x24, FUNC_KEY                                     # the third one; and FUNC closes the menu from anywhere
 SAVED, FAVORITES, NEWER = 0x20008880, 0x20008888, 0x20008948
-STORED, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E800, 39, SETTINGS + 0x5C
+STORED, PAGES, FLASH, WORDS, OURS = 0x20007FD8, 0x0803E000, 0x0803E800, 39, SETTINGS + 0x5C
 MORE = SETTINGS + 0x59
 FIRMWARE, WAS_JACK_TEST = 37, 77                                 # "Version", in the order of topics.h; a page that is gone
 MAIN_NUMBER = 0x2000567E                                         # in every frame
@@ -47,7 +48,7 @@ def desk(ready=[]):
     """A radio with stock's settings, saved."""
     d = Desk()
     if ready:
-        d.h.write(0x20000000, ready[0]), d.h.write(FLASH, ready[1])
+        d.h.write(0x20000000, ready[0]), d.h.write(PAGES, ready[1])
         d.h.lcd[:] = ready[2]
         return d
     d.h.write(FLASH, b"\xff" * 4 * WORDS)
@@ -55,16 +56,17 @@ def desk(ready=[]):
         d.h.write(zero - STORED + FLASH, bytes(4))
     power_on(d.h)
     d.h.write(SAVED + 86, b"\x80\x80")                           # in the USA, and it has been asked
-    d.h.call(0x0800FD6C), d.h.call(0x0800BCC0), d.passes(5)
+    d.h.call(0x0800BCC0), d.passes(5), d.h.call("keep_ours")
+    d.h.write(0x200098BE, b"\0")                                 # that is no reason to save more slowly
     d.h.write(MAIN_NUMBER, struct.pack("<H", VERSION))
-    ready += d.h.read(0x20000000, 0x30000), d.h.read(FLASH, 0x800), d.h.lcd.copy()
+    ready += d.h.read(0x20000000, 0x30000), d.h.read(PAGES, 0x1000), d.h.lcd.copy()
     return d
 
 
 def stored(d):
     """What a menu can change: stock's words, ours in the settings, and ours beyond them."""
     ram = d.h.read(STORED, 4 * WORDS)
-    assert ram == d.h.read(FLASH, 4 * WORDS)
+    assert ram == saved(d.h).part(0, WORDS)
     return ram, d.h.read(SETTINGS, 0x60), d.h.read(SAVED, 0x80), d.h.read(NEWER, 8)
 
 
@@ -442,7 +444,7 @@ def test_the_newer_settings_survive_a_power_cycle():
     d.h.call(0x0800FF44)
     d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
     assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
-    assert d.h.read(0x0803E400 + 0xC0, 0x40) == b"\xff" * 0x40                 # and nothing beyond their entry is written
+    assert d.h.read(0x0803E5B4, 0x24C) == b"\xff" * 0x24C        # and nothing beyond them is written
 
 
 @pytest.mark.parametrize("left", (b"\xff" * 8, bytes(8)))
@@ -492,22 +494,25 @@ def flash_after(name, *acts):
 
 
 def test_nothing_is_written_if_nothing_changed():
-    """The flash wears out. Everything is written once, when the menu closes, whatever has been changed in between."""
-    d, erased = desk(), []
-    for at in (0x0800542C, 0x0800FD6C):                          # erase a page; save the words of the menus
-        d.h.u.hook_add(UC_HOOK_CODE, lambda *_, at=at: erased.append(at), begin=at, end=at)
-    d.system(go("Backlight"), dial(5), NEXT, PIN, EXIT, EXIT), d.system(dial(3), EXIT), d.system(dial(0), CLOSE)
+    """The flash wears out. A change is written once, when the menu closes, whatever has been done in between: two words, and nothing is erased."""
+    d, erased, words = desk(), [], []
+    for at, what in ((0x0800542C, erased), (0x080054F8, words)):
+        d.h.u.hook_add(UC_HOOK_CODE, lambda *_, what=what: what.append(1), begin=at, end=at)
+    d.system(go("Backlight"), dial(5), NEXT, PIN, EXIT, EXIT)
+    assert len(words) == 2 * 20                                  # the first favorite also clears the places of all others
+    words.clear()
+    d.system(dial(3), EXIT), d.system(dial(0), CLOSE)
     d.system(go("Backlight"), knob(1), knob(-1), CLOSE), d.system(go("VFO Scroll"), knob(1), knob(-1), CLOSE)
     d.menu(VOL, knob(3), EXIT), d.menu(VOL, OK)
-    assert erased == []
+    assert not words
     d.system(go("Backlight"), knob(1), knob(-2), dial(-1), knob(1), dial(9), knob(1), EXIT, EXIT)
-    assert sorted(erased) == [0x0800542C, 0x0800FD6C]
+    assert len(words) == 2 * 2 and stored(d)                     # these are three settings in two words
     d.menu(VOL, knob(3), OK)
-    assert len(erased) == 4 and stored(d)
-    d.system(go("VFO Scroll"), knob(1), CLOSE)                   # that one is in the page of stock's settings
-    assert erased[4:] == [0x0800542C]
+    assert len(words) == 2 * 3 and stored(d)
+    d.system(go("VFO Scroll"), knob(1), CLOSE)
+    assert len(words) == 2 * 4
     d.system(go("Recenter"), knob(1), CLOSE), d.system(go("Recenter"), PIN, CLOSE)
-    assert len(erased) == 5                                      # and these are in our log, where there is still room
+    assert len(words) == 2 * 6 and not erased
 
 
 @pytest.mark.parametrize("name,clicks,change,value", [
@@ -643,7 +648,7 @@ def test_the_light_follows_at_once():
     d, lights = desk(), []
     d.h.u.hook_add(UC_HOOK_CODE, lambda uc, *_: lights.append(uc.reg_read(UC_ARM_REG_R0)), begin=0x08013130, end=0x08013130)
     d.system(go("Backlight"), knob(-1), knob(-2), EXIT, EXIT)
-    assert lights == [70, 50] and d.h.word(0x2000800C) == 50 == d.h.word(0x2000800C - STORED + FLASH)
+    assert lights == [70, 50] and d.h.word(0x2000800C) == 50 == saved(d.h).log[13]
     d.system(EXIT, OPEN, CLOSE) if d.h.read(Head.PLACE + 1, 1)[0] else d.system(OPEN, CLOSE)
     assert lights == [70, 50]                                    # what LOCK has dimmed stays so
 

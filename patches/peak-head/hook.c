@@ -1,7 +1,7 @@
 /* Peak filter, head unit V1.81: switches it, sets its width, and shows it in the filter icon. peak-main filters, in CW and CWR only.
  *
  * Holding a button (button-head) switches it on or off. While the popup still shows the width, a press of the same button sets the next
- * one. It is off after power-on; the width is saved. */
+ * one. Both are saved. */
 #include "../direct.h"
 #include "../draw.h"
 #include "../define.h"
@@ -9,7 +9,7 @@
 
 #define SETTINGS ((unsigned char *)0x200057ec)
 #define MODE (SETTINGS[(SETTINGS[0x36] & 1) * 16 + 9])        /* 4 CW, 5 CWR */
-#define ON (*(volatile unsigned char *)0x20008874)            /* 0 after power-on; keyer-head makes room here */
+#define ON (*(volatile unsigned char *)0x20008874)            /* saved-head saves it; keyer-head makes room here */
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
 #define POPUP_SHOWN (*(unsigned char *)0x200071c6)
 #define WIDTH (((struct filter_byte *)OUR_BYTES)->peak)       /* saved: the width in peak_hz[], XOR the default */

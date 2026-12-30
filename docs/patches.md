@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 76,972 bytes
+## Head unit: 39 patches, 78,446 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -26,8 +26,8 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `xit-head` | 570 | 8 |  | colour-head | FUNC, then hold the dial: XIT, -500 to 500 Hz. Needs xit-main. |
 | `decoder-head` | 576 | 4 |  | colour-head | CW decoder: the text enters at the right and moves left, in a lower bar below 11 rows of waterfall. The spectrum is 6 rows shorter meanwhile. |
 | `define-head` | 1,332 | 4 |  | filter-head, cwvolume-head, xit-head | Ten more functions for User define: Freq 10 kHz and 1 kHz, RIT, XIT, Filter Width, Center, Low and High, CW Tone and Volume. Needs filter-head and xit-head before it, and menu-head after it. |
-| `saved-head` | 1,296 | 5 |  | filter-head, keyer-head | Room for more settings of ours, which are saved at once and do not get lost when the power fails. And the callsign is still there after flashing. Needs keyer-head before it. |
-| `notch-head` | 2,509 |  | `notch_code` in keyer-head, `press_used` in keyer-head, `notch_dial` in xit-head, `before_lines` in zoom-head, `before_popup` in zoom-head |  | Notch filter: its settings on the dial, its place on the scope, and what the main unit has to know. Needs zoom-head, keyer-head, xit-head and saved-head before it, and button-head after it. |
+| `saved-head` | 2,870 | 8 |  | filter-head, keyer-head | Every setting is saved within a second or so, and nothing is erased when the power fails. Room for more settings of ours. And the callsign is still there after flashing. Needs keyer-head before it. |
+| `notch-head` | 2,507 |  | `notch_code` in keyer-head, `press_used` in keyer-head, `notch_dial` in xit-head, `before_lines` in zoom-head, `before_popup` in zoom-head |  | Notch filter: its settings on the dial, its place on the scope, and what the main unit has to know. Needs zoom-head, keyer-head, xit-head and saved-head before it, and button-head after it. |
 | `peak-head` | 708 | 1 | `peak_code` in keyer-head | define-head | Peak filter around the CW tone: on, off, its width, and how it looks in the filter icon. Needs keyer-head and define-head before it, and button-head after it. |
 | `autotune-head` | 403 |  | `ask_code` in keyer-head | define-head | CW Auto Tune: moves the dial, or RIT if it is on, so that the station that is heard is at the CW tone. Needs decoder-main, and keyer-head and define-head before it, and button-head after it. |
 | `noise-head` | 1,011 | 1 | `noise_code` in keyer-head, `before_signs` in zoom-head | define-head | Noise reduction and automatic notch: on, off, how much, and two signs on the main screen. Needs zoom-head, keyer-head and define-head before it, button-head and menu-head after it. |
@@ -51,7 +51,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `jack-head` | 862 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
 | `tuner-head` | 471 | 2 |  | define-head, cwview-head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head. |
 | `meter-head` | 298 | 2 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that. |
-| `menu-head` | 20,696 | 3 | `define_menu` in define-head, `started` in power-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, button-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Needs all patches with a setting before it, see topics.h. |
+| `menu-head` | 20,598 | 3 | `define_menu` in define-head, `started` in power-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, button-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Needs all patches with a setting before it, see topics.h. |
 
 ## Main unit: 19 patches, 52,661 bytes
 

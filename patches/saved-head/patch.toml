@@ -1,23 +1,38 @@
 name = "saved-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Room for more settings of ours, which are saved at once and do not get lost when the power fails. And the callsign is still there after flashing. Needs keyer-head before it."
+about = "Every setting is saved within a second or so, and nothing is erased when the power fails. Room for more settings of ours. And the callsign is still there after flashing. Needs keyer-head before it."
 src = "hook.c"
+
+[[site]]                # the supply fails: bl 0x0800ff44, which would erase the page with the settings and write it again
+addr = 0x08009076
+old = "06f065ff"
+bl = "last_words"
+
+[[site]]                # turned off with POWER: bl 0x0800ff44
+addr = 0x0800c078
+old = "03f064ff"
+bl = "save_at_the_end"
 
 [[site]]                # the end of saving the settings: bl flash_lock
 addr = 0x0800ffc6
 old = "f5f729fa"
 bl = "save_ours"
 
-[[site]]                # the end of saving what stock's menus change: b flash_lock
-addr = 0x0800fd98
-old = "f5f740bb"
-b = "menu_words_are_saved"
+[[site]]                # the function that saves what stock's menus change: push {r4,r5,r6,lr}; bl flash_unlock
+addr = 0x0800fd6c
+old = "70b5f5f7"
+b = "keep_ours"
 
 [[site]]                # loading them: bl 0x0800df84, where the next table is
 addr = 0x080100ac
 old = "fdf76aff"
 bl = "load_ours"
+
+[[site]]                # factory reset: do not read the words of the menus from the flash again, they can be older there; bl 0x08013924
+addr = 0x08010220
+old = "03f080fb"
+new = "00bf00bf"
 
 [[site]]                # power-on, all has been loaded: strd r1,r2,[r3,#20]; then pop {r4,pc}
 addr = 0x080101e8

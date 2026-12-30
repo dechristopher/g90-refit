@@ -568,7 +568,7 @@ def saving_and_power_on(d):
 @pytest.mark.parametrize("mode,pitch,start", [(CW, 860, 900), (USB, 1700, 1000), (L_D, 1700, 1000), (AM, 1700, 1000)])
 @pytest.mark.parametrize("follow", [True, False])
 def test_what_is_saved(mode, pitch, start, follow):
-    """What the dial has set. Not that it is on, and not where on the air."""
+    """What the dial has set, that it is on, and where on the air. V1.153 only saved the first."""
     d = Desk(mode=mode)
     others = d.h.read(OURS, 4)
     go(d, 0), d.turn(1)
@@ -578,11 +578,14 @@ def test_what_is_saved(mode, pitch, start, follow):
     assert sent(d) == want
     ours = [(*want, follow) if g == group(mode) else None for g in range(4)]
     assert saved(d) == ours and d.h.read(OURS, 4) == others      # what V1.108 had saved stays, for a way back
-    freq = d.freq
+    freq, there = d.freq, d.h.read(STATE, 25)
     saving_and_power_on(d)
-    assert saved(d) == ours and d.h.read(STATE, 28) == bytes(28) and sent(d) is None and d.freq == freq
-    page, d = d.h.read(0x0803E000, 0x800), Desk(mode=mode)       # one with a screen
-    d.h.write(0x0803E000, page), d.h.call(0x0800FFE0)
+    assert saved(d) == ours and d.h.read(STATE, 28) == there + bytes(3) and sent(d) == want and d.freq == freq
+    pages, d = d.h.read(0x0803E000, 0x1000), Desk(mode=mode)     # one with a screen
+    d.h.write(0x0803E000, pages), d.h.call(0x080101A8)
+    assert saved(d) == ours and sent(d) == want
+    d = Desk(mode=mode)
+    d.h.write(0x0803E000, pages[:0x4C0].ljust(0x1000, b"\xff")), d.h.call(0x080101A8)         # as V1.153 leaves it
     assert saved(d) == ours and sent(d) is None
     d.h.write(SETTINGS + 4, struct.pack("<I", freq + 50_000))    # another frequency: the pitch is where it starts
     go(d, 0)
@@ -595,7 +598,7 @@ def test_what_is_saved(mode, pitch, start, follow):
 
 
 def test_nothing_else_in_the_page_changes():
-    """Stock's settings are saved as before, and what is between them and ours stays erased."""
+    """Stock's settings are saved as before, and what is between them and ours and behind ours stays erased."""
     pages, steps = [], []
     for names in (HEAD, ("zoom-head",)):                         # that one has nothing to do with saving
         h = Head(*names)
@@ -609,11 +612,12 @@ def test_nothing_else_in_the_page_changes():
         h.call(0x0800FF44)
         pages.append(h.read(0x0803E000, 0x810))
     ours, stock = pages
-    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x4C0:] == stock[0x4C0:]
+    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x5B4:] == stock[0x5B4:]
     assert ours[0x4A0:0x4BC] == b"\xff" * 24 + struct.pack("<I", 1)              # the filters before; room for more; the number, and a sum
     assert ours[0x400:0x488] == bytes(range(100, 228)) + bytes(range(1, 9))
     assert len(set(stock[0x60:0x300])) == 256 and stock[0x800:] == b"\x12" * 16
-    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * (34 + 6 + 2) + ["close"]
+    more = sum(word != 0xFFFFFFFF for word, in struct.iter_unpack("<I", ours[0x400:0x5B4]))              # the others are there already
+    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * more + ["close"]
 
 
 def test_a_factory_reset_leaves_them():

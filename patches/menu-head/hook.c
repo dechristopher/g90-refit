@@ -33,15 +33,9 @@ enum { DEEPEST = 8 };                                         /* and be inside e
 #define MAIN_VERSION (*(const volatile unsigned *)0x2000567c >> 16)           /* in every frame */
 
 int turned(int) AT(0x08012ea5);                               /* steps of a knob since the last call: 0 volume, 1 filter, 2 dial */
-void reload(void) AT(0x0800fd59);                             /* what the menus save, 39 words at 0x20007fd8 */
 void check(void) AT(0x08010d41);                              /* puts back what is out of its range */
-void save(void) AT(0x0800fd6d);
-void save_settings(void) AT(0x0800ff45);                      /* as it does when the radio is switched off */
 #define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
-enum { SOON = 3 * 2000 };
-#define WORDS_NOW ((const unsigned *)0x20007fd8)
-#define WORDS_SAVED ((const volatile unsigned *)0x0803e800)
-enum { WORDS_COUNT = 39 };
+enum { SOON = 2000 };
 int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
 void main_screen(void) AT(0x0800bcc1);
 
@@ -409,7 +403,7 @@ struct menu {
     int topic, inside, line, count, digit;                    /* digit: that the knobs change, 1 = the last one. 0 = none */
     int editing;                                              /* the dial changes the marked setting. Else it goes from one to the next */
     unsigned filter_mode;                                     /* that the filters are made for, see menu.h */
-    unsigned saved, since;                                    /* settings_sum() when the menu was opened or saved last; TICKS when something was done */
+    unsigned since;                                           /* TICKS when something was done */
     int news;                                                 /* and nothing has been saved since */
 };
 
@@ -616,27 +610,6 @@ static int press(struct menu *m, int dial)
     return 0;
 }
 
-static void save_words(void)                                  /* only if there is something new: the flash wears out */
-{
-    int n = 0;
-    while (n < WORDS_COUNT && WORDS_NOW[n] == WORDS_SAVED[n])
-        n++;
-    if (n < WORDS_COUNT)
-        save();
-}
-
-/* When the menu closes, and before that if nothing is done for a while: whoever changes something may not think of switching off with POWER. */
-static void save_changes(struct menu *m)
-{
-    unsigned now = settings_sum();
-    save_words();
-    keep_ours();
-    if (now != m->saved)
-        save_settings();
-    m->saved = now;
-    m->news = 0;
-}
-
 /* The page of all topics. 1 = close the menu. */
 static int choose_topic(struct menu *m, enum action action, int clicks)
 {
@@ -724,10 +697,8 @@ void system_menu(void)                                        /* replaces stock'
 {
     unsigned keys = keys_at_start();
     struct menu m;
-    reload();
     check();
     m.filter_mode = OUR_BYTES[0];
-    m.saved = settings_sum();
     m.news = 0;
     open_topic(&m, PLACE->topic, PLACE->inside);
     clear_screen();
@@ -745,10 +716,10 @@ void system_menu(void)                                        /* replaces stock'
         if (action || steps || clicks)
             m.news = 1, m.since = TICKS;
         else if (m.news && TICKS - m.since > SOON && !ON_AIR) /* the processor stands still while the flash is written */
-            save_changes(&m);
+            keep_ours(), m.news = 0;
     }
     use_choices(&m);
-    save_changes(&m);
+    keep_ours();
     BUILT_KNOWN = 0;
     clear_screen();
 }
@@ -777,7 +748,7 @@ void first_start(void)                                        /* power-head, eve
 static void define(int which)
 {
     if (choose_from_list(&lines[KNOB + which - 1], 0))
-        save_words();
+        keep_ours();
     clear_screen();
 }
 

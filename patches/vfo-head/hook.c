@@ -46,7 +46,7 @@ int change_volume(int);
 void volume_is_known(void);                                   /* cwview-head: no card for it */
 
 #define OTHER ((struct other *)&SAVED->other)
-struct lost {                                                 /* what else the other VFO has. Like the notch itself it is gone after power-off */
+struct lost {                                                 /* what else the other VFO has. saved-head saves it, but not the last RIT and XIT */
     int frequency[4];
     short pitch[4];
     signed last_rit : 10, last_xit : 10;

@@ -2,11 +2,12 @@
 import numpy as np
 import pytest
 from emu import SETTINGS, Head
+from flash import saved
 from test_decoder import BAR, FRAMES, LINE, SCOPE, STOCK_TOP, TOP, switch
 from screen import choices, page
 from test_define import power_on
 from test_keyer import HEAD
-from test_menu import CLOSE, EXIT, FLASH, STORED, desk, dial, go, knob, marked
+from test_menu import CLOSE, EXIT, STORED, desk, dial, go, knob, marked
 from test_xit import DIAL
 
 COLOURS = 0x20007FDB                                             # bits 0 to 3 the palette, 4 to 7 the text
@@ -220,10 +221,10 @@ def test_choosing_them_in_the_system_menu():
     assert len({p[105].tobytes() for p in seen[:PALETTES]}) == PALETTES and (seen[PALETTES] == seen[0]).all()          # and round again
     assert all(not p[98:110, :16].any() and not p[98:110, 144:].any() for p in seen)
     d.system(knob(-1), CLOSE)
-    assert d.h.read(STORED, 4) == bytes([5, 2, 3, PALETTES - 1]) == d.h.read(FLASH, 4)
+    assert d.h.read(STORED, 4) == bytes([5, 2, 3, PALETTES - 1]) == saved(d.h).part(0, 1)
     d.system(dial(2), *[knob(1)] * 3, CLOSE)
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
-    d.h.write(STORED, bytes(4)), d.h.call(0x0800FD58), d.h.call(0x08010D40)               # as at power-on
+    d.h.write(STORED, bytes(4)), power_on(d.h)
     assert d.h.read(STORED, 4) == bytes([5, 2, 3, 3 << 4 | PALETTES - 1])
 
 

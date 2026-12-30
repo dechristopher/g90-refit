@@ -37,5 +37,4 @@ struct newer {
 
 /* saved-head: how they get into the flash. What changes one outside of the menu needs none of these, as the main loop looks at all of them. */
 void keep_ours(void);                                         /* now, if anything is new */
-void keep_in_time(void);                                      /* with every pass of the main loop: when nothing has changed for a while */
-unsigned settings_sum(void);                                  /* of stock's settings, to see whether one of them has changed */
+void keep_in_time(void);                                      /* with every pass of the main loop: what has not changed for a while */

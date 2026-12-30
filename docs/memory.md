@@ -15,18 +15,18 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 |---|---|---:|---|---|
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802462f` | 132,656 | Xiegu | The stock firmware V1.81, with about 400 bytes changed |
-| `0x08024630` | `0x080372df` | 76,976 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x080372e0` | `0x0803c7ff` | 21,792 | free | Room for the image. `g90fw.py` refuses a larger one |
+| `0x08024630` | `0x0803789f` | 78,448 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
+| `0x080378a0` | `0x0803c7ff` | 20,320 | free | Room for the image. `g90fw.py` refuses a larger one |
 | `0x0803c800` | `0x0803d7ff` | 4,096 | free | Not used. Flashing the head erases these two pages |
 | `0x0803d800` | `0x0803dfff` | 2,048 | Xiegu | The callsign. Flashing the head erases it |
-| `0x0803e000` | `0x0803e38b` | 908 | Xiegu | The settings, the bands and the filters: 227 words. The page is written at power-off, and in a hurry when the DC power fails |
+| `0x0803e000` | `0x0803e38b` | 908 | Xiegu | The settings, the bands and the filters: 227 words. The page is written at power-off, and when the log is full |
 | `0x0803e38c` | `0x0803e3ff` | 116 | free | Erased with this page |
-| `0x0803e400` | `0x0803e4bf` | 192 | `saved-head` | Our settings, one entry |
-| `0x0803e4c0` | `0x0803e7ff` | 832 | free | Erased with this page |
+| `0x0803e400` | `0x0803e4bf` | 192 | `saved-head` | Our settings |
+| `0x0803e4c0` | `0x0803e5b3` | 244 | `saved-head` | What the menus save, and the notches |
+| `0x0803e5b4` | `0x0803e7ff` | 588 | free | Erased with this page |
 | `0x0803e800` | `0x0803e89b` | 156 | Xiegu | What the menus save: 39 words |
-| `0x0803e89c` | `0x0803e89f` | 4 | free |  |
-| `0x0803e8a0` | `0x0803ef5f` | 1,728 | `saved-head` | Our settings again, a log of 9 entries. This is the copy that survives when the DC power fails |
-| `0x0803ef60` | `0x0803efff` | 160 | free |  |
+| `0x0803e89c` | `0x0803ec97` | 1,020 | `saved-head` | The log: all other settings, Xiegu's and ours |
+| `0x0803ec98` | `0x0803efff` | 872 | `saved-head` | The log: up to 109 changes. Nothing here is erased when the DC power fails |
 | `0x0803f000` | `0x0803f7df` | 2,016 | `keyer-head` | The four CW messages |
 | `0x0803f7e0` | `0x0803f7fb` | 28 | `keyer-head` | A copy of the callsign (`callsign.h`) |
 | `0x0803f7fc` | `0x0803f7ff` | 4 | free |  |
@@ -67,7 +67,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x20009814` | `0x2000981b` | 8 | `filter-head` | The filter while it is edited (`filter.h`) |
 | `0x2000981c` | `0x2000981f` | 4 | free |  |
 | `0x20009820` | `0x20009897` | 120 | `knob-head` | The contacts of the three knobs |
-| `0x20009898` | `0x2000989f` | 8 | free |  |
+| `0x20009898` | `0x2000989f` | 8 | `saved-head` | Since when the settings are the same |
 | `0x200098a0` | `0x200098ab` | 12 | `scroll-head` | Where the scope is (`scroll.h`) |
 | `0x200098ac` | `0x200098b3` | 8 | `jack-head` | The message to the main unit |
 | `0x200098b4` | `0x200098b4` | 1 | `tuner-head` | TUNE has begun |
@@ -75,7 +75,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x200098b6` | `0x200098b9` | 4 | `meter-head` | The SWR as a number |
 | `0x200098ba` | `0x200098ba` | 1 | `usual-head` | TX is on the screen |
 | `0x200098bb` | `0x200098bb` | 1 | free |  |
-| `0x200098bc` | `0x200098bf` | 4 | `saved-head` | Since when the settings are the same |
+| `0x200098bc` | `0x200098be` | 3 | `saved-head` | When it has looked at them last, and how often the log was full |
+| `0x200098bf` | `0x200098bf` | 1 | free |  |
 | `0x200098c0` | `0x200098ff` | 64 | `power-head` (at certain times) | The picture, while it moves |
 | `0x20009900` | `0x20009bff` | 768 | `power-head`, `menu-head` (at certain times) | The picture, while it moves. The curves of the SWR sweep, while its page is open |
 | `0x20009c00` | `0x2000b4df` | 6,368 | `power-head` (at certain times) | The picture, while it moves |

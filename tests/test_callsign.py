@@ -98,8 +98,8 @@ def test_in_stock_it_is_gone():
 
 
 def test_the_power_may_fail_at_any_moment():
-    """The DC cable is pulled while the head runs. Then the settings are written with what is left, and any number of words can be too many. V1.149
-    had the callsign at the end of them: it was gone after the next flash, and nothing else, so nobody could see why."""
+    """The DC cable is pulled while the settings are saved, after any number of words. V1.149 had the callsign at the end of them, and saved them with
+    the last of the power: it was gone after the next flash, and nothing else, so nobody could see why."""
     r = Radio().edit("KF1BER").off().again()
     message(r, 2, "CQ POTA KF1BER")
     r.h.write(OURS, bytes(range(1, 0x81))), r.h.write(NEWER, bytes([1, 2, 3, 1, 4, 5, 6, 7]))
@@ -107,7 +107,7 @@ def test_the_power_may_fail_at_any_moment():
     r.f.forget()
     r.off()
     whole = r.f.words
-    assert 220 < whole < 270
+    assert 280 < whole < 340
     for words in [0, 1, 24, 100, 226, 227, 228, *range(whole - 9, whole + 1)]:
         cut = Radio(flash=before)
         cut.h.write(OURS, bytes(range(1, 0x81)))

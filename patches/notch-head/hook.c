@@ -6,7 +6,7 @@
  * It normally follows a carrier: it stays on one frequency, and its pitch changes with the dial, RIT, the mode and the CW tone. Or it
  * stays at one pitch. In AM and FM it always does, because there the pitch of a whistle does not depend on the dial.
  *
- * CW, SSB, data, and AM with FM each have their own. What the dial has set is saved, but not that it is on. */
+ * CW, SSB, data, and AM with FM each have their own. What the dial has set is saved, and also that it is on. */
 #include "../direct.h"
 #include "../draw.h"
 #include "../menu.h"
