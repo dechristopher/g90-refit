@@ -1,5 +1,5 @@
 /* Drawing with Xiegu's graphics library, and the few helpers that everybody needs. The head has each of them once, however many patches use it:
- * g90fw.py finds that they are the same ("Linking"). So change them here, and do not copy them.
+ * The build tool finds that they are the same (internal/firmware/linker.go). So change them here, and do not copy them.
  *
  * Colours are 0xBBGGRR. What is drawn goes to the screen at once, except where stock has made a picture in memory the target. */
 #pragma once

@@ -1,7 +1,7 @@
 // What a firmware file is, and how a release and Xiegu's own V1.81 make the file that goes into the radio.
 //
 // Firmware files are encrypted 16 bytes at a time, each block for itself. So whatever Refit leaves alone is the same in the stock file and in ours, and a
-// release only has the other blocks. Nothing here needs the key. g90fw.py makes the releases, and can put them together as well.
+// release only has the other blocks. Nothing here needs the key. g90fw makes the releases, and can put them together as well.
 
 export const UNITS = { main: 'Main unit', head: 'Head unit' };
 

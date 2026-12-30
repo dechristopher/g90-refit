@@ -1,4 +1,4 @@
-<!-- Made by docs/maps.py from docs/memory.toml and patches/. Change those, and run it again. -->
+<!-- Made by `go run ./cmd/docs maps` from docs/memory.toml and patches/. Change those, and run it again. -->
 
 # All patches
 

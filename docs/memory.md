@@ -1,10 +1,10 @@
-<!-- Made by docs/maps.py from docs/memory.toml and patches/. Change those, and run it again. -->
+<!-- Made by `go run ./cmd/docs maps` from docs/memory.toml and patches/. Change those, and run it again. -->
 
 # Memory maps
 
 Who has which part of the memory, in both units. [architecture.md](architecture.md) explains how the parts work together.
 
-If your patch needs memory, take a free region in [memory.toml](memory.toml) and run `uv run --with cryptography python docs/maps.py`. `tests/test_memory.py` compares the table with the
+If your patch needs memory, take a free region in [memory.toml](memory.toml) and run `go run ./cmd/docs maps`. A test in `internal/docs` compares the table with the
 sources. It finds an address that nobody has claimed, and a structure that is larger than its region.
 
 ## Head unit, flash
@@ -16,7 +16,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802462f` | 132,656 | Xiegu | The stock firmware V1.81, with about 400 bytes changed |
 | `0x08024630` | `0x0803789f` | 78,448 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x080378a0` | `0x0803c7ff` | 20,320 | free | Room for the image. `g90fw.py` refuses a larger one |
+| `0x080378a0` | `0x0803c7ff` | 20,320 | free | Room for the image. The build tool refuses a larger one |
 | `0x0803c800` | `0x0803d7ff` | 4,096 | free | Not used. Flashing the head erases these two pages |
 | `0x0803d800` | `0x0803dfff` | 2,048 | Xiegu | The callsign. Flashing the head erases it |
 | `0x0803e000` | `0x0803e38b` | 908 | Xiegu | The settings, the bands and the filters: 227 words. The page is written at power-off, and when the log is full |
@@ -92,7 +92,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802f2df` | 176,864 | Xiegu | The stock firmware V1.81, with about 250 bytes changed |
 | `0x0802f2e0` | `0x0803c09f` | 52,672 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x0803c0a0` | `0x0807ffff` | 278,368 | free | Room for the image. `g90fw.py` refuses a larger one |
+| `0x0803c0a0` | `0x0807ffff` | 278,368 | free | Room for the image. The build tool refuses a larger one |
 | `0x08080000` | `0x0809ffff` | 131,072 | `voice-main` | Voice message 1. One sector of 128 KB each, because that is the least that can be erased |
 | `0x080a0000` | `0x080bffff` | 131,072 | `voice-main` | Voice message 2 |
 | `0x080c0000` | `0x080dffff` | 131,072 | `voice-main` | Voice message 3 |

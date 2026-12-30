@@ -1,5 +1,5 @@
-/* Made by docs/logo.py: the logo, 110 x 50 pixels. Runs, row by row: how bright, 0 to 3, in the upper two bits, and how many pixels. 0: the first
- * 83 columns, which are G90, are as in the row above. */
+/* Made of logo.svg by "go run ./cmd/docs logo": 110 x 50 pixels. Runs, row by row: how bright, 0 to 3, in the upper two bits, and how many pixels.
+ * 0: the first 83 columns, which are G90, are as in the row above. */
 static const unsigned char logo[] = {
     8, 65, 129, 197, 129, 65, 20, 65, 129, 197, 129, 65, 20, 65, 129, 197, 129, 65, 14, 195, 18, 6, 65, 203, 65, 16, 65, 203, 65, 16, 65, 203,
     65, 12, 195, 18, 4, 65, 207, 65, 12, 65, 207, 65, 12, 65, 207, 65, 10, 195, 18, 3, 65, 209, 65, 10, 65, 209, 65, 10, 65, 209, 65, 9,

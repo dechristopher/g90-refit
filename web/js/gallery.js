@@ -1,4 +1,4 @@
-// What Refit shows, as films that its firmware has drawn (docs/films.py), and some of the rest in figures. One after the other, until somebody chooses.
+// What Refit shows, as films that its firmware has drawn (cmd/docs), and some of the rest in figures. One after the other, until somebody chooses.
 
 import { digits } from './lcd.js';
 

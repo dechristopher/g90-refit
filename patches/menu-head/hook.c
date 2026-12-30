@@ -21,7 +21,7 @@
 #include "../keyer.h"
 #include "stock.h"
 
-/* A text that g90fw.py packs, see there. The 1 is only for it, and not in the radio any more. */
+/* A text that the build tool packs, see internal/firmware/texts.go. The 1 is only for it, and not in the radio any more. */
 #define TEXT(text) "\x01" text
 extern const unsigned char text_pairs[][2];                   /* what the bytes from 0x80 on stand for; they can be such bytes, too */
 enum { DEEPEST = 8 };                                         /* and be inside each other so often at most */

@@ -1,0 +1,609 @@
+package screen
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	. "github.com/dechristopher/g90-refit/internal/bench"
+	"github.com/dechristopher/g90-refit/internal/check"
+	"github.com/dechristopher/g90-refit/internal/emu"
+)
+
+// Details of the usual screen: what the head draws for those who do not use CW Focus, and when the dial tunes again.
+
+const (
+	keyPOW     = 0x84
+	keyKEY     = 0x82
+	keyLock    = 0x81
+	dialReturn = OurSaved + 88 + 36 // in bits 5 up
+	drawMain   = 0x0800BCC0
+	allSigns   = 0x3FFF // for Redraw
+	windowLeft = 106    // of stock's small window
+	windowTop  = 22
+	windowEnd  = 51
+)
+
+func usual(t testing.TB, v FocusView) *Focus { t.Helper(); return NewUsual(t, v) }
+
+func sendNow(f *Focus, frames int)    { f.T.Helper(); f.TX = true; f.Frames(frames) }
+func receiveNow(f *Focus, frames int) { f.T.Helper(); f.TX = false; f.Frames(frames) }
+
+// samePart compares two pictures from left, top to right, bottom.
+func samePart(a, b *emu.Picture, left, top, right, bottom int) bool {
+	for y := top; y < bottom; y++ {
+		for x := left; x < right; x++ {
+			if a[y][x] != b[y][x] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func sameWindow(a, b *emu.Picture) bool {
+	return samePart(a, b, windowLeft, windowTop, emu.WIDTH, windowEnd)
+}
+
+// ---- TX ----
+
+// txTile says whether it is there: all of it, or nothing.
+func txTile(f *Focus) bool {
+	f.T.Helper()
+	const left, top, right, bottom = 41, 1, 59, 11
+	if f.LCD.Blank(left, top, right, bottom) {
+		return false
+	}
+	check.Equal(f.T, f.SaysOn(44, 2, 2, emu.Small, InWhite, InRed), "TX")
+	check.That(f.T, Same(f.LCD[top][left], InRed) && len(f.LCD.Colors(left, top, right, bottom)) == 2, "the tile has other colors")
+	return true
+}
+
+func TestTheTileIsThereAsLongAsItTransmits(t *testing.T) {
+	t.Parallel()
+	f := usual(t, FocusView{})
+	check.That(t, !txTile(f), "it is there before")
+	before := f.Look()
+	for range 2 {
+		sendNow(f, 3)
+		check.That(t, txTile(f), "it is not there")
+		receiveNow(f, 6)
+		check.That(t, !txTile(f) && samePart(f.LCD, before, 0, 0, emu.WIDTH, 12), "something is left")
+	}
+}
+
+// allOn is everything that stock has a sign for: attenuator, noise blanker, tuner, compressor, squelch, VOX, and Digital NR.
+func allOn(f *Focus) *emu.Picture {
+	f.T.Helper()
+	f.Flag(1<<3|1<<4|1<<5|1<<19|1<<18|1<<1|1, true)
+	f.PutByte(Settings+0x59, f.Byte(Settings+0x59)|0x20)
+	f.PutByte(Settings+0x2D, 3)
+	f.PutByte(Settings+8, 2)
+	f.Put(Redraw, f.Word(Redraw)|allSigns)
+	f.Frames(3)
+	return f.Look()
+}
+
+func TestItTakesThePlaceOfSquelchOnly(t *testing.T) {
+	// That is about receiving. The others stay as they are, and it is back afterwards.
+	t.Parallel()
+	f := usual(t, FocusView{})
+	before := allOn(f)
+	for _, sign := range [][2]int{{2, 10}, {12, 20}, {22, 30}, {33, 39}, {41, 59}, {61, 80}, {83, 113}, {118, 125}, {129, 158}} {
+		check.That(t, !before.Blank(sign[0], 0, sign[1], 12), "there is no sign from column %d on", sign[0])
+	}
+	check.That(t, before.Blank(39, 0, 41, 12) && before.Blank(59, 0, 61, 12), "there is no gap")
+	sendNow(f, 3)
+	now := f.Look()
+	check.That(t, txTile(f) && samePart(now, before, 0, 0, 41, 12) && samePart(now, before, 59, 0, emu.WIDTH, 12), "other signs have changed")
+	check.That(t, samePart(allOn(f), now, 0, 0, emu.WIDTH, 12), "stock paints over it") // a button does that, or the menu
+	receiveNow(f, 6)
+	check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 12), "the signs are not back")
+}
+
+func TestSquelchIsAsInStock(t *testing.T) {
+	t.Parallel()
+	const bitmap = 0x08020E84
+	f := usual(t, FocusView{})
+	sign := allOn(f)
+	check.Equal(t, [2]int{f.Half(bitmap), f.Half(bitmap + 2)}, [2]int{18, 8})
+	bits := f.Read(f.Word(bitmap+8), 8*3)
+	for y := range 8 {
+		for x := range 18 {
+			check.Equal(t, sign[2+y][41+x] != 0, bits[3*y+x/8]>>(7-x%8)&1 != 0, "%d, %d", x, y)
+		}
+	}
+	f.PutByte(Settings+0x2D, 0)
+	f.Put(Redraw, f.Word(Redraw)|allSigns)
+	f.Frame()
+	check.That(t, f.LCD.Blank(41, 0, 59, 12), "it does not go")
+}
+
+func TestItComesBackWithTheScreen(t *testing.T) {
+	// A menu or a page of stock has been in front of it. And whatever is in the memory after power-on.
+	t.Parallel()
+	for _, sends := range []bool{true, false} {
+		f := usual(t, FocusView{})
+		f.TX = sends
+		f.Frames(2)
+		for _, junk := range []int{0, 1, 255} {
+			f.PutByte(0x200098BA, junk)
+			f.Call(drawMain)
+			f.Frame()
+			check.Equal(t, txTile(f), sends)
+		}
+	}
+}
+
+func TestCWFocusHasNone(t *testing.T) {
+	t.Parallel()
+	f := NewFocus(t, FocusView{})
+	sendNow(f, 3)
+	check.That(t, !Same(f.LCD[1][41], InRed), "it is there")
+}
+
+// ---- the small windows ----
+
+type smallWindow struct {
+	name, value string
+	mark        int // of the bar, or -1
+}
+
+// windowOf reads it. The value is without its spaces.
+func windowOf(f *Focus) (out smallWindow) {
+	f.T.Helper()
+	const end = windowLeft + 52
+	r, p := emu.Reader{Picture: f.LCD, T: f.T}, f.LCD
+	check.That(f.T, p.Blank(end, windowTop, emu.WIDTH, windowEnd), "it touches the edge")
+	for n := 1; n < 9 && out.name == ""; n++ {
+		x := end - 6*n
+		said, err := r.TryText(x, windowTop+1, n, emu.Small)
+		if err == nil && strings.TrimSpace(said.Text) == said.Text && p.Blank(windowLeft, windowTop+1, x, windowTop+9) {
+			ink, _ := said.Ink()
+			check.That(f.T, Same(ink, InGreen), "the name is not green")
+			out.name = said.Text
+		}
+	}
+	for m := 0; m < 5 && out.value == ""; m++ {
+		for n := 1; n < 7 && out.value == ""; n++ {
+			for gap := 0; gap <= min(m, 1) && out.value == ""; gap++ {
+				unitAt := end - 6*m
+				x := unitAt - gap - 8*n
+				if x < windowLeft || !p.Blank(windowLeft, windowTop+9, x, windowTop+23) || m > 0 && !p.Blank(unitAt, windowTop+9, end, windowTop+14) {
+					continue
+				}
+				number, err := r.TryText(x, windowTop+9, n, emu.Large)
+				unit, err2 := r.TryText(unitAt, windowTop+14, m, emu.Small)
+				if err != nil || err2 != nil || strings.TrimSpace(number.Text) != number.Text || strings.TrimSpace(unit.Text) != unit.Text {
+					continue
+				}
+				if last := number.Text[n-1]; m == 0 || last >= '0' && last <= '9' {
+					out.value = number.Text + unit.Text
+				}
+			}
+		}
+	}
+	out.mark = -1
+	for x := range 52 {
+		if out.mark < 0 && Same(p[windowTop+25][windowLeft+x], InWhite) {
+			out.mark = x - 8
+		}
+	}
+	return out
+}
+
+// windowNames has what stock calls the functions of a knob.
+var windowNames = map[int]string{1: "SQL", 2: "POWER", 3: "SPEED", 4: "SPAN", 5: "RF GAIN", 8: "RIT", 9: "XIT", 12: "CW Tone", 13: "CW Vol"}
+
+func TestTheValueIsLargeAndTheBarShowsWhereItIs(t *testing.T) {
+	t.Parallel()
+	for n, name := range windowNames {
+		check.Each(t, name, func(t *testing.T) {
+			f := usual(t, FocusView{Filter: n})
+			icon := f.Look()
+			f.Filter(2)
+			f.Frame()
+			seen := windowOf(f)
+			check.Equal(t, seen.name, name)
+			check.Equal(t, seen.value, strings.ReplaceAll(f.Popup(), " ", ""))
+			check.Equal(t, seen.mark < 0, n == OnTone)
+			f.Filter(9)
+			f.Frame()
+			check.That(t, seen.mark < 0 || windowOf(f).mark > seen.mark, "the mark does not move")
+			f.Idle(35 * 500)
+			check.That(t, sameWindow(f.LCD, icon), "the filter icon is not back")
+		})
+	}
+}
+
+func TestAWindowWithoutANumberHasNoBar(t *testing.T) {
+	// Also right after something that had one.
+	t.Parallel()
+	f := usual(t, FocusView{Filter: 2})
+	f.Filter(3)
+	f.Volume(2)
+	f.Frame()
+	f.Hold(KeyAB)
+	f.Frame()
+	check.Equal(t, windowOf(f), smallWindow{"Break-In", "OFF", -1})
+	f.Press(KeyNB)
+	f.Frame()
+	seen := windowOf(f)
+	check.Equal(t, [2]string{seen.name, seen.value}, [2]string{"NB SW", "OFF"})
+}
+
+func TestTheSWROfTheTunerIsLarge(t *testing.T) {
+	// With a small word in front.
+	t.Parallel()
+	f := usual(t, FocusView{})
+	f.Write(0x2000B000, []byte("MATCHED\x00"))
+	f.Write(0x2000B010, []byte("SWR 1.2\x00"))
+	f.Call(0x08009A54, 0x20000224, 0x2000B000, 0x2000B010)
+	for _, part := range []struct {
+		x, y int
+		text string
+		font emu.Font
+	}{{10, 1, "MATCHED", emu.Small}, {28, 9, "1.2", emu.Large}, {6, 14, "SWR", emu.Small}} {
+		check.Equal(t, f.Says(windowLeft+part.x, windowTop+part.y, len(part.text), part.font, InGreen), part.text)
+	}
+	for _, empty := range [][4]int{{0, 9, 28, 14}, {0, 23, 54, 29}, {52, 0, 54, 29}, {24, 9, 28, 29}} {
+		check.That(t, f.LCD.Blank(windowLeft+empty[0], windowTop+empty[1], windowLeft+empty[2], windowTop+empty[3]), "something is at %v", empty)
+	}
+}
+
+func TestNothingAroundTheWindowChanges(t *testing.T) {
+	t.Parallel()
+	f := usual(t, FocusView{})
+	before := f.Look()
+	f.Press(keyPOW)
+	f.Frame()
+	for y := range ScopeTop {
+		for x := range emu.WIDTH {
+			inside := y >= windowTop && y < windowEnd && x >= windowLeft
+			check.That(t, inside || f.LCD[y][x] == before[y][x], "%d, %d has changed", x, y)
+		}
+	}
+	check.That(t, !sameWindow(f.LCD, before), "there is no window")
+}
+
+// ---- the filter's label ----
+
+func TestTheLabelIsMarkedWhileTheKnobIsForIt(t *testing.T) {
+	t.Parallel()
+	for kind, letter := range map[FilterKind]string{StockFilters: "B", Simple: "W", EdgeFilters: "L"} {
+		check.Each(t, letter, func(t *testing.T) {
+			f := usual(t, FocusView{Filters: kind})
+			icon := f.Look()
+			f.Press(KeyFilter)
+			f.Frame()
+			said := strings.TrimPrefix(f.Popup(), "> ")
+			check.That(t, regexp.MustCompile(letter+`\d+`).MatchString(said), "the label is %q", said)
+			x := windowLeft + (54-6*len(said))/2
+			check.Equal(t, f.SaysOn(x, windowTop+2, len(said), emu.Small, InBlack, InBlue), said)
+			end := x + 6*len(said) + 1
+			for _, edge := range [][4]int{{x - 2, 1, end, 2}, {x - 2, 9, end, 10}, {x - 2, 1, x - 1, 10}} {
+				check.That(t, AllSame(f.LCD, edge[0], windowTop+edge[1], edge[2], windowTop+edge[3], InBlue), "the box has an edge at %v", edge)
+			}
+			check.That(t, f.LCD.Blank(windowLeft, windowTop, x-2, windowTop+11), "something is on the left of it")
+			check.That(t, kind == StockFilters || samePart(f.LCD, icon, windowLeft, windowTop+11, emu.WIDTH, windowEnd), "the icon has changed, too")
+			f.Hold(KeyFilter)
+			f.Frame()
+			check.That(t, sameWindow(f.LCD, icon), "the icon is not back")
+		})
+	}
+}
+
+// ---- the numbers on the scope ----
+
+// onScope is a line of text there that ends 2 columns before the edge, in this color.
+func onScope(f *Focus, row, ink int) string {
+	f.T.Helper()
+	r, said := emu.Reader{Picture: OnlyInk(f.LCD, ink), T: f.T}, ""
+	for y := range r.Picture {
+		if y < ScopeTop+row || y >= ScopeTop+row+7 {
+			clear(r.Picture[y][:])
+		}
+	}
+	for n := 1; n < 13; n++ {
+		c, err := r.TryCell(158-6*n, ScopeTop+row, emu.Small)
+		if err != nil {
+			break
+		}
+		said = string(rune(c.Letter)) + said
+	}
+	return strings.TrimSpace(said)
+}
+
+func TestTheSignalHasNoZerosInFront(t *testing.T) {
+	t.Parallel()
+	for _, dbm := range []int{-80, -121, -23, -9} {
+		f := usual(t, FocusView{})
+		f.Levels, f.Signal = Flat(0), dbm+256
+		f.Frames(4)
+		check.Equal(t, onScope(f, 1, InGreen), fmt.Sprint(dbm, " dBm"))
+	}
+}
+
+func TestThePowerAndTheALC(t *testing.T) {
+	t.Parallel()
+	for power, want := range map[int]struct {
+		said         string
+		alc, percent int
+	}{100: {"10.0 W", 0, 0}, 4: {"0.4 W", 64, 25}, 9: {"1.0 W", 255, 100}, 195: {"19.5 W", 8, 3}} {
+		f := usual(t, FocusView{})
+		f.Levels, f.Power, f.ALC = Flat(0), power, want.alc
+		sendNow(f, 4)
+		check.Equal(t, onScope(f, 1, InGreen), want.said)
+		check.Equal(t, onScope(f, 9, InGreen), fmt.Sprint("ALC ", want.percent))
+	}
+}
+
+func TestRITAndXITHaveTheColorsOfTheirLines(t *testing.T) {
+	// Each with its box in front. If they are the same, both boxes with one number.
+	t.Parallel()
+	type box struct{ x, ink int }
+	for _, want := range []struct {
+		rit, xit int
+		boxes    []box
+		numbers  []string
+	}{{0, 0, nil, nil}, {120, 0, []box{{128, InBlue}}, []string{"+120"}}, {0, -50, []box{{134, InAmber}}, []string{"-50"}},
+		{5, 0, []box{{140, InBlue}}, []string{"+5"}}, {-500, 490, []box{{93, InBlue}, {128, InAmber}}, []string{"-500", "+490"}},
+		{30, -5, []box{{111, InBlue}, {140, InAmber}}, []string{"+30", "-5"}}, {250, 250, []box{{122, InBlue}, {128, InAmber}}, []string{"+250"}}} {
+		check.Each(t, fmt.Sprint(want.rit, want.xit), func(t *testing.T) {
+			f := usual(t, FocusView{RIT: want.rit, XIT: want.xit})
+			f.Levels = Flat(0)
+			f.Frames(3)
+			const row = ScopeTop + 9
+			var boxes []box
+			for x := 80; x < 156; x++ {
+				for _, ink := range []int{InBlue, InAmber} {
+					if AllSame(f.LCD, x, row, x+5, row+1, ink) && AllSame(f.LCD, x, row+6, x+5, row+7, ink) {
+						boxes = append(boxes, box{x, ink})
+					}
+				}
+			}
+			check.Equal(t, boxes, want.boxes)
+			for n, number := range want.numbers {
+				at := want.boxes[len(want.boxes)-len(want.numbers)+n]
+				r := emu.Reader{Picture: OnlyInk(f.LCD, at.ink), T: t}
+				check.Equal(t, r.Text(at.x+6, row, len(number), emu.Small).Text, number)
+				for _, c := range f.LCD.Colors(at.x+6, row, at.x+6+6*len(number), row+8) {
+					check.That(t, c == 0 || c == GridLine || Same(c, at.ink), "%x is behind %s", c, number)
+				}
+			}
+		})
+	}
+}
+
+func TestAStrongSignalDoesNotRunIntoTheNumbers(t *testing.T) {
+	// Each letter has black around it, whatever is behind.
+	t.Parallel()
+	f := usual(t, FocusView{RIT: 120})
+	f.Levels = Flat(36)
+	f.Frames(8)
+	lit := func(x, y int) bool { return Same(f.LCD[y][x], InBlue) }
+	count := 0
+	for y := ScopeTop + 10; y < ScopeTop+16; y++ {
+		for x := 90; x < emu.WIDTH; x++ {
+			if !lit(x, y) {
+				continue
+			}
+			count++
+			for _, d := range [][2]int{{0, 1}, {0, -1}, {1, 0}, {-1, 0}} {
+				check.That(t, lit(x+d[1], y+d[0]) || f.LCD[y+d[0]][x+d[1]] == 0, "%d, %d has no edge", x, y)
+			}
+		}
+	}
+	check.That(t, count > 20, "there is no number")
+}
+
+// ---- the frequency and the voltage ----
+
+func TestTheZeroInFrontIsGray(t *testing.T) {
+	// In the same place and of the same shape as the others.
+	t.Parallel()
+	const left, top, bottom, grayZero = 24, 13, 37, 0x630C
+	for hz, gray := range map[int]bool{7_030_000: true, 1_810_120: true, 9_999_990: true, 10_000_000: false, 14_061_500: false} {
+		for _, view := range []int{FocusOff, FocusOn} {
+			check.Each(t, fmt.Sprint(hz, view), func(t *testing.T) {
+				see := func(hz int) *emu.Picture {
+					f := NewFocus(t, FocusView{View: view, NoDecoder: true, Freq: hz})
+					f.Frames(2)
+					return f.Look()
+				}
+				p, white := see(hz), see(7_030_000)
+				ink := uint16(emu.White)
+				if gray {
+					ink = grayZero
+					for y := top; y < bottom; y++ {
+						for x := range 6 {
+							check.Equal(t, p[y][left+x] != 0, white[y][48+x] != 0, "%d, %d", x, y)
+						}
+					}
+				}
+				check.Equal(t, p.Colors(left, top, left+6, bottom), []uint16{0, ink})
+				check.Equal(t, p.Colors(left+6, top, 96, bottom), []uint16{0, emu.White})
+			})
+		}
+	}
+}
+
+func TestTheVoltageKeepsAwayFromTheEdgeAndFromTheSignBesideIt(t *testing.T) {
+	// Whatever has been there before. The sign for noise reduction and Auto Notch at once ends at column 128.
+	t.Parallel()
+	f := usual(t, FocusView{Mode: USB})
+	for _, tenths := range []int{132, 98, 100, 99, 138} {
+		f.Volts = tenths
+		f.Frames(2)
+		check.Equal(t, f.Says(129, 2, 5, emu.Small, AnyInk), fmt.Sprintf("%4.1fV", float64(tenths)/10))
+		check.That(t, f.LCD.Blank(158, 0, emu.WIDTH, 12) && f.LCD.Blank(129, 0, 130, 12), "it touches something")
+	}
+}
+
+// ---- Dial Returns ----
+
+// waits lets so many seconds pass, while it transmits or not.
+func waits(f *Focus, seconds int, sends bool) { f.T.Helper(); f.TX = sends; f.Idle(1000 * seconds) }
+
+func setDialReturn(d *Desk, choice int) { d.PutByte(dialReturn, d.Byte(dialReturn)&31|choice<<5) }
+
+func TestTheDialTunesAgainAfter(t *testing.T) {
+	t.Parallel()
+	for choice, seconds := range []int{3, 5, 10, 15} {
+		for _, view := range []int{FocusOff, FocusOn} {
+			check.Each(t, fmt.Sprint(seconds, view), func(t *testing.T) {
+				f := NewFocus(t, FocusView{View: view, NoDecoder: true})
+				setDialReturn(f.Desk, (choice+1)%4)
+				f.Press(keyPOW)
+				for range 2 { // each click begins it anew
+					f.Tune(1)
+					waits(f, seconds-1, false)
+				}
+				check.Equal(t, f.Word(PopupOf), 1)
+				waits(f, 2, false)
+				hz := f.Freq()
+				f.Tune(1)
+				check.That(t, f.Word(PopupOf) == 0 && f.Freq() != hz, "it does not tune")
+				check.Equal(t, f.Byte(Settings+AtPower), 3)
+			})
+		}
+	}
+}
+
+func TestItTunesAgainAfterAnOver(t *testing.T) {
+	// 3 s into it, unless it is turned: whoever turns the dial while sending wants to see what the power or the speed does.
+	t.Parallel()
+	for _, key := range []int{keyPOW, keyKEY, keyLock, KeyNB} {
+		f := usual(t, FocusView{})
+		if key == keyLock {
+			f.Press(KeyFunc)
+		}
+		f.Press(key)
+		waits(f, 2, true)
+		check.That(t, f.Word(PopupOf) != 0, "%#x: too early", key)
+		f.Tune(1)
+		waits(f, 2, true)
+		check.That(t, f.Word(PopupOf) != 0, "%#x: too early after a click", key)
+		waits(f, 2, true)
+		check.Equal(t, f.Word(PopupOf), 0)
+	}
+}
+
+func TestWhatIsSetByEarHasItsTime(t *testing.T) {
+	t.Parallel()
+	for number, open := range map[int]func(f *Focus){3: func(f *Focus) { f.Hold(KeyDial) },
+		13: func(f *Focus) { f.Press(KeyFunc); f.Hold(KeyDial) }, 14: func(f *Focus) { f.Hold(KeyNB) }} {
+		f := usual(t, FocusView{})
+		setDialReturn(f.Desk, 1)
+		open(f)
+		waits(f, 5, true)
+		waits(f, 8, false)
+		check.Equal(t, f.Word(PopupOf), number)
+		waits(f, 3, false)
+		check.Equal(t, f.Word(PopupOf), 0)
+	}
+}
+
+func TestDialReturnsInTheMenu(t *testing.T) {
+	t.Parallel()
+	d := NewSaved(t)
+	check.Equal(t, Values(t, d.In("Dial Returns", ByKnob(-3), ByKnob(1), ByKnob(1), ByKnob(5))), []string{"15 s", "3 s", "5 s", "10 s", "15 s"})
+	d.Set("Dial Returns", -2)
+	d.Call(0x0800FF44)
+	PowerOn(d.Head)
+	check.Equal(t, d.Value("Dial Returns"), "5 s")
+	for _, junk := range []int{0, 4, 5, 6, 7} { // never saved is stock's
+		setDialReturn(d, junk)
+		check.Equal(t, d.Value("Dial Returns"), "15 s")
+	}
+}
+
+// ---- the SWR as a number, above its bar ----
+
+const swrLeft, swrTop, swrRight, swrBottom = 114, 53, 159, 60
+
+// swrSays is the word, and the number if there is one.
+func swrSays(f *Focus) string {
+	f.T.Helper()
+	r, p := emu.Reader{Picture: f.LCD, T: f.T}, f.LCD
+	for _, at := range [][2]int{{120, 7}, {122, 6}, {128, 3}} {
+		if x, end := at[0], at[0]+4*at[1]; p.Blank(swrLeft, swrTop, x, swrTop+6) && p.Blank(end, swrTop, swrRight, swrTop+6) {
+			if text, err := r.TryText(x, swrTop, at[1], Tiny); err == nil {
+				return strings.TrimSpace(text.Text)
+			}
+		}
+	}
+	return "nothing that can be read"
+}
+
+func sendWith(f *Focus, swr float64) {
+	f.T.Helper()
+	f.Power, f.SWR = 50, int((swr-1)*14.66+0.5)
+	sendNow(f, 2)
+}
+
+func TestTheNumberOfTheSWR(t *testing.T) {
+	t.Parallel()
+	for swr, number := range map[float64]string{1: "1.0", 1.5: "1.5", 2: "2.0", 2.3: "2.3", 3.9: "3.9", 4: ">4"} {
+		f := usual(t, FocusView{Freq: 14_060_000})
+		check.Equal(t, swrSays(f), "SWR")
+		sendWith(f, swr)
+		check.Equal(t, swrSays(f), "SWR "+number)
+	}
+}
+
+func TestTheSWRStaysForTwoSeconds(t *testing.T) {
+	t.Parallel()
+	f := usual(t, FocusView{Freq: 14_060_000})
+	sendWith(f, 1.7)
+	for range 2*1000/85 - 2 {
+		receiveNow(f, 1)
+		check.Equal(t, swrSays(f), "SWR 1.7")
+	}
+	f.Frames(6)
+	check.Equal(t, swrSays(f), "SWR")
+	sendWith(f, 1.2)
+	check.Equal(t, swrSays(f), "SWR 1.2")
+}
+
+func TestThereIsNoSWRBelow1W(t *testing.T) {
+	// The sensors show nothing then.
+	t.Parallel()
+	f := usual(t, FocusView{Freq: 14_060_000})
+	f.Version = Version()
+	f.PutByte(Settings+AtPower, 1)
+	f.PutByte(Newer+7, 1)
+	sendWith(f, 1.7)
+	check.Equal(t, swrSays(f), "SWR")
+}
+
+func TestNothingElseChangesWithTheSWR(t *testing.T) {
+	// Next to stock's two functions that it takes the place of a part of.
+	t.Parallel()
+	f := usual(t, FocusView{Freq: 14_060_000})
+	before := f.Look()
+	sendWith(f, 2.2)
+	check.That(t, !samePart(f.LCD, before, swrLeft, swrTop, swrRight, swrBottom), "the number is not there")
+	f.TX = false
+	check.That(t, samePart(f.LCD, before, 113, 59, 159, 60) && !before.Blank(113, 59, 159, 60), "the top of the box has changed")
+	f.Frames(40)
+	check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 62), "it is not as before")
+}
+
+func TestTheSWRWithAnyMemoryAfterPowerOn(t *testing.T) {
+	// It is not cleared. The word is right as soon as the screen is painted, and a menu that covered it leaves nothing behind.
+	t.Parallel()
+	for _, junk := range []int{0, -1, 0x12345678} {
+		f := usual(t, FocusView{Freq: 14_060_000})
+		f.Put(0x200098B6, junk)
+		f.Call(drawMain)
+		f.Frames(2)
+		check.Equal(t, swrSays(f), "SWR")
+		sendWith(f, 1.5)
+		check.Equal(t, swrSays(f), "SWR 1.5")
+		f.Call(drawMain)
+		f.Frame()
+		check.Equal(t, swrSays(f), "SWR 1.5")
+	}
+}

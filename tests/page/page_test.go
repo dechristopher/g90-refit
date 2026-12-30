@@ -1,0 +1,322 @@
+package page
+
+import (
+	"archive/zip"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+
+	"github.com/dechristopher/g90-refit/internal/check"
+	"github.com/dechristopher/g90-refit/internal/firmware"
+	"github.com/dechristopher/g90-refit/internal/pictures"
+)
+
+const (
+	usualWide, usualHigh = 1240, 860
+	cursor               = "getComputedStyle(document.querySelector('[data-key=\"%s\"]')).cursor"
+	isDark               = "document.querySelector('#lcd').classList.contains('off')"
+)
+
+// What the page is made of has tests of its own, which need no browser.
+func TestThePartsOfThePage(t *testing.T) {
+	t.Parallel()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("there is no node")
+	}
+	tests, _ := filepath.Glob(filepath.Join(web(), "tests", "*.test.mjs"))
+	cmd := exec.Command(node, append([]string{"--test"}, tests...)...)
+	cmd.Dir = web()
+	said, err := cmd.CombinedOutput()
+	check.That(t, err == nil, "%s", said)
+	check.That(t, regexp.MustCompile(`(?m)^(#|ℹ) pass [1-9]`).Match(said), "no test has run: %s", said)
+}
+
+func TestWhatThePageBeginsWith(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	const last = "[...document.querySelectorAll('footer p')].at(-1)"
+	check.Equal(t, ask[string](p, last+".textContent"), "Crafted in Fitchburg with tons of pure precision")
+	check.Equal(t, ask[int](p, last+".querySelectorAll('a').length"), 0)
+	p.shoot("files")
+}
+
+// The buttons of the radio on the page tell what they do, and POWER is a switch.
+func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	check.Equal(t, ask[string](p, fmt.Sprintf(cursor, "FUNC")), "pointer")
+	p.point(`[data-key="FUNC"]`)
+	p.click(`[data-key="FUNC"]`)
+	p.shoot("key")
+	p.click(`[data-key="POWER"]`)
+	check.That(t, ask[bool](p, isDark), "POWER does not switch the screen off")
+	p.shoot("off")
+	p.click(`[data-key="DIAL"]`)
+	check.That(t, !ask[bool](p, isDark), "the screen stays dark")
+	p.click("#goal-stock")
+	p.is("#title", "Go back to stock")
+	p.click(`[data-key="FUNC"]`) // it tells nothing about Refit there
+}
+
+func TestWhichFilesItTakes(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	disabled := func(want bool) {
+		t.Helper()
+		check.Equal(t, ask[bool](p, "document.querySelector('#go').getAttribute('aria-disabled') === 'true'"), want)
+	}
+	state := func(main, head string) {
+		t.Helper()
+		p.is("#slot-main span", main)
+		p.is("#slot-head span", head)
+	}
+	p.choose(stock("Main", "1.80b01"))
+	p.has("#files-note", "is V1.80b01")
+	state("Missing", "Missing")
+	check.Equal(t, p.text("#need"), "0 of 2 files")
+	disabled(true)
+	p.click("#go") // too early: it shows what is missing, and stays here
+	p.wait("document.querySelectorAll('.slot.look').length === 2")
+	check.Equal(t, p.text("#title"), "Refit your G90")
+
+	p.choose(stock("Disp", "1.81")) // one of them is not enough
+	state("Missing", "Verified")
+	p.wait("[...document.querySelectorAll('.cell.now')][1]?.textContent.includes('The file for the main unit is still missing')")
+	p.is("#need", "1 of 2 files")
+	disabled(true)
+	p.shoot("one")
+	for _, wide := range []int{1240, 1000, 900, 390} { // the period is not alone on a line
+		p.size(wide, 900)
+		lines := ask[int](p, "(() => { const k = document.querySelector('.keep'), r = document.createRange(); r.selectNodeContents(k); return new Set([...r.getClientRects()].map(b => Math.round(b.bottom / 9))).size; })()")
+		check.That(t, lines <= 2 && ask[int](p, "document.querySelector('.keep').offsetHeight") < 34, "%d wide: %d lines", wide, lines)
+	}
+	p.size(usualWide, usualHigh)
+
+	p.choose(zipped(t, stock("Main", "1.81"), stock("Disp", "1.81")))
+	p.wait("document.querySelector('main').innerText.includes('Both files verified')")
+	p.wait("document.querySelectorAll('.cell.done').length === 2")
+	state("Verified", "Verified")
+	disabled(false)
+	p.shoot("ready")
+}
+
+// zipped is an archive with these files in a folder, as from Xiegu's site.
+func zipped(t testing.TB, paths ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "G90_V1.81.zip")
+	f, err := os.Create(path)
+	check.That(t, err == nil, "%v", err)
+	defer f.Close()
+	z := zip.NewWriter(f)
+	for _, from := range paths {
+		data, err := os.ReadFile(from)
+		check.That(t, err == nil, "%v", err)
+		w, err := z.Create("G90 V1.81/" + filepath.Base(from))
+		check.That(t, err == nil, "%v", err)
+		w.Write(data)
+	}
+	check.That(t, z.Close() == nil, "no archive")
+	return path
+}
+
+// The files that it saves are those that these sources make.
+func TestSavingTheFiles(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	into := t.TempDir()
+	_, err := chromedp.CallBrowser(p.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{Behavior: browser.SetDownloadBehaviorBehaviorAllow,
+		BrowserContextID: chromedp.FromContext(p.ctx).BrowserContextID, DownloadPath: into})
+	check.That(t, err == nil, "%v", err)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.click("#save")
+	for unit, file := range files {
+		var have []byte
+		for range 200 {
+			if have, _ = os.ReadFile(filepath.Join(into, file.Name)); len(have) >= len(file.Data) {
+				break
+			}
+			pause(50)
+		}
+		check.That(t, slices.Equal(have, file.Data), "%s: %d bytes, not the %d of the file", unit, len(have), len(file.Data))
+	}
+}
+
+// From the first file to the last word, and once more the next day.
+func TestFlashingBothUnits(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.has("#panel", "Both files verified")
+	p.click("#go")
+	p.is("#title", "Flash the main unit")
+	said := p.text("#panel")
+	check.That(t, strings.Contains(said, "Hold POWER until the radio turns off") && strings.Contains(said, "If it stays on, disconnect the DC"), "it says %s", said)
+	p.shoot("main")
+	p.radio(firmware.Main, "r.switchOn(30000)")
+	p.click("#start")
+	p.has("#now", "Press POWER")
+	p.shoot("main-waiting")
+	check.That(t, ask[string](p, fmt.Sprintf(cursor, "POWER")) != "pointer", "the POWER of the page can be pressed, but now it is about the real one")
+	p.has("#doing", "Erasing")
+	p.shoot("erasing")
+	p.wait("/^Writing/.test(document.querySelector('#doing')?.textContent) && /^[5-7][0-9]%$/.test(document.querySelector('#percent').textContent)")
+	p.shoot("writing")
+	p.is("#title", "Flash the head unit")
+	p.received(files[firmware.Main].Data)
+	p.shoot("head")
+
+	p.radio(firmware.Head, "r.switchOn(15000); r.switchOff(60000); r.switchOn(90000, { held: true }); r.faults[50] = { noise: true }")
+	p.click("#start")
+	p.has("#now", "started normally")
+	p.shoot("head-missed")
+	p.is("#title", "That's it. 73!")
+	p.received(files[firmware.Head].Data)
+	const guide = ".cell a.cta"
+	check.Equal(t, strings.TrimSpace(p.text(guide)), "Open the guide")
+	p.point(guide)
+	p.wait("getComputedStyle(document.querySelector('" + guide + "')).color === 'rgb(0, 0, 0)'") // dark on gold, like the other buttons
+	p.shoot("done")
+
+	p.do(chromedp.Reload())
+	p.ready()
+	p.wait("[...document.querySelectorAll('.slot')].filter(s => s.textContent.includes('kept from last time')).length === 2")
+}
+
+func TestAnErrorOnTheWayBackToStock(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.click("#goal-stock")
+	p.is("#title", "Go back to stock")
+	p.has("#panel", "Both files verified")
+	p.click("#go")
+	p.radio(firmware.Main, "r.switchOn(3000); r.faults[20] = { error: true }")
+	p.click("#start")
+	p.has("#now", "could not erase or write")
+	p.has("#start", "Try again")
+	p.shoot("error")
+	p.size(390, 1500)
+	p.shoot("phone")
+	p.click("#back")
+	p.shoot("phone-files")
+
+	xgf, err := os.ReadFile(stock("Main", "1.81")) // and the second time it works
+	check.That(t, err == nil, "%v", err)
+	p.click("#go")
+	p.radio(firmware.Main, "r.switchOn(3000)")
+	p.click("#start")
+	p.is("#title", "Flash the head unit")
+	p.received(xgf)
+}
+
+func TestTheQuestions(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, 2000)
+	check.Equal(t, p.count("#questions details[open]"), 2) // one in each group
+	check.Equal(t, p.count(".other .dot"), 2)
+	check.That(t, ask[bool](p, "[...document.querySelectorAll('.other .dot')].every(d => !d.closest('a, button'))"), "a dot belongs to a link")
+	p.do(chromedp.Click(chromedp.Search("//summary[.='Can this damage my radio?']")))
+	p.wait("[...document.querySelectorAll('#questions details[open] summary')].some(s => s.textContent === 'Can this damage my radio?')")
+	check.Equal(t, p.count("#questions details[name=before][open]"), 1) // the one before is closed again
+	p.click("#goal-stock")
+	p.wait("document.querySelector('#gallery').hidden") // it is about Refit
+	p.shoot("questions")
+	p.click("#goal-refit")
+	p.wait("!document.querySelector('#gallery').hidden")
+}
+
+// ---- the gallery ----
+
+const (
+	look = "(() => { const c = document.querySelector('.glass canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 97) s = (s * 31 + d[i]) >>> 0; return s; })()"
+	now  = "document.querySelector('.tabs [aria-selected=true]')"
+	part = now + "?.style.getPropertyValue('--part')"
+)
+
+// The page goes on to the next film until somebody chooses.
+func TestTheFilmsRunOneAfterTheOther(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, 1100)
+	ask[any](p, "document.querySelector('#gallery').scrollIntoView({ behavior: 'instant' }), 0")
+	p.wait(part + " > 0.05")
+	check.Equal(t, ask[string](p, now+".id"), "tab-zoom")
+	p.shoot("gallery")
+	p.wait(now + ".id === 'tab-cw'")
+	p.click("#tab-zoom")
+	ask[any](p, "document.querySelector('#tab-zoom').focus(), 0")
+	p.do(chromedp.KeyEvent(kb.ArrowDown))
+	p.wait(now + ".id === 'tab-cw'")
+	p.wait(part + " > 0.02")
+	p.click("#pause")
+	p.is("#pause", "Play")
+	pause(100)
+	first := ask[int](p, look)
+	pause(400)
+	check.Equal(t, ask[int](p, look), first, "it does not stop")
+}
+
+func TestEveryFilm(t *testing.T) {
+	t.Parallel()
+	for _, name := range pictures.Films() {
+		check.Each(t, name, func(t *testing.T) {
+			var order []int
+			text, err := os.ReadFile(filepath.Join(web(), "films", name+".json"))
+			check.That(t, err == nil && json.Unmarshal(text, &order) == nil, "no list: %v", err)
+			most, ms := 0, 0
+			for n := 0; n < len(order); n += 2 {
+				most, ms = max(most, order[n]), ms+order[n+1]
+			}
+			check.Between(t, float64(ms), 6000, 14000)
+			p := open(t, usualWide, 1100)
+			ask[any](p, "document.querySelector('#gallery').scrollIntoView({ behavior: 'instant' }), 0")
+			p.click("#tab-" + name)
+			p.wait(now + ".id === 'tab-" + name + "' && " + part + " > 0.02")
+			p.wait(fmt.Sprintf("%s !== %d", look, ask[int](p, look)))
+			size := ask[[2]int](p, fmt.Sprintf("(async () => { const i = new Image(); i.src = 'films/%s.webp'; await i.decode(); return [i.naturalWidth, i.naturalHeight]; })()", name))
+			check.That(t, size[0] == 640 && size[1]%128 == 0 && most < size[1]/128*4 && most >= size[1]/128*4-4, "%d frames in %v", most+1, size)
+			p.shoot("film")
+		})
+	}
+}
+
+// ---- other sizes ----
+
+func TestTheNextFilmDoesNotMoveWhatIsBelow(t *testing.T) {
+	t.Parallel()
+	for _, wide := range []int{320, 360, 390, 800, 1240} {
+		check.Each(t, wide, func(t *testing.T) {
+			p := open(t, wide, 900)
+			var tall []int
+			for _, name := range pictures.Films() {
+				p.click("#tab-" + name)
+				pause(330)
+				tall = append(tall, ask[int](p, "document.querySelector('.show').offsetHeight"))
+			}
+			check.Equal(t, len(slices.Compact(slices.Clone(tall))), 1, "%v", tall)
+			check.That(t, ask[int](p, "document.documentElement.scrollWidth") <= wide, "it is wider than the window")
+		})
+	}
+}
+
+func TestTheButtonOfTheFirstStepIsInSightOnALaptop(t *testing.T) {
+	t.Parallel()
+	p := open(t, 1366, 700)
+	below := ask[float64](p, "document.querySelector('#go').getBoundingClientRect().bottom")
+	check.Between(t, below, 1, 700)
+	p.shoot("laptop")
+	p.size(usualWide, 2900)
+	p.shoot("whole")
+	p.size(390, 4600)
+	p.shoot("phone")
+}

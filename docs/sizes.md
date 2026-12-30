@@ -1,6 +1,6 @@
 # Firmware sizes
 
-In bytes, made by `uv run g90fw.py sizes`. An image is filled up to a multiple of 16. Free is what is left of the
+In bytes, made by `make sizes`. An image is filled up to a multiple of 16. Free is what is left of the
 flash that an image may use, from `0x08004000` on. After that come the settings and the CW messages in the head, and the
 voice messages in the main unit. Since V1.144 the head's patches are compiled for size (`-Oz`) instead of for speed (`-O2`).
 

@@ -5,7 +5,7 @@
  * everywhere in a band. The power is not in here.
  *
  * A new country: add its tables and one entry in countries[], at the end, because radios save the number. The source belongs beside it, and it has
- * to be the authority's own text. tests/test_license.py has every table a second time, written as the source has it. A signal has to fit into one
+ * to be the authority's own text. tests/license/chart_test.go has every table a second time, written as the source has it. A signal has to fit into one
  * segment as a whole, so two that touch each other have to be one. */
 
 enum { DATA = 1, SSB = 2, AM = 4, FM = 8, CW = 16, PHONE = SSB | AM | FM };

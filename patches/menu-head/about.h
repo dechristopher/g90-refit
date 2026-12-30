@@ -14,7 +14,7 @@ enum { HEAD_Y = 20, MAIN_Y = 59, FROM_Y = 100, RIGHT_X = 52, BUILT_LETTERS = 17 
 enum { NUMBER_ROW = 9, PROJECT_ROW = NUMBER_ROW + 3, BUILT_ROW = NUMBER_ROW + 14 };       /* below the name of a unit */
 static const struct font digits = {(const void *)0x080219dc, 8, 25};          /* those of the frequency */
 
-static const char version_text[] = BUILT_FROM ", from V1.81";                 /* as in version-main. g90fw.py finds it in a file, too */
+static const char version_text[] = BUILT_FROM ", from V1.81";                 /* as in version-main. The build tool finds it in a file, too */
 
 static int copy_word(char *to, const char *from)              /* up to the comma */
 {

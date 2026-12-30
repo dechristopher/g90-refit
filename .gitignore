@@ -1,15 +1,15 @@
 # vendor firmware, key material and build output stay out of git
-firmware/
+/firmware/
+/web/firmware/
+/build/
+*.xgf
 .g90key
-build/
-.venv/
-__pycache__/
 
 # the owner's radio settings, with a callsign
 settings.txt
 
 # what the tuner said on the COMM jack, V1.127 to V1.130
-logs/
+/logs/
 
 # the owner's own notes
 todo.txt

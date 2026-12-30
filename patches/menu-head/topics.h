@@ -4,7 +4,7 @@
  * present choice does, and in amber which button gets there without the menu. A setting that shows colours has one line, because the
  * colours need the rest. Write for somebody who has never seen the setting, and say something that is worth reading for somebody who has.
  *
- * All that is said about a setting is one text, with | between its parts, and TEXT() has it packed (g90fw.py, "Packed texts"):
+ * All that is said about a setting is one text, with | between its parts, and TEXT() has it packed (internal/firmware/texts.go):
  *
  *     TEXT("Name" "|What it is good for" "|Button: that gets there" "|What the first choice does" "|What the second one does" ...)
  *

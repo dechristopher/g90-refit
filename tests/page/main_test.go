@@ -1,0 +1,259 @@
+// Package page tests the page of the flasher in a real browser, with a simulated radio behind its serial port.
+package page
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/log"
+	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/chromedp"
+
+	"github.com/dechristopher/g90-refit/internal/browser"
+	"github.com/dechristopher/g90-refit/internal/check"
+	"github.com/dechristopher/g90-refit/internal/emu"
+	"github.com/dechristopher/g90-refit/internal/firmware"
+)
+
+var folder = flag.String("pictures", "", "a `folder` for pictures of the page, to look at")
+
+const faster = 15 // than a radio
+
+// port is what the page finds instead of a real one. window.radio is the radio behind it: web/tests/radio.mjs.
+var port = fmt.Sprintf(`
+window.radio = null;
+class MockPort {
+  getInfo() { return { usbVendorId: 0x0403, usbProductId: 0x6001 }; }
+  async open() {
+    this.readable = new ReadableStream({ start: c => { this.timer = setInterval(async () => {
+      if (!window.radio) return;
+      const bytes = await window.radio.read(5 * %d);
+      if (bytes.length) c.enqueue(bytes);
+    }, 5); }, cancel: () => clearInterval(this.timer) });
+    this.writable = new WritableStream({ async write(bytes) { await window.radio?.write(bytes); if (bytes.length > 99) await new Promise(ok => setTimeout(ok, 15)); } });
+  }
+  async close() {}
+}
+const ports = [];
+Object.defineProperty(navigator, 'serial', { value: { async requestPort() { ports.push(new MockPort()); return ports[0]; }, async getPorts() { return ports; } } });
+`, faster)
+
+// started is one browser for all tests. Each has a tab with a memory of its own.
+var started = sync.OnceValues(func() (context.Context, error) {
+	ctx, end, err := browser.Start()
+	stop = end
+	return ctx, err
+})
+var stop = func() {}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	stop()
+	os.Exit(code)
+}
+
+func web() string { return filepath.Join(emu.Project().Root, "web") }
+
+// files are what these sources make for each unit, as a release has them.
+var (
+	files = map[firmware.Unit]firmware.NamedFile{}
+	once  sync.Once
+)
+
+func release(t testing.TB) string {
+	t.Helper()
+	p := emu.Project()
+	once.Do(func() {
+		for unit, patches := range map[firmware.Unit][]string{firmware.Head: emu.HeadPatches(), firmware.Main: emu.MainPatches()} {
+			xgf, err := p.Encrypt(emu.Build(t, patches...).Image)
+			check.That(t, err == nil, "%v", err)
+			files[unit] = firmware.NamedFile{Name: fmt.Sprintf("G90_%s.xgf", unit), Data: xgf}
+		}
+	})
+	text, err := p.Pack(files, "test")
+	check.That(t, err == nil, "%v", err)
+	return string(text)
+}
+
+// stock is the path of a file of Xiegu's.
+func stock(unit, version string) string {
+	return filepath.Join(emu.Project().Root, "firmware", "stock", fmt.Sprintf("G90_%sUnit_Fw_V%s.xgf", unit, version))
+}
+
+type tab struct {
+	t   testing.TB
+	ctx context.Context
+}
+
+// open opens the page in a window of this size, and waits until it has read the release. The test fails if the page reports an error.
+func open(t testing.TB, wide, high int) tab {
+	t.Helper()
+	all, err := started()
+	if errors.Is(err, browser.ErrNone) {
+		t.Skip(err)
+	}
+	check.That(t, err == nil, "%v", err)
+	address, close := browser.Serve(web(), map[string]string{"firmware/refit.json": release(t)})
+	var lock sync.Mutex
+	var wrong []string
+	ctx, end := chromedp.NewContext(all, chromedp.WithNewBrowserContext(), chromedp.WithListener(func(ev any) {
+		said := ""
+		switch ev := ev.(type) {
+		case *runtime.EventExceptionThrown:
+			if said = ev.ExceptionDetails.Text; ev.ExceptionDetails.Exception != nil {
+				said += " " + ev.ExceptionDetails.Exception.Description
+			}
+		case *runtime.EventConsoleAPICalled:
+			if ev.Type == runtime.ConsoleAPICalledTypeError {
+				said = fmt.Sprintf("%s", ev.Args[0].Value)
+			}
+		case *log.EventEntryAdded:
+			if ev.Entry.Level == log.EntryLevelError {
+				said = ev.Entry.Text + " " + ev.Entry.URL
+			}
+		}
+		if said != "" {
+			lock.Lock()
+			wrong = append(wrong, said)
+			lock.Unlock()
+		}
+	}))
+	p := tab{t, ctx}
+	t.Cleanup(func() {
+		end()
+		close()
+		lock.Lock()
+		defer lock.Unlock()
+		if len(wrong) > 0 {
+			t.Errorf("the page reports: %s", strings.Join(wrong, "\n"))
+		}
+	})
+	check.That(t, chromedp.Do(ctx, browser.OnEveryPage(port), focused) == nil, "no tab") // it lives as long as the context of its first step
+	p.size(wide, high)
+	p.do(chromedp.Navigate(address))
+	p.ready()
+	return p
+}
+
+// focused lets the page think that somebody looks at it, though there are other tabs.
+func focused(ctx context.Context, t *chromedp.Target) (none chromedp.Void, err error) {
+	_, err = cdp.Call(ctx, t, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true})
+	return none, err
+}
+
+func (p tab) ready() {
+	p.t.Helper()
+	p.wait(`/^Refit \d+\.\d+ for OEM 1\.81$/.test(document.querySelector('#eyebrow')?.textContent)`)
+}
+
+func (p tab) do(steps ...chromedp.Action[chromedp.Void]) {
+	p.t.Helper()
+	ctx, end := context.WithTimeout(p.ctx, 20*time.Second)
+	defer end()
+	err := chromedp.Do(ctx, steps...)
+	check.That(p.t, err == nil, "%v", err)
+}
+
+func (p tab) size(wide, high int) {
+	p.t.Helper()
+	p.do(chromedp.EmulateViewport(int64(wide), int64(high), chromedp.EmulateScale(2)))
+}
+
+// ask is what some JavaScript answers.
+func ask[T any](p tab, js string) T {
+	p.t.Helper()
+	ctx, end := context.WithTimeout(p.ctx, 20*time.Second)
+	defer end()
+	v, err := chromedp.Run(ctx, chromedp.Evaluate[T](js, chromedp.EvalAwaitPromise))
+	check.That(p.t, err == nil, "%s: %v", js, err)
+	return v
+}
+
+// wait waits until this is true, for a minute at most: other tests may be running, too.
+func (p tab) wait(js string) {
+	p.t.Helper()
+	_, err := chromedp.Run(p.ctx, chromedp.Poll[any](js, chromedp.WithPollingInterval(20*time.Millisecond), chromedp.WithPollingTimeout(time.Minute)))
+	if err != nil {
+		p.shoot("wrong")
+		check.That(p.t, false, "never true: %s (%v). The page says: %s", js, err, ask[string](p, "document.querySelector('main').innerText.slice(0, 900)"))
+	}
+}
+
+func quoted(text string) string {
+	out, _ := json.Marshal(text)
+	return string(out)
+}
+
+// text is what an element says. is and has wait until it says that, or something with that in it.
+func (p tab) text(which string) string {
+	p.t.Helper()
+	return ask[string](p, "document.querySelector("+quoted(which)+").innerText")
+}
+func (p tab) is(which, text string) {
+	p.t.Helper()
+	p.wait(fmt.Sprintf("document.querySelector(%s)?.textContent === %s", quoted(which), quoted(text)))
+}
+func (p tab) has(which, text string) {
+	p.t.Helper()
+	p.wait(fmt.Sprintf("document.querySelector(%s)?.textContent.includes(%s)", quoted(which), quoted(text)))
+}
+func (p tab) count(which string) int {
+	p.t.Helper()
+	return ask[int](p, "document.querySelectorAll("+quoted(which)+").length")
+}
+
+func (p tab) click(which string) {
+	p.t.Helper()
+	p.do(chromedp.Click(chromedp.CSS(which), chromedp.NodeVisible))
+}
+
+// point moves the mouse there.
+func (p tab) point(which string) {
+	p.t.Helper()
+	at := ask[[2]float64](p, "(() => { const b = document.querySelector("+quoted(which)+").getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()")
+	p.do(chromedp.MouseEvent("mouseMoved", at[0], at[1]))
+}
+
+func (p tab) choose(paths ...string) {
+	p.t.Helper()
+	p.do(chromedp.SetUploadFiles(chromedp.CSS("#choose"), paths, chromedp.NodeReady))
+}
+
+func pause(ms int) { time.Sleep(time.Duration(ms) * time.Millisecond) }
+
+// shoot makes a picture if there is a folder for them.
+func (p tab) shoot(name string) {
+	p.t.Helper()
+	if *folder == "" {
+		return
+	}
+	pause(300) // it may still fade in
+	png, err := chromedp.Run(p.ctx, chromedp.CaptureScreenshot())
+	check.That(p.t, err == nil, "%v", err)
+	name = strings.ReplaceAll(p.t.Name(), "/", "-") + "-" + name + ".png"
+	check.That(p.t, os.WriteFile(filepath.Join(*folder, name), png, 0o644) == nil, "cannot write %s", name)
+}
+
+// radio is a radio behind the port from now on, and what somebody does with it.
+func (p tab) radio(unit firmware.Unit, script string) {
+	p.t.Helper()
+	ask[any](p, fmt.Sprintf("(async () => { const { Radio } = await import('/tests/radio.mjs'); const r = new Radio(%s); %s; window.radio = r; return 0; })()", quoted(string(unit)), script))
+}
+
+// received checks that the radio has this in its memory.
+func (p tab) received(xgf []byte) {
+	p.t.Helper()
+	sum := ask[string](p, fmt.Sprintf(`crypto.subtle.digest('SHA-256', Uint8Array.from(radio.memory.slice(0, %d))).then(d => [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''))`, len(xgf)))
+	check.Equal(p.t, sum, firmware.Sum(xgf), "what the radio has")
+}
