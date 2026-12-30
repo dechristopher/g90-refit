@@ -132,6 +132,7 @@ func TestItReadsAStation(t *testing.T) {
 		"60 above":   {0.5, 12, 15, by(0, offset(60))}, "90 below": {0.5, 12, 15, by(0, offset(-90))},
 		"slow": {0.5, 6, 15, by(8.5)}, "fast": {1, 6, 15, by(42)},
 		"10 dB": {0.5, 12, 10, by(0)}, "5 dB": {1, 12, 5, by(0)}, "1 dB": {4, 12, 1, by(0)}, // weak: stock gives up at none of these, but only by luck
+		"weak, 45 above": {10, 12, -2, by(12, offset(45))}, "weak, 45 below": {10, 12, -2, by(12, offset(-45))}, // it has to follow exactly
 		"by hand": {0.5, 12, 15, by(0, func(f *Fist) { f.Uneven = 0.08 })}, "worse": {4, 12, 15, by(0, func(f *Fist) { f.Uneven = 0.15 })},
 		"heavy":  {3, 12, 15, by(0, func(f *Fist) { f.Weight, f.Uneven = 0.25, 0.05 })},
 		"light":  {3, 12, 15, by(0, func(f *Fist) { f.Weight, f.Uneven = -0.2, 0.05 })},

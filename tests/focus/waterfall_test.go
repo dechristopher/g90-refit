@@ -402,3 +402,36 @@ func TestTheSpanIsBelowItIfThereIsNoText(t *testing.T) {
 	says(last)
 	f.Whole()
 }
+
+// The bar has a gap where the notch is, with its line in the middle.
+func TestTheNotchIsAGapInTheBar(t *testing.T) {
+	t.Parallel()
+	const notch, at50, at100, at300 = 0x20008900, 0, 1, 3 // see notch.h
+	for _, mode := range []int{CW, CWR} {
+		for width, hz := range map[int]int{at50: 50, at100: 100, at300: 300} {
+			check.Each(t, name(mode, " ", hz), func(t *testing.T) {
+				f := NewFocus(t, FocusView{Mode: mode, Filters: StockFilters, Pitch: 700})
+				f.PutByte(Zoom, 53)
+				f.PutHalf(OurSaved, width<<12|1<<15|350) // at 700 Hz, whatever the dial does
+				f.PutHalf(notch+16, 700)
+				f.PutByte(notch+24, 1)
+				f.Frames(2)
+				bar := Where(f.LCD[44][FocusLeft:FocusRight+1], func(c uint16) bool { return Same(c, InBlue) })
+				line := Where(fallRow(f, 0), func(c uint16) bool { return c == emu.White })
+				check.Equal(t, line, []int{Squeezed(80)})
+				before, after := bar[0], bar[len(bar)-1]
+				check.That(t, before < line[0] && line[0] < after, "the bar goes from %d to %d", before, after)
+				for _, x := range bar {
+					if x < line[0] {
+						before = x
+					} else {
+						after = min(after, x)
+					}
+				}
+				half := float64(hz) / 2 / float64(Span(53)) * 129
+				check.Near(t, float64(line[0]-before), half+1, 1.1)
+				check.Near(t, float64(after-line[0]), half+1, 1.1)
+			})
+		}
+	}
+}

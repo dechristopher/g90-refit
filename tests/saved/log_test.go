@@ -210,7 +210,7 @@ func TestThePowerFailsWhileItIsSaved(t *testing.T) {
 			for part := range parts {
 				check.Each(t, part, func(t *testing.T) {
 					for n := part * step; n <= 2*steps; n += parts * step {
-						m.failsAt(t, what, n)
+						t.Run(fmt.Sprint(n), func(t *testing.T) { m.failsAt(t, what, n) }) // its three radios are gone after it
 					}
 				})
 			}
@@ -369,6 +369,18 @@ func TestAnErrorOfTheFlashIsForgotten(t *testing.T) {
 	d.setKeyType()
 	d.keep()
 	check.Equal(t, d.Word(status), 0x14)
+	r := fullList(t) // now it is the page that is written
+	write, first := r.h.OnFlash, -1
+	r.h.OnFlash = func(at int, data []byte) {
+		if first < 0 {
+			first = r.h.Word(status)
+		}
+		write(at, data)
+	}
+	r.h.Put(status, 0)
+	r.set(2, false)
+	r.keep()
+	check.Equal(t, first, 0x14)
 }
 
 // ---- other firmware ----

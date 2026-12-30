@@ -551,3 +551,57 @@ func TestNorHasStocksHead(t *testing.T) {
 		check.That(t, !used, "stock uses it after key %#x", key)
 	}
 }
+
+// ---- AVE ---- As in Center, and only for what was on the scope before.
+
+func most(e *Ear) float64 { e.Levels(); return slices.Max(e.Bins()) }
+
+func TestAVEAtAPlace(t *testing.T) {
+	t.Parallel()
+	for _, code := range []int{0, 45, 55} {
+		check.Each(t, code, func(t *testing.T) {
+			var peaks []float64
+			for _, ave := range []int{1, 5} {
+				e := NewEar(t, View{Code: code, Ave: ave})
+				e.Air.Noise, e.Air.Raw = 0, true
+				e.Tune(Home)
+				e.Full()
+				e.Levels()
+				e.Air.Stations = []Station{on(Near(Home, code)+20, code, 0.01)}
+				e.Full()
+				peaks = append(peaks, most(e))
+			}
+			check.Near(t, peaks[1]/peaks[0], 0.6, 0.01)
+		})
+	}
+}
+
+func TestAnotherWayToScrollStartsAnew(t *testing.T) {
+	t.Parallel()
+	for _, code := range []int{0, 45, 55} {
+		for _, center := range []bool{true, false} { // to this, from the other one
+			check.Each(t, name(code, " ", center), func(t *testing.T) {
+				ear := func(before bool) []float64 {
+					e := NewEar(t, View{Code: code, Ave: 10}, on(Near(Home, code)+20, code, 0.01))
+					e.Air.Noise, e.Air.Raw = 0, true
+					tune := map[bool]func(int){true: e.TuneStock, false: e.Tune}
+					if before {
+						tune[!center](Home)
+						e.Full()
+						e.Levels()
+					}
+					tune[center](Home)
+					e.Full()
+					return e.Levels()
+				}
+				fresh, changed := ear(false), ear(true)
+				loud := slices.Max(fresh) - 40
+				for x := range fresh {
+					if max(fresh[x], changed[x]) > loud {
+						check.Near(t, changed[x], fresh[x], 1, "column %d", x)
+					}
+				}
+			})
+		}
+	}
+}

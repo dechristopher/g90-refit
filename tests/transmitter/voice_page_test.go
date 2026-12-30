@@ -228,6 +228,24 @@ func TestThePageOfAVoiceMessage(t *testing.T) {
 	check.Equal(t, p.Read(emu.MessagesPage, 328), Messages(nil, [4]byte{0, 0, 5, 0}))
 }
 
+func TestTheBarSaysWithItsColorWhatHappens(t *testing.T) {
+	t.Parallel()
+	p := newPage(t, USB)
+	const red, green = 0x001F, 0x05E0 // as the screen has them
+	p.open(1, func() {
+		p.wait(10)
+		for _, c := range []struct {
+			key, state int
+			color      uint16
+		}{{keyRec, IsRecording, red}, {KeyDial, IsNotSaved, emu.White}, {keyPlay, IsPlaying, green}, {KeyDial, IsNotSaved, emu.White}} {
+			p.next = &state{c.state, 34, 0} // the time is the same in all of them
+			p.press(c.key)
+			check.Equal(t, p.LCD[40][5:39], slices.Repeat([]uint16{c.color}, 34), "state %d", c.state)
+		}
+		p.press(keyQuit)
+	})
+}
+
 func TestHoldingTheMicrophoneKeyRecords(t *testing.T) {
 	t.Parallel()
 	p := newPage(t, USB)

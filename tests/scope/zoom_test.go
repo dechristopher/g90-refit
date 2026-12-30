@@ -492,3 +492,36 @@ func TestTheSamplesOfTheConverterAreRight(t *testing.T) {
 	check.That(t, bytes.Equal(Converter(0.5, -1, 1), []byte{0, 0x40, 0, 0, 0, 0x80, 0, 0, 0xFF, 0x7F, 0xFF, 0xFF}), "% x", Converter(0.5, -1, 1))
 	check.Equal(t, FromConverter(Converter(0.25, -0.75)), []float64{0.25, -0.75})
 }
+
+// ---- AVE ---- Stock's setting is for the zoomed scope as well: of every new picture it takes 0.6 at AVE 5.
+
+func TestAVESmoothsTheZoomedScopeToo(t *testing.T) {
+	t.Parallel()
+	silence := func(int) complex128 { return 0 }
+	for _, code := range []int{41, 45, 55} {
+		full := NewScope(t, View{Code: code, Mode: CW})
+		full.Show(silence)
+		full.Show(Tone(700, 1e-2))
+		smooth := NewScope(t, View{Code: code, Mode: CW, Ave: 5})
+		smooth.Show(silence)
+		for _, part := range []float64{0.6, 0.84} {
+			smooth.Show(Tone(700, 1e-2))
+			check.Near(t, slices.Max(smooth.Bins())/slices.Max(full.Bins()), part, 0.01, code)
+		}
+	}
+}
+
+// Beyond the edge of the FFT there is nothing, and not what is at its other edge.
+func TestRITDoesNotShowTheOtherEdge(t *testing.T) {
+	t.Parallel()
+	for _, rit := range []int{-500, 500} {
+		for _, hz := range []float64{-23700, 23700} {
+			got := NewScope(t, View{RIT: rit}).Show(Tone(hz, 1e-2))
+			far := got[:5] // from the station
+			if hz < 0 {
+				far = got[155:]
+			}
+			check.That(t, slices.Max(far) < 5, "RIT %d, a station at %g: %d", rit, hz, far)
+		}
+	}
+}

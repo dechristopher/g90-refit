@@ -357,6 +357,21 @@ func TestAsAPortNothingChanges(t *testing.T) {
 	}
 }
 
+// Each time the port is opened, a character that has come in is dropped. So that may only happen once, or a computer could not send any.
+func TestAPortIsLeftAloneOnceItIsOne(t *testing.T) {
+	t.Parallel()
+	const byStock = 0x2088 // its receiver is off
+	p := NewPair(t, PairView{Side: SideStraight, Phase: 0.3})
+	p.Run(100, nil, nil)
+	check.That(t, p.IsKey(), "it is no key")
+	p.Head.PutByte(SideIs, SidePort)
+	p.Run(100, nil, nil)
+	check.That(t, p.IsPort(), "it is no port")
+	p.Head.Put(SideSerial, byStock)
+	p.Run(20, nil, nil)
+	check.Equal(t, p.Head.Word(SideSerial), byStock)
+}
+
 func TestItBecomesAKeyAndAPortAgain(t *testing.T) {
 	for _, contact := range []int{Tip, Ring} {
 		check.Each(t, contact, func(t *testing.T) {

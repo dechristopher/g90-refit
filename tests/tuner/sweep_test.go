@@ -167,6 +167,26 @@ func TestMemoryAfterPowerOn(t *testing.T) {
 	}
 }
 
+// That takes 2 ms for each point, and the head asks in every frame.
+func TestTheResultIsWorkedOutOnceAndNotBeforeTheSweep(t *testing.T) {
+	t.Parallel()
+	r := NewSweeper(t)
+	r.Asks(AskNothing, 0)
+	r.Asks(AskFrom, 140001)
+	r.Asks(AskStep, 64<<16|555)
+	r.Asks(AskArm, SweepNumber)
+	r.Asks(AskResult, 0)
+	noResult(r)
+	first := r.Sweep(NewDipole(14.2e6, DipoleView{}), 14_000_100, 14_349_900, SweepView{})
+	count := 0
+	r.OnAll(0x08000000, 0x0803FFFF, func(int) { count++ })
+	r.Asks(AskResult, 0)
+	check.Between(t, count, 10, 5000, "instructions")
+	_, again, there := r.Result()
+	check.That(t, there, "the result is gone")
+	check.Equal(t, again, first)
+}
+
 // Or the next TUNE would be a sweep. And a second TUNE with the same question is one, too.
 func TestAClosedPageForgetsIt(t *testing.T) {
 	t.Parallel()

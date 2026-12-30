@@ -219,6 +219,22 @@ func TestVOXDoesNotListenToTheMessage(t *testing.T) {
 	check.That(t, !b.Transmitting(), "it stays on")
 }
 
+// Nor does it take the message for an answer in the pause, however short the time is after which VOX lets go.
+func TestVOXDoesNotEndTheRepeats(t *testing.T) {
+	t.Parallel()
+	b := NewBoothWith(t, RadioView{})
+	b.WithVOX(1)
+	b.Ask(SendIt, 0, 1)
+	b.Speak(Whistle(700, 0.3, len(Short())))
+	for n := range 2 {
+		b.Until(200, b.Transmitting)
+		b.Spoken = 0
+		b.Until(2000, func() bool { return !b.Transmitting() })
+		b.Spoken = len(b.Speech) // the loudspeaker is silent
+		check.That(t, b.Busy(), "it ends after %d", n+1)
+	}
+}
+
 func TestOnlyInTheVoiceModes(t *testing.T) {
 	for _, mode := range []int{CW, CWR, LData, UData} {
 		check.Each(t, mode, func(t *testing.T) {

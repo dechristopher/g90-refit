@@ -560,3 +560,86 @@ func TestMessagesLiveInAPageThatStockNeverTouches(t *testing.T) {
 	check.Equal(t, h.Read(emu.MessagesPage, 2048), before)
 	isSaved(h, 1, "CQ", 0)
 }
+
+// ---- what it says ----
+
+// page reads the screen of the editor while these are done, and quits.
+func page(h *emu.Head, n int, parts ...any) (read emu.Reader) {
+	h.T.Helper()
+	EditMessage(h, n, append(edits(parts...), EditDial(0), EditDo(func() { read = emu.Reader{Picture: h.Look(), T: h.T} }), QuitText)...)
+	return read
+}
+
+func TestTheTextsOfTheEditor(t *testing.T) {
+	t.Parallel()
+	h := head(t)
+	r := page(h, 3)
+	says := func(x, y int, want string) {
+		t.Helper()
+		check.Equal(t, r.Text(x, y, len(want), emu.Small).Text, want)
+	}
+	says(5, 2, "CW MESSAGE 3")
+	says(125, 2, " 0/75")
+	for x, key := range map[int]string{1: "SAVE", 34: "-REP", 69: "DEL", 99: "REP+", 133: "QUIT"} {
+		says(x, 118, key)
+	}
+	says(5, 26, "SEND CW OR TURN THE DIAL")
+	says(35, 99, "          NO REPEAT ")
+	for n, c := range EditorLetters[:44] { // the letters are in rows of 13
+		cell := r.Cell(4+n%13*12, 53+n/13*11, emu.Small)
+		check.Equal(t, cell.Letter, byte(c), "cell %d", n)
+		check.That(t, (cell.Paper == emu.Black) == (n > 0), "cell %d is on %04x", n, cell.Paper) // only the first is chosen
+	}
+	says(4+44%13*12, 53+44/13*11, "SPACE")
+	r = page(h, 1, "CQ DE KF1BER", times(5, EditKey(KeyAGC, 3)))
+	says(5, 2, "CW MESSAGE 1")
+	says(125, 2, "12/75")
+	says(5, 15, "CQ DE KF1BER             ")
+	says(5, 26, strings.Repeat(" ", 25))
+	says(35, 99, " REPEAT AFTER  2.5s")
+	for sign, name := range map[string]string{"+": "AR", "=": "BT", "(": "KN", ">": "SK", "A": "  "} {
+		r = page(h, 1, sign)
+		says(5, 99, name)
+	}
+}
+
+func TestItSaysWhetherItIsSaved(t *testing.T) {
+	t.Parallel()
+	for _, works := range []bool{true, false} {
+		h, says, waits := head(t), "", 0
+		if !works {
+			h.OnFlash = func(int, []byte) {} // nothing gets there
+		}
+		EditMessage(h, 1, edits("CQ", EditDo(func() {
+			before := h.OnDelay
+			h.OnDelay = func(ms int) {
+				if ms > 100 {
+					says, waits = trim(emu.Reader{Picture: h.LCD, T: t}.Text(35, 99, 19, emu.Small).Text), ms
+				}
+				before(ms)
+			}
+		}), SaveText)...)
+		if works {
+			check.Equal(t, says, "SAVED")
+			check.Equal(t, waits, 400)
+			isSaved(h, 1, "CQ", 0)
+		} else {
+			check.Equal(t, says, "SAVE FAILED")
+			check.Equal(t, waits, 3000)
+		}
+	}
+}
+
+func TestTheWindowWhenAMessageIsSent(t *testing.T) {
+	t.Parallel()
+	s := one(t, 25, map[int]Message{2: {Text: "E"}, 3: {Text: "E", Pause: 4}})
+	for n, says := range map[int]string{1: "EMPTY", 2: "SEND", 3: "REPEAT"} {
+		s.Send(n)
+		check.Equal(t, s.Head.Text(0x20000270), says, "message %d", n)
+		check.Equal(t, s.Playing() != 0, n > 1, "message %d", n)
+		s.Run(50)      // it has to see that the first key is up
+		s.Press(KeyVM) // stops it
+		s.Run(500)
+		check.Equal(t, s.Playing(), 0)
+	}
+}

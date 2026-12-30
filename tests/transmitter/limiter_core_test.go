@@ -112,6 +112,19 @@ func TestALongPauseDoesNotBringUpTheNoise(t *testing.T) {
 	}
 }
 
+// A fan that starts in a pause comes up with the first one, but by the next pause the limiter has to know it.
+func TestAFanThatStartsLaterIsNoiseToo(t *testing.T) {
+	word, pause := speech()[:sec], make([]complex128, 6*sec)
+	all := slices.Concat(word, pause, word, pause)
+	z := noisy(all, 60)
+	copy(z[2*sec:], noisy(all, 26)[2*sec:])
+	y := limited(t, z, 2.5)
+	gain := Map([]int{8, 10, 12}, func(second int) float64 {
+		return math.Sqrt(Power(y[second*sec+ahead:(second+1)*sec+ahead]) / Power(z[second*sec:(second+1)*sec]))
+	})
+	check.That(t, max(gain[1], gain[2])/gain[0] < 1.1, "the gain is %v", gain)
+}
+
 func TestAKnockOnTheMicrophoneIsForgotten(t *testing.T) {
 	for _, c := range []struct {
 		knock   float64

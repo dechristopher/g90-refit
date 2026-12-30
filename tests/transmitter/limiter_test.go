@@ -265,7 +265,7 @@ func TestTheTimeThatItTakesAndWhoWritesItsMemory(t *testing.T) {
 	s.Talk(TwoSeconds()[:9600], nil)
 	slices.Sort(seen)
 	slices.Reverse(seen)
-	check.Between(t, seen[0], 15000, 50000, "the first block")
+	check.Between(t, seen[0], 15000, 55000, "the first block") // how many depends on the version of clang
 	check.Between(t, seen[1], 15000, 38000, "the others")
 	check.That(t, writes > 0, "nobody writes there")
 }

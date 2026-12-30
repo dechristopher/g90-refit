@@ -186,6 +186,22 @@ func TestTheCountdownDoesNotWaitForAnotherWindow(t *testing.T) {
 	check.Equal(t, w.Word(dialDoes), 0)
 }
 
+// There is no countdown before it if the head has missed that. It stays until PTT is off, whatever closes it.
+func TestStoppedDoesNotWaitForAnotherWindowEither(t *testing.T) {
+	t.Parallel()
+	w := newWatcher(t)
+	w.ptt(true, 1, fine)
+	w.PutByte(popupShown, 1)
+	w.Put(popupTime, 8000)
+	w.told = nil
+	w.goesOn(0.2, isUp)
+	w.saw(stopped)
+	w.PutByte(popupShown, 0)
+	w.goesOn(0.2, isUp)
+	w.saw(stopped, stopped)
+	check.That(t, w.window(), "it does not open again")
+}
+
 func TestLettingGoInTimeClosesIt(t *testing.T) {
 	t.Parallel()
 	w := newWatcher(t)
