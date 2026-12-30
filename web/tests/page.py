@@ -60,6 +60,9 @@ def main():
             page.evaluate("async ([unit, script]) => { const { Radio } = await import('/tests/radio.mjs'); const r = new Radio(unit); eval(script); window.radio = r; }", [unit, script])
 
         expect(page.locator("#eyebrow")).to_have_text(re.compile(r"^Refit \d+\.\d+ for OEM 1\.81$"))
+        last = page.locator("footer p").last
+        expect(last).to_have_text("Crafted in Fitchburg with tons of pure precision")
+        assert not last.locator("a").count()
         page.evaluate("document.fonts.ready")
         page.wait_for_timeout(300)
         shoot("1-files")
