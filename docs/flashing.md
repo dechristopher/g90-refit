@@ -1,7 +1,7 @@
 # Checks on the radio
 
 Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). A build of your own goes in with "Flash files of your own" on the
-page (`python3 -m http.server -d web`, then http://localhost:8000), or with g90updatefw.
+page (`make serve`, then http://localhost:8000), or with g90updatefw.
 
 For radios whose serial number starts with V. The stock bootloader is never touched, which should always leave a way back.
 

@@ -140,7 +140,7 @@ Two builds had faults that only the radio showed:
   stock's graphics library and the pixels on their way. The main unit has room, and its audio interrupt has no time to spare, so that stays `-O2`.
 - Room in the head (V1.150): 10.6 KB less, by the build tool and the sources, not by another setting of the compiler. The help of the menu is packed (letters that often stand side by side are one byte) and its
   tables have one text for each line instead of up to 20 pointers: 7.6 KB. What two patches have in common, or stock has already, is only there once: 1.6 KB, and more since the drawing helpers are in one file,
-  `patches/draw.h`. Stock's functions are called directly instead of through a pointer: 1.6 KB. How all of this works is in `g90fw.py`, "Linking" and "Packed texts". Not used: 1.6 KB of stock's code that are never
+  `patches/draw.h`. Stock's functions are called directly instead of through a pointer: 1.6 KB. How all of this works is in `internal/firmware`, in `linker.go` and `texts.go`. Not used: 1.6 KB of stock's code that are never
   reached any more (the SWR scanner and a part of the menu).
 - **Time for the picture** (V1.150). A new one comes every 85 ms. With noise at level 8 of 36, where the main unit puts it, painting it took 82 ms, so the head had hardly any time left for knobs and keys. (The 43 ms above
   were for an almost empty scope.) More than half of that went into the see-through area under the curve: some 6000 pixels, and for each one the graphics library locks the picture, works out the address, unlocks it, mixes the
@@ -159,7 +159,7 @@ Two builds had faults that only the radio showed:
 - The dialog of the bootloader, from g90updatefw, xg-flasher and our own logs: the main unit counts down ("Hit a key to abort booting", other builds say "abort bootting.."), and any key opens the menu. The head opens it
   only if VOL is held at power-on, and says "Normal boot" else. `1` chooses "Update FW", it counts "Erasing", says "Wait FW file", and sends `C` until XMODEM-1K with CRC begins. "Complete!" comes after the end.
 - g90updatefw does not throw away late answers before it sends a block again, so one glitch can use up all ten tries (**radio**: once in four transfers). The page empties the line first.
-- `web/tests` has a bootloader in virtual time that loses, repeats and garbles bytes, and `web/tests/page.py` flashes both units in a real browser through it and compares every byte (**emulated**). What the real bootloader does with a
+- `web/tests` has a bootloader in virtual time that loses, repeats and garbles bytes, and `tests/page` flashes both units in a real browser through it and compares every byte (**emulated**). What the real bootloader does with a
   block that it gets twice is taken from the XMODEM rules.
 
 Which part of the memory is whose: [memory.md](memory.md), with maps. How the patches work together: [architecture.md](architecture.md).
@@ -690,8 +690,8 @@ of 10 Hz, so that it is at the CW tone and we transmit on its frequency. The pop
 the version in small grey ones. Without a callsign the other two move together.
 
 - Stock has its dish and XIEGU or the callsign there. Up to V1.147 the dish was still there, and "G90 Refit" where the callsign goes, or in the small line. The owner wanted the logo instead.
-- `docs/logo.py` makes the logo for the page and for the radio. The one for the radio is not the other one made smaller: it is drawn on the grid of the screen, with strokes of 7 pixels (REFIT: 3), so that all straight
-  edges are sharp. `boot-head/logo.h` has it as runs, 675 bytes, with four levels of brightness. Which pixels are white and which golden follows from where they are.
+- The logo for the radio is not the one of the page made smaller: `boot-head/logo.svg` is drawn on the grid of the screen, with strokes of 7 pixels (REFIT: 3), so that all straight
+  edges are sharp. `go run ./cmd/docs logo` makes `boot-head/logo.h` of it, which has it as runs, 675 bytes, with four levels of brightness. Which pixels are white and which golden follows from where they are.
 - The logo, the callsign and the version have 72 rows, 4 more than the memory for a picture had. Those are in the memory of stock's waterfall, which stock clears before it shows the main screen.
 - It is the same with every choice of "Power On", also with Stock, which only means that nothing moves.
 - Then the light goes down in 0.16 s, the main screen is drawn in the dark, and the light comes up on it in 0.24 s. That is also the same with every choice.
@@ -1017,8 +1017,8 @@ TUNE on the head used to take 1.2 s at least, because stock waits for a second b
 main unit all is as in stock.
 
 **How it was measured, and how to do that again.** V1.127 to V1.130 had a page "Tuner Test" and sent a log out of the main unit's COMM jack after each tune: every reading with its setting, and both sensors
-every half ms. `tools/tunerlog.py` worked out the parts and the sensors from that. All of it is gone since V1.131, because it had done its job. For a radio whose parts are others, build V1.130 from the
-history, record tests on three or more bands, and put what `parts` prints into `patches/tuner-main/search.h`, `patches/sensors.h` and `tests/antenna.py`.
+every half ms. A small program worked out the parts and the sensors from that. All of it is gone since V1.131, because it had done its job. For a radio whose parts are others, build V1.130 from the
+history, record tests on three or more bands, and put what `parts` prints into `patches/tuner-main/search.h`, `patches/sensors.h` and `internal/emu/antenna.go`.
 
 **The SWR on the screen** (V1.130, `meter-main`, `patches/sensors.h`). Stock takes the plain ratio of the two sensors, without the 0.18 V that their diodes need, so it shows too little. All **emulated**, with
 sensors as they were measured:
@@ -1313,7 +1313,7 @@ V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
   the change to transmit.
 - What was made for those 53 ms does not know about it: the S-meter, the scope and the estimate for I and Q leave out the first 53 ms as before, and are the same to the bit. Only the
   sound comes earlier. The jolt of switching over is still going on then, so what removes slow changes from the audio works from the first moment, from 250 Hz
-  down to 38 Hz as the jolt fades, and the sound comes up in 5 ms. Without that a jolt as large as those of `test_settle.py` was heard as a thump of 33 dB above the noise; with
+  down to 38 Hz as the jolt fades, and the sound comes up in 5 ms. Without that a jolt as large as those of `tests/receiver/settle_test.go` was heard as a thump of 33 dB above the noise; with
   it there is nothing above the noise (**emulated**; what the radio's own jolt is like is not known).
 - The key goes to the transmitter through a delay line in `keyer-main`. It opens when the relay has had 7 ticks of the 1071 Hz timer. From then on all of the
   keying is as much later as the first element had to be, so every element and gap has the length that the keyer gave it. The sidetone is not delayed. With 5 ms for a pass
@@ -1328,7 +1328,7 @@ V1.126 they are Break-In and BK Delay here, in the menu, in stock's windows for 
 
 **With PTT held** the key sends on stock, whether Break-In is on or off, and the transmitter stays on between the elements (**emulated**). From V1.119 to V1.125 nothing went out while the
 microphone's key was held; with PTT at the ACC socket it did. The delay line waits until the radio transmits, and asked bit 30 of the frame to the head, which stock leaves alone for the microphone's
-key. A test had set that bit by hand. Now it asks `0x2000bcb0`, which the main loop sets for everyone, and `test_ptt.py` lets the main loop do it, beside stock.
+key. A test had set that bit by hand. Now it asks `0x2000bcb0`, which the main loop sets for everyone, and `tests/stuck/ptt_test.go` lets the main loop do it, beside stock.
 
 **The first dits.** Stock's power control starts 40 dB down (since V1.134 it can go down to 60) after power-on, after a new power setting or mode, and after TUNE, and climbs while there is power. At 20 W and
 20 WPM the dits then have 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 W (**emulated**, with a simple model of the amplifier; one with less gain takes longer). After that it keeps its gain, also
@@ -1544,13 +1544,10 @@ takes the main loop about twice as long as a stock one.
 
 Run the tests with
 
-    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 6 --dist worksteal tests
+    make test
 
-They need Apple's `clang`, as the build does, and take about 10 minutes and 2.4 GB of memory with 6 workers on a Mac with 6 cores. Up to V1.107 they took 25. What the tests do most often in
-the emulator (calling a routine, the head's screen, the paddle, the clock) is now in C, in `tests/fast.c`, and each image is only compiled once. That
-was checked with the 1981 tests of V1.107: with either way they read the same bytes from the units and leave the same memory behind, except for the
-address where the emulator is to stop. The one that did not showed an error of the old way, where watching the memory could upset the emulator.
-Compiled files are in the folder `g90-tests-...` in the system's folder for temporary files, and can be deleted.
+They need clang, as the build does, and Unicorn. With 6 cores they take about 6 minutes and up to 1.2 GB of memory. The next time, Go only repeats those whose sources have changed. What the tests do most often in the emulator (calling a routine,
+the head's screen, the paddle, the clock) is in C, in `internal/emu/fast.c`, and each image is only compiled once. Compiled images are in the folder `g90-refit` in the system's folder for caches, and can be deleted.
 
 ## Open
 

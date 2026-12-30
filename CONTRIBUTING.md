@@ -22,25 +22,31 @@ Thank you for your interest in Refit. You can help even if you have never writte
 
 ## What you need to build it
 
-- A Mac with Apple's command line tools (`xcode-select --install`). We have not tried Linux. The build needs only `clang`, but the tests look for a `.dylib`.
-- [uv](https://docs.astral.sh/uv/). It downloads all Python packages that the commands below need.
+- [Go](https://go.dev) 1.26 or newer. It downloads the few packages that the tools use.
+- clang. On a Mac, it is in Apple's command line tools (`xcode-select --install`). The regular LLVM works too. If you have more than one, write the path of the one you want in `$G90_CC`.
 - Xiegu's two V1.81 files in `firmware/stock/`. [The installation page](docs/install.md#before-you-start) has the link.
 - The AES key of the update files, as 64 hex digits in the file `.g90key`. It is not in this repository. [findings.md](docs/findings.md#what-we-believed-at-first) tells you where it was published.
 
 Build both units:
 
-    uv run g90fw.py build main
-    uv run g90fw.py build head
+    make build
 
-The new files are in `build/`. The tool also shows their size and the room that is left. It does not overwrite a file. If a file is there already, use `-o build/NAME.xgf`.
+The new files are in `build/`. The tool also shows their size and the room that is left. It does not overwrite a file. If a file is there already, use `go run ./cmd/g90fw build -o build/NAME.xgf head`. `make` without a word after it shows what else there is.
+
+The tests need two more things:
+
+- [Unicorn](https://www.unicorn-engine.org), the emulator for the processor, and `pkg-config`: `brew install unicorn pkgconf` on a Mac, or `apt install libunicorn-dev pkg-config` on Debian and Ubuntu.
+- For the page of the flasher: Chrome or Chromium, and Node.js. Without them, the tests of the page are skipped. If the browser is in an unusual place, write its path in `$G90_BROWSER`.
 
 ## Where to find what
 
 | Folder or file | Contents |
 |---|---|
-| `g90fw.py` | The build tool. Its first comment explains how it works |
+| `cmd/g90fw/`, `internal/firmware/` | The build tool. `internal/firmware/doc.go` explains how it works |
+| `cmd/docs/` | Makes the maps, the pictures and the films |
 | `patches/` | The patches, one folder each, and the headers that they share |
-| `tests/` | The tests, and the emulator that runs the firmware |
+| `tests/` | The tests, one folder for each part of the radio |
+| `internal/emu/`, `internal/bench/` | The emulator that runs the firmware, and the radios for the tests |
 | `web/` | The page that flashes the radio. It has no build step and no libraries |
 | [docs/architecture.md](docs/architecture.md) | How the patches, the build tool and the memory work together. **Read this before you write code** |
 | [docs/memory.md](docs/memory.md) | Maps of the memory, and who has which part of it |
@@ -62,7 +68,7 @@ The [architecture page](docs/architecture.md#memory) explains them, and also has
 
 1. Read [Before you start](docs/install.md#before-you-start). Make sure that you can go back: flash the stock V1.81 once and see that it works.
 2. Run the tests. The emulator finds most mistakes before your radio does.
-3. Start the flasher on your computer with `python3 -m http.server -d web` and open http://localhost:8000. Use "Flash files of your own" for the files in `build/`.
+3. Start the flasher on your computer with `make serve` and open http://localhost:8000. Use "Flash files of your own" for the files in `build/`.
 4. Do the checks in [flashing.md](docs/flashing.md) for the functions that you changed.
 
 The flasher never writes to the bootloader, so you can flash the radio again if your build does not start. For checks that transmit, use low power and a clear frequency where you may send this mode, and give your callsign. A dummy load is better if you have one.
@@ -74,8 +80,8 @@ This is a good way to learn how a change goes through the project. It needs no k
 1. Find the official text for your country: the law or the regulator's document, not a table from a website. You need the bands of each license between 1.8 and 30 MHz.
 2. Open `patches/license-head/countries.h`. Copy the table of a similar country and enter your bands. `S(who, from, to)` has the licenses as bits (1 is the first license, 2 the second, 4 the third) and the frequencies in kHz. Put the name and the date of the document in the comment.
 3. Add the country at the end of the `enum`, before `COUNTRIES`, and at the end of `countries[]`. Radios save this number, so never change the order. The band plan is `plan_1`, `plan_2` or `plan_3` for your IARU region. If your law says where each mode belongs, make a plan of your own, as Japan has it.
-4. Open `tests/test_license.py`. Add the country to `COUNTRIES`, `LAW` and `PLAN`. **Enter the bands again from the official text.** Do not copy them from your first table, because then the test cannot find a mistake.
-5. Run `tests/test_license.py` (see [below](#test-your-change)).
+4. Open `tests/license/chart_test.go`. Add the country at the end of the list that begins with `usa`, and its bands to `law`. **Enter the bands again from the official text.** Do not copy them from your first table, because then the test cannot find a mistake.
+5. Run `make test T=license` (see [below](#test-your-change)).
 6. Add the country to the table in [findings.md](docs/findings.md), with a link to the document, and to the list in [guide.md](docs/guide.md#transmit).
 
 The names have room for 11 letters. Seven licenses for each country are possible.
@@ -86,7 +92,7 @@ The names have room for 11 letters. Seven licenses for each country are possible
 2. Find a place where it is saved. [Settings](docs/architecture.md#settings) explains which places exist. All of them must still work with what older versions have saved there.
 3. Describe it in your patch with a `struct setting` (`patches/menu.h`). `Fast Dial` in `patches/dial-head/hook.c` is a short example.
 4. Add its line to `patches/menu-head/topics.h`: a new number at the end of the list, the help text, and its place in a topic.
-5. Add its name to `TOPICS` in `tests/emu.py` and its default to `test_all_settings` in `tests/test_menu.py`. `tests/test_power_loss.py` then checks that it survives when the DC power fails.
+5. Add its name to `Topics` in `internal/emu/head.go` and its default to `atFirst` in `tests/menu/topics_test.go`. The tests in `tests/saved` then check that it survives when the DC power fails.
 6. Write a test for what it does.
 
 The help text is for a person who has never seen the setting. Write what it is good for, not how it works.
@@ -95,23 +101,23 @@ The help text is for a person who has never seen the setting. Write what it is g
 
 Read [How a patch gets in](docs/architecture.md#how-a-patch-gets-in) first. `patches/tone-head` is the smallest one, with a single site and no code. `patches/dial-head` has everything that a larger patch has: a setting, a saved value, memory of its own, and a function that an earlier patch calls.
 
-1. Find the place in Xiegu's code. Decrypt the file with `uv run g90fw.py decrypt FILE.xgf OUT.bin` and open it in a disassembler such as Ghidra (ARM Cortex, little endian, base address `0x08004000`). [findings.md](docs/findings.md) has a table of the functions and variables that we know.
+1. Find the place in Xiegu's code. Decrypt the file with `go run ./cmd/g90fw decrypt FILE.xgf OUT.bin` and open it in a disassembler such as Ghidra (ARM Cortex, little endian, base address `0x08004000`). [findings.md](docs/findings.md) has a table of the functions and variables that we know.
 2. Make the folder `patches/NAME-head` or `patches/NAME-main` with `patch.toml` and `hook.c`.
 3. Add its name to `patches/order.toml`, after all patches that it uses.
 4. If it needs memory, take a free region in `docs/memory.toml`.
-5. Write `tests/test_NAME.py`. First show with the stock firmware that the problem exists. Then show that your patch solves it, and that nothing else changes.
+5. Write a test, in the folder of `tests/` that fits best or in a new one. First show with the stock firmware that the problem exists. Then show that your patch solves it, and that nothing else changes.
 6. Add what you found out to `docs/findings.md`: the addresses, how it works, and its status (**static**, **emulated** or **radio**).
-7. Run `uv run --with cryptography python docs/maps.py`. This updates the maps and the table of patches.
+7. Run `make docs`. This updates the maps and the table of patches.
 
 ## Test your change
 
 Run the tests for the part that you changed:
 
-    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -n 6 tests/test_license.py
+    make test T=license
 
-Leave out the name of the file to run all of them. There are more than 4,600 tests, and they need about 10 minutes on a Mac with 6 cores. Run them before you send your change, because patches share memory, sites and settings.
+Leave out `T=license` to run all of them. They need about 6 minutes on a Mac with 6 cores. The next time, Go repeats only those that your change can affect. Run them before you send your change, because patches share memory, sites and settings.
 
-The page has its own tests: `npm test` in `web/`.
+The tests in `tests/page` open the flasher in a real browser that you do not see, with a simulated radio at its port.
 
 A test is only useful if it fails when the code is wrong. Break your code on purpose, for example with a wrong number or a missing line, and run the test again. If it still passes, it does not test that part.
 

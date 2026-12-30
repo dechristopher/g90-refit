@@ -230,7 +230,7 @@ Rules for a new bit or byte:
 
 ## The build tool
 
-`g90fw.py` builds everything. Its first comment explains the parts of the program in detail. In short, for each unit:
+`cmd/g90fw` builds everything, with the code in `internal/firmware`. The comment in `internal/firmware/doc.go` explains its parts in detail. In short, for each unit:
 
 1. It finds Xiegu's file by its SHA-256 and decrypts it.
 2. For each patch in `order.toml`, clang compiles `hook.c`, and a small linker puts the result at the end of the image.
@@ -242,19 +242,20 @@ In the head, the linker also saves room:
 - **Equal parts.** Before it adds a table, a text or a function, it looks if the same bytes are in the image already. Therefore 18 patches can use the helpers in `draw.h`, and each helper is only there once.
 - **Packed texts.** Texts in `TEXT()` have one byte for pairs of letters that are often next to each other. The menu unpacks them.
 
-The same sources always give the same bytes. Never put a date, a path or a random number into the image. The only exception is the label of a local build, which `--id` can set. This is why everyone can [check a release](releasing.md#checking-a-release).
+The same sources always give the same bytes. Never put a date, a path or a random number into the image. The only exception is the label of a local build, which `-id` can set. This is why everyone can [check a release](releasing.md#checking-a-release).
 
 ## The tests
 
-The tests in `tests/` run the real firmware, Xiegu's code and ours, in an emulator for the processor (Unicorn). `tests/emu.py` contains the two units:
+The tests in `tests/` run the real firmware, Xiegu's code and ours, in an emulator for the processor (Unicorn). They are normal Go tests. Three packages do the work for them:
 
-| Class | What it does |
+| Package | What it does |
 |---|---|
-| `Machine(*patches)` | One unit with these patches, or `Machine("main")` for the stock firmware. `call()` runs a function by its name or address, `read()` and `write()` use the memory, and `syms` has the addresses of our functions |
-| `Head(*patches)` | The head with its screen, knobs and keys. `lcd` is the picture that the firmware has drawn |
+| `internal/emu` | `New` makes one unit with these patches, or the stock firmware for the name `"main"`. `Call` runs a function by its name or address, and `Read` and `Write` use the memory. `NewHead` is the head with its screen, knobs and keys. `LCD` is the picture that the firmware has drawn, and the package also reads text, menus and lists from it |
+| `internal/bench` | Complete radios for the tests: somebody who turns the knobs and sends Morse code, an antenna, stations on the band, and a microphone |
+| `internal/check` | Short names for the usual questions, for example `check.Equal` and `check.Near` |
 
-`tests/screen.py` reads text, menus and lists from the picture. Most test files also have a class for their part of the radio. For example, `desk()` in `tests/test_menu.py` turns knobs and presses keys in the menu.
+Go only repeats tests if something has changed that they depend on. This includes the files in `patches/`.
 
-A call that runs for more than 60 seconds, or a test that uses more than 1,500 MB of memory, is stopped and fails. Without these limits, a test that waits for something that never comes can fill the memory of your computer until it stops.
+A call that runs for more than 2 minutes, or a test program that uses more than 3,000 MB of memory, is stopped and fails. Without these limits, a test that waits for something that never comes can fill the memory of your computer until it stops.
 
 The emulator shows that the logic is right. It does not know the analog parts, how long the flash takes, or how a real key bounces. [findings.md](findings.md) therefore has a label for each statement: **static** (read in the code), **emulated** (a test shows it) or **radio** (seen on a real G90).

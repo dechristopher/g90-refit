@@ -88,9 +88,9 @@ Below the steps, the page has "Messages from the radio". It contains everything 
 
 ## Use another program
 
-First, get the two patched files. You can click "Save files" on the page. Without a browser, use this command with a [release](https://github.com/dechristopher/g90-refit/releases) and Xiegu's two files:
+First, get the two patched files. You can click "Save files" on the page. Without a browser, use this command (it needs [Go](https://go.dev) and a copy of this repository) with a [release](https://github.com/dechristopher/g90-refit/releases) and Xiegu's two files:
 
-    uv run g90fw.py apply G90_Refit_v2.0.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
+    go run ./cmd/g90fw apply G90_Refit_v2.0.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
 
 Both ways give you `G90_MainUnit_v2.0.xgf` and `G90_DispUnit_v2.0.xgf`. These files contain Xiegu's firmware, so please do not share them.
 
