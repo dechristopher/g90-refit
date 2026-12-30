@@ -600,12 +600,16 @@ void leave_logo(void)                                         /* replaces the ca
     clear_screen();
 }
 
+__attribute__((naked)) void started(void) { __asm__("nop\n bx lr"); }          /* menu-head puts a branch to its own here */
+
 void main_loop_once(void)                                     /* replaces its call */
 {
     int heard = ANSWER != 0;                                  /* the main unit's version is in it, too. Stock sets NEW_FRAME once without one */
     main_loop();
     if (RISING < 0 && heard)                                  /* so that is painted */
         RISING = 1;
+    if (!RISING && heard)
+        started();
 }
 
 void each_ms(void)                                            /* timer interrupt; replaces the call of what it ends with */

@@ -10,6 +10,7 @@
 #include "../sweep.h"
 
 int licensed(int class, int mode, int hz);                    /* license-head */
+int licenses(void);                                           /* how many the country has: the last one may do the most */
 #define BAND_TABLE ((const struct { int from, to, used; } *)0x20000290)       /* stock's, as it is for this region */
 #define DIAL_HZ (*(volatile int *)(SETTINGS + 4 + 16 * VFO_B))
 #define FLAGS (*(volatile unsigned *)(SETTINGS + 0x24))
@@ -20,7 +21,7 @@ int licensed(int class, int mode, int hz);                    /* license-head */
 void delay_ms(int) AT(0x0800a465);
 enum { SPLIT_BIT = 2, TUNE_BITS = 0x2080, PERMITTED = 1 << 17, TUNING = 2 };
 
-enum { SWEEP_BANDS = 10, SIXTY = 2, ALL_BANDS = SWEEP_BANDS, FINE = POINTS, COARSE = 16, INSIDE = 100, EXTRA_CLASS = 4, CW_MODE = 4 };
+enum { SWEEP_BANDS = 10, SIXTY = 2, ALL_BANDS = SWEEP_BANDS, FINE = POINTS, COARSE = 16, INSIDE = 100, CW_MODE = 4 };
 static const char metres[SWEEP_BANDS][4] = {"160", "80", "60", "40", "30", "20", "17", "15", "12", "10"};
 struct swept { int from, step; unsigned char count, back[POINTS]; };          /* Hz; count: 0 = not yet */
 #define SWEPT ((struct swept *)0x20009900)                    /* power-head has it only while its pictures move */
@@ -48,7 +49,7 @@ static int is_allowed(int band, int hz)
 {
     int class = license.now(0);
     if (band == SIXTY && !class)                              /* only parts of what the table has may be used */
-        class = EXTRA_CLASS;
+        class = licenses();
     return !class || licensed(class, CW_MODE, hz);
 }
 static void pause(void)                                       /* 1 ms */

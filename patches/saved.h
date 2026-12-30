@@ -3,7 +3,8 @@
 #pragma once
 struct saved {
     unsigned short notch[4];                                  /* notch-head */
-    unsigned char favorites[80];                              /* menu-head: numbers of settings, in the order in which they were pinned */
+    unsigned char favorites[78];                              /* menu-head: numbers of settings, in the order in which they were pinned */
+    unsigned char country, licensed_in;                       /* license-head: 0x80 + its number; and the one that the license is for */
     struct other {                                            /* vfo-head: what the VFO has that is not in use */
         signed char edge[5][4];                               /* of the filters in units of 50 Hz */
         short offset[2];                                      /* RIT and XIT, as in stock's word */

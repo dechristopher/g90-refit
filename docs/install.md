@@ -53,8 +53,9 @@ The screen of the radio stays dark until the transfer is complete.
 
 1. Disconnect the USB cable.
 2. Turn on the radio. The start-up screen shows the G90 Refit logo and the version.
-3. Open the menu and go to System, Version. Both units must show the same number.
-4. If you had a callsign on the start-up screen, enter it again. The stock firmware keeps it in a part of the memory that every update erases. Refit has a second copy, so you must do this only the first time.
+3. The first time, the radio asks for your country and your license class. Turn a knob to select one, and press OK. If you do not want this, press EXIT.
+4. Open the menu and go to System, Version. Both units must show the same number.
+5. If you had a callsign on the start-up screen, enter it again. The stock firmware keeps it in a part of the memory that every update erases. Refit has a second copy, so you must do this only the first time.
 
 Disconnect the USB cable for normal use. Xiegu's manual warns that the radio can start an update if the cable is connected when you turn it on.
 

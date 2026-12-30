@@ -15,7 +15,7 @@ from test_tone import pitch
 from test_xit import Desk
 
 CRT, OTHER, STOCK, NOISE, FADE = range(5)                        # the last two: when switching on only
-MORE = SETTINGS + 0x59                                           # menu.h
+MORE, COUNTRY = SETTINGS + 0x59, 0x20008880 + 86                 # menu.h, saved.h
 OURS, BEEP, TICKS, KEEPING, NEW_FRAME = SETTINGS + 0x5C, 0x20008070, 0x200055D4, 0x20008876, 0x20000334
 PIXELS, PICTURE, HIGH, COLOURS = 0x20008968, 0x200097C8, 0x200098C0, 0x2000B4E0
 FLAGS, SWITCH_OFF, EXTRA, DIT_DIT, TOGETHER = SETTINGS + 0x24, 0x8000, SETTINGS + 0x37, 8, 0x80
@@ -571,14 +571,14 @@ def frame(h, n):
 
 
 @functools.lru_cache(KEPT)
-def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
+def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0, first=False):
     """Every ms from the end of the start-up screen on, in the interrupt that comes then: (ms, light, screen). data: when the first frame comes;
-    view: CW Focus."""
+    view: CW Focus. first: nobody has set the country yet, and EXIT is pressed half a second after the radio asks for it."""
     r = started.__wrapped__(choice, "N0CALL", bright=bright)
     h, c, seen = r["h"], r["clock"], []
     h.returns(0, 0x0800597C, KEYS_EVERY_MS)
-    h.write(LAST_KEYS, last_keys), h.write(0x2000894B, bytes([view]))
-    start, waits, n, inside = c.ms, [], 0, []
+    h.write(LAST_KEYS, last_keys), h.write(0x2000894B, bytes([view])), h.write(COUNTRY, bytes([0x80 * (not first)]))
+    start, waits, n, inside, asked, answered = c.ms, [], 0, [], [], []
 
     def interrupt(_):
         if not inside:
@@ -586,16 +586,23 @@ def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
             h.interrupt("each_ms", stack=h.u.reg_read(UC_ARM_REG_SP) - 0x100 & ~7)
             same = seen and (seen[-1][2] == h.lcd).all()         # mostly: a copy of every ms would need 1 GB for all these tests
             seen.append((c.ms - start, light(h), seen[-1][2] if same else h.lcd.copy()))
+            if asked:
+                h.write(Head.KEYS, 0x24 if 500 < c.ms - start - asked[0] < 550 else 0)
             inside.clear()
 
     c.then = interrupt
     h.u.hook_add(UC_HOOK_CODE, lambda *_: waits.append(c.ms - start), begin=0x0801720C, end=0x0801720C)
+    if first:
+        at = h.syms["first_start"] & ~1
+        h.u.hook_add(UC_HOOK_CODE, lambda *_: asked or asked.append(c.ms - start), begin=at, end=at)
+        at = h.syms["country_is_set"] & ~1
+        h.u.hook_add(UC_HOOK_CODE, lambda *_: answered.append(c.ms - start), begin=at, end=at)
     if data == 0:
         frame(h, 0)
     run(h, CLEAR, MAIN_SCREEN)
     now = lambda: c.ms - start
     passes = calls(h, ONE_PASS)
-    while now() < waits[0] + DARK + 400:
+    while now() < waits[0] + DARK + (1400 if first else 400):
         if data is not None and now() >= data + 85 * n:
             frame(h, n)
             n += 1
@@ -605,7 +612,7 @@ def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
         c.add(1000)
     assert not loops or len(passes) > 100
     c.then = lambda ms: None
-    return dict(seen=seen, cleared=waits[0], h=h, logo=r["last"])
+    return dict(seen=seen, cleared=waits[0], h=h, logo=r["last"], asked=asked, answered=answered)
 
 
 @pytest.mark.parametrize("choice,bright", [(CRT, 80), (OTHER, 80), (STOCK, 45), (NOISE, 100), (FADE, 10)])
@@ -641,6 +648,23 @@ def test_the_light_waits_for_the_main_unit_but_not_for_long(data):
     else:
         assert dark < max(120, data - r["cleared"] + 60) and (first[volts] != empty[volts]).any() and (first[dbm] != empty[dbm]).any()
     assert r["seen"][-1][1] == 639
+
+
+def test_the_first_start_asks_when_the_light_is_up():
+    """Once, on a main screen that is complete. After EXIT it is there again, as if nothing had been asked."""
+    from screen import text
+    r, usual = leaving(first=True), leaving()
+    (asked,), (answered,) = r["asked"], r["answered"]
+    question = next(f for ms, _, f in r["seen"] if ms > asked + 200)[:14, 3:59]
+    title = lambda f: (f[:14, 3:59] == question).all()
+    assert next(ms for ms, w, _ in r["seen"] if ms > r["cleared"] + 1 and w == 639) <= asked < 700 and 500 < answered - asked < 600
+    before, during, after = ([f for ms, _, f in r["seen"] if a < ms < b] for a, b in ((0, asked), (asked + 60, answered - 1), (answered + 120, 1e9)))
+    assert text(during[0], 3, 0, 7)[0] == "Country" and len(during) > 400 and len(after) > 300
+    assert not any(map(title, before)) and all(map(title, during)) and not any(map(title, after))
+    assert all(w == 639 for ms, w, _ in r["seen"] if ms > asked)
+    volts, mode = np.s_[:12, 118:], np.s_[:12, :118]
+    assert all((after[-1][part] == usual["seen"][-1][2][part]).all() for part in (volts, mode)) and after[-1][volts].any()
+    assert r["h"].call("is_set_up")
 
 
 def test_the_light_does_not_depend_on_the_main_loop():

@@ -337,7 +337,7 @@ class Head(Machine):
               "CW": ["Speed", "Key Type", "Side Jack", "Iambic Mode", "Dah Ratio", "Key Debounce", "Stuck Key", "Break-In", "BK Delay", "RX Delay", "CW Tone", "CW Volume",
                      "Sidetone", "CW Decoder", "CW Focus", "Decoder Style", "CW Message"],
               "Voice": ["Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"],
-              "Transmit": ["Power", "SWR Limit", "SWR Sweep", "Tuner", "Split", "TX Limit", "License"],
+              "Transmit": ["Power", "SWR Limit", "SWR Sweep", "Tuner", "Split", "TX Limit", "Country", "License"],
               "Tuning": ["RIT", "XIT", "VFO A/B Split", "Fast Dial", "Dial Returns", "Band Stack"],
               "Display": ["Span", "Averaging", "VFO Scroll", "Recenter", "Palette", "Contrast", "Decoder", "Daylight", "Backlight", "Dim After"],
               "Buttons": ["KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"],

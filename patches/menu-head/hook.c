@@ -157,7 +157,7 @@ static enum action key(unsigned *before)                      /* when it is let 
 /* ---- topics ---- */
 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
-extern const struct setting filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
+extern const struct setting country, filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
     low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast,
     notch_settings[4], peak_settings[2],
@@ -191,8 +191,12 @@ static const struct setting sweep_line = {0, 0, sweep_now, choose_version, sweep
 static struct setting setting_of(const struct line *line)     /* stock's have none of their own, but they are all alike */
 {
     int field = (int)line->stocks - 1;
-    if (field < 0)
-        return *line->setting;
+    if (field < 0) {
+        struct setting s = *line->setting;
+        if (line == &lines[LICENSE])
+            s.last = (short)licenses();
+        return s;
+    }
     return (struct setting){(short)field, (short)fields[field].last, field_now, choose_field, field_name, 0};
 }
 
@@ -306,7 +310,7 @@ struct list {
     int was, at;                                              /* the choice so far, which is green, and the one that is marked */
     int rows, columns, seen, left;                            /* columns: in all, on the screen, and the first one there */
 };
-enum { LIST_TOP = 20, ROWS = 7 };
+enum { LIST_TOP = 20, ROWS = 7, WHY = 92, ROWS_ABOVE_WHY = 5 };
 
 static void draw_choice(const struct list *l, int n)
 {
@@ -348,17 +352,17 @@ static void draw_list(const struct list *l)
     describe(l);
 }
 
-static int choose_from_list(const struct line *line)          /* 0 = it stays what it was */
+static int choose_from_list(const struct line *line, const char *why)         /* why: words below it, or 0. Returns 0 if it stays what it was */
 {
     struct setting s = setting_of(line);
     struct list l = {line, &s, s.now(s.which), 0, 0, 1, 1, 0};
-    int count = s.last + 1, defines = (int)(line - lines) - KNOB, n = 0;
+    int count = s.last + 1, most = why ? ROWS_ABOVE_WHY : ROWS, defines = (int)(line - lines) - KNOB, n = 0;
     char title[13 + NAME_LETTERS + 2], name[NAME_LETTERS];
     unsigned keys = keys_at_start();
     l.at = l.was;
     l.rows = count;
     if (count > 6) {
-        l.rows = count > 2 * ROWS ? ROWS : (count + 1) / 2;
+        l.rows = count > 2 * most ? most : (count + 1) / 2;
         l.columns = (count + l.rows - 1) / l.rows;
         l.seen = 2;
     }
@@ -369,6 +373,7 @@ static int choose_from_list(const struct line *line)          /* 0 = it stays wh
     format(title + n, "%s", name);
     write_large(title, 3, 0, WHITE);
     name_keys(0, "OK", "EXIT");
+    help_text(why, WHY, GREEN);
     for (int drawn = -1;;) {
         int column = l.at / l.rows, left = l.left;
         if (column < left)
@@ -607,7 +612,7 @@ static int press(struct menu *m, int dial)
     if (s.last == 1)
         s.choose(s.which, !s.now(s.which));
     else if (!number)
-        return choose_from_list(line), 1;
+        return choose_from_list(line, 0), 1;
     return 0;
 }
 
@@ -748,11 +753,30 @@ void system_menu(void)                                        /* replaces stock'
     clear_screen();
 }
 
+/* ---- the first start ---- */
+
+/* Refit cannot know where it is, and a menu with 90 lines does not tell anybody that it could. So it asks once, when the main screen is there and the
+ * main unit has answered. EXIT leaves everything as in stock. */
+int is_set_up(void);                                          /* license-head */
+void country_is_set(void);
+
+void first_start(void)                                        /* power-head, every pass of the main loop */
+{
+    if (is_set_up())
+        return;
+    if (choose_from_list(&lines[COUNTRY], "Marks where you may send.\nEXIT: not now"))
+        choose_from_list(&lines[LICENSE], 0);
+    country_is_set();
+    keep_ours();
+    clear_screen();
+    main_screen();
+}
+
 /* ---- User define ---- */
 
 static void define(int which)
 {
-    if (choose_from_list(&lines[KNOB + which - 1]))
+    if (choose_from_list(&lines[KNOB + which - 1], 0))
         save_words();
     clear_screen();
 }

@@ -492,6 +492,16 @@ def test_it_keeps_to_the_license(license, hz, ranges):
         assert not any(72 < x < 98 for x in bar(page))
 
 
+@pytest.mark.parametrize("country,license,count", ((2, 0, 16), (2, 2, 0), (3, 0, 16), (6, 0, 0)))
+def test_60_m_abroad(country, license, count):
+    """Without a license it keeps to what the highest one of the country may use there: in the UK, in Germany, and in Japan nothing."""
+    s = station(dipole(5.36e6), 5_357_000, license=license)
+    s.d.h.write(0x20008880 + 86, bytes([0x80 | country] * 2))
+    s.page(SWEEP, EXIT)
+    sent = [hz for _, hz in s.r.sent if 5_250_000 < hz < 5_450_000]
+    assert bool(sent) == bool(count) and (country != 3 or all(5_351_500 < hz < 5_366_500 for hz in sent))
+
+
 def test_a_band_that_the_license_does_not_have():
     s = station(dipole(14.1e6), 14_060_000, license=1)           # Technician
     first, every = s.page(SWEEP, DIAL_KEY, SWEEP, EXIT)[0:3:2]

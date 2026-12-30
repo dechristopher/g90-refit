@@ -54,6 +54,7 @@ def desk(ready=[]):
     for zero in (STORED, 0x20007FDC, 0x20007FEC, 0x20008068):    # our choices, the region, the filter knob, the clock: here -1 would be valid
         d.h.write(zero - STORED + FLASH, bytes(4))
     power_on(d.h)
+    d.h.write(SAVED + 86, b"\x80\x80")                           # in the USA, and it has been asked
     d.h.call(0x0800FD6C), d.h.call(0x0800BCC0), d.passes(5)
     d.h.write(MAIN_NUMBER, struct.pack("<H", VERSION))
     ready += d.h.read(0x20000000, 0x30000), d.h.read(FLASH, 0x800), d.h.lcd.copy()
@@ -125,7 +126,8 @@ def test_all_settings():
          ("CW Message", "1")],
         [("Mic Gain", "10"), ("Mic Input", "Mic"), ("Compressor", "Off"), ("Clean TX", "On"), ("VOX", "Off"), ("VOX Gain", "0"), ("Anti-VOX", "0"),
          ("VOX Delay", "0.0 s"), ("Voice Message", "1")],
-        [("Power", "1 W"), ("SWR Limit", "3.0"), ("SWR Sweep", "Open"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("License", "Off")],
+        [("Power", "1 W"), ("SWR Limit", "3.0"), ("SWR Sweep", "Open"), ("Tuner", "Off"), ("Split", "Off"), ("TX Limit", "10 min"), ("Country", "USA"),
+         ("License", "Off")],
         [("RIT", "0 Hz"), ("XIT", "0 Hz"), ("VFO A/B Split", "Off"), ("Fast Dial", "Off"), ("Dial Returns", "15 s"), ("Band Stack", "HAM")],
         [("Span", "48 kHz"), ("Averaging", "1"), ("VFO Scroll", "Center"), ("Recenter", "Off"), ("Palette", "Classic"), ("Contrast", "Stock"),
          ("Decoder", "Auto"),
@@ -453,26 +455,26 @@ def test_after_an_older_firmware_they_are_as_usual(left):
 
 
 def test_all_of_them_can_be_pinned():
-    d, names = desk(), [name for _, name in LINES][::-1][8:]      # all but the last eight, because there is room for 80
+    d, names = desk(), [name for _, name in LINES][::-1][11:]     # all but the last eleven, because there is room for 78
     pin(d, *names)
     seen = [marked(p)[0] for p in d.system(go("Favorites"), *[dial(1)] * len(names), CLOSE)]
     assert seen == names + names[-1:]
-    pinned = set(d.h.read(FAVORITES, 80))
-    assert len(names) == len(pinned) == 80 and len(LINES) == 88 and pinned < {*range(1, 90)} - {FIRMWARE, WAS_JACK_TEST}
+    pinned = set(d.h.read(FAVORITES, 78))
+    assert len(names) == len(pinned) == 78 and len(LINES) == 89 and pinned < {*range(1, 91)} - {FIRMWARE, WAS_JACK_TEST}
     pin(d, "Version")                                            # nothing happens, and nothing behind them changes
-    assert len(set(d.h.read(FAVORITES, 80))) == 80 and FIRMWARE not in d.h.read(FAVORITES, 80)
+    assert len(set(d.h.read(FAVORITES, 78))) == 78 and FIRMWARE not in d.h.read(FAVORITES, 80)
 
 
-@pytest.mark.parametrize("junk,want", [(b"\xff" * 80, []), (bytes(80), []),
-                                       (b"\xee\x01\xff\x00\x02" + b"\xff" * 75, ["Filter Mode", "Digital NR"]), (b"\x7f" * 80, []),
-                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 76, ["Decoder Style"])])
+@pytest.mark.parametrize("junk,want", [(b"\xff" * 78, []), (bytes(78), []),
+                                       (b"\xee\x01\xff\x00\x02" + b"\xff" * 73, ["Filter Mode", "Digital NR"]), (b"\x7f" * 78, []),
+                                       (bytes([len(LINES) + 2, len(LINES) + 1, WAS_JACK_TEST, 0]) + b"\xff" * 74, ["Country"])])
 def test_damaged_favorites(junk, want):
     d = desk()
     d.h.write(FAVORITES, junk)
     _, inside = d.system(dial(0), OPEN, CLOSE)
     assert [l[0] for l in page(inside).lines] == want
     pin(d, "License")
-    assert [l[0] for l in favorites(d).lines] == want + ["License"] and d.h.read(FAVORITES + len(want) + 1, 79 - len(want)) == bytes(79 - len(want))
+    assert [l[0] for l in favorites(d).lines] == want + ["License"] and d.h.read(FAVORITES + len(want) + 1, 77 - len(want)) == bytes(77 - len(want))
 
 
 # ---- changing something ----

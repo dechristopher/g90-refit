@@ -1,5 +1,5 @@
-"""The frequency turns amber where a US license may not transmit. The chart here is written out by license, as printed ones are; the firmware
-has the two tables of the law and looks a signal up in both."""
+"""The frequency turns amber where a license may not transmit. The charts here are written out by license, as printed ones are; the firmware has two
+tables for each country, the bands of each license and what is sent where in them, and looks a signal up in both."""
 import random
 import struct
 
@@ -44,6 +44,7 @@ def allowed(license, mode, hz):
 @pytest.mark.parametrize("license", [TECHNICIAN, GENERAL, ADVANCED, EXTRA])
 def test_the_segments_are_those_of_the_chart(license):
     h, rng = Head(*HEAD), random.Random(license)
+    abroad(h, USA)
     edges = {e * 1000 for (who, _), segments in CHART.items() for s in segments for e in s}
     for mode in range(8):
         near = [e - d + by for e in edges for d in SIGNAL[mode] for by in (-1, 0, 1)]
@@ -56,6 +57,7 @@ def test_the_segments_are_those_of_the_chart(license):
 def test_the_60_m_band_since_february_2026(license):
     """15 kHz for everything up to 2.8 kHz wide, and four channels outside it: the carrier 1.5 kHz below the middle, or in it for CW."""
     h = Head(*HEAD)
+    abroad(h, USA)
     ok = lambda mode, khz: h.call("licensed", license, mode, round(khz * 1000))
     for mode in range(8):
         low, high = SIGNAL[mode]
@@ -296,3 +298,219 @@ def test_without_a_license_there_are_none():
         for hz, mode in ((14_026_000, CW), (5_358_500, USB)):
             r.tune(hz, mode), r.frame(20)
             assert not (r.h.lcd == BOUNDARY).any()
+
+
+# ---- other countries ----
+
+COUNTRY, LICENSED_IN = 0x20008880 + 86, 0x20008880 + 87
+COUNTRIES = USA, CANADA, UK, GERMANY, AUSTRALIA, NEW_ZEALAND, JAPAN, REGION_1, REGION_2, REGION_3 = range(10)
+UPPER = [(18068, 18168), (21000, 21450), (24890, 24990), (28000, 29700)]
+HF_1 = [(1810, 2000), (3500, 3800), (7000, 7200), (10100, 10150), (14000, 14350), *UPPER]
+HF_2 = [(1800, 2000), (3500, 4000), (7000, 7300), (10100, 10150), (14000, 14350), *UPPER]
+HF_3 = [(1800, 2000), (3500, 3900), (7000, 7200), (10100, 10150), (14000, 14350), *UPPER]
+M60 = [(5351.5, 5366.5)]
+OFCOM = [(5258.5, 5264), (5276, 5284), (5288.5, 5292), (5298, 5307), (5313, 5323), (5333, 5338), (5354, 5358), (5362, 5374.5), (5378, 5382), (5395, 5401.5),
+         (5403.5, 5406.5)]
+JAPAN_80 = [(3500, 3580), (3599, 3612), (3662, 3687), (3702, 3716), (3745, 3770), (3791, 3805)]
+JAPAN_LOW, JAPAN_15 = [(1800, 1875), (1907.5, 1912.5), *JAPAN_80, (7000, 7200)], [(21000, 21450), (24890, 24990), (28000, 29700)]
+LAW = {CANADA: {"Basic": [], "Honours": HF_2, "Advanced": HF_2},
+       UK: {"Foundation": HF_1, "Intermed.": HF_1, "Full": HF_1 + OFCOM},
+       GERMANY: {"Class N": [(28000, 29700)], "Class E": [(1810, 2000), (3500, 3800), (21000, 21450), (28000, 29700)], "Class A": HF_1 + M60},
+       AUSTRALIA: {"Foundation": [(3500, 3700), (7000, 7300), (21000, 21450), (28000, 29700)],
+                   "Standard": [(3500, 3700), (7000, 7300), (14000, 14350), (21000, 21450), (28000, 29700)],
+                   "Advanced": [(1800, 1875), (3500, 3700), (3776, 3800), (7000, 7300), (10100, 10150), (14000, 14350), *UPPER]},
+       NEW_ZEALAND: {"New": [(1800, 1950), (3500, 3900), (28000, 29700)],
+                     "General": [(1800, 1950), (3500, 3900), *M60, (7000, 7300), (10100, 10150), (14000, 14350), *UPPER]},
+       JAPAN: {"4th class": JAPAN_LOW + JAPAN_15, "3rd class": [*JAPAN_LOW, (18068, 18168), *JAPAN_15],
+               "1st or 2nd": [*JAPAN_LOW, (10100, 10150), (14000, 14350), (18068, 18168), *JAPAN_15]},
+       REGION_1: {"Full": HF_1 + M60}, REGION_2: {"Full": HF_2 + M60}, REGION_3: {"Full": HF_3 + M60}}
+# where it begins in each band, up to its end; of AM and FM that have places of their own the ends, too
+BEGINS = {1: {"data": (1838, 3570, 7040, 10130, 14070, 18095, 21070, 24915, 28070), "SSB": (1840, 3600, 7050, None, 14101, 18111, 21151, 24931, 28225)},
+          2: {"data": (1839, 3570, 7040, 10130, 14070, 18095, 21070, 24915, 28070), "SSB": (1840, 3600, 7050, None, 14101, 18111, 21151, 24931, 28225)},
+          3: {"data": (1830, 3535, 7030, 10130, 14070, 18095, 21070, 24915, 28070), "SSB": (1840, 3535, 7030, None, 14100, 18110, 21150, 24930, 28225)},
+          4: {"data": (1830, 3530, 7030, 10120, 14070, 18080, 21070, 24900, 28070), "SSB": (1845, 3530, 7030, None, 14100, 18110, 21150, 24930, 28200)}}
+ENDS = 2000, 4000, 7300, 10150, 14350, 18168, 21450, 24990, 29700
+AM_2 = [(1850, 2000), (3600, 3625), (3875, 3900), (7100, 7300), (14285, 14300), (21380, 21450), (29000, 29300)]
+FM_IN = {1: [(29000, 29700)], 2: [(29000, 29300), (29520, 29700)], 3: [(29100, 29300), (29510, 29700)], 4: [(29000, 29300), (29510, 29700)]}
+PLAN = {CANADA: 2, UK: 1, GERMANY: 1, AUSTRALIA: 3, NEW_ZEALAND: 3, JAPAN: 4, REGION_1: 1, REGION_2: 2, REGION_3: 3}
+KINDS = {LSB: "SSB", USB: "SSB", L_D: "data", U_D: "data", CW: "CW", CWR: "CW", AM: "AM", NFM: "FM"}
+
+
+def planned(plan, kind):
+    if kind == "FM":
+        return FM_IN[plan]
+    if kind == "AM" and plan == 2:
+        return AM_2
+    out = [(a, b) for a, b in zip(BEGINS[plan]["data" if kind == "data" else "SSB"], ENDS) if a]
+    if plan == 4:                                                # on 160 m Japan has data up to 1912.5, and voices up to 1875
+        out[0] = out[0][0], 1912.5 if kind == "data" else 1875
+    return out + [(1800, 1810)] * (plan == 2 and kind == "data")
+
+
+def fits(country, name, mode, hz):
+    kind, (low, high) = KINDS[mode], (hz + d for d in SIGNAL[mode])
+    within = lambda segments: any(a * 1000 <= low and high <= b * 1000 for a, b in segments)
+    if not within(LAW[country][name]) or (country, name, kind) == (JAPAN, "4th class", "CW"):
+        return False
+    if 5_250_000 < hz < 5_450_000:
+        return kind in ("CW", "data", "SSB") or kind == "AM" and country == UK
+    return kind == "CW" or within(planned(PLAN[country], kind))
+
+
+def abroad(h, country, license=0):
+    h.write(COUNTRY, bytes([0x80 | country, 0x80 | country])), h.write(MORE, bytes([license << 2]))
+
+
+@pytest.mark.parametrize("country", LAW)
+def test_the_segments_of_other_countries(country):
+    h, rng = Head(*HEAD), random.Random(country)
+    abroad(h, country)
+    assert h.call("licenses") == len(LAW[country])
+    plan = PLAN[country]
+    edges = {round(e * 1000) for s in LAW[country].values() for pair in s for e in pair}
+    edges |= {round(e * 1000) for kind in ("data", "SSB", "AM", "FM") for pair in planned(plan, kind) for e in pair}
+    for n, name in enumerate(LAW[country], 1):
+        some = 0
+        for mode in range(8):
+            near = [e - d + by for e in edges for d in SIGNAL[mode] for by in (-1, 0, 1)]
+            for hz in near + [rng.choice([*edges]) + rng.randrange(-9000, 9000) for _ in range(60)] + [rng.randrange(500_000, 30_000_000) for _ in range(20)]:
+                if country == CANADA and 5_250_000 < hz < 5_450_000:
+                    continue
+                want = fits(country, name, mode, hz)
+                assert h.call("licensed", n, mode, hz) == want, (name, mode, hz)
+                some += want
+        assert bool(some) == bool(LAW[country][name])
+
+
+def test_60_m_in_canada_is_as_in_the_usa():
+    h = Head(*HEAD)
+    for mode in range(8):
+        for hz in (5_330_500, 5_332_000, 5_346_500, 5_351_500, 5_358_500, 5_360_000, 5_371_500, 5_405_000, 5_410_000):
+            abroad(h, USA)
+            want = h.call("licensed", EXTRA, mode, hz)
+            abroad(h, CANADA)
+            assert [h.call("licensed", n, mode, hz) for n in (1, 2, 3)] == [0, want, want]
+
+
+@pytest.mark.parametrize("country,license,mode,dial,ends", [
+    (GERMANY, 2, CW, 3_798_000, [3_800_000]), (GERMANY, 2, USB, 21_150_000, [21_151_000]), (UK, 3, USB, 5_300_000, [5_292_000, 5_298_000, 5_307_000]),
+    (GERMANY, 1, CW, 5_353_000, []), (GERMANY, 3, CW, 5_353_000, [5_351_500]), (UK, 3, CW, 5_262_000, [5_258_500, 5_264_000]),
+    (AUSTRALIA, 3, CW, 3_702_000, [3_700_000]), (JAPAN, 3, LSB, 3_600_000, [3_599_000, 3_612_000]), (JAPAN, 1, CW, 7_031_000, []),
+    (REGION_1, 1, LSB, 7_051_000, [7_050_000]), (REGION_2, 1, AM, 14_290_000, [14_285_000, 14_300_000])])
+def test_dashed_lines_abroad(country, license, mode, dial, ends):
+    r = Scope(code=46)                                           # 12.8 kHz
+    abroad(r.h, country, license)
+    r.tune(dial, mode), r.frame()
+    amber = set(np.flatnonzero(np.count_nonzero(r.h.lcd[SCOPE] == 0x05FF, axis=0) > 8))
+    assert set(expected(ends, dial, mode, 46)) - amber == set(r.dashed())
+
+
+def test_a_license_belongs_to_its_country():
+    """Whoever looks through the countries comes back to the license of before, and none of another country counts."""
+    from test_menu import CLOSE, desk, dial, go, knob, line, marked
+    d = desk()
+    d.h.write(COUNTRY, bytes([0x80 | USA, 0]))
+    assert marked(d.system(go("Country"), CLOSE)[0]) == ("Country", "USA")
+    d.system(go("License"), knob(2), CLOSE)
+    seen = [marked(p) for p in d.system(go("Country"), knob(2), dial(1), dial(-1), knob(-2), dial(1), CLOSE)]
+    assert seen[1:3] == [("Country", "UK"), ("License", "Off")] and seen[4:] == [("Country", "USA"), ("License", "General")]
+    d.system(go("Country"), knob(3), CLOSE)
+    values = [marked(p)[1] for p in d.system(go("License"), knob(1), knob(1), knob(1), knob(1), CLOSE)]
+    assert values == ["Off", "Class N", "Class E", "Class A", "Off"]
+    assert marked(d.system(go("License"), knob(-1), CLOSE)[1])[1] == "Class A"              # to the left of Off is the last one
+
+
+@pytest.mark.parametrize("saved,region,want", [((0, 0), 4, "USA"), ((255, 255), 3, "IARU Reg. 1"), ((0, 0), 1, "Japan"), ((255, 0), 0, "IARU Reg. 3"),
+                                               ((0, 0), 77, "USA"), ((17, 30), 5, "USA"), ((0x80 | 99, 0), 4, "USA"), ((0x82, 0), 1, "UK")])
+def test_what_it_begins_with(saved, region, want):
+    """Where stock says that the radio was sold. In the memory can be anything that an older firmware had there, such as favorites."""
+    from test_menu import CLOSE, desk, go, marked
+    d = desk()
+    d.h.write(0x0803E804, struct.pack("<I", region)), d.h.write(COUNTRY, bytes(saved))
+    assert marked(d.system(go("Country"), CLOSE)[0])[1] == want
+
+
+def test_the_license_of_before_is_for_the_usa():
+    r = Radio(GENERAL)
+    for junk in (0, 0), (255, 255), (12, 91):
+        r.h.write(COUNTRY, bytes(junk)), r.h.write(0x20007FDC, struct.pack("<I", 3))
+        r.tune(7_010_000, CW)
+        assert r.look() == (AMBER, WHITE) and r.h.call("is_set_up")
+
+
+# ---- the first start ----
+
+def first(d, *acts):
+    """The main loop as main() calls it, until it is the main screen again."""
+    d.todo, d.seen, d.polls, d.next = None, [], 0, []
+    begun = []
+
+    def opened(*_):
+        begun.append(1)
+        d.todo = [0]
+        for act in acts:
+            d.todo += [act, 0, "look"] if isinstance(act, int) else [act, "look"]
+
+    at = d.h.syms["first_start"] & ~1
+    hooks = [d.h.u.hook_add(UC_HOOK_CODE, d._poll, begin=0x08012EA4, end=0x08012EA4)]
+    if not d.h.call("is_set_up"):
+        hooks.append(d.h.u.hook_add(UC_HOOK_CODE, opened, begin=at, end=at))
+    d.h.call("main_loop_once")
+    for hook in hooks:
+        d.h.u.hook_del(hook)
+    seen = d.seen
+    del d.seen                                                   # so that Desk.menu() puts its own hooks there
+    return seen, bool(begun)
+
+
+@pytest.mark.parametrize("answers,country,license", [
+    ((("dial", 3), 0x12, ("dial", 2), 0x12), "Germany", "Class E"), ((0x12, 0x12), "USA", "Off"), ((0x24,), "USA", "Off"),
+    ((("filter", 6), 0x12, 0x24), "Japan", "Off")])
+def test_the_first_start_asks_once(answers, country, license):
+    from screen import SMALL, text
+    from test_menu import CLOSE, desk, go, marked
+    from test_power_loss import entries
+    d = desk()
+    d.h.write(COUNTRY, b"\0\0"), d.h.write(0x20008864, bytes(2)), d.h.write(0x20005678 + 4, struct.pack("<I", 0x11530000))
+    d.h.write(MORE, bytes(1)), d.h.write(0x20007FDC, struct.pack("<I", 4))
+    d.h.call("keep_ours")
+    drawn = []
+    d.h.u.hook_add(UC_HOOK_CODE, lambda *_: drawn.append(d.h.lcd.any()), begin=0x0800BCC0, end=0x0800BCC0)
+    seen, begun = first(d, *answers)
+    assert begun and d.todo == ["look"] and drawn[-1:] == [False]                           # the last key has closed it: the main screen, on black
+    if len(seen) > 1:
+        words = [text(seen[0], 2, y, 26, SMALL)[0].strip() for y in (92, 101)]
+        assert text(seen[0], 3, 0, 7)[0] == "Country" and words == ["Marks where you may send.", "EXIT: not now"]
+    assert d.h.call("is_set_up") and entries(d.h)[-1][1][21] >> 16 & 0x80                   # saved at once
+    assert first(d) == ([], False)                               # the next pass of the main loop
+    assert [marked(p)[1] for name in ("Country", "License") for p in d.system(go(name), CLOSE)] == [country, license]
+
+
+def test_there_is_room_for_more_countries():
+    """With 13 the list goes on to the right, and does not cover the words below it."""
+    from screen import SMALL, text
+    from test_menu import desk
+    d, name = desk(), 0x0803C801
+    d.h.write(COUNTRY, b"\0\0"), d.h.write(0x20008864, bytes(2)), d.h.write(0x20005678 + 4, struct.pack("<I", 0x11530000)), d.h.write(MORE, bytes(1))
+    d.h.write(0x20007FDC, struct.pack("<I", 4))
+    d.h.write(name - 1, bytes.fromhex("00487047") + struct.pack("<I", name + 7) + b"Land\0")         # ldr r0, [pc]; bx lr: all have this name
+    d.h.write(d.h.syms["country"] + 2, struct.pack("<h", 12)), d.h.write(d.h.syms["country"] + 12, struct.pack("<I", name))
+    seen, _ = first(d, ("dial", 4), ("dial", 8), 0x24)
+    for picture, bar in ((seen[0], range(0, 106)), (seen[1], range(53, 160))):
+        assert [text(picture, 2, y, 26, SMALL)[0].strip() for y in (92, 101)] == ["Marks where you may send.", "EXIT: not now"]
+        assert [text(picture, 2, 22 + 13 * row, 4, SMALL)[0] for row in range(5)] == ["Land"] * 5
+        assert [x for x in range(160) if picture[15, x] == 0xFFFF] == [*bar]
+    assert [text(seen[1], 83, 22 + 13 * row, 4, SMALL)[0].strip() for row in range(5)] == ["Land"] * 3 + [""] * 2
+
+
+def test_it_waits_for_the_main_unit_and_for_the_light():
+    from test_menu import desk
+    for rising, heard in (100, True), (0, False), (0xFFF0, False):
+        d = desk()
+        d.h.write(COUNTRY, b"\0\0"), d.h.write(MORE, bytes(1))
+        d.h.write(0x20008864, struct.pack("<H", rising)), d.h.write(0x20005678 + 4, struct.pack("<I", 0x11530000 * heard))
+        asked = []
+        at = d.h.syms["first_start"] & ~1
+        d.h.u.hook_add(UC_HOOK_CODE, lambda *_: asked.append(1), begin=at, end=at)
+        d.h.call("main_loop_once")
+        assert not asked

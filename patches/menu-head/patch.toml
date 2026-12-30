@@ -19,6 +19,11 @@ addr = "define_menu"
 old = "00207047"
 b = "define_choice"
 
+[[site]]                # power-head, once the main screen is there: nop; bx lr
+addr = "started"
+old = "00bf7047"
+b = "first_start"
+
 [[site]]                # POW held: stock's SWR scanner
 addr = 0x0800bf96
 old = "05f0a7f8"

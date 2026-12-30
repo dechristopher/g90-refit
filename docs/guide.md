@@ -17,6 +17,7 @@ The menu of the radio explains every setting, so you can use Refit without this 
 
 After the update, the radio looks almost the same. Most new settings are off or do what the stock firmware does. These things are different:
 
+- The first time you turn it on, the radio asks for your country and your license class. It then [marks the frequencies](#transmit) that you cannot use. If you do not want this, press EXIT. The radio does not ask again, but you can change both settings in the menu.
 - The volume has 39 even steps. The highest step is as loud as before, and your radio keeps its volume.
 - The knobs and some buttons have a second function when you [hold them](#knobs-and-buttons).
 - The CW decoder, the antenna tuner and the SWR meter are new.
@@ -135,7 +136,8 @@ SWR Limit, Tuner and Split are the same as in the stock firmware.
 | Power | 1 to 20 W, and also 0.5, 0.2 and 0.1 W. TUNE always transmits 5 W, and the SWR sweep always transmits 2 W |
 | SWR Sweep | Opens the [SWR sweep](#swr-sweep) |
 | TX Limit | 10 min. You can set 1 to 30 min, or Off. This is the longest time for one voice or data transmission. The radio counts down the last 10 seconds. For CW, use Stuck Key |
-| License | Off, Technician, General, Advanced, Extra. The frequency becomes amber where this US license class does not permit your mode. Dashed lines show the limits. The radio does not block the transmission |
+| Country | USA, Canada, UK, Germany, Australia, New Zealand, Japan, or one of the three IARU regions. If your country is not in the list, select its region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific |
+| License | Off, or a license class of your country. The frequency becomes amber where this license does not permit your mode. Dashed lines show the limits. The radio does not block the transmission. In the USA and in Japan, the law says where you can use each mode. For the other countries, the radio uses the band plan of the IARU, which is a recommendation. The radio does not check the power limits |
 
 ### Tuning
 

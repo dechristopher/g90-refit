@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| Country and License: ten countries and regions instead of the USA alone, and the radio asks once at the first start (V1.153) | **emulated**: every edge of every license and mode, against tables written out a second time | `G90_DispUnit_v1.153.xgf`; the main unit only has the new number |
 | Every setting survives when the DC cable is pulled (V1.152). Recenter did not, on the owner's radio | **emulated**: each line of the menu, with any length of the emergency save, or none | `G90_DispUnit_v1.152.xgf`; the main unit only has the new number |
 | The callsign is kept in a safer place (V1.151). With V1.150 it was gone again after flashing, on the owner's radio | **emulated**: also if the power fails at any word of the emergency save | `G90_DispUnit_v1.151.xgf`; the main unit only has the new number |
 | Faster and smaller, and nothing looks or sounds different (V1.150). The owner asked for it: the scope is painted in a third of the time, the audio interrupt has more to spare, and the head has 25 KB free instead of 15 | **emulated**: the same pixels and the same audio as V1.149, compared one by one | `G90_{Main,Disp}Unit_v1.150.xgf`; either one works with the other of V1.149 |
@@ -300,7 +301,7 @@ Two builds had faults that only the radio showed:
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
 | `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like |
-| `license-head` | head | The frequency turns amber outside the segments of a US license |
+| `license-head` | head | The frequency turns amber where a license may not transmit. The countries are in `countries.h` |
 | `version-main` | main | The main unit's version, in every frame, and the commit that it was built from |
 
 **Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
@@ -1398,7 +1399,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
 | CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, Decoder Style, CW Message |
 | Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
-| Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, License |
+| Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, Country, License |
 | Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
 | Display | Span, Averaging, VFO Scroll, Recenter, Palette, Contrast and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
@@ -1478,14 +1479,33 @@ Tuning: 3, 5, 10 or 15 s (stock, and what a radio starts with), since V1.139 (`d
 the speed while sending. RIT, XIT and the notch keep their 15 s: they are set by ear, with pauses.
 - How many clicks a turn of the real dial has is not known here, so the three strengths are a first guess.
 
-**License.** System menu, topic Transmit: Off, Technician, General, Advanced or Extra (`license-head`). The frequency is amber where the FCC's tables do not let that class
-transmit with this mode, and red while transmitting there. It only shows; nothing is blocked. Off is stock to the last pixel.
+**Country and License.** System menu, topic Transmit (`license-head`). The frequency is amber where the rules of the country do not let that license transmit with this mode, and red while transmitting there. It only shows; nothing is
+blocked. License Off is stock to the last pixel. Up to V1.152 there was only the USA.
 
 - It looks at everything that is sent, not at the dial: 2.8 kHz to one side in SSB and data, 75 Hz around the carrier in CW, 3 kHz to both sides in AM, 5.5 kHz in FM. So
   LSB is amber on 7.177 MHz for a General, whose segment starts at 7.175, and USB on 14.349 for all. XIT counts, and with split it is the other VFO that turns amber.
-- Bands: 47 CFR 97.301; modes: 97.305 and 97.307 (f) (9) and (10), which leave a Technician CW on 80, 40 and 15 m and SSB from 28.3 to 28.5 MHz.
-- 60 m is as it has been since 13 February 2026 (97.303 (h)): 5351.5 to 5366.5 kHz, and the channels around 5332, 5348, 5373 and 5405 kHz, where USB
-  and data belong 1.5 kHz below the middle and CW in the middle. The limits for power there (9.15 W ERP in the new segment) are not checked.
+- `patches/license-head/countries.h` has two tables for each country. One says which license may use which band, and that is always the law. The other says what is sent where in a band. In the USA and in Japan that is law, too. Everywhere
+  else it is the band plan of the IARU region, which is a recommendation: a phone signal at 14.090 MHz is amber in Germany, although no law forbids it. CW may be sent everywhere in a band.
+
+| Country | Licenses | Bands | What is sent where |
+|---|---|---|---|
+| USA | Technician, General, Advanced, Extra | [47 CFR 97.301](https://www.ecfr.gov/current/title-47/part-97/section-97.301) | 97.305 (c), and 97.307 (f) (9) and (10): a Technician has CW on 80, 40 and 15 m, and SSB from 28.3 to 28.5 MHz |
+| Canada | Basic, Honours, Advanced | [RBR-4](https://www.ece.unb.ca/petersen/amateur-radio-files/RBR04e-Operating-Standards-2022-Jul.pdf), issue 3 of July 2022. Basic without honours begins above 30 MHz | [IARU region 2](https://www.iaru-r2.org/wp-content/uploads/2020/02/IARU-Region-2-Band-plan.pdf) |
+| UK | Foundation, Intermediate, Full | [Ofcom, OfW 611](https://www.ofcom.org.uk/__data/assets/pdf_file/0027/62991/amateur-terms.pdf) of 21 February 2024 | [IARU region 1](https://www.iaru-r1.org/wp-content/uploads/2021/06/hf_r1_bandplan.pdf) |
+| Germany | Class N, E, A | [AFuV, Anlage 1](https://www.gesetze-im-internet.de/afuv_2005/anlage_1.html) | IARU region 1 |
+| Australia | Foundation, Standard, Advanced | [Amateur Stations Class Licence 2023](https://legislation.gov.au/F2023L01648/asmade/2023-12-12/text/original/pdf), schedule 2 | [IARU region 3](https://www.iaru.org/wp-content/uploads/2020/01/R3-004-IARU-Region-3-Bandplan-rev.2.pdf) |
+| New Zealand | New (the first three months and 50 contacts), General | [Notice of 2025](https://www.rsm.govt.nz/assets/Uploads/documents/gazette/radiocommunications-regulations-general-user-radio-licence-for-amateur-radio-operators-notice-2025.pdf) | IARU region 3 |
+| Japan | 4th class, 3rd class, 1st or 2nd | [Order for the Radio Act](https://www.tele.soumu.go.jp/horei/law_honbun/72aa2604.html), article 3. The 4th class has no Morse code | The ministry's notice, as in the [plan of the JARL](https://www.jarl.org/Japanese/A_Shiryo/A-3_Band_Plan/bandplan20250717.pdf) of July 2025 |
+| IARU Reg. 1, 2, 3 | Full | The bands that most countries of the region have | The plan of that region |
+
+- 60 m in the USA is as it has been since 13 February 2026 (97.303 (h)): 5351.5 to 5366.5 kHz, and the channels around 5332, 5348, 5373 and 5405 kHz, where USB
+  and data belong 1.5 kHz below the middle and CW in the middle. Canada has the same. The UK has its eleven segments, for Full only, and it is the only one where AM fits in. Elsewhere it is 5351.5 to 5366.5 kHz, and Australia and
+  Japan have nothing there. No limit for the power is checked, on any band.
+- Until a country has been chosen it is the one for which stock's region setting was made (`0x20007fdc`, saved at `0x0803e804`): Japan for JP, region 1 for EU, region 3 for CHN and ASIA, and the USA for the rest. A radio that had a license
+  before V1.153 stays with the USA, and is not asked.
+- A license belongs to its country (`licensed_in` in `patches/saved.h`). With another country it counts as Off, and it is back when the country is.
+- **The first start.** A radio that has neither a country nor a license asks for both, once, when the main screen is there and the main unit has answered (`first_start` in `menu-head`; `power-head` calls it from the main loop). EXIT leaves
+  everything as in stock, and it does not ask again. If the radio is turned off while the list is open, it asks at the next start.
 - It stays white where the radio would not transmit anyway, such as on the broadcast bands. A jumper in the main unit (bit 4 of the second word of its frame; pin PB0, **static**)
   lets the radio transmit everywhere. With it set, the frequency is amber there, too.
 - Dashed lines (#ff4040) on the scope and in the waterfall show where the segments end for the mode that is set, at their real frequency. All of the signal has to
@@ -1501,7 +1521,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4452 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4623 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched
@@ -1517,9 +1537,9 @@ takes the main loop about twice as long as a stock one.
 
 Run the tests with
 
-    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 9 --dist worksteal tests
+    uv run --with pytest --with pytest-xdist --with unicorn --with numpy --with cryptography pytest -q -n 6 --dist worksteal tests
 
-They need Apple's `clang`, as the build does, and take about 7 minutes on a Mac with 6 cores. Up to V1.107 they took 25. What the tests do most often in
+They need Apple's `clang`, as the build does, and take about 10 minutes and 2.4 GB of memory with 6 workers on a Mac with 6 cores. Up to V1.107 they took 25. What the tests do most often in
 the emulator (calling a routine, the head's screen, the paddle, the clock) is now in C, in `tests/fast.c`, and each image is only compiled once. That
 was checked with the 1981 tests of V1.107: with either way they read the same bytes from the units and leave the same memory behind, except for the
 address where the emulator is to stop. The one that did not showed an error of the old way, where watching the memory could upset the emulator.

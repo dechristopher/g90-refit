@@ -130,7 +130,7 @@ function done() {
   const all = flashed.main && flashed.head, refit = goal === 'refit' && all;
   $('panel').replaceChildren(el('div', { class: 'cells' },
     cell(1, 'now', 'Disconnect the cable', 'Disconnect the USB cable before you turn on the radio.'),
-    cell(2, 'now', 'Turn it on', refit ? 'The start-up screen shows the G90 Refit logo.' : all ? 'Your radio is ready to use.' : 'You flashed only one unit. The other unit must have the same version.'),
+    cell(2, 'now', 'Turn it on', refit ? 'The start-up screen shows the G90 Refit logo. The first time, the radio asks for your country.' : all ? 'Your radio is ready to use.' : 'You flashed only one unit. The other unit must have the same version.'),
     refit ? cell(3, 'now', 'Open the menu', 'Hold FUNC to open the new menu. Most new functions are off until you turn them on there.', el('a', { class: 'cta', href: `${REPO}/blob/HEAD/docs/guide.md`, html: `Open the guide ${ARROW}` }))
       : cell(3, 'now', 'If something is wrong', 'Do a factory reset. Turn off the radio, hold FUNC, press POWER, and press PRE to confirm.')));
   others(link('again', 'Start over', () => { delete flashed.main, delete flashed.head, go('files'); }, true));

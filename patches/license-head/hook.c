@@ -1,8 +1,8 @@
-/* "License" in the system menu, head unit V1.81: the frequency turns amber where this license may not transmit in this mode, and red while
- * it does so all the same. Nothing is blocked. Off, which is what a radio has that never saved it, leaves the digits white.
+/* "Country" and "License" in the system menu, head unit V1.81: the frequency turns amber where this license may not transmit in this mode, and
+ * red while it does so all the same. Nothing is blocked. Off, which is what a radio has that never saved it, leaves the digits white.
  *
- * The segments are those of the FCC for ITU region 2, 47 CFR 97.301, 97.303, 97.305 and 97.307, with the 60 m band as it is since 13
- * February 2026. The whole signal has to fit in, not only the frequency on the dial: USB at 14.349 MHz is amber.
+ * The segments of each country are in countries.h, with their sources. In the USA there are more rules, 47 CFR 97.303 and 97.307, with the 60 m
+ * band as it is since 13 February 2026. The whole signal has to fit in, not only the frequency on the dial: USB at 14.349 MHz is amber.
  *
  * What counts is where the radio transmits: with XIT, and with split the frequency of the other VFO, so then that one changes colour. Where
  * the radio refuses to transmit by itself, outside the bands, the digits stay white.
@@ -12,6 +12,7 @@
 #include "../draw.h"
 #include "../colours.h"
 #include "../menu.h"
+#include "../saved.h"
 #include "../zoom.h"
 
 #define SETTINGS 0x200057ec
@@ -31,46 +32,67 @@ void vline(int, int, int) AT(0x080164a5);
 #define NEWEST (*(const unsigned char *)0x200001f8)           /* the one that has just been made */
 int column(int away);                                         /* zoom-head: where that is on the scope, so many Hz from the dial */
 
-enum { OFF, TECHNICIAN, GENERAL, ADVANCED, EXTRA };
-enum { T = 1, G = 2, A = 4, E = 8, HIGHER = G | A | E };
+/* ---- the settings ---- */
 
-static int license_now(int which) { return (void)which, MORE->license > EXTRA ? OFF : MORE->license; }
-static void choose_license(int which, int n) { (void)which, MORE->license = (unsigned char)(n & 7); }
+#include "countries.h"
+enum { OFF, SET = 0x80 };                                     /* SET: this byte is ours, and not what an older firmware has had there */
+#define REGION (*(const volatile unsigned *)0x20007fdc)       /* stock's: where the radio was sold */
+
+static int chosen(unsigned saved) { return saved & SET && (saved & 127) < COUNTRIES ? (int)(saved & 127) : -1; }
+int is_set_up(void) { return chosen(SAVED->country) >= 0 || MORE->license; }  /* up to V1.152 there was only the USA */
+static int country_now(int which)
+{
+    static const unsigned char by_region[] = {REGION_3, JAPAN, REGION_3, REGION_1, USA, USA};    /* CHN, JP, ASIA, EU, NA, OTHER */
+    int n = chosen(SAVED->country);
+    (void)which;
+    return n >= 0 ? n : MORE->license || REGION >= sizeof by_region ? USA : by_region[REGION];
+}
+static void choose_country(int which, int n) { (void)which, SAVED->country = (unsigned char)(SET | n); }
+static const char *country_name(int which, int n, char *room) { return (void)which, (void)room, countries[n].name; }
+const struct setting country = {0, COUNTRIES - 1, country_now, choose_country, country_name, 0};
+void country_is_set(void) { choose_country(0, country_now(0)); }              /* whatever it is: do not ask again */
+
+int licenses(void)                                            /* how many this country has. menu-head: it is not always the same */
+{
+    int n = 1;
+    for (const char *s = countries[country_now(0)].licenses; s[0] || s[1]; s++)
+        n += !*s;
+    return n;
+}
+static int license_now(int which)                             /* one of another country does not count, but it is still there on the way back */
+{
+    int of = chosen(SAVED->licensed_in);
+    (void)which;
+    return (of < 0 ? USA : of) != country_now(0) || MORE->license > licenses() ? OFF : MORE->license;
+}
+static void choose_license(int which, int n)
+{
+    country_is_set();
+    SAVED->licensed_in = SAVED->country;
+    (void)which, MORE->license = (unsigned char)(n & 7);
+}
 static const char *license_name(int which, int n, char *room)
 {
-    static const char names[][11] = {"Off", "Technician", "General", "Advanced", "Extra"};
-    return (void)which, (void)room, names[n];
+    const char *s = countries[country_now(0)].licenses;
+    (void)which, (void)room;
+    if (!n)
+        return "Off";
+    while (--n)
+        while (*s++)
+            ;
+    return s;
 }
-const struct setting license = {0, EXTRA, license_now, choose_license, license_name, 0};
+const struct setting license = {0, 7, license_now, choose_license, license_name, 0};           /* 7: see licenses() */
 
-/* ---- the segments, kHz ---- */
-
-struct segment { unsigned short who, from, to; };
-
-static const struct segment bands[] = {                       /* 97.301 (b) to (e): which license may use them at all */
-    {HIGHER, 1800, 2000},
-    {E, 3500, 4000}, {T | G | A, 3525, 3600}, {A, 3700, 4000}, {G, 3800, 4000},
-    {E, 7000, 7300}, {A, 7025, 7300}, {T | G, 7025, 7125}, {G, 7175, 7300},
-    {HIGHER, 10100, 10150},
-    {E, 14000, 14350}, {G | A, 14025, 14150}, {A, 14175, 14350}, {G, 14225, 14350},
-    {HIGHER, 18068, 18168},
-    {E, 21000, 21450}, {T | G | A, 21025, 21200}, {A, 21225, 21450}, {G, 21275, 21450},
-    {HIGHER, 24890, 24990},
-    {HIGHER, 28000, 29700}, {T, 28000, 28500}};
-
-enum { DATA = 1, SSB = 2, AM_FM = 4, CW = 8, PHONE = SSB | AM_FM };
-static const struct segment emissions[] = {                   /* 97.305 (c): what is sent there. CW may be sent everywhere: (a) */
-    {DATA | PHONE, 1800, 2000}, {DATA, 3500, 3600}, {PHONE, 3600, 4000}, {DATA, 7000, 7125}, {PHONE, 7125, 7300}, {DATA, 10100, 10150},
-    {DATA, 14000, 14150}, {PHONE, 14150, 14350}, {DATA, 18068, 18110}, {PHONE, 18110, 18168}, {DATA, 21000, 21200}, {PHONE, 21200, 21450},
-    {DATA, 24890, 24930}, {PHONE, 24930, 24990}, {DATA, 28000, 28300}, {PHONE, 28300, 29700}};
+/* ---- what may be sent ---- */
 
 static const struct signal { unsigned char kind; short below, above; } signals[] = {         /* by mode; Hz from the carrier */
-    {SSB, 2800, 0}, {DATA, 2800, 0}, {SSB, 0, 2800}, {DATA, 0, 2800}, {CW, 75, 75}, {CW, 75, 75}, {AM_FM, 5500, 5500}, {AM_FM, 3000, 3000}};
+    {SSB, 2800, 0}, {DATA, 2800, 0}, {SSB, 0, 2800}, {DATA, 0, 2800}, {CW, 75, 75}, {CW, 75, 75}, {FM, 5500, 5500}, {AM, 3000, 3000}};
 
 static int inside(const struct segment *s, unsigned count, unsigned who, int from, int to)
 {
     for (; count--; s++)
-        if (s->who & who && from >= s->from * 1000 && to <= s->to * 1000)
+        if (s->who & who && from >= s->from * 500 && to <= s->to * 500)
             return 1;
     return 0;
 }
@@ -78,9 +100,9 @@ static int inside(const struct segment *s, unsigned count, unsigned who, int fro
 static const unsigned short channels[] = {5332, 5348, 5373, 5405};            /* 60 m: the middle of the signal */
 enum { NEAR = 50 };
 
-static int on_60_m(int hz, const struct signal *s)            /* 97.303 (h), without the limits for the power */
+static int on_60_m(int hz, const struct signal *s)            /* 97.303 (h), without the limits for the power. In Canada it is the same */
 {
-    if (s->kind == AM_FM)                                     /* wider than 2.8 kHz */
+    if (s->kind & (AM | FM))                                  /* wider than 2.8 kHz */
         return 0;
     if (hz - s->below >= 5351500 && hz + s->above <= 5366500)
         return 1;
@@ -93,20 +115,28 @@ static int on_60_m(int hz, const struct signal *s)            /* 97.303 (h), wit
 }
 
 #define COUNT(table) (sizeof table / sizeof *table)
+enum { M60_FROM = 5250000, M60_TO = 5450000 };
 
-static int covered(int class, unsigned kind, int from, int to)                /* 60 m is not in the tables */
+static int covered(const struct country *c, int class, unsigned kind, int from, int to)        /* 60 m only where it is in the tables */
 {
-    if (class == TECHNICIAN && (from < 28000000 ? kind != CW : kind == AM_FM))                 /* 97.307 (f) (9) and (10) */
+    if (!inside(c->bands, c->bands_count, 1u << (class - 1), from, to))
         return 0;
-    return inside(bands, COUNT(bands), 1u << (class - 1), from, to) && (kind == CW || inside(emissions, COUNT(emissions), kind, from, to));
+    if (c == &countries[USA] && class == TECHNICIAN && (from < 28000000 ? kind != CW : kind & (AM | FM)))      /* 97.307 (f) (9) and (10) */
+        return 0;
+    if (kind == CW)
+        return !(c == &countries[JAPAN] && class == FOURTH);
+    if (from > M60_FROM && to < M60_TO)                       /* no plan is worth it there. Ofcom has 6 kHz, the others less */
+        return kind != FM && (kind != AM || c == &countries[UK]);
+    return inside(c->plan, c->plan_count, kind, from, to);
 }
 
 int licensed(int class, int mode, int hz)
 {
+    const struct country *c = &countries[country_now(0)];
     const struct signal *s = &signals[mode & 7];
-    if (hz > 5250000 && hz < 5450000)
-        return class > TECHNICIAN && on_60_m(hz, s);
-    return covered(class, s->kind, hz - s->below, hz + s->above);
+    if (c->on_channels && hz > M60_FROM && hz < M60_TO)
+        return class >= c->on_channels && on_60_m(hz, s);
+    return covered(c, class, s->kind, hz - s->below, hz + s->above);
 }
 
 /* ---- where they end ---- */
@@ -134,18 +164,19 @@ static void mark(int away, draw *line, int row)
 void boundaries(draw *line, int row)                          /* cwview-head has its own waterfall */
 {
     int class = license_now(0);
+    const struct country *c = &countries[country_now(0)];
     const struct vfo *v = VFO(VFO_IN_USE ^ (SPLIT ? 1 : 0));  /* the one that transmits */
     const struct signal *s = &signals[v->mode & 7];
     int dial = TRANSMITTING ? v->hz : VFO(VFO_IN_USE)->hz;
     if (!class)
         return;
-    for (unsigned i = 0; i < 2 * (COUNT(bands) + COUNT(emissions)); i++) {
-        const struct segment *e = i / 2 < COUNT(bands) ? &bands[i / 2] : &emissions[i / 2 - COUNT(bands)];
-        int hz = (i & 1 ? e->to : e->from) * 1000;
-        if (covered(class, s->kind, hz - 1, hz - 1) != covered(class, s->kind, hz + 1, hz + 1))
+    for (unsigned i = 0; i < 2u * (c->bands_count + c->plan_count); i++) {
+        const struct segment *e = i / 2 < c->bands_count ? &c->bands[i / 2] : &c->plan[i / 2 - c->bands_count];
+        int hz = (i & 1 ? e->to : e->from) * 500;
+        if (covered(c, class, s->kind, hz - 1, hz - 1) != covered(c, class, s->kind, hz + 1, hz + 1))
             mark(hz - dial, line, row);
     }
-    if (class == TECHNICIAN || s->kind == AM_FM)
+    if (!c->on_channels || class < c->on_channels || s->kind & (AM | FM))
         return;
     mark(5351500 - dial, line, row);
     mark(5366500 - dial, line, row);
