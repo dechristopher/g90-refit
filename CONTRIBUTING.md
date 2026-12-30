@@ -35,8 +35,22 @@ The new files are in `build/`. The tool also shows their size and the room that 
 
 The tests need two more things:
 
-- [Unicorn](https://www.unicorn-engine.org), the emulator for the processor, and `pkg-config`: `brew install unicorn pkgconf` on a Mac, or `apt install libunicorn-dev pkg-config` on Debian and Ubuntu.
+- [Unicorn](https://www.unicorn-engine.org) 2.1.1 or newer, the emulator for the processor, and `pkg-config`: `brew install unicorn pkgconf` on a Mac, or `apt install libunicorn-dev pkg-config` on Debian and Ubuntu.
 - For the page of the flasher: Chrome or Chromium, and Node.js. Without them, the tests of the page are skipped. If the browser is in an unusual place, write its path in `$G90_BROWSER`.
+
+### Or use a container
+
+With [Docker](https://www.docker.com), you do not need any of these tools on your computer. You still need Xiegu's two files and the key.
+
+    make container
+    make container DO=test
+    make container DO='test T=menu'
+
+The first line builds both units into `build/`. The others run all tests, or only those in `tests/menu`. The first time, Docker downloads the tools, and the image needs 2 GB on your disk. The tests use up to 4 GB of memory.
+
+The container can read your copy of the project, but it can only write to `build/`. For `make docs`, `make sizes`, `make pictures` and `make release` you need the tools on your computer.
+
+The container has its own version of clang, so its files are not the same, byte for byte, as those from a Mac. The tests in the container check the code that this version makes. Nobody has tried it on a radio yet.
 
 ## Where to find what
 

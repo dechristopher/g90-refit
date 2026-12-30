@@ -1,5 +1,6 @@
 # What one does most often. The programs behind it say more: go run ./cmd/g90fw, and go run ./cmd/docs
 
+DO       ?= build
 PACKAGES ?= 3
 AT_ONCE  ?= 6
 g90fw    := go run ./cmd/g90fw
@@ -15,12 +16,17 @@ help:
 	@echo "make sizes           docs/sizes.md, from the versions in build/"
 	@echo "make pictures        the pictures and films of the firmware, in docs/images and web/films"
 	@echo "make release         a release of the last commit: docs/releasing.md"
+	@echo "make container       both units, built in a container that has all that is needed"
+	@echo "make container DO=test   all tests there. DO='test T=menu' works, too"
 
+# Both get the same number for the Version page.
+build: digits := $(shell od -An -N3 -tx1 /dev/urandom)
+build: id = $(word 1,$(digits))$(word 2,$(digits))$(word 3,$(digits))
 build:
-	$(g90fw) build main
-	$(g90fw) build head
+	$(g90fw) build -id $(id) main
+	$(g90fw) build -id $(id) head
 
-# A test program has up to 900 MB. So many of them run together, and each does so many tests at once.
+# A test program has up to 450 MB. So many of them run together, and each does so many tests at once.
 test:
 	go vet $(only)
 	go test -p $(PACKAGES) -parallel $(AT_ONCE) -timeout 30m $(only)
@@ -42,4 +48,10 @@ pictures:
 release:
 	$(g90fw) release
 
-.PHONY: help build test serve docs sizes pictures release
+# The container may read the project, but only write to build/, and to the volume that keeps what has been compiled.
+container:
+	mkdir -p build
+	docker build -t g90-refit - < Dockerfile
+	docker run --rm --init --memory 4g -u "$$(id -u):$$(id -g)" -v "$(CURDIR)":/refit:ro -v "$(CURDIR)/build":/refit/build -v g90-refit:/home/refit g90-refit make $(DO)
+
+.PHONY: help build test serve docs sizes pictures release container

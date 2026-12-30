@@ -130,6 +130,8 @@ You need [Go](https://go.dev) and clang. On a Mac, clang is in Apple's command l
     go run ./cmd/g90fw build main
     go run ./cmd/g90fw build head
 
+If you have Docker, `make container` does the same without Go and clang on your computer.
+
 Each patch is a folder in `patches/`, with a few C files and a list of the places where it hooks into Xiegu's code. [findings.md](docs/findings.md) is a map of that code. [releasing.md](docs/releasing.md) explains how to
 make a release, and how to check that a release was built from this source.
 
