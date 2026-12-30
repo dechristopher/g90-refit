@@ -213,9 +213,34 @@ func (p tab) count(which string) int {
 	return ask[int](p, "document.querySelectorAll("+quoted(which)+").length")
 }
 
+// click presses it as soon as it is there and stands still, and again if the page has put another one in its place between press and release.
+// chromedp.Click keeps to the element that it has found first: then it waits for good.
 func (p tab) click(which string) {
 	p.t.Helper()
-	p.do(chromedp.Click(chromedp.CSS(which), chromedp.NodeVisible))
+	place := fmt.Sprintf(`(async () => {
+		const which = %s, e = document.querySelector(which), about = document.body.dataset;
+		if (!e || e.disabled) return null;
+		e.scrollIntoViewIfNeeded();
+		const middle = () => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, before = middle();
+		await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+		const [x, y] = middle();
+		if (x !== before[0] || y !== before[1] || !e.contains(document.elementFromPoint(x, y))) return null;
+		about.pressed = 'no';
+		addEventListener('click', c => { if (c.target.closest(which)) about.pressed = 'yes'; }, { capture: true, once: true });
+		return [x, y];
+	})()`, quoted(which))
+	for start := time.Now(); time.Since(start) < time.Minute; pause(20) {
+		at := ask[[]float64](p, place)
+		if at == nil {
+			continue
+		}
+		p.do(chromedp.MouseClickXY(at[0], at[1]))
+		if ask[bool](p, "document.body.dataset.pressed !== 'no'") {
+			return
+		}
+	}
+	p.shoot("wrong")
+	check.That(p.t, false, "there is no %s to press", which)
 }
 
 // point moves the mouse there.
@@ -243,6 +268,25 @@ func (p tab) shoot(name string) {
 	check.That(p.t, err == nil, "%v", err)
 	name = strings.ReplaceAll(p.t.Name(), "/", "-") + "-" + name + ".png"
 	check.That(p.t, os.WriteFile(filepath.Join(*folder, name), png, 0o644) == nil, "cannot write %s", name)
+}
+
+// flash presses the button to flash, and then somebody does this with the radio. Its time goes on while the page is busy, so it cannot be there first.
+func (p tab) flash(unit firmware.Unit, script string) {
+	p.t.Helper()
+	ask[any](p, `(() => {
+		window.radio = null, document.body.dataset.said = '';
+		window.notes ??= new MutationObserver(() => { for (const e of document.querySelectorAll('#now, #doing')) document.body.dataset.said += e.textContent + '\n'; });
+		notes.observe(document.body, { subtree: true, childList: true, characterData: true });
+	})()`)
+	p.click("#start")
+	p.radio(unit, script)
+}
+
+// said waits until the page says this while it flashes. It may be over already: some of it is only there for a moment. What wait looks at has to be in the
+// page: in some browsers it does not see its variables.
+func (p tab) said(text string) {
+	p.t.Helper()
+	p.wait("document.body.dataset.said.includes(" + quoted(text) + ")")
 }
 
 // radio is a radio behind the port from now on, and what somebody does with it.

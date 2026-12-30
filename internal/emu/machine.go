@@ -466,7 +466,9 @@ func (m *Machine) run(how func() C.int) {
 		m.since = time.Now()
 		defer guard(m)()
 	}
-	m.must(how())
+	if err := how(); err != 0 {
+		m.T.Fatalf("emulator: %s at %#x, called from %#x", C.GoString(C.uc_strerror(C.uc_err(err))), m.Reg(PC), m.Reg(LR))
+	}
 	m.check()
 }
 
@@ -538,10 +540,15 @@ func (m *Machine) CallOn(stack int, where any, args ...int) int {
 	return m.call(false, stack, where, args)
 }
 
-// Interrupt is a Call in the middle of something else.
+// Interrupt is a Call in the middle of something else, whose part of the stack stays as it is.
 func (m *Machine) Interrupt(where any, args ...int) int {
 	m.T.Helper()
-	return m.call(true, m.Stack, where, args)
+	const registers = 0x68 // which the processor puts there first
+	stack := m.Stack
+	if now := m.Reg(SP); now > ramAt && now < stack {
+		stack = (now - registers) &^ 7
+	}
+	return m.call(true, stack, where, args)
 }
 
 // InterruptOn does it with the stack there.

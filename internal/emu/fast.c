@@ -79,6 +79,15 @@ int memory_on(uc_engine *uc, void *data)
     return err ? err : hook(uc, UC_HOOK_TLB_FILL, rights, data, 1, 0);
 }
 
+// Functions of the test instead of a page of memory. Unicorn 2.1.1, which Debian has, does not find the page while the rights are ours.
+static uc_err instead(uc_engine *uc, uint32_t page, uc_cb_mmio_read_t reads, uc_cb_mmio_write_t writes, void *data)
+{
+    uc_err err = uc_ctl_tlb_mode(uc, UC_TLB_CPU);
+    err = err ? err : uc_mem_unmap(uc, page, 0x1000);
+    err = err ? err : uc_mmio_map(uc, page, 0x1000, reads, data, writes, data);
+    return err ? err : uc_ctl_tlb_mode(uc, UC_TLB_VIRTUAL);
+}
+
 // A routine from its first instruction until it returns; out: pc, sp, r0, whether it did
 int call(uc_engine *uc, uint32_t where, const uint32_t *args, int n, uint32_t stack, uint32_t stop, uint32_t *out)
 {
@@ -214,8 +223,7 @@ static void send_pixels(uc_engine *uc, uint64_t at, uint32_t size, Screen *s)
 
 int screen_on(uc_engine *uc, Screen *s)
 {
-    uc_err err = uc_mem_unmap(uc, PINS, 0x1000);
-    err = err ? err : uc_mmio_map(uc, PINS, 0x1000, pins_read, s, pins_write, s);
+    uc_err err = instead(uc, PINS, pins_read, pins_write, s);
     err = err ? err : hook(uc, UC_HOOK_CODE, send_bytes, s, 0x08013460, 0x08013460);
     err = err ? err : hook(uc, UC_HOOK_CODE, send_color, s, 0x080134B0, 0x080134B0);
     return err ? err : hook(uc, UC_HOOK_CODE, send_pixels, s, 0x080134FC, 0x080134FC);
@@ -260,8 +268,7 @@ static void page_write(uc_engine *uc, uint64_t offset, unsigned size, uint64_t v
 int page_on(uc_engine *uc, Page *p)
 {
     uc_err err = uc_mem_read(uc, p->base, p->bytes, sizeof p->bytes);
-    err = err ? err : uc_mem_unmap(uc, p->base, 0x1000);
-    return err ? err : uc_mmio_map(uc, p->base, 0x1000, page_read, p, page_write, p);
+    return err ? err : instead(uc, p->base, page_read, page_write, p);
 }
 
 // ---- hooks that call Go. Those for memory see rights() ----
@@ -293,10 +300,14 @@ int go_hook(uc_engine *uc, uc_hook *handle, int kind, uint32_t first, uint32_t l
 
 // ---- what is a macro in Unicorn's header ----
 
+enum { CODE = 16 << 20 };                                      // bytes for the translated code: enough for 4 times ours. Unicorn would take 1 GB, and
+                                                               // the one of Debian fills all of it whenever it forgets the code
+
 int start(uc_engine **uc)
 {
     uc_err err = uc_open(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS, uc);
-    return err ? err : uc_ctl_set_cpu_model(*uc, UC_CPU_ARM_CORTEX_M4);
+    err = err ? err : uc_ctl_set_cpu_model(*uc, UC_CPU_ARM_CORTEX_M4);
+    return err ? err : uc_ctl_set_tcg_buffer_size(*uc, CODE);
 }
 
 int forget(uc_engine *uc, uint32_t first, uint32_t end)

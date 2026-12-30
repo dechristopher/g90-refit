@@ -102,3 +102,25 @@ func TestMachinesGoAway(t *testing.T) {
 		t.Errorf("%d MB", mb)
 	}
 }
+
+// As in the radio: what it interrupts may have something on the stack.
+func TestAnInterruptLeavesTheStackAlone(t *testing.T) {
+	m := New(t, "main")
+	m.Write(loop, []byte{0x30, 0xB5, 0x00, 0xBF, 0x30, 0xBD}) // push {r4, r5, lr}; nop; pop {r4, r5, pc}
+	m.Forget(loop, loop+6)
+	m.SetReg(R4, 0x1234)
+	m.SetReg(R5, 0x5678)
+	inside := false
+	m.On(loop+2, func() {
+		m.SetReg(R4, 1)
+		m.SetReg(R5, 2)
+		if !inside {
+			inside = true
+			m.Interrupt(loop)
+		}
+	})
+	m.Call(loop)
+	if m.Reg(R4) != 0x1234 || m.Reg(R5) != 0x5678 {
+		t.Errorf("they are %#x and %#x", m.Reg(R4), m.Reg(R5))
+	}
+}
