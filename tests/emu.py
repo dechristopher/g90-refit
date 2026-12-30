@@ -12,6 +12,7 @@ import threading
 import time
 import sys
 import tomllib
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -102,11 +103,25 @@ def build(*names):
 RUNNING = {}
 
 
+MOST_MEMORY, LONGEST = 1500, 60                                  # MB: most files of tests need less than 300; and s for one call
+LIBPROC = ctypes.CDLL("/usr/lib/libproc.dylib")
+
+
+def memory():
+    """The MB that this process has, with what macOS has compressed."""
+    usage = (ctypes.c_uint64 * 64)()                             # rusage_info_v2: a UUID, then ri_phys_footprint is the eighth number
+    LIBPROC.proc_pid_rusage(os.getpid(), 2, ctypes.byref(usage))
+    return usage[9] >> 20
+
+
 def watchdog():
-    """Stop code that hangs. Unicorn's own timeout starts a thread for every call, which doubles the time of short ones."""
-    while time.sleep(1) is None:
+    """Stop code that hangs, and fail. A test may keep a picture of every ms, and wait for something that never comes: it would fill the memory until
+    the whole computer stands still. Unicorn's own timeout starts a thread for every call, which doubles the time of short ones."""
+    while time.sleep(0.5) is None:
+        much = memory() > MOST_MEMORY
         for u, since in list(RUNNING.items()):
-            if time.monotonic() - since > 60:
+            if much or time.monotonic() - since > LONGEST:
+                u.stuck = MemoryError(f"more than {MOST_MEMORY} MB") if much else TimeoutError(f"it runs for more than {LONGEST} s")
                 u.emu_stop()
 
 
@@ -147,6 +162,7 @@ class Machine:
         self.u = u = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         u.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_M4)
         hooks_count_at_once(u)
+        u.stuck = None                                           # or why the watchdog has stopped it
         for base, length in ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x30000), (0x40000000, 0x100000),
                              (0xE0000000, 0x100000)):
             u.mem_map(base, length, UC_PROT_ALL if base <= 0x08000000 else UC_PROT_READ | UC_PROT_WRITE)
@@ -204,12 +220,19 @@ class Machine:
 
     def emulate(self, how, *args):
         """Run the firmware with a function of fast.c, and pass on what goes wrong in it, as Uc.emu_start does it."""
-        u = self.u
-        u._hook_exception, RUNNING[u] = None, time.monotonic()
+        u, inside = self.u, self.u in RUNNING                    # inside: called by a hook of something that runs already, and is watched
+        if u.stuck:
+            raise u.stuck
+        u._hook_exception = None
+        if not inside:
+            RUNNING[u] = time.monotonic()
         try:
             status = how(u._uch, *args)
         finally:
-            RUNNING.pop(u, None)                                # the watchdog: it may have run inside itself
+            if not inside:
+                del RUNNING[u]
+        if u.stuck:
+            raise u.stuck
         if status:
             raise UcError(status)
         if u._hook_exception is not None:
@@ -247,7 +270,7 @@ class Head(Machine):
 
     def __init__(self, *names, mode=4, pitch=700, freq=14_025_000):
         super().__init__(*names)
-        self.screen, self.on_delay = Screen(window=(0, 159, 0, 127)), lambda ms: None
+        self.screen, self.on_delay, self.clocks = Screen(window=(0, 159, 0, 127)), lambda ms: None, []
         self.lcd = np.frombuffer(self.screen, "<u2", 128 * 160).reshape(128, 160)
         self.add(FAST.screen_on, self.screen)
         self.stub(0x0800A464, 0x0800A464, lambda ms, *_: self.on_delay(ms))
@@ -278,16 +301,18 @@ class Head(Machine):
 
     def clock(self, changed, ticks, slower=1):
         """Time that passes with the code and the pixels: calls changed(ms) for every new ms, which it writes to ticks before."""
-        u = self.u
+        me, n = weakref.ref(self), len(self.clocks)              # weak: Python never frees what a callback from C refers to in a circle
 
         def new_ms(ms):
+            h = me()
             try:
-                changed(ms)
+                h.clocks[n][1](ms)
             except BaseException as e:                           # as Unicorn's own binding does it
-                u._hook_exception = u._hook_exception or e
-                u.emu_stop()
+                h.u._hook_exception = h.u._hook_exception or e
+                h.u.emu_stop()
 
         c = Clock(0, slower, -1, ticks, Clock.CHANGED(new_ms))
+        self.clocks.append((c, changed))
         self.screen.clock = ctypes.pointer(c)
         self.add(FAST.clock_on, c)
         return c

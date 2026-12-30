@@ -23,6 +23,7 @@ WATERFALL = 0x20005A5C                                           # stock's; at p
 START_UP, LOGO, CLEAR, RESET_MENU = 0x0800A494, 0x0800A5B8, 0x0800A640, 0x0800A680
 PAINT, RESTART, LIGHT, BYE = 0x0800C170, 0x0800C0BE, 0x08013114, 0x08009978
 WIDTH, HEIGHT = 160, 128
+KEPT = 8                                                         # of what is played once for several tests: with pictures and machine, up to 10 MB each
 
 
 def choose(h, off=CRT, on=CRT):
@@ -173,7 +174,7 @@ def test_what_goes_to_the_screen_goes_there_as_in_stock(at):
 
 # ---- off ----
 
-@functools.cache
+@functools.lru_cache(KEPT)
 def switched_off(choice, patches=HEAD, answer=None, slow=False, dark=False):
     """The stock routine that switches off, with POWER held. The main unit answers so many ms after it has been asked: 1.05 s, but with CRT
     it is asked to do so at once."""
@@ -394,7 +395,7 @@ def test_frames_from_the_main_unit_do_not_bring_the_band_back():
 
 # ---- on ----
 
-@functools.cache
+@functools.lru_cache(KEPT)
 def started(choice, callsign="", patches=HEAD, key=(None, 0), slower=1, mark=0, bright=80):
     """Stock's start-up routine from its first line until the screen is cleared for the main screen. key: (which, after so many ms)."""
     h = Head(*patches)
@@ -569,7 +570,7 @@ def frame(h, n):
     h.write(NEW_FRAME, b"\1")
 
 
-@functools.cache
+@functools.lru_cache(KEPT)
 def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
     """Every ms from the end of the start-up screen on, in the interrupt that comes then: (ms, light, screen). data: when the first frame comes;
     view: CW Focus."""
@@ -583,7 +584,8 @@ def leaving(choice=CRT, bright=80, data=0, last_keys=0, loops=True, view=0):
         if not inside:
             inside.append(1)
             h.interrupt("each_ms", stack=h.u.reg_read(UC_ARM_REG_SP) - 0x100 & ~7)
-            seen.append((c.ms - start, light(h), h.lcd.copy()))
+            same = seen and (seen[-1][2] == h.lcd).all()         # mostly: a copy of every ms would need 1 GB for all these tests
+            seen.append((c.ms - start, light(h), seen[-1][2] if same else h.lcd.copy()))
             inside.clear()
 
     c.then = interrupt
