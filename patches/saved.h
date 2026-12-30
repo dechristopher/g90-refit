@@ -1,5 +1,5 @@
 /* Settings of ours that did not fit into the few bytes that stock has left in its own (menu.h). saved-head saves and loads them together with
- * stock's, in the same page of the flash. After a firmware without this has saved, all bits are 1: "never saved". */
+ * stock's, and in a log of its own. All bits are 1 in what has never been saved. */
 #pragma once
 struct saved {
     unsigned short notch[4];                                  /* notch-head */
@@ -33,3 +33,8 @@ struct newer {
     unsigned char less_power;                                 /* milliwatt-head: which one below 1 W, 0 = none (milliwatt.h) */
 };
 #define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */
+
+/* saved-head: how they get into the flash. What changes one outside of the menu needs none of these, as the main loop looks at all of them. */
+void keep_ours(void);                                         /* now, if anything is new */
+void keep_in_time(void);                                      /* with every pass of the main loop: when nothing has changed for a while */
+unsigned settings_sum(void);                                  /* of stock's settings, to see whether one of them has changed */

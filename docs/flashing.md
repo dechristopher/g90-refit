@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.151.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.151.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.152.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.152.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -627,6 +627,15 @@ V1.151 (the head is enough if the main unit has V1.137). Turn the radio off with
      our settings are written, and they need a better place as well.
 337. Pull the DC cable as in 336 and then flash the head: the callsign is there.
 338. Change one of the CW messages, delete the callsign, turn the radio off and on: no callsign, and all messages as they should be.
+
+V1.152 (the head is enough if the main unit has V1.137):
+
+339. After the first start wait 10 seconds, so that everything is in the new place once. Then change VFO Recenter, CW Focus and a favorite, close the menu, and pull the DC cable at once. All three are as you have set them.
+340. The same with the menu still open, 4 seconds after the last change.
+341. Move the notch with the knob, wait 6 seconds, and pull the DC cable: the pitch is still there. The notch itself is off, as always after power-on.
+342. Set the filter knob to an unusual width, tune to another frequency, wait 10 seconds, and pull the DC cable. Is the frequency the new one or an old one? And the filter? That tells how far the emergency save gets: the frequency is at
+     its beginning, the filters at its end.
+343. In normal use: does anything stand still for a moment that did not before, such as the picture when you close the menu?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

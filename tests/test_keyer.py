@@ -942,9 +942,10 @@ def test_stack_stays_clear_of_our_ram():
     edit(h, 1, [*typed("CQ"), SAVE])
     h.spectrum([5] * 160)
     free, scope, meter = h.read(free_from, 0x2000BF00 - free_from), range(0x200098A0, 0x200098AC), range(0x200098B6, 0x200098BB)
-    for ours in (scope, meter):                                  # where the scope is, for VFO Scroll; the number for the SWR, and if TX is there
+    news = range(0x200098BC, 0x200098C0)
+    for ours in (scope, meter, news):                            # where the scope is; the number for the SWR, and if TX is there; saved-head's clock
         assert h.read(ours[0], len(ours)) != b"\xa5" * len(ours)
-    deepest = next(at for at, b in enumerate(free, free_from) if b != 0xA5 and at not in scope and at not in meter)
+    deepest = next(at for at, b in enumerate(free, free_from) if b != 0xA5 and all(at not in ours for ours in (scope, meter, news)))
     assert deepest > 0x2000A900, hex(deepest)
 
 

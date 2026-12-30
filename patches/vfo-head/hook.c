@@ -203,7 +203,7 @@ __attribute__((naked)) void vfo_key(void)
 
 void keep_filter_knob(void);                                  /* filter-head */
 void dial_comes_back(void);                                   /* dial-head */
-int before_knobs(int which) { return follow_vfo(), keep_filter_knob(), dial_comes_back(), clicks_of(which); }
+int before_knobs(int which) { return follow_vfo(), keep_in_time(), keep_filter_knob(), dial_comes_back(), clicks_of(which); }
 
 static void keep_all(void) { keep_basic(OTHER), keep_offsets(), keep_rest(OTHER, LOST); }
 

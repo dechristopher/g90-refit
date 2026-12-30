@@ -440,7 +440,7 @@ def test_the_newer_settings_survive_a_power_cycle():
     d.h.call(0x0800FF44)
     d.h.write(NEWER, bytes(8)), d.h.write(SAVED, bytes(0x80)), power_on(d.h)
     assert d.h.read(NEWER, 8) == kept and d.h.read(SAVED, 0x80) == first
-    assert d.h.read(0x0803E400 + 0xA4, 0x40) == b"\xff" * 0x40                 # and nothing beyond them and the callsign is written
+    assert d.h.read(0x0803E400 + 0xC0, 0x40) == b"\xff" * 0x40                 # and nothing beyond their entry is written
 
 
 @pytest.mark.parametrize("left", (b"\xff" * 8, bytes(8)))
@@ -490,18 +490,22 @@ def flash_after(name, *acts):
 
 
 def test_nothing_is_written_if_nothing_changed():
-    """The flash wears out. Stock's words are written once, when the menu closes, whatever has been changed in between."""
+    """The flash wears out. Everything is written once, when the menu closes, whatever has been changed in between."""
     d, erased = desk(), []
     for at in (0x0800542C, 0x0800FD6C):                          # erase a page; save the words of the menus
         d.h.u.hook_add(UC_HOOK_CODE, lambda *_, at=at: erased.append(at), begin=at, end=at)
     d.system(go("Backlight"), dial(5), NEXT, PIN, EXIT, EXIT), d.system(dial(3), EXIT), d.system(dial(0), CLOSE)
-    d.system(go("Backlight"), knob(1), knob(-1), CLOSE), d.system(go("VFO Scroll"), knob(1), CLOSE)     # that one is not stock's
+    d.system(go("Backlight"), knob(1), knob(-1), CLOSE), d.system(go("VFO Scroll"), knob(1), knob(-1), CLOSE)
     d.menu(VOL, knob(3), EXIT), d.menu(VOL, OK)
     assert erased == []
     d.system(go("Backlight"), knob(1), knob(-2), dial(-1), knob(1), dial(9), knob(1), EXIT, EXIT)
     assert sorted(erased) == [0x0800542C, 0x0800FD6C]
     d.menu(VOL, knob(3), OK)
     assert len(erased) == 4 and stored(d)
+    d.system(go("VFO Scroll"), knob(1), CLOSE)                   # that one is in the page of stock's settings
+    assert erased[4:] == [0x0800542C]
+    d.system(go("Recenter"), knob(1), CLOSE), d.system(go("Recenter"), PIN, CLOSE)
+    assert len(erased) == 5                                      # and these are in our log, where there is still room
 
 
 @pytest.mark.parametrize("name,clicks,change,value", [

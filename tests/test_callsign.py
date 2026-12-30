@@ -3,14 +3,15 @@ import random
 import struct
 
 import pytest
-from emu import UC_HOOK_CODE, Head
+from emu import Head
+from flash import ERASED, MESSAGES_PAGE, SETTINGS_PAGE, WORDS_PAGE, Flash
 from test_define import power_on
 from test_keyer import HEAD
 
-RAM, PAGE, SETTINGS_PAGE, MESSAGES_PAGE = 0x2000587C, 0x0803D800, 0x0803E000, 0x0803F000
+RAM, PAGE = 0x2000587C, 0x0803D800
 KEPT, COPY_OF_V1_149 = 0x7E0, 0x488                              # in the page of the messages, and in that of the settings
 OURS, NEWER = 0x20008880, 0x20008948
-BLANK, ERASED = b"\xff" * 28, b"\xff" * 0x800
+BLANK = b"\xff" * 28
 
 
 def as_saved(callsign):
@@ -19,38 +20,18 @@ def as_saved(callsign):
 
 
 class Radio:
-    """Its flash goes on, and its memory does not. It is as strict as the real flash: a word has to be erased before it is written, and to be opened
-    before that, once."""
+    """Its flash goes on, and its memory does not."""
 
     def __init__(self, patches=HEAD, flash=(BLANK, ERASED, ERASED)):
         h = self.h = Head(*patches)
         for at, data in zip((PAGE, SETTINGS_PAGE, MESSAGES_PAGE), flash):
             h.write(at, data)
-        self.erased, self.words, self.power, self.open = [], 0, None, False
-        self.really = h.write
-        h.write = self.write
-        h.u.hook_add(UC_HOOK_CODE, lambda *_: self.opens(True), begin=0x08005404, end=0x08005404)
-        h.u.hook_add(UC_HOOK_CODE, lambda *_: self.opens(False), begin=0x0800541C, end=0x0800541C)
+        h.write(WORDS_PAGE, ERASED)
+        self.f = Flash(h)
         h.write(RAM, bytes(28))
         power_on(h)
 
-    def opens(self, now):
-        assert self.open != now
-        self.open = now
-
-    def write(self, at, data):
-        """power: so many words can still be written, None = as many as one likes."""
-        if data == ERASED:
-            assert self.open
-            self.erased.append(at)
-        elif isinstance(data, int) and PAGE <= at < 0x08040000:
-            assert self.open and (self.power == 0 or self.h.word(at) == -1)
-            self.words += 1
-            if self.power is not None:
-                if not self.power:
-                    return
-                self.power -= 1
-        self.really(at, data)
+    erased = property(lambda self: self.f.erased, lambda self, value: setattr(self.f, "erased", value))
 
     @property
     def flash(self):
@@ -80,7 +61,7 @@ class Radio:
     def callsign(self):
         """What the start-up screen shows. Stock's editor reads the page, so that has to be the same."""
         there, length = struct.unpack("<2I", self.h.read(RAM, 8))
-        assert self.h.read(PAGE, 28) == self.h.read(RAM, 28) and not self.open
+        assert self.h.read(PAGE, 28) == self.h.read(RAM, 28) and not self.f.open
         return self.h.read(RAM + 8, length).decode() if there == 0xAA else None
 
 
@@ -92,7 +73,7 @@ def message(r, n, text):
     total = 0
     for word, in struct.iter_unpack("<I", page[:-4]):
         total = ((total << 5 | total >> 27) & 0xFFFFFFFF) ^ word
-    r.really(MESSAGES_PAGE, bytes(page[:-4]) + struct.pack("<I", total))
+    r.f.really(MESSAGES_PAGE, bytes(page[:-4]) + struct.pack("<I", total))
     assert text_of(r, n) == text
 
 
@@ -122,14 +103,15 @@ def test_the_power_may_fail_at_any_moment():
     r = Radio().edit("KF1BER").off().again()
     message(r, 2, "CQ POTA KF1BER")
     r.h.write(OURS, bytes(range(1, 0x81))), r.h.write(NEWER, bytes([1, 2, 3, 1, 4, 5, 6, 7]))
-    before, start = r.flash, r.words
+    before = r.flash
+    r.f.forget()
     r.off()
-    whole = r.words - start
-    assert 250 < whole < 270
+    whole = r.f.words
+    assert 220 < whole < 270
     for words in [0, 1, 24, 100, 226, 227, 228, *range(whole - 9, whole + 1)]:
         cut = Radio(flash=before)
         cut.h.write(OURS, bytes(range(1, 0x81)))
-        cut.erased, cut.power = [], words
+        cut.erased, cut.f.power = [], 1 + words
         cut.off()
         assert cut.erased == [SETTINGS_PAGE] and cut.flash[2] == before[2]
         after = cut.again(flashed=True)
@@ -144,7 +126,7 @@ def test_switching_off_only_writes_the_settings():
         r.off()
         assert r.erased == [SETTINGS_PAGE]
         r = r.again()
-        assert not r.erased and r.words == 0
+        assert not r.erased and r.f.words == 0
 
 
 def test_the_messages_stay():
@@ -194,7 +176,7 @@ def test_a_deleted_one_does_not_come_back():
 
 def test_nor_one_that_an_older_firmware_has_deleted():
     r = Radio().edit("KF1BER").off()
-    r = r.again([n for n in HEAD if n != "saved-head"]).edit("").again()
+    r = r.again(["head"]).edit("").again()
     assert r.callsign is None and r.kept == BLANK and r.again(flashed=True).callsign is None
 
 
@@ -221,7 +203,7 @@ def test_the_copy_of_v1_149_is_used_once():
     r = Radio(flash=(BLANK, bytes(settings), ERASED))
     assert r.callsign == "KF1BER" and r.kept == as_saved("KF1BER")
     r.off()
-    assert r.flash[1][COPY_OF_V1_149:][:28] == BLANK and r.edit("NR7Y").again(flashed=True).callsign == "NR7Y"
+    assert r.flash[1][COPY_OF_V1_149:][:8] != as_saved("KF1BER")[:8] and r.edit("NR7Y").again(flashed=True).callsign == "NR7Y"
 
 
 def test_the_one_in_stocks_page_counts():
@@ -247,7 +229,7 @@ def test_what_is_no_callsign_is_not_taken_for_one(junk, page, at):
     flash = [BLANK, Radio().off().flash[1], ERASED]
     flash[page] = flash[page][:at] + junk + flash[page][at + 28:]
     r = Radio(flash=flash)
-    assert r.h.read(RAM, 28) == BLANK and not r.erased and r.words == 0
+    assert r.h.read(RAM, 28) == BLANK and not r.erased and r.f.words == 0
     assert r.edit("KF1BER").again(flashed=True).callsign == "KF1BER"       # and it is no obstacle
 
 

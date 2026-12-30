@@ -609,10 +609,11 @@ def test_nothing_else_in_the_page_changes():
         h.call(0x0800FF44)
         pages.append(h.read(0x0803E000, 0x810))
     ours, stock = pages
-    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x488:] == stock[0x488:]
+    assert ours[:0x400] == stock[:0x400] and stock[0x38C:0x800] == b"\xff" * 0x474 and ours[0x4C0:] == stock[0x4C0:]
+    assert ours[0x4A0:0x4BC] == b"\xff" * 24 + struct.pack("<I", 1)              # the filters before; room for more; the number, and a sum
     assert ours[0x400:0x488] == bytes(range(100, 228)) + bytes(range(1, 9))
     assert len(set(stock[0x60:0x300])) == 256 and stock[0x800:] == b"\x12" * 16
-    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * 34 + ["close"]
+    assert steps[1] == ["open", "erase"] + ["write"] * 227 + ["close"] and steps[0] == steps[1][:-1] + ["write"] * (34 + 6 + 2) + ["close"]
 
 
 def test_a_factory_reset_leaves_them():

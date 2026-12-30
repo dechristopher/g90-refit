@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| Every setting survives when the DC cable is pulled (V1.152). Recenter did not, on the owner's radio | **emulated**: each line of the menu, with any length of the emergency save, or none | `G90_DispUnit_v1.152.xgf`; the main unit only has the new number |
 | The callsign is kept in a safer place (V1.151). With V1.150 it was gone again after flashing, on the owner's radio | **emulated**: also if the power fails at any word of the emergency save | `G90_DispUnit_v1.151.xgf`; the main unit only has the new number |
 | Faster and smaller, and nothing looks or sounds different (V1.150). The owner asked for it: the scope is painted in a third of the time, the audio interrupt has more to spare, and the head has 25 KB free instead of 15 | **emulated**: the same pixels and the same audio as V1.149, compared one by one | `G90_{Main,Disp}Unit_v1.150.xgf`; either one works with the other of V1.149 |
 | The callsign is still there after flashing (V1.149). The owner noticed that it was gone each time, and the CW messages were not | **radio**: it was not. See "The callsign" below | `G90_DispUnit_v1.149.xgf`; the main unit only has the new number |
@@ -125,7 +126,8 @@ Two builds had faults that only the radio showed:
   the page with the CW messages, which survives flashing (**radio**). That page is only written when a message or the callsign is edited. If there is neither a callsign nor a deleted one in stock's page at power-on,
   whatever else is there, the copy goes back. What was deleted or reset is not in the copy either. The first flash of a firmware with this still loses it, because there is no copy yet.
 - **When the supply fails** (**static**). The head watches its 3.3 V from the end of the start-up screen on (PVD, 2.9 V, interrupt 1 at `0x08009054`): it turns the lights off, erases the page of the settings, writes all 261 words again, and
-  resets. That takes 50 ms or more, and whether the power lasts so long nobody has measured. Ours are the last 34 of these words. In V1.149 the callsign came behind them, as words 262 to 268. Holding POWER is safe: it switches this off, saves, and only then
+  resets. That takes 50 ms or more, and the power does not last so long: ours are the last of these words, and up to V1.151 Recenter, the last but one, was not saved (**radio**). In V1.149 the callsign came behind them. How far it gets
+  is not known. Stock's own settings are the first 24 words, the bands 168 more, and the filters 35. Holding POWER is safe: it switches this off, saves, and only then
   asks the main unit to cut the supply. If the main unit does not answer within 3 s, the head resets when POWER is let go, and the radio is on again. That is when the DC cable has to be pulled: after a transfer
   that stopped, or when the units do not hear each other. For flashing it is not needed otherwise (**radio**), so the main unit's processor has no power either while the radio is off.
 - Main: ends `0x0802f2e0` of 1 MB. Earlier official main images were larger than our patched one, up to 289,488 bytes (V1.04).
@@ -226,7 +228,7 @@ Two builds had faults that only the radio showed:
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
 | `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`, `usual-head` the one at `0x200098ba`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`, `usual-head` the one at `0x200098ba`, `saved-head` four at `0x200098bc`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -456,9 +458,17 @@ The width, N FOLLOW and the pitch that the dial has set last are saved. If the n
 power-on, it starts at that pitch. That it is on is not saved. What V1.108 or older had saved for the widths and N FOLLOW goes on until something is
 changed, and stays as it was for a way back.
 
-Where they are saved: stock erases the 2 KB page of its settings and fills the first 908 bytes. `saved-head` adds ours at `0x0803e400`, in the
-same step, so the flash wears no faster. After a version without it has saved, they read as "never saved". A factory reset leaves them alone,
-as it does the other settings of ours (**emulated**). `patches/saved.h` has room for more: the first 128 bytes are full, and `struct newer` follows them in the flash.
+**Where our settings are saved** (V1.152, `saved-head`, all **emulated**). In two places, as entries of 192 bytes: 136 bytes of settings (`patches/saved.h`), the filters in units of 50 Hz, 24 bytes for settings still to come, a number, and a sum.
+
+- In stock's page at `0x0803e400`, each time that stock saves its settings there: 908 bytes from `0x0803e000` on, the first 227 words.
+- In a log at `0x0803e8a0`, behind the 39 words that stock's menus save. The emergency save does not erase that page. There is room for 9 entries. The tenth erases the page and is written with stock's words, about 30 ms in which a
+  power failure would cost those words. Stock has the same risk each time a menu saves.
+- When: as the menu closes, or 3 s after the last change if it stays open; and 5 s after the last change by a button or a knob, but not on the air, because the processor stands still while the flash is written (4 ms for an entry).
+  The filter knob alone does not make an entry. If a setting of stock's or a filter has been changed in the menu, stock's page is saved as well.
+- At power-on the entry with the highest number counts, of those whose sum is right. The filters in it are only used if stock's own are missing at the end of the page, and `filter-head` checks them once more.
+- What can still get lost: the last 5 s before the DC cable is pulled; frequencies and what else stock only saves in the emergency, if that does not get so far; and if the A/B key was pressed in these 5 s and VFO A/B Split is on, both VFOs have
+  the settings of one of them.
+- After stock's firmware has been in the radio they are as before, unless one of its menus has saved something. A factory reset leaves them alone, except that both VFOs are equal then.
 
 On the scope the notch is a gap in the painted passband, as wide as the filter, with a white line exactly in the middle. Zoomed out the gap is
 narrower than a pixel or two, and only the line is left. A wide one ends at 0 Hz. The line is grey while it does nothing: switched off with its settings open, or out
@@ -1491,7 +1501,7 @@ to V1.88), or when 2 was "CW Volume" (V1.83 to V1.88). EXIT did no harm (**emula
 
 The stock filters are not brick walls. Calculated from their tables, "200 Hz" is about 290 Hz wide at -6 dB, "100 Hz" about 190.
 
-**Emulated** (4343 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
+**Emulated** (4452 tests): with zoom and RIT off the received spectrum is bit-identical to stock; a signal in the middle of the
 real passband is drawn in the middle of the painted one at every RIT and zoom tried; tones land on the right pixel in SSB, CW and
 CWR; two carriers 50 Hz apart separate; strong signals outside the view fold in below -80 dB; the painted passband lines up; stock
 filter mode matches the stock image for every knob move tested; settings survive a save and reload. For the messages both patched

@@ -36,6 +36,9 @@ int turned(int) AT(0x08012ea5);                               /* steps of a knob
 void reload(void) AT(0x0800fd59);                             /* what the menus save, 39 words at 0x20007fd8 */
 void check(void) AT(0x08010d41);                              /* puts back what is out of its range */
 void save(void) AT(0x0800fd6d);
+void save_settings(void) AT(0x0800ff45);                      /* as it does when the radio is switched off */
+#define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
+enum { SOON = 3 * 2000 };
 #define WORDS_NOW ((const unsigned *)0x20007fd8)
 #define WORDS_SAVED ((const volatile unsigned *)0x0803e800)
 enum { WORDS_COUNT = 39 };
@@ -401,6 +404,8 @@ struct menu {
     int topic, inside, line, count, digit;                    /* digit: that the knobs change, 1 = the last one. 0 = none */
     int editing;                                              /* the dial changes the marked setting. Else it goes from one to the next */
     unsigned filter_mode;                                     /* that the filters are made for, see menu.h */
+    unsigned saved, since;                                    /* settings_sum() when the menu was opened or saved last; TICKS when something was done */
+    int news;                                                 /* and nothing has been saved since */
 };
 
 static const struct line *marked_line(const struct menu *m) { return &lines[line_at(m->topic, m->line)]; }
@@ -615,6 +620,18 @@ static void save_words(void)                                  /* only if there i
         save();
 }
 
+/* When the menu closes, and before that if nothing is done for a while: whoever changes something may not think of switching off with POWER. */
+static void save_changes(struct menu *m)
+{
+    unsigned now = settings_sum();
+    save_words();
+    keep_ours();
+    if (now != m->saved)
+        save_settings();
+    m->saved = now;
+    m->news = 0;
+}
+
 /* The page of all topics. 1 = close the menu. */
 static int choose_topic(struct menu *m, enum action action, int clicks)
 {
@@ -705,6 +722,8 @@ void system_menu(void)                                        /* replaces stock'
     reload();
     check();
     m.filter_mode = OUR_BYTES[0];
+    m.saved = settings_sum();
+    m.news = 0;
     open_topic(&m, PLACE->topic, PLACE->inside);
     clear_screen();
     if (m.inside)
@@ -718,9 +737,13 @@ void system_menu(void)                                        /* replaces stock'
             done = use_topic(&m, action, steps, clicks, &keys);
         else
             done = choose_topic(&m, action, steps + clicks);
+        if (action || steps || clicks)
+            m.news = 1, m.since = TICKS;
+        else if (m.news && TICKS - m.since > SOON && !ON_AIR) /* the processor stands still while the flash is written */
+            save_changes(&m);
     }
     use_choices(&m);
-    save_words();
+    save_changes(&m);
     BUILT_KNOWN = 0;
     clear_screen();
 }

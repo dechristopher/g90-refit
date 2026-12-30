@@ -1685,11 +1685,11 @@ def test_it_stays_in_its_memory(big):
     """And it does not need more of the stack than the rest of the firmware does (test_keyer.py)."""
     d = Focus(big=big)
     d.h.stack = 0x2000BFF8
-    first, last = 0x200098AC, 0x2000AC00                             # behind the heap and where the scope is
+    first, news, last = 0x200098AC, 0x200098BC, 0x2000AC00           # behind the heap and where the scope is; saved-head has four bytes there
     d.h.write(first, b"\xa5" * (last - first))
     d.hear("CQ CQ DE K1ABC K1ABC"), d.volume(1), d.press(0x102), d.filter(3), d.frame(2)
     switch(d, "LCK"), d.h.write(STATE, b"\0"), d.frame(2)
-    assert d.h.read(first, last - first) == b"\xa5" * (last - first)
+    assert d.h.read(first, news - first) + d.h.read(news + 4, last - news - 4) == b"\xa5" * (last - first - 4)
 
 
 def test_the_light_for_the_key():

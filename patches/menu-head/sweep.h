@@ -8,7 +8,6 @@
  * of a sweep the dial is on that band. */
 #include "../direct.h"
 #include "../sweep.h"
-#define TICKS (*(const volatile unsigned *)0x200055d4)        /* of half a ms */
 
 int licensed(int class, int mode, int hz);                    /* license-head */
 #define BAND_TABLE ((const struct { int from, to, used; } *)0x20000290)       /* stock's, as it is for this region */
