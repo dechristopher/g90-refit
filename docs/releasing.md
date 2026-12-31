@@ -14,7 +14,7 @@ After the check, both put today's date into the file, and the Version page of th
 1. Change `VERSION` in `patches/version.h`.
 2. Run all tests with `make test`. This needs a browser and Node.js. Without them, the tests of the page are skipped.
 3. Build both units with `make build`. This also updates the flasher on your computer. Run `make serve`, flash both units and do the checks in `flashing.md`.
-4. Update `README.md` and `docs/`. Use `make sizes` for the sizes, `make docs` for the memory maps, `patches.md` and the guide on the site, and `make pictures` for the pictures, and for the films and charts on the site. Commit everything.
+4. Update `README.md` and `docs/`, and write the text of the release in `docs/releases/`, for example `v2.0.md`. Use `make sizes` for the sizes, `make docs` for the memory maps, `patches.md` and the guide on the site, and `make pictures` for the pictures, and for the films and charts on the site. Commit everything.
 5. Run `make release`. The command stops if `patches/` or the build tool have changes that are not committed. It builds both units twice from the last commit and compares the results. Then it makes a new folder,
    for example `build/release-v2.0-8e0147c/`:
 
@@ -27,7 +27,11 @@ After the check, both put today's date into the file, and the Version page of th
 
 6. Test the release with the flasher. Run `make serve R=build/release-v2.0-8e0147c/G90_Refit_v2.0.json` and open http://localhost:8000. Flash both units. The Version page must show the hash for both.
 7. Tag the commit with the hash from the name of the folder: `git tag -s v2.0 8e0147c -m "G90 Refit 2.0"`. Push the tag.
-8. Make a GitHub release for the tag, with the JSON file, `SHA256SUMS` and `RELEASE.txt`. This starts `.github/workflows/site.yml`, which puts the site on Cloudflare with this release in it.
+8. Make a GitHub release for the tag, with the JSON file, `SHA256SUMS` and `RELEASE.txt`. The text is in `docs/releases/`, and its pictures come from the tag, so they appear when the tag is there. On the website, or with [gh](https://cli.github.com):
+
+       gh release create v2.0 --verify-tag --title "Refit 2.0 for OEM 1.81" --notes-file docs/releases/v2.0.md build/release-v2.0-8e0147c/{G90_Refit_v2.0.json,SHA256SUMS,RELEASE.txt}
+
+   This starts `.github/workflows/site.yml`, which puts the site on Cloudflare with this release in it.
 
 ## The site
 

@@ -150,7 +150,7 @@ func TestTheLinksOfTheSite(t *testing.T) {
 func TestTheFormsForIssuesAreThere(t *testing.T) {
 	t.Parallel()
 	form, count := regexp.MustCompile(`issues/new\?template=([a-z.]+)`), 0
-	for _, pattern := range []string{"*.md", "docs/*.md", "web/*.html", "web/js/*.js"} {
+	for _, pattern := range []string{"*.md", "docs/*.md", "docs/releases/*.md", "web/*.html", "web/js/*.js"} {
 		files, _ := filepath.Glob(filepath.Join(project(t).Root, filepath.FromSlash(pattern)))
 		check.That(t, len(files) > 0, "there is no %s", pattern)
 		for _, file := range files {
@@ -164,6 +164,40 @@ func TestTheFormsForIssuesAreThere(t *testing.T) {
 		}
 	}
 	check.That(t, count >= 3, "%d links", count)
+}
+
+// GitHub shows the text of a release far from the repository, so its links are complete addresses. The pictures and pages come from its own tag: they stay
+// as they were then.
+func TestTheTextsOfTheReleases(t *testing.T) {
+	t.Parallel()
+	texts, _ := filepath.Glob(filepath.Join(project(t).Root, "docs", "releases", "v*.md"))
+	check.That(t, len(texts) > 0, "there is none")
+	links := regexp.MustCompile(`(?:src="|href="|\]\()([^")]*)`)
+	ours := regexp.MustCompile(`^https://(?:raw\.githubusercontent\.com/dechristopher/g90-refit|github\.com/dechristopher/g90-refit/blob)/([^/]*)/([^#]*)`)
+	for _, path := range texts {
+		text, err := os.ReadFile(path)
+		check.That(t, err == nil, "%v", err)
+		tag, pictures := strings.TrimSuffix(filepath.Base(path), ".md"), 0
+		for _, link := range links.FindAllStringSubmatch(string(text), -1) {
+			check.That(t, strings.HasPrefix(link[1], "https://"), "%s: %s leads nowhere on GitHub", tag, link[1])
+			if file := ours.FindStringSubmatch(link[1]); file != nil {
+				_, err := os.Stat(filepath.Join(project(t).Root, filepath.FromSlash(file[2])))
+				check.That(t, file[1] == tag && err == nil, "%s: %s: %v", tag, link[1], err)
+				pictures++
+			}
+			if at, onSite := strings.CutPrefix(link[1], flasherAt); onSite {
+				page, id, _ := strings.Cut(at, "#")
+				if page == "" {
+					page = "index.html"
+				}
+				_, err := os.Stat(filepath.Join(project(t).Root, "web", page))
+				check.That(t, err == nil, "%s: %v", tag, err)
+				check.That(t, id == "" || strings.Contains(fileOf(t, page), ` id="`+id+`"`), "%s: there is no %s", tag, link[1])
+			}
+		}
+		check.That(t, pictures > 0, "%s has no pictures", tag)
+		check.That(t, strings.Contains(string(text), "`G90_Refit_"+tag+".json`"), "%s names another file", tag)
+	}
 }
 
 func TestATableOnAPhoneSaysWhatEachCellIs(t *testing.T) {
