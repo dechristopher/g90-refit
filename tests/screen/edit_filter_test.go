@@ -144,7 +144,7 @@ func cornerIsFree(f *Focus) {
 func TestItStaysInTheCornerWhileOneEdits(t *testing.T) {
 	t.Parallel()
 	f := NewFocus(t, FocusView{})
-	first := Readout{Name: "WIDTH", Value: "500Hz", Below: "350-850 Hz", Mark: -1}
+	first := Readout{Name: "WIDTH", Value: "500Hz", Size: "large", Below: "350-850 Hz", Mark: -1}
 	f.Press(KeyFilter)
 	f.Frame()
 	check.Equal(t, corner(f), first) // before anything has been changed

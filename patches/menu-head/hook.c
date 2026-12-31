@@ -348,11 +348,12 @@ enum { LIST_TOP = 20, ROWS = 7, WHY = 92, ROWS_ABOVE_WHY = 5 };
 static void draw_choice(const struct list *l, int n)
 {
     int column = n / l->rows - l->left, wide = l->seen == 1, pitch = wide ? 15 : 13, x = 82 * column, y = LIST_TOP + n % l->rows * pitch;
-    int marked = n == l->at, right = wide || column ? 159 : 80, start = x + (wide ? 8 : 2 - column);        /* 13 letters fit */
+    int marked = n == l->at, right = wide || column ? 159 : 80;
     const struct font *f = wide ? &large : &small;
     unsigned ink = n == l->was ? GREEN : WHITE, paper = BLACK;
     char room[16] = "";
     const char *name = n <= l->setting->last ? l->setting->name(l->setting->which, n, room) : room;
+    int wider = 160 - x - f->width * length(name), start = x + (wide ? 8 : !column ? 2 : wider > 4 ? 4 : wider);            /* 13 letters fit */
     if (marked)
         paper = ink, ink = BLACK;
     int top = wide ? y : y + 2, bottom = wide ? y + 13 : y + 11, end = start + f->width * length(name);
@@ -393,7 +394,7 @@ static int one_list(const struct line *line, const char *why)                 /*
 {
     struct setting s = setting_of(line);
     struct list l = {line, &s, s.now(s.which), 0, 0, 1, 1, 0};
-    int count = s.last + 1, most = why ? ROWS_ABOVE_WHY : ROWS, defines = (int)(line - lines) - KNOB, n = 0;
+    int count = s.last + 1, most = why ? ROWS_ABOVE_WHY : ROWS, defines = (int)(line - lines) - KNOB;
     char title[13 + NAME_LETTERS + 2], name[NAME_LETTERS];
     unsigned keys = keys_at_start();
     l.at = l.was;
@@ -405,11 +406,12 @@ static int one_list(const struct line *line, const char *why)                 /*
     }
     clear_screen();
     part_of(line->text, NAME, name);
-    if (defines >= 0 && defines <= NB - KNOB)                 /* as on stock's: User define 1 has no number */
-        n = format(title, defines ? "User define %d: " : "User define: ", defines + 1);
+    if (defines == 0 || defines == VOL - KNOB)                /* what one has to touch for it */
+        format(title, defines ? "Volume knob" : "Filter knob");
     else if (line->says == WHAT_FUNC_DOES)
-        n = format(title, "FUNC, then ");
-    format(title + n, "%s", line->says == WHAT_FUNC_DOES ? name + 2 : name);  /* without F+ */
+        format(title, "FUNC, then %s", name + 2);             /* without F+ */
+    else
+        format(title, defines > 0 && defines <= NB - KNOB ? "Hold %s" : "%s", name);
     write_large(title, 3, 0, WHITE);
     name_keys(0, "OK", "EXIT");
     if (beside(line))
@@ -594,7 +596,7 @@ static void draw_topic(const struct menu *m)
     if (m->count)
         draw_help(marked_line(m), 0);
     else
-        help_text("Nothing is pinned yet.\n\n", 28, WHITE), describe_topic(m);
+        write_large("Nothing pinned yet", 8, 40, GRAY), describe_topic(m);
     draw_pin(m);
 }
 

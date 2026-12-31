@@ -106,7 +106,7 @@ static int cw(int delta, int page)
     if (delta)
         stock_cw(delta);
     else if (page)
-        popup(POPUP_CTX, "CW Tone", "%d", TONE >> 4 & 0xfff);
+        popup(POPUP_CTX, "CW TONE", "%d", TONE >> 4 & 0xfff);
     else
         show_cw_volume();
     return shown(b, CW);

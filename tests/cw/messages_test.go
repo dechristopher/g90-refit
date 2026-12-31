@@ -448,7 +448,7 @@ func TestTheScreenOfTheEditor(t *testing.T) {
 	var p *emu.Picture
 	look := EditDo(func() { p = h.Look() })
 	EditMessage(h, 1, edits("CQ DE", EditDial(0), EditKnob(-2), EditDial(9), EditKey(KeyAGC, 3), EditDial(0), look, QuitText)...)
-	check.Equal(t, Where(p[24][:], func(c uint16) bool { return c == amber }), []int{23, 24, 25, 26, 27, 28}) // caret under the D
+	check.Equal(t, Where(p[27][:], func(c uint16) bool { return c == amber }), []int{21, 22, 23, 24, 25, 26}) // caret under the D
 	var marked []int
 	for n := range 45 {
 		if p[52+n/13*11][2+n%13*12] == amber {
@@ -456,7 +456,7 @@ func TestTheScreenOfTheEditor(t *testing.T) {
 		}
 	}
 	check.Equal(t, marked, []int{13}) // E + 9 = N
-	check.That(t, !p.Blank(5, 15, 35, 23) && p.Blank(35, 15, 155, 23) && !p.Blank(35, 99, 155, 107), "the text is at another place")
+	check.That(t, !p.Blank(3, 19, 33, 27) && p.Blank(33, 19, 160, 27) && !p.Blank(35, 99, 155, 107), "the text is at another place")
 	check.That(t, *h.LCD == *main, "the main screen is not as before")
 }
 
@@ -572,7 +572,7 @@ func TestTheVolumeKnobInTheEditor(t *testing.T) {
 	EditMessage(h, 1, edits("CQ DE KF", EditVolume(-3), del, EditVolume(9), del, EditVolume(5), SaveText)...)
 	isSaved(h, 1, "CQ D K", 0)
 	turned := false
-	EditMessage(h, 1, edits(EditVolume(-3), EditDo(func() { // and while QUIT is still down
+	EditMessage(h, 1, edits(EditVolume(-3), EditDo(func() { // and while EXIT is still down
 		goOn, ms := h.OnDelay, 0
 		h.OnDelay = func(n int) {
 			if goOn(n); ms == 1 {
@@ -668,12 +668,17 @@ func TestTheTextsOfTheEditor(t *testing.T) {
 		t.Helper()
 		check.Equal(t, r.Text(x, y, len(want), emu.Small).Text, want)
 	}
-	says(5, 2, "CW MESSAGE 3")
-	says(125, 2, " 0/75")
-	for x, key := range map[int]string{1: "SAVE", 34: "-REP", 69: "DEL", 99: "REP+", 133: "QUIT"} {
+	title := func(want string) {
+		t.Helper()
+		text := r.Text(3, 0, len(want), emu.Large)
+		check.That(t, text.Text == want && text.On(emu.Black, emu.White) && r.All(0, 16, emu.WIDTH, 17, emu.Gray), "the title is %v", text)
+	}
+	title("CW Message 3")
+	says(126, 5, " 0/75")
+	for x, key := range map[int]string{1: "SAVE", 33: "REP-", 69: "DEL", 99: "REP+", 133: "EXIT"} {
 		says(x, 118, key)
 	}
-	says(5, 26, "SEND CW OR TURN THE DIAL")
+	says(3, 30, "SEND CW OR TURN THE DIAL")
 	says(35, 99, "          NO REPEAT ")
 	for n, c := range EditorLetters[:44] { // the letters are in rows of 13
 		cell := r.Cell(4+n%13*12, 53+n/13*11, emu.Small)
@@ -682,11 +687,17 @@ func TestTheTextsOfTheEditor(t *testing.T) {
 	}
 	says(4+44%13*12, 53+44/13*11, "SPACE")
 	r = page(h, 1, "CQ DE KF1BER", times(5, EditKey(KeyAGC, 3)))
-	says(5, 2, "CW MESSAGE 1")
-	says(125, 2, "12/75")
-	says(5, 15, "CQ DE KF1BER             ")
-	says(5, 26, strings.Repeat(" ", 25))
+	title("CW Message 1")
+	says(126, 5, "12/75")
+	says(3, 19, "CQ DE KF1BER             ")
+	says(3, 28, strings.Repeat(" ", 25))
 	says(35, 99, " REPEAT AFTER  2.5s")
+	three := "THE QUICK BROWN FOX JUMPS" + "OVER THE LAZY DOG AND THE" + "CAT 1234567890 1234567890"
+	r = page(h, 1, three) // with the caret behind the last one
+	for n, y := range []int{19, 28, 38} {
+		says(3, y, three[25*n:][:25])
+	}
+	check.That(t, r.All(153, 46, 159, 47, 0x05FF) || !r.Blank(3, 46, emu.WIDTH, 47), "there is no caret")
 	for sign, name := range map[string]string{"+": "AR", "=": "BT", "(": "KN", ">": "SK", "A": "  "} {
 		r = page(h, 1, sign)
 		says(5, 99, name)

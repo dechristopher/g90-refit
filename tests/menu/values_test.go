@@ -112,9 +112,9 @@ func TestEveryLineChangesItsOwnSettingAndNothingElse(t *testing.T) {
 		{"Text Color", -1, becomes{0x20007FDB: 7 << 4}, "Red"},
 		{"AUX IN Volume", 2, becomes{0x20008014: 10}, "10"},
 		{"AUX OUT Volume", -4, becomes{0x20008010: 11}, "11"},
-		{"ON/OFF Beep", -1, becomes{0x20008070: 0}, "Disable"},
-		{"ON/OFF Beep", 3, becomes{}, "Enable"},
-		{"ON/OFF Beep", 1, becomes{0x20008070: 0, ours + 1: 0x80}, "dit dit"},
+		{"Power Beep", -1, becomes{0x20008070: 0}, "Off"},
+		{"Power Beep", 3, becomes{}, "Tune"},
+		{"Power Beep", 1, becomes{0x20008070: 0, ours + 1: 0x80}, "Dit dit"},
 		{"Power On", 1, becomes{ours: 1 << 6}, "Refit"},
 		{"Power On", 2, becomes{ours: 3 << 6}, "Noise"},
 		{"Power On", -1, becomes{ours: 2 << 6}, "Stock"},
@@ -129,9 +129,9 @@ func TestEveryLineChangesItsOwnSettingAndNothingElse(t *testing.T) {
 		{"Auto Notch", 1, becomes{More + 1: 1}, "On"},
 		{"Mic Up/Dn", 1, becomes{0x20007FE0: 1}, "Band"},
 		{"Mic Up/Dn", 2, becomes{0x20007FE0: 2}, "Volume"},
-		{"Mic F1", 1, becomes{0x20007FE4: 1}, "SPLT"},
+		{"Mic F1", 1, becomes{0x20007FE4: 1}, "Split"},
 		{"Mic F1", 2, becomes{0x20007FE4: 2}, "NB"},
-		{"Mic F1", -2, becomes{0x20007FE4: 3}, "COMP"},
+		{"Mic F1", -2, becomes{0x20007FE4: 3}, "Compressor"},
 		{"Mic F2", 3, becomes{0x20007FE8: 4}, "AGC"},
 		{"Clean TX", -1, becomes{ours + 1: 0x40}, "Off"},
 		{"Fast Dial", 2, becomes{More: 2}, "Medium"},
@@ -183,7 +183,7 @@ func TestStocksSettingsHaveStocksRangesAndWords(t *testing.T) {
 	const table = 0x08020A68 // its own
 	for n, c := range [][2]string{{"Mic Up/Dn", "Handle Up Down:"}, {"Mic F1", "Handle F1:"}, {"Mic F2", "Handle F2:"}, {"Backlight", "LCD BL:"},
 		{"AUX IN Volume", "AUX IN Volum:"}, {"AUX OUT Volume", "AUX OUT Volum:"}, {"RCLK Tune", "RCLK Tune:"}, {"Band Stack", "Band Stack Mode:"},
-		{"ON/OFF Beep", "ON/OFF Beep:"}} {
+		{"Power Beep", "ON/OFF Beep:"}} {
 		check.Each(t, c[0], func(t *testing.T) {
 			h, at := emu.NewHead(t, "head"), table+0x34*n
 			where, low, high := h.Word(at+0x10), h.Word(at+0x18), h.Word(at+0x1C)
@@ -212,8 +212,8 @@ func TestNumbersAndSwitchesHaveTwoEndsAndNamesGoRound(t *testing.T) {
 		clicks int
 		value  string
 	}{{"Key Debounce", 99, "15 ms"}, {"Key Debounce", -99, "Off"}, {"AUX IN Volume", 99, "15"}, {"AUX IN Volume", -99, "0"},
-		{"Backlight", 99, "100 %"}, {"Backlight", -99, "10 %"}, {"Filter Mode", 5, "Edges"}, {"Filter Mode", -2, "Simple"}, {"ON/OFF Beep", 5, "Disable"},
-		{"Band Stack", -5, "HAM"}, {"Battery", 5, "Li-ion 3S"}, {"Palette", -11, "Pink"}, {"Mic Up/Dn", 3, "Frequency"}, {"KNOB", 19, "Freq 10 kHz"},
+		{"Backlight", 99, "100 %"}, {"Backlight", -99, "10 %"}, {"Filter Mode", 5, "Edges"}, {"Filter Mode", -2, "Simple"}, {"Power Beep", 5, "Off"},
+		{"Band Stack", -5, "Ham"}, {"Battery", 5, "Li-ion 3S"}, {"Palette", -11, "Pink"}, {"Mic Up/Dn", 3, "Frequency"}, {"KNOB", 19, "Freq 10 kHz"},
 		{"NB", -19, "Span Wide"}, {"Peak Filter", 3, "On"}, {"Peak Width", -9, "40 Hz"}, {"Notch Width", 20, "1500 Hz"}, {"Notch", -1, "Off"},
 		{"Notch Follow", 1, "On"}} {
 		check.Equal(t, Marked(t, NewSaved(t).In(c.name, ByKnob(c.clicks))[1]), Line(c.name, c.value))
@@ -240,7 +240,7 @@ func TestTheDialGoesThroughTheDigits(t *testing.T) {
 	d := NewSaved(t)
 	seen := d.In("RCLK Tune", ByKnob(-3), pressDial, ByDial(-2), pressDial, ByDial(-3), pressDial, ByDial(-1), ByKnob(-1), pressDial, ByDial(-1), ByKnob(1))
 	check.Equal(t, places(t, seen), []place{{"0 Hz", 0, false}, {"-3 Hz", 1, false}, {"-3 Hz", 1, true}, {"-5 Hz", 1, true}, {"-05 Hz", 1, true},
-		{"-35 Hz", 1, true}, {"-035 Hz", 1, true}, {"-135 Hz", 1, true}, {"-235 Hz", 1, true}, {"-235 Hz", 3, false}, {"Enable", none, false}, {"dit dit", none, false}})
+		{"-35 Hz", 1, true}, {"-035 Hz", 1, true}, {"-135 Hz", 1, true}, {"-235 Hz", 1, true}, {"-235 Hz", 3, false}, {"Tune", none, false}, {"Dit dit", none, false}})
 	seen = d.In("RIT", pressDial, ByDial(3), pressKnob, ByDial(2), pressVol, ByDial(1), pressDial) // every knob's press does it
 	check.Equal(t, places(t, seen), []place{{"00 Hz", 0, false}, {"00 Hz", 0, true}, {"30 Hz", 0, true}, {"030 Hz", 0, true}, {"230 Hz", 0, true},
 		{"230 Hz", 2, true}, {"231 Hz", 2, true}, {"231 Hz", 1, false}})
@@ -293,7 +293,7 @@ func TestANumberThatIsShorterThanItsDigits(t *testing.T) {
 func TestAPressFlipsASwitchAndLeavesPlainNumbersAlone(t *testing.T) {
 	t.Parallel()
 	for key, press := range map[string]Act{"dial": pressDial, "filter": pressKnob, "volume": pressVol} {
-		for name, values := range map[string][2]string{"Band Stack": {"Full", "HAM"}, "Clean TX": {"Off", "On"}, "Notch": {"On", "Off"},
+		for name, values := range map[string][2]string{"Band Stack": {"Full", "Ham"}, "Clean TX": {"Off", "On"}, "Notch": {"On", "Off"},
 			"Peak Filter": {"On", "Off"}, "Notch Follow": {"Off", "On"}, "Auto Notch": {"On", "Off"}, "Notch Width": {"200 Hz", "200 Hz"},
 			"Key Debounce": {"5 ms", "5 ms"}, "AUX IN Volume": {"8", "8"}, "AUX OUT Volume": {"15", "15"}} {
 			check.Each(t, key+" "+name, func(t *testing.T) {

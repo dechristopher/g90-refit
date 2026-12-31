@@ -58,11 +58,11 @@ func TestEachOneChangesItsOwnSettingAndSaysSo(t *testing.T) {
 		change
 	}
 	steps := map[int][]state{
-		DoBreakIn:    {{"Break-In", "OFF", change{0x26: 2}}, {"Break-In", "ON", change{}}},
+		DoBreakIn:    {{"BREAK-IN", "OFF", change{0x26: 2}}, {"BREAK-IN", "ON", change{}}},
 		DoNB:         {{"NB", "ON", change{0x24: 0x10}}, {"NB", "OFF", change{}}},
 		DoFilterMode: {{"FILTER", "Edges", change{0x5C: 2}}, {"FILTER", "Stock", change{0x5C: 0}}, {"FILTER", "Simple", change{}}},
 		DoSideband:   {{"MODE", "CWR", change{9: 5}}, {"MODE", "CW", change{}}},
-		DoKeyType:    {{"KEY", "AUTO-L", change{0x3D: 1}}, {"KEY", "AUTO-R", change{0x3D: 2}}, {"KEY", "MAN", change{}}},
+		DoKeyType:    {{"KEY TYPE", "PADDLE L", change{0x3D: 1}}, {"KEY TYPE", "PADDLE R", change{0x3D: 2}}, {"KEY TYPE", "STRAIGHT", change{}}},
 		DoSplit:      {{"SPLIT", "ON", change{0x24: 2}}, {"SPLIT", "OFF", change{}}},
 		DoLowPower:   {{"POWER", "1 W", change{0x2C: 1}}, {"POWER", "10 W", change{}}},
 	}
@@ -553,7 +553,7 @@ func TestChoosing(t *testing.T) {
 				d := NewButton(t, key, n, simple)
 				Save(d.Head)
 				seen := emu.Reader{Picture: d.Choose(key, 1, KeyExit), T: t}.Choices()
-				check.Equal(t, seen.Title, fmt.Sprintf("User define %d: %s", which+3, ButtonNames[which]))
+				check.Equal(t, seen.Title, fmt.Sprintf("Hold %s", ButtonNames[which]))
 				shown, was := names[:14], names[n-1] // two of the three columns, and more only if it has to be
 				if n >= 14 && n < ButtonFunctions {
 					shown = names[7:]

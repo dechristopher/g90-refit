@@ -27,10 +27,11 @@ type Font struct{ at, Width, Height int }
 // FontAt is one more of them.
 func FontAt(at, width, height int) Font { return Font{at, width, height} }
 
-// The two fonts of the menus.
+// The two fonts of the menus, and one for what has no room.
 var (
 	Small = Font{0x08022E34, 6, 8}
 	Large = Font{0x080210AC, 8, 14}
+	Tiny  = Font{0x08023788, 4, 6} // the smallest
 )
 
 const mostPixels = 32 * 64
@@ -221,6 +222,79 @@ func (r Reader) Text(x, y, count int, f Font) Text {
 	return text
 }
 
+// TryTall reads small letters that are twice as high: 14 rows, without the last row of the small ones, where commas end.
+func (r Reader) TryTall(x, y, count int) (Text, error) {
+	flat, end := *r.Picture, x+Small.Width*count
+	for row := range Small.Height - 1 {
+		line := r.Picture[y+2*row][x:end]
+		if !slices.Equal(line, r.Picture[y+2*row+1][x:end]) {
+			return Text{}, fmt.Errorf("row %d is not twice as high", row)
+		}
+		copy(flat[y+row][x:end], line)
+	}
+	clear(flat[y+Small.Height-1][x:end])
+	return Reader{&flat, r.T}.TryText(x, y, count, Small)
+}
+
+// Title is the name of a small window, on black: it ends at end, and nothing else is in its 8 rows. One of nine letters has a narrow space.
+func (r Reader) Title(left, end, y int) (Text, bool) {
+	r.T.Helper()
+	bare := func(t Text) bool { return strings.TrimSpace(t.Text) == t.Text && len(t.Inks) == 1 && t.OnPaper(Black) }
+	for n := 1; n <= min(8, (end-left)/6); n++ {
+		if text, err := r.TryText(end-6*n, y, n, Small); err == nil && bare(text) && r.Blank(left, y, end-6*n, y+8) {
+			return text, true
+		}
+	}
+	for n := 1; n < 8; n++ { // letters behind the space
+		second, x := end-6*n, end-50
+		one, err := r.TryText(x, y, 8-n, Small)
+		two, err2 := r.TryText(second, y, n, Small)
+		if err == nil && err2 == nil && bare(one) && bare(two) && slices.Equal(one.Inks, two.Inks) && r.Blank(left, y, x, y+8) && r.Blank(second-2, y, second, y+8) {
+			one.Text += " " + two.Text
+			return one, true
+		}
+	}
+	return Text{}, false
+}
+
+// Value is what such a window says, in 14 rows: a number in large letters with its unit small behind it, or words that are as large as they fit.
+func (r Reader) Value(left, end, y int) (Text, string, bool) {
+	r.T.Helper()
+	bare := func(t Text) bool { return strings.TrimSpace(t.Text) == t.Text && len(t.Inks) == 1 && t.OnPaper(Black) }
+	for m := range 5 {
+		for n := 1; n < 7; n++ {
+			for gap := range min(m, 1) + 1 {
+				unitAt := end - 6*m
+				x := unitAt - gap - 8*n
+				if x < left || !r.Blank(left, y, x, y+14) || m > 0 && !(r.Blank(unitAt, y, end, y+5) && r.Blank(unitAt, y+13, end, y+14)) {
+					continue
+				}
+				number, err := r.TryText(x, y, n, Large)
+				unit, err2 := r.TryText(unitAt, y+5, m, Small)
+				if err != nil || err2 != nil || !bare(number) || m > 0 && (!bare(unit) || !slices.Equal(unit.Inks, number.Inks)) {
+					continue
+				}
+				if last := number.Text[n-1]; m == 0 || last >= '0' && last <= '9' {
+					number.Text += unit.Text
+					return number, "large", true
+				}
+			}
+		}
+	}
+	for n := 1; n <= (end-left)/6; n++ {
+		if text, err := r.TryTall(end-6*n, y, n); err == nil && bare(text) && r.Blank(left, y, end-6*n, y+14) {
+			return text, "tall", true
+		}
+	}
+	for n := 1; n <= (end-left)/4; n++ {
+		x := end - 4*n
+		if text, err := r.TryText(x, y, n, Tiny); err == nil && bare(text) && r.Blank(left, y, x, y+14) && r.Blank(left, y+6, end, y+14) {
+			return text, "tiny", true
+		}
+	}
+	return Text{}, "", false
+}
+
 func (r Reader) must(ok bool, format string, args ...any) {
 	if !ok {
 		r.T.Helper()
@@ -400,8 +474,10 @@ func (r Reader) Page() Page {
 		if r.Blank(0, y, 156, y+14) {
 			top := y
 			if len(page.Lines) == 0 {
-				top = 36
-				r.must(page.Tab == "Favorites" && strings.TrimSpace(r.Text(2, 28, 26, Small).Text) == "Nothing is pinned yet.", "the page is empty")
+				top = 54
+				r.must(r.Blank(0, 12, 158, 40) && page.Tab == "Favorites", "the page is empty")
+				none := r.Text(8, 40, 18, Large)
+				r.must(none.Text == "Nothing pinned yet" && none.On(Black, Gray), "it says %v", none)
 			}
 			r.must(r.Blank(0, top, 158, 82), "something is below the last line")
 			break
@@ -500,7 +576,7 @@ func (r Reader) line(page *Page, y int) {
 var (
 	// largeLists have so many choices in the large font
 	largeLists = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "Contrast": 3, "VFO Scroll": 4,
-		"Separate VFOs": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3, "AGC": 4,
+		"Separate VFOs": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3, "Power Beep": 3, "AGC": 4,
 		"PRE/ATT": 3, "Key Type": 3, "Side Jack": 3}
 	silent = []string{"License", "Mic Up/Dn", "Contrast"} // what their choices mean needs no more words
 )
@@ -535,7 +611,7 @@ func (r Reader) Choices() List {
 	rows, columns := largeLists[list.Title], []column{{0, 160, 8, 18}}
 	pitch, height, down, font := 15, 14, 0, Large
 	if rows == 0 {
-		rows, columns = 7, []column{{0, 81, 2, 13}, {82, 160, 83, 12}}
+		rows, columns = 7, []column{{0, 81, 2, 13}, {82, 160, 86, 12}}
 		if n, sample := map[string]int{"Palette": 5, "Text Color": 4}[list.Title]; sample {
 			rows = n
 		}
@@ -555,6 +631,9 @@ func (r Reader) Choices() List {
 			if r.Blank(c.left, y, c.right, y+height) {
 				r.must(r.Blank(c.left, y, c.right, bottom), "something is below the last line")
 				break
+			}
+			if c.x == 86 && !r.All(82, y, 86, y+height, r.Picture[y][159]) { // 13 letters need all of it
+				c.x, c.most = 82, 13
 			}
 			text := r.Text(c.x, y+down, c.most, font)
 			name, paper := strings.TrimSpace(text.Text), text.Papers[0]

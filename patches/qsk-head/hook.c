@@ -46,14 +46,14 @@ void turn_break_in_delay(int *shown, int clicks)
 void show_break_in_delay(void)
 {
     char room[16];
-    popup(POPUP_CTX, "BK Delay", time_name(0, time_now(0), room));
+    popup(POPUP_CTX, "BK DELAY", time_name(0, time_now(0), room));
 }
 
 /* Stock's own window for the switch. Its name is QSK there. */
 void show_break_in(void *context, const char *title, const char *how, const char *value)
 {
     (void)title;
-    popup(context, "Break-In", how, value);
+    popup(context, "BREAK-IN", how, value);
 }
 
 static int delay_now(int which) { return (void)which, (MORE->rx_delay ? MORE->rx_delay : RX_DELAYS) - 1; }

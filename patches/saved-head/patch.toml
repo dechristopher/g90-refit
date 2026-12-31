@@ -39,7 +39,7 @@ addr = 0x080101e8
 old = "c3e90512"
 b = "callsign_is_read"
 
-[[site]]                # the callsign editor: bl 0x0800fed4, which saves it
-addr = 0x0800f87a
-old = "00f02bfb"
-bl = "callsign_is_edited"
+[[site]]                # keyer-head's callsign editor has saved it: nop; bx lr
+addr = "callsign_is_saved"
+old = "00bf7047"
+b = "callsign_is_edited"

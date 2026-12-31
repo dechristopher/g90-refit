@@ -38,7 +38,6 @@ void flash_lock(void) AT(0x0800541d);
 void save_page(void) AT(0x0800ff45);                          /* stock's: all of its page, and then save_ours() */
 void next_table(void **, int *) AT(0x0800df85);               /* what stock reads next, and how many words */
 void load_filters(void);                                      /* filter-head, at power-on: checks them, and makes them fit the mode */
-void save_callsign(void) AT(0x0800fed5);                      /* erases its page and writes it */
 
 /* ---- the words ---- */
 
@@ -419,7 +418,7 @@ static __attribute__((used)) void bring_back(void)
             return;
         for (int i = 0; i < CALLSIGN_WORDS; i++)
             CALLSIGN[i] = from[i];
-        save_callsign();                                      /* stock's editor reads it from there */
+        save_callsign_page();                                 /* an older firmware reads it from there */
     }
     if (!is_kept())
         keep_callsign();
@@ -428,9 +427,8 @@ static __attribute__((used)) void bring_back(void)
 /* The end of loading everything at power-on: the last two words of the callsign, and back. */
 __attribute__((naked)) void callsign_is_read(void) { __asm__("strd r1, r2, [r3, #20]\n bl bring_back\n pop {r4, pc}"); }
 
-void callsign_is_edited(void)                                 /* replaces the call that saves it */
+void callsign_is_edited(void)                                 /* and saved in stock's page */
 {
-    save_callsign();
     if (!is_kept())
         keep_callsign();
 }

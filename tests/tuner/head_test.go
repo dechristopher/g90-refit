@@ -105,11 +105,11 @@ func results() []how {
 		swr := fmt.Sprintf("SWR %.1f", c.swr)
 		out = append(out, how{matched, Version(), swrByte(c.swr), "MATCHED", swr, swr, "MATCHED", c.color})
 	}
-	return append(out, how{failed, Version(), swrByte(3.6), "TUNER", "NO MATCH", "NO MATCH", "best SWR 3.6", InRed},
-		how{failed, Version(), 44, "TUNER", "NO MATCH", "NO MATCH", "best SWR >4", InRed},
-		how{failed, Version(), 0, "TUNER", "NO POWER", "NO POWER", "", InRed},
+	return append(out, how{failed, Version(), swrByte(3.6), "TUNER", "NO MATCH", "NO MATCH", "best SWR 3.6", InAmber},
+		how{failed, Version(), 44, "TUNER", "NO MATCH", "NO MATCH", "best SWR >4", InAmber},
+		how{failed, Version(), 0, "TUNER", "NO POWER", "NO POWER", "", InAmber},
 		how{matched, old, swrByte(1.7), "MATCHED", "OK", "MATCHED", "", InGreen},
-		how{failed, old, 0, "TUNER", "NO MATCH", "NO MATCH", "", InRed})
+		how{failed, old, 0, "TUNER", "NO MATCH", "NO MATCH", "", InAmber})
 }
 
 func (h how) String() string { return fmt.Sprintf("%x %s %s %d", h.version, h.title, h.text, h.swr) }

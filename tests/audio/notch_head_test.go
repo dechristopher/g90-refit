@@ -1113,7 +1113,7 @@ func TestFuncAndHoldIsTheMenuAndNotTheNotch(t *testing.T) {
 	t.Parallel()
 	d := onNB(t, CW)
 	for n, key := range HeldButtons {
-		check.Equal(t, ListOf(t, d.Choose(key, 0, KeyExit)).Title, fmt.Sprintf("User define %d: %s", n+3, ButtonNames[n]))
+		check.Equal(t, ListOf(t, d.Choose(key, 0, KeyExit)).Title, fmt.Sprintf("Hold %s", ButtonNames[n]))
 	}
 	d.isOpen(false)
 }

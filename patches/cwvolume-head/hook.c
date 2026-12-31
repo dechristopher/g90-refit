@@ -65,5 +65,5 @@ void turn_cw_volume(int *shown, int clicks)
 void show_cw_volume(void)                                     /* and its popup; define-head has the same one when a knob gets this function */
 {
     char room[16];
-    popup(POPUP_CTX, "CW Vol", "%s", step_name(0, step_now(0), room));
+    popup(POPUP_CTX, "CW VOLUME", "%s", step_name(0, step_now(0), room));
 }

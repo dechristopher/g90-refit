@@ -10,7 +10,7 @@
  *
  * They have the time that stock spends waiting, for the main unit when switching off, and with the logo for about as long. CRT waits
  * until the main unit says that it cuts the supply: the screen collapses together with the sound (power-main).
- * "Power On" and "Power Off" in the system menu choose, and Stock is what stock does. "ON/OFF Beep" has one more choice: "dit dit" is
+ * "Power On" and "Power Off" in the system menu choose, and Stock is what stock does. "Power Beep" has one more choice: "Dit dit" is
  * sent when switching off, and nothing when switching on (power-main).
  *
  * The screen cannot be read. So to squeeze it, it is drawn once more, but what goes to the screen is kept in unused memory: a number
@@ -100,7 +100,7 @@ static void choose_beep(int which, int n)
 }
 static const char *beep_name(int which, int n, char *room)
 {
-    static const char names[][8] = {"Disable", "Enable", "dit dit"};
+    static const char names[][8] = {"Off", "Tune", "Dit dit"};
     return (void)which, (void)room, names[n];
 }
 const struct setting on_off_beep = {0, 2, beep_now, choose_beep, beep_name, 0};

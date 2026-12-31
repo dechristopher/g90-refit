@@ -382,24 +382,52 @@ var (
 )
 
 // EditTyped turns to every letter and presses the dial.
-func EditTyped(text string) (out []Edit) {
-	at := 0
+func EditTyped(text string) []Edit { return typed(grid, text) }
+
+// EditTypedCallsign is the same in the editor of the callsign, which has fewer signs.
+func EditTypedCallsign(text string) []Edit { return typed(CallsignLetters, text) }
+
+func typed(grid, text string) (out []Edit) {
+	at, all := 0, len(grid)
 	for _, c := range []byte(text) {
 		to := strings.IndexByte(grid, c)
-		out = append(out, EditDial((to-at+22+45)%45-22), EditKey(KeyDial, 3))
+		out = append(out, EditDial((to-at+all/2+all)%all-all/2), EditKey(KeyDial, 3))
 		at = to
 	}
 	return out
 }
 
-// Letters of the editor.
-const EditorLetters = grid
+// Letters of the editor, for a message and for the callsign.
+const (
+	EditorLetters   = grid
+	CallsignLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.- "
+)
 
 // EditMessage opens the editor for a message, with FUNC and its key, and does this there.
 func EditMessage(h *emu.Head, message int, edits ...Edit) {
 	h.T.Helper()
-	wait := 0
 	h.PutByte(FuncIsOn, 1)
+	h.Call(mainPass)
+	inEditor(h, edits, func() {
+		h.Put(emu.Keys, MessageKeys[message]) // press and release, through the stock main loop
+		h.Call(mainPass)
+		h.Put(emu.Keys, 0)
+		h.Call(mainPass)
+	})
+}
+
+// EditCallsign opens the one for the callsign: VM has been held for a second, and is let go there.
+func EditCallsign(h *emu.Head, edits ...Edit) {
+	h.T.Helper()
+	inEditor(h, append([]Edit{EditKey(KeyVM, 3)}, edits...), func() {
+		h.Put(emu.Keys, KeyVM)
+		h.Call("vm_held", 0)
+	})
+}
+
+func inEditor(h *emu.Head, edits []Edit, open func()) {
+	h.T.Helper()
+	wait := 0
 	h.OnDelay = func(int) {
 		if wait > 0 {
 			if wait--; wait == 0 {
@@ -421,11 +449,7 @@ func EditMessage(h *emu.Head, message int, edits ...Edit) {
 			h.Turn(e.knob, e.clicks)
 		}
 	}
-	h.Call(mainPass)
-	h.Put(emu.Keys, MessageKeys[message]) // press and release, through the stock main loop
-	h.Call(mainPass)
-	h.Put(emu.Keys, 0)
-	h.Call(mainPass)
+	open()
 	h.OnDelay = func(int) {}
 	check.That(h.T, len(edits) == 0 && h.Word(emu.Keys) == 0, "the editor closed too early: %d steps are left", len(edits))
 }

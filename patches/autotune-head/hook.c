@@ -5,6 +5,7 @@
  * dial is where we want to transmit. The same goes for a memory, because stock does not let the dial move there. */
 #include "../direct.h"
 #include "../define.h"
+#include "../messages.h"
 #include "../station.h"
 #include "../zoom.h"
 
@@ -15,6 +16,7 @@
 #define OFFSETS (*(unsigned *)(SETTINGS + RIT_WORD))
 #define FLAGS (*(unsigned *)(SETTINGS + 0x24))
 #define MEMORY 0x40u
+#define DECODING 0x100000u
 #define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
 void delay_ms(int) AT(0x0800a465);
 int format(char *, const char *, ...) AT(0x0801baed);
@@ -22,7 +24,13 @@ enum { PATIENCE = 1500 };                                     /* ms. It takes 0.
 
 int move_dial(int hz);                                        /* define-head */
 
-unsigned ask_bits(void) { return ASKING ? ASK : 0; }          /* for the main unit; timer interrupt */
+/* For the main unit; timer interrupt. The answer also says whose the decoded text is, and that is on the usual screen, too. Not on the page of a
+ * message, which wants to know what is keyed. */
+unsigned ask_bits(void)
+{
+    int text = FLAGS & DECODING && (MODE & ~1) == 4 && PLAY->page == NO_PAGE;
+    return ASKING || text ? ASK : 0;
+}
 
 static int say(const char *text) { return brief_popup("CW TUNE", text); }
 

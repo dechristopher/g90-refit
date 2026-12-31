@@ -149,8 +149,8 @@ func lookAt(t testing.TB, h *emu.Head) (l look) {
 		}
 		return strings.TrimSpace(r.Text(x+font.Width/2, y, letters-1, font).Text) // else it began with half a letter
 	}
-	l.State, l.Repeat, l.Hint = centered(16, 14, emu.Large), centered(84, 20, emu.Small), centered(98, 25, emu.Small)
-	l.Time = strings.TrimSpace(r.Text(119, 2, 6, emu.Small).Text)
+	l.State, l.Repeat, l.Hint = centered(18, 14, emu.Large), centered(84, 20, emu.Small), centered(98, 25, emu.Small)
+	l.Time = strings.TrimSpace(r.Text(126, 5, 5, emu.Small).Text)
 	const dark = 0x4208
 	for x, color := range h.LCD[40] {
 		check.That(t, color == 0 || x >= 5 && x < 155, "the bar is too long")
@@ -191,20 +191,23 @@ func TestThePageOfAVoiceMessage(t *testing.T) {
 		check.Equal(t, p.commands, [][3]int{{1, 2, LookAt}})
 		p.has(LookAt)
 		check.Equal(t, p.look().State, "EMPTY")
+		r := emu.Reader{Picture: p.LCD, T: t} // the same head and keys as on the page of a CW message
+		check.That(t, r.Text(3, 0, 15, emu.Large).On(emu.Black, emu.White) && p.LCD.All(0, 16, emu.WIDTH, 17, emu.Gray), "it has another head")
+		check.Equal(t, []string{r.Text(3, 0, 15, emu.Large).Text, r.Text(133, 118, 4, emu.Small).Text}, []string{"Voice Message 3", "EXIT"})
 		for _, key := range []int{keyDel, keyPlay, KeyDial, 0x102, 0x104} { // there is nothing yet
 			does(key, nil)
 		}
 		does(keyRec, &state{IsRecording, 12, 9}, RecordIt)
-		check.Equal(t, p.look(), look{"RECORDING", "NO REPEAT", "ANY KEY STOPS", "1.2 s", 12, 0, 9})
+		check.Equal(t, p.look(), look{"RECORDING", "NO REPEAT", "ANY KEY STOPS", "1.2s", 12, 0, 9})
 		does(keyQuit, &state{IsNotSaved, 34, 2}, StopIt) // any key: also this one only stops it
-		check.Equal(t, p.look(), look{"NOT SAVED YET", "NO REPEAT", "", "3.4 s", 34, 0, 2})
+		check.Equal(t, p.look(), look{"NOT SAVED YET", "NO REPEAT", "", "3.4s", 34, 0, 2})
 		does(keyPlay, &state{IsPlaying, 10, 0}, HearIt)
-		check.Equal(t, p.look(), look{"PLAYING", "NO REPEAT", "ANY KEY STOPS", "1.0 s", 10, 24, 0})
+		check.Equal(t, p.look(), look{"PLAYING", "NO REPEAT", "ANY KEY STOPS", "1.0s", 10, 24, 0})
 		does(keySave, &state{IsNotSaved, 34, 2}, StopIt)
 		does(keyDel, &state{IsEmpty, 0, 0}, DeleteIt) // not saved: no need to ask
 		does(keyRec, &state{IsRecording, 150, 15}, RecordIt)
 		l := p.look()
-		check.Equal(t, []any{l.Time, l.Bright, l.Dark, l.Lamps}, []any{"15.0 s", 150, 0, 15})
+		check.Equal(t, []any{l.Time, l.Bright, l.Dark, l.Lamps}, []any{"15.0s", 150, 0, 15})
 		p.what = state{IsNotSaved, 150, 0} // full: it has stopped by itself
 		p.wait(5)
 		does(keyRec, &state{IsRecording, 1, 0}, RecordIt) // once more
@@ -380,7 +383,7 @@ func TestOnlyThePause(t *testing.T) {
 	texts, voice := map[int]Message{1: {Text: "CQ DE KF1BER", Pause: 7}, 4: {Text: "73"}}, [4]byte{9, 1, 2, 3}
 	v := visit(t, state{IsSaved, 62, 0}, 2, texts, voice, dialing(4), pressing(keySave))
 	check.Equal(t, v.commands, [][3]int{{1, 1, LookAt}}, "the recording stays where it is")
-	check.Equal(t, v.seen[0], look{"SAVED", "REPEAT AFTER 0.5s", "", "6.2 s", 62, 0, 0})
+	check.Equal(t, v.seen[0], look{"SAVED", "REPEAT AFTER 0.5s", "", "6.2s", 62, 0, 0})
 	check.Equal(t, v.seen[1].Repeat, "REPEAT AFTER 2.5s")
 	check.Equal(t, v.Read(emu.MessagesPage, 328), Messages(texts, [4]byte{9, 5, 2, 3})) // and the CW messages, too
 	v = visit(t, state{IsSaved, 62, 0}, 2, texts, voice, dialing(4), pressing(keyQuit))
@@ -444,7 +447,7 @@ func TestAMainUnitThatCannotDoIt(t *testing.T) {
 	v := visit(t, state{}, 1, nil, [4]byte{}, silent(true), pressing(keyRec), waiting(1000), pressing(keyRec), silent(false), waiting(5), pressing(keyQuit))
 	check.Equal(t, v.states(), []string{"EMPTY", "EMPTY", "NO ANSWER", "NO ANSWER", "EMPTY"})
 	check.Equal(t, []string{v.seen[2].Repeat, v.seen[2].Hint}, []string{"NO REPEAT", "FROM THE MAIN UNIT"})
-	v.has(LookAt, RecordIt) // without an answer the keys do nothing but QUIT
+	v.has(LookAt, RecordIt) // without an answer the keys do nothing but EXIT
 	v = visit(t, state{}, 1, nil, [4]byte{}, silent(true), pressing(keyRec), pressing(keyRec), silent(false), waiting(5), pressing(keyQuit))
 	v.has(LookAt, RecordIt)
 
@@ -470,7 +473,7 @@ func TestInOtherModesTheKeysBelongToCW(t *testing.T) {
 		p.mute = true
 		p.open(1, func() {
 			p.wait(10)
-			check.Equal(t, emu.Reader{Picture: p.LCD, T: t}.Text(5, 2, 12, emu.Small).Text, "CW MESSAGE 1")
+			check.Equal(t, emu.Reader{Picture: p.LCD, T: t}.Text(3, 0, 12, emu.Large).Text, "CW Message 1")
 			check.Equal(t, p.Byte(pageIs), 1)
 			p.press(keyQuit)
 		})

@@ -15,8 +15,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 |---|---|---:|---|---|
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802462f` | 132,656 | Xiegu | The stock firmware V1.81, with about 400 bytes changed |
-| `0x08024630` | `0x0803835f` | 81,200 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x08038360` | `0x0803c7ff` | 17,568 | free | Room for the image. The build tool refuses a larger one |
+| `0x08024630` | `0x0803901f` | 84,464 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
+| `0x08039020` | `0x0803c7ff` | 14,304 | free | Room for the image. The build tool refuses a larger one |
 | `0x0803c800` | `0x0803d7ff` | 4,096 | free | Not used. Flashing the head erases these two pages |
 | `0x0803d800` | `0x0803dfff` | 2,048 | Xiegu | The callsign. Flashing the head erases it |
 | `0x0803e000` | `0x0803e38b` | 908 | Xiegu | The settings, the bands and the filters: 227 words. The page is written at power-off, and when the log is full |

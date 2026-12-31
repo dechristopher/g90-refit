@@ -21,6 +21,7 @@
 #include "../direct.h"
 #include "../draw.h"
 #include "../colours.h"
+#include "../define.h"
 #include "../filter.h"
 #include "../menu.h"
 #include "../messages.h"
@@ -33,6 +34,7 @@
 #include "../sidejack.h"
 #include "../station.h"
 #include "../volume.h"
+#include "../window.h"
 #include "tiles.h"
 
 /* ---- stock ---- */
@@ -196,6 +198,12 @@ APART static int news(int field, unsigned what)                     /* 1 = it is
     return 1;
 }
 
+static int same(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
 static int least(int a, int b) { return a < b ? a : b; }
 static int most(int a, int b) { return a > b ? a : b; }
 static int limited(int v, int low, int high) { return most(low, least(v, high)); }
@@ -347,7 +355,7 @@ APART static void show_offset(int field, const char *name, int hz, unsigned ink)
 
 enum { BEAT = 1500 };                                         /* ticks: 0.75 s after the last change the corner is as it was */
 enum { WARNING = 8000, WARNED = 400 };                        /* a warning has 4 s in stock's window, and so many of them can be over already */
-enum { FRAME_COLOUR = 0x524642, BAR = 42, NO_BAR = 255 };
+enum { FRAME_COLOUR = 0x524642 };
 
 static void read_out(struct state *s, enum readout what)
 {
@@ -355,7 +363,29 @@ static void read_out(struct state *s, enum readout what)
     s->readout_until = TICKS + BEAT;
 }
 
-void draw_value(const char *t, int x0, int x1, int y)         /* a number is large, and its unit small behind it. Words are as large as they fit */
+/* The small letters, twice as high: for words that are too long for the large ones. The library cannot do it, it cuts them off after eight rows. */
+static void write_tall(const char *t, int x, int y, unsigned ink)             /* on what is there */
+{
+    const unsigned char (*glyphs)[8] = (const unsigned char (*)[8])0x08022e58;                /* from the space on. The last row is for commas */
+    set_colour(ink);
+    for (; *t; t++, x += small.width)
+        for (int i = 0; i < 7 * small.width; i++) {
+            int column = i % small.width, row = i / small.width;
+            if (glyphs[*t - ' '][row] & 0x80 >> column)
+                fill(x + column, y + 2 * row, x + column, y + 2 * row + 1);
+        }
+}
+
+void draw_title(const char *t, int x1, int y, unsigned ink)   /* ends there. Nine letters have a narrow space, or they are wider than the window */
+{
+    int many = length(t), less = many > 8 ? 4 : 0, x = x1 + 1 - small.width * many + less;
+    for (; *t; t++) {
+        char letter[2] = {*t, 0};
+        write_small(letter, x, y, ink);
+        x += small.width - (*t == ' ' ? less : 0);
+    }
+}
+void draw_value(const char *t, int x0, int x1, int y, unsigned ink)           /* a number is large, its unit small behind it. Words as large as they fit */
 {
     int n = 0, digits_ = 0, wide = x1 + 1 - x0, all = length(t);
     for (; t[n] == '-' || t[n] == '+' || t[n] == '.' || (t[n] >= '0' && t[n] <= '9'); n++)
@@ -366,11 +396,13 @@ void draw_value(const char *t, int x0, int x1, int y)         /* a number is lar
         char number[12];
         int x = x1 + 1 - small.width * length(unit), from = x - large.width * n;
         copied(number, t, n + 1);
-        write_large(number, from - (from > x0), y, GREEN);
-        write_small(unit, x, y + 5, GREEN);
+        write_large(number, from - (from > x0), y, ink);
+        write_small(unit, x, y + 5, ink);
+    } else if (all * large.width > wide && all * small.width <= wide) {
+        write_tall(t, x1 + 1 - small.width * all, y, ink);
     } else if (*t) {
-        const struct font *f = all * large.width <= wide ? &large : all * small.width <= wide ? &small : &tiny;
-        write(t, x1 + 1 - f->width * all, y, f, GREEN, BLACK);
+        const struct font *f = all * large.width <= wide ? &large : &tiny;
+        write(t, x1 + 1 - f->width * all, y, f, ink, BLACK);
     }
 }
 void draw_bar(int part, int middle, int x1, int y)
@@ -383,7 +415,7 @@ void draw_bar(int part, int middle, int x1, int y)
 static void large_value(const char *t)
 {
     if (news(F_STRENGTH, hash(t, GREEN)))
-        draw_value(t, CORNER, CORNER_END, ROW_0);
+        draw_value(t, CORNER, CORNER_END, ROW_0, GREEN);
 }
 static void small_bar(int part, int middle)
 {
@@ -419,8 +451,10 @@ static int is_reading_out(struct state *s)                    /* 1 = the corner 
     } else {
         small_bar(part, what == WINDOW && s->middle);
     }
-    copied(t, title, 9);
-    in_corner(F_ROW_1, t, &small, GREEN);
+    if (news(F_ROW_1, hash(title, GREEN))) {
+        box(CORNER, ROW_1, CORNER_END, ROW_1 + 7, BLACK);
+        draw_title(title, CORNER_END, ROW_1, GREEN);
+    }
     return 1;
 }
 
@@ -769,10 +803,48 @@ static unsigned whose_before(unsigned count)
     return BEFORE->own << since;
 }
 
+static int is_counted(void)                                   /* the main unit says how much it was and whose */
+{
+    return (MAIN_VERSION >= 0x1123 || (MAIN_VERSION >= 0x200 && MAIN_VERSION < 0x1000)) && is_reply(REPLY);
+}
+static void remember(unsigned own)
+{
+    BEFORE->own = own;
+    for (int i = 0; i < 4; i++)
+        BEFORE->tail[i] = TEXT[IN_FRAME - 4 + i];
+}
+enum { NEAR = 2 };                                            /* the count and the text can be from slightly different moments */
+
+/* For decoder-head, which has the same text on the usual screen: whose it is, bit 0 = the last character. With every frame. There BEFORE is all
+ * that is kept from the last one. */
+unsigned whose_text_is(void)
+{
+    int counts = is_counted(), n = IN_FRAME, off;
+    unsigned count = REPLY >> TAKEN & TAKEN_BITS, own = REPLY >> OWN & OWN_BITS, all;
+    int told = counts ? (int)((count - BEFORE->count) & TAKEN_BITS) : 0;
+    if (!TEXT[0])
+        return 0;
+    for (int i = 0; i <= NEAR + IN_FRAME && n == IN_FRAME; i++) {             /* as many as the main unit says, if that can be, or the fewest that fit */
+        int some = i <= NEAR ? told + i : i - NEAR - 1, from = IN_FRAME - some - 4, k = 0;
+        while (k < 4 && from >= 0 && TEXT[from + k] == BEFORE->tail[k])
+            k++;
+        n = k == 4 ? some : n;
+    }
+    off = counts && distance(n - told) <= NEAR ? n - told : 0;
+    all = BEFORE->own << n;
+    for (int back = 0; back < n; back++) {
+        int at = most(back - off, 0);
+        all |= (counts ? at < 7 ? own >> at & 1 : 0 : n < IN_FRAME && ON_AIR ? 1u : 0) << back;
+    }
+    remember(all);
+    if (counts)
+        BEFORE->count = (unsigned char)((count + (unsigned)off) & TAKEN_BITS);
+    return all;
+}
+
 static void take_text(struct state *s)                        /* with every frame. It has the last 27 characters of all */
 {
-    enum { NEAR = 2 };                                        /* the count and the text can be from slightly different moments */
-    int counts = (MAIN_VERSION >= 0x1123 || (MAIN_VERSION >= 0x200 && MAIN_VERSION < 0x1000)) && is_reply(REPLY), n = IN_FRAME, off = 0;
+    int counts = is_counted(), n = IN_FRAME, off = 0;
     unsigned count = REPLY >> TAKEN & TAKEN_BITS, own = REPLY >> OWN & OWN_BITS;
     if (!TEXT[0])                                             /* the decoder has not begun yet */
         return;
@@ -794,11 +866,9 @@ static void take_text(struct state *s)                        /* with every fram
         add_character(s, TEXT[i], ours);
         all = all << 1 | (unsigned)ours;
     }
-    BEFORE->own = all;
+    remember(all);
     for (int i = 0; i < IN_FRAME; i++)
         s->text[i] = (char)TEXT[i];
-    for (int i = 0; i < 4; i++)
-        BEFORE->tail[i] = TEXT[IN_FRAME - 4 + i];
     if (counts || !s->has_text)
         s->count = BEFORE->count = (unsigned char)((count + (unsigned)off) & TAKEN_BITS);
     s->has_text = 1;
@@ -1086,6 +1156,16 @@ APART static void on_card(int field, const char *text, int y, const struct font 
     box(x + wide, y, X1, bottom, PAPER);
 }
 
+static unsigned ink_of(const char *title, const char *value)  /* red: it does not send any more. Amber: something else that one should know */
+{
+    static const struct { char text[9]; unsigned ink; } warnings[] = {
+        {"STUCK", RED}, {"STOPPED", RED}, {"LOW BATT", AMBER}, {"TX LIMIT", AMBER}, {"OFF BAND", AMBER}, {"NO MATCH", AMBER}, {"NO POWER", AMBER}};
+    for (unsigned i = 0; i < sizeof warnings / sizeof *warnings; i++)
+        if (same(title, warnings[i].text) || same(value, warnings[i].text))
+            return warnings[i].ink;
+    return GREEN;
+}
+
 static int draw_card(struct state *s, struct rectangle *r)    /* where it is, with a border around it. 1 = the waterfall has another shape now */
 {
     int own = s->card && (int)(TICKS - s->card_until) < 0, card = own || s->popup == WARNS, below = own && *s->below;
@@ -1105,7 +1185,7 @@ static int draw_card(struct state *s, struct rectangle *r)    /* where it is, wi
             s->as[field] = 0;
     }
     on_card(F_TITLE, own ? s->card : s->title, y + 4, &small, TITLE);
-    on_card(F_VALUE, own ? s->large : s->value, y + 14, &large, own ? s->card_colour : AMBER);
+    on_card(F_VALUE, own ? s->large : s->value, y + 14, &large, own ? s->card_colour : ink_of(s->title, s->value));
     if (below)
         on_card(F_BELOW, s->below, y + 30, &small, s->card_colour);
     return other;
@@ -1115,22 +1195,62 @@ static int draw_card(struct state *s, struct rectangle *r)    /* where it is, wi
 
 /* usual-head puts branches here. Without it they do nothing. */
 __attribute__((naked, weak)) void usual_screen_passes(void) { __asm__("nop\n bx lr"); }
-__attribute__((naked, weak)) void usual_screen_window(const char *title, int part, int middle) { __asm__("nop\n bx lr"); }
+__attribute__((naked, weak)) void usual_screen_window(const struct small_window *w) { __asm__("nop\n bx lr"); }
+
+static void capitals(char *t)
+{
+    for (; *t; t++)
+        if (*t >= 'a' && *t <= 'z')
+            *t = (char)(*t - 32);
+}
+
+/* The menu's names, for what stock calls otherwise. Whoever has set something in the one place finds it in the other. */
+static void read_window(struct small_window *w, const char *title, const char *value)
+{
+    static const struct { char was[8], is[11]; } names[] = {
+        {"SWR THR", "SWR LIMIT"}, {"INPUT", "MIC INPUT"}, {"M/L/R", "KEY TYPE"}, {"Ratio", "DAH RATIO"},
+        {"VOX DLY", "VOX DELAY"}, {"AVE", "AVERAGE"}, {"NB SW", "NB"},
+        {"MAN", "STRAIGHT"}, {"L", "PADDLE L"}, {"R", "PADDLE R"}, {"MODE-A", "MODE A"}, {"MODE-B", "MODE B"}};
+    enum { TITLES = 7, NAMES = sizeof names / sizeof *names, LOWEST_TONE = 300, HIGHEST_TONE = 1100 };
+    if (same(title, "MODE") && value[0] == 'M')               /* else it is that of the radio: LSB, CW */
+        title = "IAMBIC";
+    for (int i = 0; i < NAMES; i++) {
+        const char **is = i < TITLES ? &title : &value;
+        if (same(*is, names[i].was))
+            *is = names[i].is;
+    }
+    copied(w->title, title, sizeof w->title);
+    copied(w->value, value, sizeof w->value);
+    capitals(w->title);
+    if (w->value[0] >= 'A')                                   /* a word. Units stay as they are */
+        capitals(w->value);
+    w->part = VIEW->fresh ? VIEW->part : NO_BAR;              /* the value that has just been changed is the one in the window */
+    w->middle = VIEW->fresh == 2;
+    if (same(w->title, "CW TONE")) {                          /* stock has the number alone, and limits that are not the menu's */
+        int tone = 0;
+        for (const char *t = value; *t >= '0' && *t <= '9'; t++)
+            tone = 10 * tone + *t - '0';
+        format(w->value, "%d Hz", tone);
+        w->part = (unsigned char)((limited(tone, LOWEST_TONE, HIGHEST_TONE) - LOWEST_TONE) * BAR / (HIGHEST_TONE - LOWEST_TONE));
+    }
+}
 
 /* The small window is in memory now, and the memory is still what is drawn into. So this only remembers what it says. */
 void window_text(int handle, int x, int y, const char *title)
 {
     struct state *s = STATE;
-    int part = VIEW->fresh ? VIEW->part : NO_BAR;             /* the value that has just been changed is the one in the window */
+    struct small_window w;
+    read_window(&w, title, WINDOW_TEXT);
+    w.ink = ink_of(w.title, w.value);
     if (!VIEW->shown) {
-        usual_screen_window(title, part, VIEW->fresh == 2);   /* it draws into the picture, too */
+        usual_screen_window(&w);                              /* it draws into the picture, too */
         show_picture(handle, x, y);
         return;
     }
-    copied(s->title, title, sizeof s->title);
-    copied(s->value, WINDOW_TEXT, sizeof s->value);
-    s->part = (unsigned char)part;
-    s->middle = VIEW->fresh == 2;
+    copied(s->title, w.title, sizeof s->title);
+    copied(s->value, w.value, sizeof s->value);
+    s->part = w.part;
+    s->middle = w.middle;
     s->popup = NEW;
     read_out(s, WINDOW);
 }
@@ -1189,12 +1309,38 @@ static void print_or_card(const char *text, int x, int y, const char *title, con
     draw_card(STATE, &r);
 }
 void print_tuning(const char *text, int x, int y) { print_or_card(text, x, y, TUNING_CARD); }
-void print_error(const char *text, int x, int y) { print_or_card(text, x, y, "TRANSMIT", "TX ERROR"); }        /* four times */
-void print_no_error(const char *text, int x, int y)
+void print_no_memory(const char *text, int x, int y) { print_or_card(text, x, y, "MEMORY", "EMPTY"); }         /* six times */
+void print_blank(const char *text, int x, int y)              /* in between */
 {
     if (!VIEW->shown)
         print(text, x, y);
 }
+/* The microphone's key outside of the bands of the region, as long as it is down. Stock has "TX ERROR" for it, across the scope, and nothing there
+ * says what is wrong. */
+void out_of_band(void)                                        /* four times, and stock waits 0.2 s after each */
+{
+    struct rectangle r;
+    if (!VIEW->shown) {
+        brief_popup("OFF BAND", "NO TX");
+        return;
+    }
+    notice(STATE, "OUT OF BAND", "NO TX");
+    draw_card(STATE, &r);
+}
+
+/* FUNC, then A/B: the other VFO gets the frequency and the mode of this one. Stock's screen shows both. */
+__attribute__((used)) static void both_the_same(void)
+{
+    struct state *s = STATE;
+    if (!VIEW->shown)
+        return;
+    copied(s->title, "VFO", sizeof s->title);
+    copied(s->value, "A=B", sizeof s->value);
+    s->part = NO_BAR;
+    s->popup = CLOSED;
+    read_out(s, WINDOW);
+}
+__attribute__((naked)) void copied_vfo(void) { __asm__("bl both_the_same\n movs r0, #0\n pop {r3, r4, r5, pc}"); }
 
 /* The two pages where a memory is chosen have their own loop, and print the number into stock's screen. So they get it. */
 static void lend(void)

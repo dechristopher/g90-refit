@@ -38,13 +38,13 @@ static const struct field {
 #define NAMES(names) .step = 1, .named = 1, .words = names
 #define SWITCH(bit) {SET(0x24), 1, .shift = bit, .bits = 1, NAMES("Off\0On")}
     [UP_DOWN] = {RAM(0x20007fe0), 2, .bits = 32, NAMES("Frequency\0Band\0Volume")},
-    [F1] = {RAM(0x20007fe4), 4, .bits = 32, NAMES("PRE/ATT\0SPLT\0NB\0COMP\0AGC")},
-    [F2] = {RAM(0x20007fe8), 4, .bits = 32, NAMES("PRE/ATT\0SPLT\0NB\0COMP\0AGC")},
+    [F1] = {RAM(0x20007fe4), 4, .bits = 32, NAMES("PRE/ATT\0Split\0NB\0Compressor\0AGC")},
+    [F2] = {RAM(0x20007fe8), 4, .bits = 32, NAMES("PRE/ATT\0Split\0NB\0Compressor\0AGC")},
     [LIGHT_LEVEL] = {RAM(0x2000800c), 90, .bits = 32, NUMBER, .low = 10, .words = " %"},
     [AUX_IN_LEVEL] = {RAM(0x20008014), 15, .bits = 32, NUMBER, .words = ""},
     [AUX_OUT_LEVEL] = {RAM(0x20008010), 15, .bits = 32, NUMBER, .words = ""},
     [RCLK] = {RAM(0x20008068), 2000, .bits = 32, NUMBER, .low = -1000, .words = " Hz"},
-    [BANDS] = {RAM(0x2000806c), 1, .bits = 32, NAMES("HAM\0Full")},
+    [BANDS] = {RAM(0x2000806c), 1, .bits = 32, NAMES("Ham\0Full")},
 
     [AGC_SPEED] = {SET(8), 3, .of_vfo = 1, .shift = 16, .bits = 8, NAMES("Off\0Slow\0Fast\0Auto")},
     [PRE_ATT] = {SET(8), 2, .of_vfo = 1, .bits = 8, NAMES("Off\0Preamp\0Attenuator")},

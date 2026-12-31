@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.157.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.157.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.158.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.158.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -691,6 +691,22 @@ V1.157 (the head is enough if the main unit has V1.137):
 381. The same on the volume knob: hold it, turn it, and press it. The knob sets the volume, and the notch is still on. Hold it 2 times: the notch is off, and the knob sets the volume.
 382. With the notch off, hold the filter knob: its list opens. With the notch on: FUNC, and then hold the knob.
 383. Look at Notch in the menu, with the notch off and on: is the amber line right each time?
+
+V1.158 (the head is enough if the main unit has V1.137). The usual screen unless it says CW Focus:
+
+384. The scales: while you receive, the one for power and the box for the SWR are gray. Is the gray easy to see, and does it not disturb? Do the same with Daylight on.
+385. Transmit on a clear frequency: power and SWR get bright, and the scale of the S-meter gray. With Break-In, send a few words: nothing may flicker between the dits. 2 s after the last one the gray is back.
+386. Turn on the attenuator, the lock and split, and set AGC to off: all of them are amber. Break-In off: CW is amber, not red. Turn split off again.
+387. Press POW 2 times, KEY 6 times, FUNC and KEY 2 times: every window has the name that the menu has. Are SWR LIMIT, MIC INPUT and DAH RATIO, which have a narrow space, easy to read? KEY TYPE has tall letters.
+388. Tune to 13.500 MHz and press PTT for a moment: OFF BAND and NO TX in the small window, nothing on the scope, and nothing is transmitted. In CW Focus: a card OUT OF BAND.
+389. CW Focus, FUNC and A/B: A=B in the corner for a moment. VM without a saved memory: a card MEMORY, EMPTY.
+390. CW Decoder on: send something. Your own letters are amber, those of the others have the color as before.
+391. Hold VM: the page for the callsign. Change it with the dial, and with the paddle, in CW and in SSB: the paddle does not transmit there. SAVE, and turn the radio off and on. EXIT without SAVE changes nothing.
+392. FUNC and MODE left, in CW and in SSB: both pages have the same look, with EXIT at the right.
+393. MW, to save a memory: a free one says EMPTY. Turn the dial to one that is in use and back.
+394. Hold the filter knob until the list opens: "Filter knob" is its title. Hold MW after FUNC: "Hold MW".
+395. If there is no Favorite: the page says so in its middle. Do not delete yours for this.
+396. Daylight: hold PTT with low power. TX is white on dark red.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

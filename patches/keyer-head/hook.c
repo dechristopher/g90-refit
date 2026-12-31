@@ -42,9 +42,6 @@ int flash_word(const void *, unsigned) AT(0x080054f9);
 void flash_lock(void) AT(0x0800541d);
 int format(char *, const char *, ...) AT(0x0801baed);
 
-void hline(int, int, int) AT(0x08016ac5);                     /* y, x0, x1 */
-void print_char(int, int, int) AT(0x08016f55);
-#define FONT ((const void *)0x08022e34)                       /* 6 x 8, fixed width */
 #define WHITE 0xffffff
 #define AMBER 0x00bfff
 #define GREY 0x808080
@@ -245,43 +242,41 @@ const struct setting key_debounce = {0, DEBOUNCE_MAX, debounce_now, choose_debou
 
 /* ---- editor ---- */
 
-static const char grid[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> ";       /* 13 to a row; the space is one left of A */
-#define CELLS ((int)sizeof grid - 1)
-#define PER_LINE 25
+/* One page for the four messages and, as number 0, for the callsign of the start-up screen. Stock has a page of its own for that one, where the dial
+ * goes through a single row of letters. The large font has its place below the title. */
+enum { THE_CALLSIGN = 0, PER_LINE = 25, TEXT_LEFT = 3, TITLE_LINE = 0x909090 };
+static const char letters_and_signs[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.,=+(> ";          /* 13 to a row; the space is one left of A */
+static const char for_a_callsign[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/?.- ";
+static const char *grid_of(int n) { return n ? letters_and_signs : for_a_callsign; }
+static int most_of(int n) { return n ? MAX_TEXT : MOST_LETTERS; }
 
-static void draw_cell(int i, int selected)
+static void draw_cell(const char *grid, int i, int selected)
 {
     int x = 2 + i % 13 * 12, y = 52 + i / 13 * 11, wide = grid[i] == ' ' ? 5 * 6 : 6;
-    set_colour(selected ? AMBER : BLACK);
-    fill(x, y, x + wide + 2, y + 9);
-    set_background(selected ? AMBER : BLACK);
-    set_colour(selected ? BLACK : WHITE);
-    if (grid[i] == ' ')
-        print("SPACE", x + 2, y + 1);
-    else
-        print_char(grid[i], x + 2, y + 1);
-    set_background(BLACK);
+    char letter[2] = {grid[i], 0};
+    unsigned paper = selected ? AMBER : BLACK;
+    box(x, y, x + wide + 2, y + 9, paper);
+    write(grid[i] == ' ' ? "SPACE" : letter, x + 2, y + 1, &small, selected ? BLACK : WHITE, paper);
 }
 
-static void draw_text(const struct message *m, int caret)
+static void draw_text(const struct message *m, int caret, int n)
 {
-    set_colour(WHITE);
-    for (int i = 0; i < MAX_TEXT; i++)
-        print_char(i < m->length ? m->text[i] : ' ', 5 + i % PER_LINE * 6, 15 + i / PER_LINE * 11);
-    for (int i = 0; i <= MAX_TEXT; i++) {
-        set_colour(i == caret ? AMBER : BLACK);
-        int line = i == MAX_TEXT ? 2 : i / PER_LINE, column = i - line * PER_LINE;
-        hline(24 + line * 11, 5 + column * 6, 10 + column * 6);
+    const struct font *f = n ? &small : &large;
+    int most = most_of(n);
+    for (int i = 0; i <= most; i++) {                         /* one place more, for the caret at the end */
+        int line = i == MAX_TEXT ? 2 : i / PER_LINE, x = TEXT_LEFT + (i - line * PER_LINE) * f->width, y = n ? 19 + 19 * line / 2 : 25;
+        char letter[2] = {i < m->length ? m->text[i] : ' ', 0};
+        if (i < most)
+            write(letter, x, y, f, WHITE, BLACK);
+        box(x, y + f->height, x + f->width - 1, y + f->height + !n, i == caret ? AMBER : BLACK);
     }
-    if (!m->length) {
-        set_colour(GREY);
-        print("SEND CW OR TURN THE DIAL", 5, 26);
-    }
+    if (!m->length)
+        write_small("SEND CW OR TURN THE DIAL", TEXT_LEFT, 30, GREY);
 }
 
-static int insert(struct message *m, int caret, char c)       /* returns the new caret */
+static int insert(struct message *m, int caret, char c, int most)             /* returns the new caret */
 {
-    if (m->length == MAX_TEXT)
+    if (m->length == most)
         return caret;
     for (int i = m->length++; i > caret; i--)
         m->text[i] = m->text[i - 1];
@@ -291,35 +286,62 @@ static int insert(struct message *m, int caret, char c)       /* returns the new
 
 /* The main unit puts a space before a letter if the key has rested for that long. That is right for one word after the other, but whoever has gone
  * back to mend something has rested, too. So there is none right before a letter or inside a word, and what is keyed first after a change by hand
- * goes just where that was. At the end of the text a new word begins, unless something was deleted or added there. */
+ * goes just where that was. At the end of the text a new word begins, unless something was deleted or added there. A callsign is one word. */
 enum hand { AT_THE_KEY, MOVED, CHANGED };                     /* what one did last */
-static int insert_keyed(struct message *m, int caret, unsigned heard, unsigned new, enum hand *hand)
+static int insert_keyed(struct message *m, int caret, unsigned heard, unsigned new, enum hand *hand, int n)
 {
     for (unsigned i = new < 3 ? new : 3; i-- > 0;) {
         char c = (char)(' ' + (heard >> 6 * i & 63));
         int at_end = caret == m->length;
-        if (c == ' ' && (!caret || m->text[caret - 1] == ' ' || (!at_end && m->text[caret] != ' ') || *hand == CHANGED || (*hand == MOVED && !at_end)))
+        if (c == ' ' && (!n || !caret || m->text[caret - 1] == ' ' || (!at_end && m->text[caret] != ' ') || *hand == CHANGED || (*hand == MOVED && !at_end)))
             continue;
-        caret = insert(m, caret, c);
+        caret = insert(m, caret, c, most_of(n));
         if (c != ' ')
             *hand = AT_THE_KEY;
     }
     return caret;
 }
 
-static void draw_status(const struct message *m, char selected)
+enum { STATUS_ROW = 99 };
+static void draw_status(const struct message *m, char selected, int n)
 {
     char text[24];
-    set_colour(GREY);
-    print(selected == '+' ? "AR" : selected == '=' ? "BT" : selected == '(' ? "KN" : selected == '>' ? "SK" : "  ", 5, 99);
-    format(text, "%2d/%d", m->length, MAX_TEXT);
-    print(text, 125, 2);
-    set_colour(m->pause ? AMBER : GREY);
+    format(text, "%2d/%d", m->length, most_of(n));
+    write_small(text, 126, 5, GREY);
+    if (!n)
+        return;
+    write_small(selected == '+' ? "AR" : selected == '=' ? "BT" : selected == '(' ? "KN" : selected == '>' ? "SK" : "  ", 5, STATUS_ROW, GREY);
     if (m->pause)
         format(text, " REPEAT AFTER %2d.%ds", m->pause / 2, m->pause % 2 * 5);
     else
         format(text, "          NO REPEAT ");
-    print(text, 35, 99);
+    write_small(text, 35, STATUS_ROW, m->pause ? AMBER : GREY);
+}
+
+static void draw_page(const struct message *m, int caret, int n)
+{
+    static const struct { char name[5]; unsigned char x; } keys[] = {{"SAVE", 1}, {"REP-", 33}, {"DEL", 69}, {"REP+", 99}, {"EXIT", 133}};
+    char title[16];
+    const char *grid = grid_of(n);
+    format(title, n ? "CW Message %d" : "Callsign", n);
+    clear_screen();
+    write_large(title, TEXT_LEFT, 0, WHITE);
+    box(0, 16, 159, 16, TITLE_LINE);
+    box(0, 48, 159, 48, WHITE);
+    box(0, 110, 159, 110, WHITE);
+    if (n) {
+        for (unsigned i = 0; i < sizeof keys / sizeof *keys; i++)
+            write_small(keys[i].name, keys[i].x, 118, WHITE);
+    } else {                                                  /* above the same keys, and there is room for large ones, as in the menu */
+        write_small("Shown when you turn it on", TEXT_LEFT, STATUS_ROW, GREY);
+        write_large("SAVE", 2, 113, WHITE);
+        write_large("DEL", 68, 113, WHITE);
+        write_large("EXIT", 126, 113, WHITE);
+    }
+    for (int i = 0; grid[i]; i++)
+        draw_cell(grid, i, i == 0);
+    draw_text(m, caret, n);
+    draw_status(m, grid[0], n);
 }
 
 int leave_page(void)
@@ -344,45 +366,48 @@ void message_text(int n, char *text, int size)
     text[i] = 0;
 }
 
+__attribute__((naked)) void callsign_is_saved(void) { __asm__("nop\n bx lr"); }              /* saved-head puts a branch to its own here */
+int save_callsign(const struct message *m)                    /* 1 = it is in the flash */
+{
+    volatile char *to = (volatile char *)(CALLSIGN + 2);
+    CALLSIGN[0] = m->length ? IS_CALLED : 0;
+    CALLSIGN[1] = m->length;
+    for (int i = 0; i < 4 * (CALLSIGN_WORDS - 2); i++)
+        to[i] = i < m->length ? m->text[i] : 0;
+    save_callsign_page();
+    callsign_is_saved();
+    for (int i = 0; i < CALLSIGN_WORDS; i++)
+        if (CALLSIGN_PAGE[i] != CALLSIGN[i])
+            return 0;
+    return 1;
+}
+
 enum { COUNT_AT = HEARD + HEARD_COUNT };
 
-int edit_message(int n)                                       /* FUNC, then MODE or BAND */
+static void edit(int n)                                       /* a message, or THE_CALLSIGN */
 {
-    if (edit_voice(n))
-        return 0;
     struct store s;
-    struct message *m = &s.message[n - 1];
-    int cell = 0, caret, held = 0, saving = 0;
+    struct message *m = &s.message[n ? n - 1 : 0];
+    const char *grid = grid_of(n);
+    int cells = length(grid), cell = 0, caret, held = 0, saving = 0;
     enum hand hand = AT_THE_KEY;
     unsigned last = KEYS, heard = REPLY;                      /* that may still be about a station, see station.h */
     ASKING = 0;
     load(&s);
+    if (!n) {
+        const volatile char *from = (const volatile char *)(CALLSIGN + 2);
+        m->length = is_callsign(CALLSIGN) ? (unsigned char)CALLSIGN[1] : 0;
+        for (int i = 0; i < m->length; i++)
+            m->text[i] = from[i];
+    }
     caret = m->length;
-
-    clear_screen();
-    set_font(FONT);
-    set_colour(WHITE);
-    set_background(BLACK);
-    print("CW MESSAGE", 5, 2);
-    print_char('0' + n, 71, 2);
-    print("SAVE", 1, 118);
-    print("-REP", 34, 118);
-    print("DEL", 69, 118);
-    print("REP+", 99, 118);
-    print("QUIT", 133, 118);
-    hline(11, 0, 159);
-    hline(48, 0, 159);
-    hline(110, 0, 159);
-    for (int i = 0; i < CELLS; i++)
-        draw_cell(i, i == 0);
-    draw_text(m, caret);
-    draw_status(m, grid[0]);
+    PLAY->page = CW_PAGE;                                     /* the paddle writes, and does not send, in every mode */
+    draw_page(m, caret, n);
     turned(0), turned(1), turned(2);
-    PLAY->page = CW_PAGE;
 
     for (;;) {
         unsigned key = KEYS, act = 0, now = REPLY, keyed = ((now >> COUNT_AT) - (heard >> COUNT_AT)) & 31;
-        int dial = turned(2), knob = turned(1) + turned(0), length = m->length;
+        int dial = turned(2), knob = turned(1) + turned(0), all = m->length;
         delay_ms(1);
         if (is_reply(heard) || is_reply(now))
             keyed = 0;
@@ -395,28 +420,28 @@ int edit_message(int n)                                       /* FUNC, then MODE
         if (!act && !dial && !knob && !keyed)
             continue;
         if (dial) {
-            draw_cell(cell, 0);
-            cell = ((cell + dial) % CELLS + CELLS) % CELLS;
-            draw_cell(cell, 1);
+            draw_cell(grid, cell, 0);
+            cell = ((cell + dial) % cells + cells) % cells;
+            draw_cell(grid, cell, 1);
         }
         caret += knob;
-        caret = caret < 0 ? 0 : caret > length ? length : caret;
+        caret = caret < 0 ? 0 : caret > all ? all : caret;
         if (act == 0x104)                                     /* volume knob: to the end, and from there to the beginning */
-            caret = caret < length ? length : 0;
+            caret = caret < all ? all : 0;
         if (knob || act == 0x104)
             hand = MOVED;
         if (act == 0x101 || act == 0x11)
             hand = CHANGED;
         if (act == 0x101 || act == 0x102)                     /* dial: the chosen character; filter knob: a space */
-            caret = insert(m, caret, act == 0x101 ? grid[cell] : ' ');
+            caret = insert(m, caret, act == 0x101 ? grid[cell] : ' ', most_of(n));
         if (act == 0x11 && caret > 0) {
             caret--;
-            for (int i = caret; i < length - 1; i++)
+            for (int i = caret; i < all - 1; i++)
                 m->text[i] = m->text[i + 1];
             m->text[--m->length] = 0;
         }
         if (keyed)
-            caret = insert_keyed(m, caret, now >> HEARD, keyed, &hand);
+            caret = insert_keyed(m, caret, now >> HEARD, keyed, &hand, n);
         if (act == 0x12 && m->pause > 0)
             m->pause--;
         if (act == 0x24 && m->pause < 60)
@@ -425,18 +450,26 @@ int edit_message(int n)                                       /* FUNC, then MODE
         if (saving || act == 0x22)
             break;
         if (act || knob || keyed)
-            draw_text(m, caret);
-        draw_status(m, grid[cell]);
+            draw_text(m, caret, n);
+        draw_status(m, grid[cell], n);
     }
     PLAY->page = NO_PAGE;
     if (saving) {
-        int saved = save(&s);
-        set_colour(AMBER);
-        print(saved ? "       SAVED       " : "    SAVE FAILED    ", 35, 99);
+        int saved = n ? save(&s) : save_callsign(m);
+        box(0, STATUS_ROW, 159, STATUS_ROW + 7, BLACK);
+        write_small(saved ? "SAVED" : "SAVE FAILED", saved ? 65 : 47, STATUS_ROW, AMBER);
         delay_ms(saved ? 400 : 3000);
     }
-    return leave_page();
+    leave_page();
 }
+
+int edit_message(int n)                                       /* FUNC, then MODE or BAND */
+{
+    if (!edit_voice(n))
+        edit(n);
+    return 0;
+}
+void edit_callsign(void) { edit(THE_CALLSIGN); }              /* VM held, instead of stock's page. Stock draws the main screen after it */
 
 /* ---- keys ---- */
 

@@ -190,7 +190,7 @@ static const struct line {
                        "|The logo out of static" "|The light comes up slowly" "|The logo"), OURS(power_on), .says = EACH_CHOICE},
     [POWER_OFF] = {TEXT("Power Off" "|What you see when you\nturn it off." "|" "|Like an old TV" "|The stations fade away" "|BYE"), OURS(power_off),
                   .says = EACH_CHOICE},
-    [BEEP] = {TEXT("ON/OFF Beep" "|What you hear when you\nturn it on or off." "|" "|Nothing" "|A tune" "|Off: two dits. On: nothing"),
+    [BEEP] = {TEXT("Power Beep" "|What you hear when you\nturn it on or off." "|" "|Nothing" "|A tune" "|Off: two dits. On: nothing"),
              OURS(on_off_beep), .says = EACH_CHOICE},
     [BATTERY] = {TEXT("Battery" "|The voltage changes color\nwhen yours is running low:" "|" "|amber 12.0 V, red 11.5 V" "|amber 11.1 V, red 10.8 V"
                       "|amber 12.2 V, red 11.8 V" "|it stays white"), OURS(battery_type), .says = EACH_CHOICE},

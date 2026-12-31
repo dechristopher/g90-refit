@@ -1,7 +1,7 @@
 /* Switching off, main unit V1.81.
  *
  * "dit dit": two letters E, with the pitch of the CW tone and the speed of the keyer, as CW operators end their last contact. It is as loud
- * as the sidetone. The head asks for it if that is chosen as "ON/OFF Beep", and then neither of stock's own tunes is played.
+ * as the sidetone. The head asks for it if that is chosen as "Power Beep", and then neither of stock's own tunes is played.
  *
  * The moment of the cut: stock silences the receiver as soon as it hears of it, waits for a second, answers, and cuts the supply of
  * the radio, which one hears. The answer is with the head up to 0.1 s later. If the head asks for TOGETHER, the receiver goes on until the cut
@@ -12,7 +12,7 @@
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define CW_TONE (*(volatile unsigned *)(FRAME + 0x50) >> 4 & 0xfff)           /* Hz */
-#define TUNE_WANTED (*(volatile unsigned *)(FRAME + 0x28) & 0x8000000)        /* "ON/OFF Beep" is Enable */
+#define TUNE_WANTED (*(volatile unsigned *)(FRAME + 0x28) & 0x8000000)        /* "Power Beep" is Tune */
 #define DIT (*(volatile float *)0x2000bd30)                   /* ms, of the keyer */
 #define ANSWER (*(volatile unsigned *)0x2000d7f4)             /* second word of the frame that goes to the head again and again */
 #define SWITCHED_OFF 4u

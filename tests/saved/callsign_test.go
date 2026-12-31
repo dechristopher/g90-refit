@@ -42,7 +42,8 @@ func asSaved(callsign string) []byte {
 // owned is a radio of somebody with a callsign. Its flash goes on, and its memory does not.
 type owned struct {
 	*emu.Flash
-	h *emu.Head
+	h     *emu.Head
+	stock bool // the firmware
 }
 
 // three are the pages: of the callsign, the settings and the messages.
@@ -57,7 +58,7 @@ func newOwned(t testing.TB, patches []string, flash three) *owned {
 	h.Write(emu.SettingsPage, flash[1])
 	h.Write(emu.MessagesPage, flash[2])
 	h.Write(emu.WordsPage, emu.Erased)
-	r := &owned{h.Flash(), h}
+	r := &owned{h.Flash(), h, len(patches) == 1}
 	h.Write(callsignAt, make([]byte, callsignSize))
 	bench.PowerOn(h)
 	return r
@@ -75,9 +76,14 @@ func (r *owned) flash() three {
 // kept is the copy.
 func (r *owned) kept() []byte { return r.h.Read(emu.MessagesPage+keptAt, callsignSize) }
 
-// edit is SAVE in the callsign editor: what it does once the letters are in the memory. If they have been deleted, it leaves the old ones there.
+// edit is the callsign editor: all is deleted, this written, and SAVE. For stock's that is what it does once the letters are in the memory. If they have
+// been deleted, it leaves the old ones there.
 func (r *owned) edit(callsign string) *owned {
 	r.h.T.Helper()
+	if !r.stock {
+		bench.EditCallsign(r.h, slices.Concat(slices.Repeat([]bench.Edit{bench.EditKey(bench.KeyNB, 3)}, 19), bench.EditTypedCallsign(callsign), []bench.Edit{bench.SaveText})...)
+		return r
+	}
 	if callsign != "" {
 		r.h.Write(callsignAt, asSaved(callsign))
 	} else {

@@ -723,15 +723,15 @@ func TestTheCWToneTakesTheFilterAlongAsItsButtonDoes(t *testing.T) {
 // ---- messages ----
 
 func TestMessages(t *testing.T) {
-	// A knob chooses one, a press opens its page, and QUIT comes back to the menu. Not in a mode that cannot send it. The dial needs a press more:
+	// A knob chooses one, a press opens its page, and EXIT comes back to the menu. Not in a mode that cannot send it. The dial needs a press more:
 	// the first one goes in.
 	t.Parallel()
 	for mode := range 8 {
 		for _, kind := range []struct {
-			name, title, why string
-			able             bool
-		}{{"CW Message", "CW MESSAGE", "Only in CW and CWR", mode == CW || mode == CWR},
-			{"Voice Message", "VOICE MESSAGE", "Only in LSB, USB, AM, FM", slices.Contains([]int{LSB, USB, AM, FM}, mode)}} {
+			name, why string
+			able      bool
+		}{{"CW Message", "Only in CW and CWR", mode == CW || mode == CWR},
+			{"Voice Message", "Only in LSB, USB, AM, FM", slices.Contains([]int{LSB, USB, AM, FM}, mode)}} {
 			check.Each(t, fmt.Sprint(mode, kind.name), func(t *testing.T) {
 				d := withMode(t, mode, StockFilters)
 				d.LetsGo()
@@ -752,7 +752,7 @@ func TestMessages(t *testing.T) {
 					inside, back := seen[len(way)], seen[len(way)+1]
 					equalPictures(t, back, third)
 					if kind.able {
-						check.Equal(t, emu.Reader{Picture: inside, T: t}.Text(5, 2, len(kind.title)+2, emu.Small).Text, kind.title+" 3")
+						check.Equal(t, emu.Reader{Picture: inside, T: t}.Text(3, 0, len(kind.name)+2, emu.Large).Text, kind.name+" 3")
 						check.Equal(t, Marked(t, seen[len(way)+2]).Value, "4")
 					} else {
 						equalPictures(t, inside, third)

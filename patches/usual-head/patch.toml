@@ -38,3 +38,48 @@ new = "8120"
 addr = 0x0800c246
 old = "09f040f8"
 bl = "volts"
+
+[[site]]                # lock: mvn r0,#0xff000000, which is white -> movw r0,#0xbfff, amber
+addr = 0x0800c56c
+old = "6ff07f40"
+new = "4bf6ff70"
+
+[[site]]                # split: the same
+addr = 0x0800c58c
+old = "6ff07f40"
+new = "4bf6ff70"
+
+[[site]]                # attenuator: the same
+addr = 0x0800c9b0
+old = "6ff07f40"
+new = "4bf6ff70"
+
+[[site]]                # print("AGC--")
+addr = 0x0800c93a
+old = "0af02bfa"
+bl = "print_agc_off"
+
+[[site]]                # CW without Break-In, after movs r0,#0xff, which is red: bl set_colour
+addr = 0x0800cb2a
+old = "08f059fc"
+bl = "set_amber"
+
+[[site]]                # CWR: the same
+addr = 0x0800cb32
+old = "08f055fc"
+bl = "set_amber"
+
+[[site]]                # the page for saving a memory, there is none: draw_bitmap(E in a box, 41, 40)
+addr = 0x0800d04c
+old = "09f0aefd"
+bl = "sign_for_empty"
+
+[[site]]                # there is one: fill(41, 40, 49, 48) with black
+addr = 0x0800cf78
+old = "09f038f9"
+bl = "no_sign_for_empty"
+
+[[site]]                # the end of the page: the same
+addr = 0x0800cffc
+old = "09f0f6f8"
+bl = "no_sign_for_empty"

@@ -52,7 +52,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
-| With Notch Pitch on a knob, holding that knob turns the notch off (V1.157). The owner found that it could only be turned on there | **emulated** only | `G90_DispUnit_v1.157.xgf`; the main unit only has the new number |
+| A last pass over all screens: the menu's names in the small windows, warnings in amber and red, the scale that does not count is dimmed, one editor for the messages and the callsign, and nine more details (V1.158). The owner chose all 13 from pictures | **radio**: "tested and looks good" | `G90_DispUnit_v1.158.xgf`; the main unit only has the new number |
+| With Notch Pitch on a knob, holding that knob turns the notch off (V1.157). The owner found that it could only be turned on there | **radio**: "is good" | `G90_DispUnit_v1.157.xgf`; the main unit only has the new number |
 | CW Focus, Split, Daylight, Low Power and Favorites for the buttons, Notch Pitch and Mic Gain for the knobs, and FUNC with PRE or VM as two more buttons. The hints know whether the filter knob is on its function (V1.156). The owner's wishes | **radio**: the hints are right, POW agrees with the small window, Low Power "persisted after shutdown", CW Focus and Daylight leave the screen complete, and the notch is "definitely" quicker to set with a knob. **emulated**: the rest | `G90_DispUnit_v1.156.xgf`; the main unit only has the new number |
 | The volume knob moves the cursor in the CW editor, which adds no space where a word is mended. De-FUNC. Settings in a new order, and hints that name the knob (V1.155). The owner's wishes | **emulated** only | `G90_DispUnit_v1.155.xgf`; the main unit only has the new number |
 | Every setting is saved within a second or so, stock's too, and the emergency save does not erase anything any more. Notch and Peak Filter stay on after power-off (V1.154). The owner lost Key Type and Iambic Mode | **radio**: "is working nicely". **emulated**: the loss in V1.153, and the power gone after every number of words in V1.154 | `G90_DispUnit_v1.154.xgf`; the main unit only has the new number |
@@ -253,7 +254,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x20008129` | 1 = the next line that a menu draws clears rows 24 to 95 first. Stock needs it for the Version page |
 | `0x08020a68` | system menu: ten 0x34-byte entries, run by `0x080108dc(table, count, first line, region, one line only)`, which keeps the line in `r11` and returns after SAVE or EXIT. Opened from `0x08010f18` (hold FUNC) and `0x08010fb4` ("User define" of the filter knob); `menu-head` replaces both. Name, unit, names, type, address of the value, lowest and highest are in an entry, in this order. Only "LCD BL" does something at once (`0x08013130`, the light) |
 | `0x080204cc`, `0x08020490`, `0x08020454` | what Up Down, F1 and F2 of the hand microphone can do: `{name, handler, flag}`, three and twice five of them |
-| `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions |
+| `0x0800f6d4` | CALL SIGN EDITOR, an existing on-radio text entry screen; the message editor follows its conventions, and is there instead since V1.158 |
 
 ## Patches
 
@@ -264,14 +265,14 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `zoom-head` | head | "FFT Scale" becomes "FFT Span"; the grid in round numbers; the passband is drawn to scale; amber line at the transmit frequency, light blue one at the receive frequency |
 | `filter-head` | head | Filter modes "Simple", which sets width and center directly, and "Edges", which sets the low and the high end |
 | `keyer-main` | main | Plays the CW messages; decodes what is sent; remembers quick presses of the paddle; debounces a straight key; waits with the first element for the antenna relay |
-| `keyer-head` | head | Four CW messages: keys, editor and storage. The debounce time |
+| `keyer-head` | head | Four CW messages: keys, editor and storage. The same editor for the callsign. The debounce time |
 | `qsk-head` | head | BK Delay (stock: QSK Time) with a real 0, RX Delay, and the name Break-In for stock's QSK |
 | `stuck-head`, `stuck-main` | both | Stuck Key and TX Limit: neither a key nor a PTT that stays down keeps the transmitter on |
 | `jack-head` | head | Side Jack: makes the CAT jack an input for a key, and tells the main unit about its contacts |
 | `meter-main` | main | The SWR on the screen, with the sensors' diodes taken into account |
 | `tuner-main` | main | The tuner's search, and the measuring for the SWR sweep (`patches/sweep.h`) |
-| `meter-head` | head | The SWR as a number above its bar, while the radio transmits and for 2 s after that |
-| `usual-head` | head | Details of the usual screen: TX, the small windows, the numbers on the scope, the filter's label |
+| `meter-head` | head | The scales of the meters: the one that does not count now is dimmed. The SWR as a number above its bar, while the radio transmits and for 2 s after that |
+| `usual-head` | head | Details of the usual screen: TX, the signs in amber, the small windows, the numbers on the scope, the filter's label |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
 | `xit-main` | main | Transmits at the dial frequency plus XIT |
@@ -750,7 +751,7 @@ V1.99 saved 2 for Stock. A head with V1.99 shows CRT instead.
 
 Both choices are saved in the byte of the filter mode, so a head with V1.97 or older starts with the Stock filter mode if one of them is not CRT.
 
-**dit dit.** A third choice of "ON/OFF Beep", for switching off only. The main unit then sends two single dits, with the space between letters: E E, as at the end of a contact. They have the
+**Dit dit.** A third choice of "Power Beep", which stock calls "ON/OFF Beep", for switching off only. The main unit then sends two single dits, with the space between letters: E E, as at the end of a contact. They have the
 CW tone, the speed of the keyer, and the sound and the volume of the sidetone, in every mode. Nothing is played at power-on. At 20 WPM it takes 0.3 s. Slower than 7 WPM the main
 unit waits a little longer before it answers, so it is never cut off; at 5 WPM it answers after 1.3 s instead of 1 s. With "dit dit" stock's own setting is Disable, so a unit with older
 firmware is silent.
@@ -939,8 +940,8 @@ pressed (`0x0800d8f6` and a dozen more places). Nothing says so but the > that i
 with two clicks). Since V1.138 only holding the knob ends it, on both screens. `filter-head` notes that at `0x20009814` and gives the knob back to the filter in the next pass of the main loop.
 FUNC and holding the knob still opens the list for User define.
 
-Cards are left for what one has to see: LOW BATT, a stuck key and TX LIMIT for 4 s or as long as they last, TX ERROR, COMM LOST, and the antenna tuner. That one says "TUNING", and then for 2.5 s
-how it went: the SWR in green up to 2.0, else in amber, and MATCHED below it, or in red NO MATCH and the best that it could get, or NO POWER.
+Cards are left for what one has to see: LOW BATT, a stuck key and TX LIMIT for 4 s or as long as they last, OUT OF BAND, a memory that is empty, COMM LOST, and the antenna tuner. That one says "TUNING", and then for 2.5 s
+how it went: the SWR in green up to 2.0, else in amber, and MATCHED below it, or NO MATCH and the best that it could get, or NO POWER, in amber as well. Red is what has stopped the transmitter: STUCK and STOPPED.
 
 In CW Focus nobody took the function from the volume knob when its 15 s were over, up to V1.135. The next small window, whatever it was, gave it back to the knob, and that changed the span instead of the
 volume. The usual screen looks for that with every pass, and CW Focus does since V1.136.
@@ -960,6 +961,28 @@ volume. The usual screen looks for that with every pass, and CW Focus does since
 - The voltage ends two pixels before the edge, and below 10 V it is "9.8V" instead of "09.8V".
 
 The outlines cost 2 ms, and up to 3 ms with RIT and XIT, of the 85 ms from one frame to the next (**emulated**).
+
+**One look for all of it** (V1.158). We looked at some 150 screens side by side, and what did not fit together was proposed to the owner with pictures. What is behind it:
+
+- *Names.* Stock's small windows and its menus call the same thing by different names: SWR THR, INPUT, M/L/R, Ratio, VOX DLY, AVE, NB SW. `read_window()` in `cwview-head` reads what stock is about to show and
+  gives it the menu's name, in capitals, for both screens (`patches/window.h`). MAN, L and R are STRAIGHT, PADDLE L and PADDLE R. The window has room for eight and a half small letters, so names with nine have a narrow
+  space. Values that are too long for the large font have the small letters twice as high. Stock's library can enlarge a font (`XMag` and `YMag` in its header), but cuts it off after as many rows as the small one has, so
+  `write_tall()` reads the bitmaps at `0x08022e58`.
+- *CW Tone* has its unit and a bar now, from 300 to 1100 Hz as in the menu. Stock's knob stops at 500 Hz (`0x0800b6a2`), the menu does not.
+- *Warnings.* Amber: LOW BATT, TX LIMIT while it counts down, OFF BAND, NO MATCH, NO POWER. Red: STUCK and STOPPED, which have ended a transmission. The same on both screens.
+- *TX ERROR* has one cause: the microphone's key is down, and the frequency is outside of the bands of the region (`0x0800dd94` with the table at `0x20000290`). It never means that something is broken. So it says OFF BAND and NO TX
+  in the small window, and CW Focus has a card OUT OF BAND. Stock wrote it across the scope, and four times black over it again, which left a hole in the picture.
+- *NO MEMO* of the VM key was painted into CW Focus as well, over the waterfall. It is a card there. The usual screen has stock's text, because it is where the memory's number would be.
+- *A=B* only changes the other VFO, and CW Focus does not show that one, so nothing was to be seen. The corner says it for a moment.
+- *Scales.* One row of segments is for the signal and for the power, with a scale above it and one below. The one that does not count is at 3/8 of its brightness, and the box and the numbers of the SWR go with the power. The power
+  scale stays for 2 s after transmitting, as the number does, and that of the signal comes back after half a second: with Break-In both would flicker at every dit. The number is red above 3.0.
+- *Easy to forget:* attenuator, AGC off, lock and split are amber on the usual screen, too. CW without Break-In was red in stock; that is for what stops the radio now, so it is amber.
+- *Whose text it is.* The decoder line of the usual screen has our own letters in amber. `whose_text_is()` works it out from the reply of the main unit, as CW Focus does (see below), but it only has the last four characters of
+  the frame before to compare. For that the head asks with every frame while the decoder is on in CW, not only in CW Focus.
+- *Pages.* The editors for CW messages and for the callsign are one now (`edit()` in `keyer-head`, number 0 is the callsign), with the title, the count and the keys where the voice page has them. Stock's page for
+  the callsign had one row of letters without marks, and the key transmitted while it was open. Now the paddle writes into it, in every mode. What is saved is as in stock, so its firmware finds the callsign.
+- *The rest:* EXIT everywhere instead of QUIT. "Filter knob", "Volume knob" and "Hold MW" as titles of the lists, where stock's "User define 3" needed a table to look it up. "Power Beep" with Off, Tune and Dit dit, for "ON/OFF Beep" with
+  Disable, Enable and dit dit. A free memory says EMPTY where stock has a tiny E. TX is white in Daylight, too: it was black on dark red.
 
 
 How it works: `paint_view()` takes the place of stock's painter and compares everything with what is on the screen, so a pass without a new frame takes 0.3 ms and one with it 9 to 13 ms,
@@ -1057,7 +1080,7 @@ sensors as they were measured:
 
 - Below that the sensor shows nothing, and the meter 1.0. A match after TUNE looks like that.
 - The value is a mean of some 20 ms, and stays for half a second without power, so it can be read in CW, too. Stock's falls to 1.0 between the elements.
-- Since V1.132 the usual screen has the number, too: "SWR 1.7" above the bar while the radio transmits and for 2 s after that (`meter-head`).
+- Since V1.132 the usual screen has the number, too: "SWR 1.7" above the bar while the radio transmits and for 2 s after that (`meter-head`). Since V1.158 it is red above 3.0.
 - "SWR Limit" warns at the real value now. Stock's protection of the transmitter still goes by stock's number (`0x2000d694`): nothing about it has changed.
 - On 80 and 160 m the leak of the sensor adds or takes away up to 0.13 of the reflection, so 1.5 may be 1.2 to 2.0 there.
 
@@ -1439,8 +1462,8 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Transmit | Power, Low Power, Tuner, SWR Sweep, SWR Limit, TX Limit, Country, License |
 | Tuning | RIT, XIT, Split, Fast Dial, Dial Returns, Band Stack, Separate VFOs |
 | Display | Span, Averaging, Contrast and Palette with a sample of the colours, VFO Scroll, Recenter, Daylight, Backlight, Dim After |
-| Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. F+PRE, F+VM: FUNC, then that button. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Low Batt Power, De-FUNC, Power On, Power Off, ON/OFF Beep, RCLK Tune, Version |
+| Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: what stock calls User define, and six more. F+PRE, F+VM: FUNC, then that button. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
+| System | Battery, Low Batt Power, De-FUNC, Power On, Power Off, Power Beep, RCLK Tune, Version |
 
 - The order is new in V1.155. What is needed often comes first, what belongs to a setting comes right behind it, and what is set once comes last. Favorites are saved by numbers that have nothing to do with the order, so they stay.
 

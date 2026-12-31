@@ -333,3 +333,181 @@ func TestCommLostUsesTheSameRows(t *testing.T) {
 		check.That(t, !h.LCD.Blank(0, y, emu.WIDTH, y+1), "row %d is empty", y)
 	}
 }
+
+// ---- whose text it is ----
+
+// written reads the line: its letters, and for each whether it is our own. The rest has the color of the setting.
+func written(f *Focus) (text string, own []bool) {
+	f.T.Helper()
+	r := emu.Reader{Picture: f.LCD, T: f.T}
+	for x := barLeft; x < barRight; x += 6 {
+		c := r.Cell(x, DecoderTop+1, emu.Small)
+		text += string(rune(c.Letter))
+		own = append(own, c.Letter != ' ' && Same(c.Ink, InAmber))
+		line := f.LCD.Colors(x, SignLine, x+5, SignLine+1)
+		check.That(f.T, len(line) == 1 && (line[0] == 0 || line[0] == c.Ink), "%q has a line with the colors %x", c.Letter, line)
+	}
+	return text, own
+}
+
+// ownText is what one of them has to be, with a mark below each letter of ours.
+func ownText(text string, own []bool) string {
+	marks := ""
+	for n := range text {
+		marks += map[bool]string{true: "^", false: " "}[own[n] && text[n] != ' ']
+	}
+	return text + "\n" + marks
+}
+
+func withDecoder(t testing.TB) *Focus {
+	t.Helper()
+	f := usual(t, FocusView{})
+	f.Flag(FlagDecoder, true)
+	f.Frames(2)
+	return f
+}
+
+func TestWhatWeSendIsAmberHereToo(t *testing.T) {
+	t.Parallel()
+	f := withDecoder(t)
+	f.Hear("CQ DE NR7Y K ")
+	f.HearOwn("NR7Y DE KF1BER \x05 5NN")
+	f.Hear(" R")
+	check.Equal(t, ownText(written(f)), "K NR7Y DE KF1BER UR 5NN R\n  ^^^^ ^^ ^^^^^^ ^^ ^^^  ")
+}
+
+func TestWhateverComesHasItsColor(t *testing.T) {
+	t.Parallel()
+	// Up to six characters in a frame. An older main unit does not say whose they are, so it is who sends.
+	for _, version := range []int{Version(), 0x1123, 0x1122, 0x181} {
+		for seed := range 4 {
+			check.Each(t, fmt.Sprintf("%x %d", version, seed), func(t *testing.T) {
+				r, f, text, own := emu.Rand(seed), withDecoder(t), strings.Repeat(" ", 25), make([]bool, 25)
+				f.Version = version
+				counts, letters := version >= 0x1123, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+				if counts {
+					letters = "EEEEEET5 " // the same again and again: only the count says how many are new
+				}
+				for range 80 {
+					ours, some := r.Float64() < 0.4, ""
+					for range r.IntN(7) {
+						some += string(letters[r.IntN(len(letters))])
+					}
+					f.TX = ours && !counts
+					f.HearBeside(some, ours)
+					f.Frame()
+					text = (text + some)[len(some):]
+					own = append(own, slices.Repeat([]bool{ours}, len(some))...)[len(some):]
+					check.Equal(t, ownText(written(f)), ownText(text, own))
+				}
+			})
+		}
+	}
+}
+
+// A frame can have the text of one moment and the count of another, one or two characters earlier or later.
+func TestTheCountOfAnotherMoment(t *testing.T) {
+	t.Parallel()
+	for n := range 16 {
+		inFocus, seed := n%2 == 1, n/2
+		check.Each(t, fmt.Sprint(seed, inFocus), func(t *testing.T) {
+			r, f := emu.Rand(seed), withDecoder(t)
+			if inFocus {
+				f = NewFocus(t, FocusView{})
+			}
+			type moment struct {
+				line      string
+				said, own int
+			}
+			now := func() moment { return moment{f.Line, f.Said, f.Own} }
+			send := func(text, count moment) {
+				latest := now()
+				f.Line, f.Said, f.Own = text.line, count.said, count.own
+				f.Frame()
+				f.Line, f.Said, f.Own = latest.line, latest.said, latest.own
+			}
+			text, own, before := strings.Repeat(" ", 25), make([]bool, 25), now()
+			for n := range 60 {
+				ours, some := n%6 < 3, string(rune('A'+r.IntN(26)))
+				if r.IntN(2) == 0 {
+					some += string(rune('A' + r.IntN(26)))
+				}
+				f.HearBeside(some, ours)
+				text = (text + some)[len(some):]
+				own = append(own, slices.Repeat([]bool{ours}, len(some))...)[len(some):]
+				switch r.IntN(3) {
+				case 0:
+					send(before, now()) // the text is from before
+				case 1:
+					if n%6 != 0 && n%6 != 3 { // the count is: the newest ones are taken for more of the same
+						send(now(), before)
+					}
+				}
+				f.Frames(3) // there are 12 in a second, so in most of them nothing is new
+				before = now()
+				if !inFocus {
+					check.Equal(t, ownText(written(f)), ownText(text, own))
+					continue
+				}
+				lines, _ := f.Written() // the lower one has the latest
+				seen, marks := lines[1].Text, make([]bool, len(lines[1].Text))
+				for i, ink := range lines[1].Inks {
+					marks[i] = Same(ink, InAmber)
+				}
+				check.Equal(t, ownText(seen, marks), ownText(text[25-len(seen):], own[25-len(seen):]))
+			}
+		})
+	}
+	f := withDecoder(t)
+	f.Hear("CQ DE ")
+	f.HearOwn("K")
+	f.Hear("EEE")
+	f.HearBeside("EE", false) // two more, and the count has only one of them. Then both, and there is nothing new
+	f.Said--
+	f.Frame()
+	f.Said++
+	f.Frames(2)
+	check.Equal(t, ownText(written(f)), ownText("             CQ DE KEEEEE", append(append(make([]bool, 19), true), make([]bool, 5)...)))
+}
+
+// Both screens keep whose it was when the other one takes over, and so does the menu.
+func TestTheColorsStayWithTheText(t *testing.T) {
+	t.Parallel()
+	f := withDecoder(t)
+	f.Hear("CQ DE NR7Y ")
+	f.HearOwn("KF1BER")
+	before := ownText(written(f))
+	for _, act := range []func(){
+		func() { f.PutByte(CWView, FocusThin); f.Put(Redraw, f.Word(Redraw)|1); f.Call(drawMain); f.Frames(3) },
+		func() { f.PutByte(CWView, FocusOff); f.Call(drawMain); f.Frames(3) },
+		func() { f.System(Key(KeyExit)); f.Frames(3) },
+	} {
+		act()
+		if !f.Shown() {
+			check.Equal(t, ownText(written(f)), before)
+		}
+	}
+	check.That(t, strings.Contains(before, "^^^^^^"), "nothing was our own")
+}
+
+// The main unit is only asked where there is something to be shown.
+func TestItAsksWhoseTheTextIs(t *testing.T) {
+	t.Parallel()
+	f := usual(t, FocusView{})
+	for _, c := range []struct {
+		mode    int
+		decodes bool
+		asks    bool
+	}{{CW, true, true}, {CWR, true, true}, {CW, false, false}, {USB, true, false}, {LSB, true, false}, {AM, true, false}, {LData, true, false}} {
+		f.SetMode(0, c.mode)
+		f.Flag(FlagDecoder, c.decodes)
+		f.Frames(2)
+		check.Equal(t, f.Call("ask_bits") != 0, c.asks, "mode ", c.mode, c.decodes)
+	}
+	f.SetMode(0, CW)
+	f.Flag(FlagDecoder, true)
+	asked := -1
+	EditMessage(f.Head, 1, EditDial(0), EditDo(func() { asked = f.Interrupt("ask_bits") }), QuitText) // which wants to know what is keyed instead
+	check.Equal(t, asked, 0)
+	check.That(t, f.Call("ask_bits") != 0, "it does not go on")
+}

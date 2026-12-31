@@ -62,7 +62,7 @@ func after(f *Focus, ms int) { f.T.Helper(); f.Rest(ms); f.Frame() }
 func TestStocksWindowIsInTheCorner(t *testing.T) {
 	t.Parallel()
 	// It says the same, for 0.75 s after the last change, also where stock's own stays for 15 s. Nothing is in front of the waterfall.
-	for n, title := range map[int]string{1: "SQL", 2: "POWER", OnSpeed: "SPEED", OnSpan: "SPAN", 5: "RF GAIN", OnRIT: "RIT", OnXIT: "XIT", OnTone: "CW Tone", OnCWVolume: "CW Vol"} {
+	for n, title := range map[int]string{1: "SQL", 2: "POWER", OnSpeed: "SPEED", OnSpan: "SPAN", 5: "RF GAIN", OnRIT: "RIT", OnXIT: "XIT", OnTone: "CW TONE", OnCWVolume: "CW VOLUME"} {
 		check.Each(t, title, func(t *testing.T) {
 			f, plain := pair(t, FocusView{Filter: n})
 			icon := plain.Look()
@@ -71,8 +71,12 @@ func TestStocksWindowIsInTheCorner(t *testing.T) {
 				each.Frame()
 			}
 			r := readout(f)
-			check.Equal(t, []string{r.Name, r.Value}, []string{title, unspaced(plain.Popup())})
-			check.Equal(t, r.Mark < 0, n == OnTone)
+			value := unspaced(plain.Popup())
+			if n == OnTone { // stock has the number alone
+				value += "Hz"
+			}
+			check.Equal(t, []string{r.Name, r.Value}, []string{title, value})
+			check.That(t, r.Mark >= 0, "there is no bar")
 			freeWaterfall(f)
 			f.Whole()
 			stays := plain.Word(windowMs) > 3000
@@ -145,15 +149,16 @@ func TestTheBarIsThereAtEveryPlace(t *testing.T) {
 func TestEveryValueFits(t *testing.T) {
 	t.Parallel()
 	f := NewFocus(t, FocusView{}) // a number is large and its unit small. Words are as large as they can be
-	tiny := []string{"TOO FAR", "DATA:OFF", "PREAMP ONCE", "---"}
-	for _, value := range append([]string{"12.8 kHz", "-500 Hz", "100 kHz", "0.1W", "50WPM", "20>5W", "OFF", "Simple", "3.0", "S9"}, tiny...) {
-		says(f, value)
-		f.Put(windowMs, 3000)
-		f.Frame()
-		r := readout(f)
-		check.Equal(t, []string{r.Name, r.Value}, []string{"NAME", unspaced(value)})
-		check.Equal(t, f.LCD.Blank(97, 20, 147, 26), slices.Contains(tiny, value), value) // small ones end above that
-		f.Whole()
+	for size, values := range map[string][]string{"large": {"12.8 kHz", "-500 Hz", "100 kHz", "0.1W", "50WPM", "20>5W", "OFF", "SIMPLE", "3.0", "S9", "---"},
+		"tall": {"TOO FAR", "DATA:OFF", "PADDLE L"}, "tiny": {"PREAMP ONCE", "SINGLE-90"}} {
+		for _, value := range values {
+			says(f, value)
+			f.Put(windowMs, 3000)
+			f.Frame()
+			r := readout(f)
+			check.Equal(t, []string{r.Name, r.Value, r.Size}, []string{"NAME", unspaced(value), size})
+			f.Whole()
+		}
 	}
 }
 
@@ -209,7 +214,7 @@ func TestTheFilterWhileItsKnobTurns(t *testing.T) {
 			if title == "CENTER" {
 				value = FloorDiv(w[0]+w[1], 2) + 600
 			}
-			check.Equal(t, readout(f), Readout{Name: title, Value: fmt.Sprint(value, "Hz"), Below: fmt.Sprintf("%d-%d Hz", w[0]+600, w[1]+600), Mark: -1})
+			check.Equal(t, readout(f), Readout{Name: title, Value: fmt.Sprint(value, "Hz"), Size: "large", Below: fmt.Sprintf("%d-%d Hz", w[0]+600, w[1]+600), Mark: -1})
 			freeWaterfall(f)
 			check.That(t, !samePart(before, f.LCD, FocusLeft, 43, FocusRight+1, 46), "the bar above the waterfall is as before")
 			f.Whole()
@@ -275,7 +280,7 @@ func TestTheNameGoesWithItsValueAndTheDialStillSetsIt(t *testing.T) {
 		fun   bool
 	}{
 		{"POWER", func(f *Focus) { f.Press(keyPOW) }, false}, {"SPEED", func(f *Focus) { f.Press(keyKEY) }, false}, {"SPAN", func(f *Focus) { f.Press(KeyLock) }, true},
-		{"CW Vol", func(f *Focus) { f.Press(keyKEY) }, true}, {"MIC GAIN", func(f *Focus) { f.Press(keyPOW) }, true}, {"RF GAIN", func(f *Focus) { f.Hold(KeyAGC) }, false},
+		{"CW VOLUME", func(f *Focus) { f.Press(keyKEY) }, true}, {"MIC GAIN", func(f *Focus) { f.Press(keyPOW) }, true}, {"RF GAIN", func(f *Focus) { f.Hold(KeyAGC) }, false},
 	} {
 		check.Each(t, c.title, func(t *testing.T) {
 			f := NewFocus(t, FocusView{})
@@ -376,7 +381,7 @@ func TestWhatIsOnTheVolumeKnob(t *testing.T) {
 	check.Equal(t, f.FirstRow(AnyInk), "")
 	f.Hold(KeyAB) // Break-In
 	f.Frame()
-	check.Equal(t, readout(f).Name, "Break-In")
+	check.Equal(t, readout(f).Name, "BREAK-IN")
 	after(f, 800)
 	check.Equal(t, f.FirstRow(AnyInk), "") // the dial has nothing to do with it
 	f.Volume(-3)
@@ -466,21 +471,63 @@ func TestTheAntennaTuner(t *testing.T) {
 	f.Whole()
 }
 
-func TestTheTransmitterCannotBeUsed(t *testing.T) {
+func TestOutsideOfTheBandsTheMicrophoneKeySaysSo(t *testing.T) {
 	t.Parallel()
-	f, plain := pair(t, FocusView{})
-	before, other := f.Look(), plain.Look()
-	for _, each := range []*Focus{f, plain} {
-		each.Call("print_error", aText, 0x17, 0x26)
+	f := NewFocus(t, FocusView{Freq: 13_500_000}) // as long as it is down: stock waits there, and paints nothing
+	before, polls := f.Look(), 0
+	f.OnDelay = func(int) {
+		polls++
+		isCard(f, Card{Title: "OUT OF BAND", Value: "NO TX", Color: InAmber})
+		check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 49), "it is somewhere else, too")
+		if polls == 10 {
+			f.Put(emu.Keys, 0)
+		}
 	}
-	isCard(f, Card{Title: "TRANSMIT", Value: "TX ERROR", Color: InAmber})
-	check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 49) && *plain.LCD != *other, "it is somewhere else, too")
-	f.Call("print_no_error", aText, 0x17, 0x26)
-	_, there := f.Card()
-	check.That(t, there && samePart(f.LCD, before, 0, 0, emu.WIDTH, 49), "it is gone at once")
+	f.Put(emu.Keys, MicKey)
+	f.Passes(1)
+	check.That(t, polls >= 10, "it does not wait")
+	f.OnDelay = func(int) {}
+	check.Equal(t, f.Word(FromMain+8)>>30&1, 0)
+	f.Frames(7)
+	noCard(f)
+	freeWaterfall(f)
+	f.Whole()
+}
+
+func TestThereIsNoMemoryYet(t *testing.T) {
+	t.Parallel()
+	f := NewFocus(t, FocusView{})
+	before, polls := f.Look(), 0
+	f.OnDelay = func(int) {
+		if polls++; polls > 1 { // it blinks on stock's screen. This one stays
+			isCard(f, Card{Title: "MEMORY", Value: "EMPTY", Color: InAmber})
+			check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 49), "it is somewhere else, too")
+		}
+	}
+	f.Press(KeyVM)
+	check.That(t, polls > 4, "it does not wait")
+	f.OnDelay = func(int) {}
+	check.Equal(t, f.Word(Flags)&FlagMemory, 0)
 	f.Frames(7)
 	noCard(f)
 	f.Whole()
+}
+
+func TestBothVFOsAreTheSame(t *testing.T) {
+	t.Parallel()
+	for _, on := range []int{14_020_000, 7_030_000} { // nothing else on this screen says that FUNC and A/B have done something
+		f := NewFocus(t, FocusView{})
+		f.Put(Settings+16+AtFreq, on)
+		f.Press(KeyFunc)
+		f.Press(KeyAB)
+		f.Frame()
+		check.Equal(t, readout(f), Readout{Name: "VFO", Value: "A=B", Size: "large", Mark: -1})
+		check.Equal(t, []int{f.Word(Settings + 16 + AtFreq), f.Byte(Settings + 16 + AtMode)}, []int{f.Word(Settings + AtFreq), CW})
+		f.Whole()
+		after(f, 800)
+		noReadout(f)
+		f.Whole()
+	}
 }
 
 func TestTheMainUnitIsSilent(t *testing.T) {
@@ -508,7 +555,7 @@ func TestTheMainUnitIsSilent(t *testing.T) {
 }
 
 // inPage opens one of the two pages where a memory is chosen. They have a loop of their own, in which they read keys and paint the screen. It presses
-// the keys, one every eight passes, and returns the pictures from the end of each four.
+// the keys, one every eight passes, and returns the pictures from the end of each four. nextMemory and lastMemory are a click of the dial.
 func inPage(f *Focus, page int, keys ...int) (seen []*emu.Picture) {
 	f.T.Helper()
 	polls := 0
@@ -524,7 +571,14 @@ func inPage(f *Focus, page int, keys ...int) (seen []*emu.Picture) {
 				f.Put(emu.Keys, 0)
 			} else {
 				check.That(f.T, len(keys) > 0, "it stays open")
-				f.Put(emu.Keys, keys[0])
+				switch keys[0] {
+				case nextMemory:
+					f.Turn(emu.Dial, 1)
+				case lastMemory:
+					f.Turn(emu.Dial, -1)
+				default:
+					f.Put(emu.Keys, keys[0])
+				}
 				keys = keys[1:]
 			}
 		}
@@ -565,6 +619,41 @@ func TestChoosingAMemoryHasStocksScreen(t *testing.T) {
 			// without the needle: it rises slowly, and has just begun
 			check.That(t, samePart(a, b, 0, 0, emu.WIDTH, 57) && samePart(a, b, 0, 69, emu.WIDTH, ScopeTop) && !a.Blank(0, 0, emu.WIDTH, 57), "picture %d is another one", n)
 		}
+	}
+}
+
+const (
+	nextMemory = -1
+	lastMemory = -2
+)
+
+// Stock has a tiny E in a box behind the number of a memory that is free, on the page for saving one.
+func TestAFreeMemoryIsEmpty(t *testing.T) {
+	t.Parallel()
+	const toSave = 0x0800CEF4
+	for _, view := range []int{FocusOff, FocusOn} {
+		f := NewFocus(t, FocusView{View: view})
+		f.Frames(3)
+		before := f.Look()
+		is := func(p *emu.Picture, want string) {
+			t.Helper()
+			says := emu.Reader{Picture: p, T: t}.Text(48, 41, 5, emu.Small)
+			check.That(t, strings.TrimSpace(says.Text) == want && (want == "" || Same(says.Inks[0], 0x808080)), "it says %v", says)
+			check.That(t, p.Blank(41, 40, 48, 49), "stock's sign is there")
+		}
+		seen := inPage(f, toSave, KeyExit)
+		is(seen[0], "EMPTY")
+		f.Frames(3)
+		check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, FocusTop), "something is left of it")
+		inPage(f, toSave, KeyMW) // now there is one
+		f.Frames(3)
+		check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, FocusTop), "something is left of it")
+		seen = inPage(f, toSave, nextMemory, nextMemory, lastMemory, lastMemory, nextMemory, KeyExit)
+		for n, want := range []string{"", "EMPTY", "EMPTY", "EMPTY", "", "EMPTY"} { // 0, 1, 2, 1, 0, 1
+			is(seen[n], want)
+		}
+		f.Frames(3)
+		check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, FocusTop), "something is left of it")
 	}
 }
 

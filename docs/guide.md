@@ -21,6 +21,8 @@ After the update, the radio looks almost the same. Most new settings are off or 
 - The volume has 39 even steps. The highest step is as loud as before, and your radio keeps its volume.
 - The knobs and some buttons have a second function when you [hold them](#knobs-and-buttons).
 - The CW decoder, the antenna tuner and the SWR meter are new.
+- The small windows use the same names as the menu. Warnings are amber or red.
+- On the main screen, amber shows things that you can easily forget: the attenuator, AGC off, lock, split, and CW with Break-In off. The scale that is not in use is gray: power and SWR when you receive, and the S-meter when you transmit.
 - Your sidetone and the edges of your CW signal are a little softer. Clean TX is on for SSB. You can set Sidetone and Clean TX back to the stock behavior in the menu.
 - If a Morse key stays closed for 10 seconds, the radio stops the transmission. For voice and data, it stops after 10 minutes. You can change both times or turn them off.
 - The voltage becomes amber and then red when a LiFePO4 battery is low. If you use a different battery, set its type in System, Battery.
@@ -54,6 +56,7 @@ A short press does the same as before. To use the second function, hold the cont
 | Dial | Sets RIT, as in the stock firmware | |
 | FUNC, and then hold the dial | Sets XIT, which moves only your transmit frequency | |
 | POW | Opens the [SWR sweep](#swr-sweep) | |
+| VM | Opens the editor for [your callsign](#messages) | |
 
 Two more functions need only short presses. They are not set at first:
 
@@ -192,7 +195,7 @@ RCLK Tune is the same as in the stock firmware.
 | De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. After you press FUNC, it turns itself off if you do not press another button in this time. Off is the same as the stock firmware |
 | Power On | CRT, Refit, Noise, Fade in, Stock |
 | Power Off | CRT, Band fade, Stock |
-| ON/OFF Beep | No sound, the stock melody, or two dits when you turn off the radio |
+| Power Beep | Off, Tune, Dit dit. Tune is the stock melody and the default. With Dit dit, the radio sends two dits when you turn it off, and no sound when you turn it on. The stock name is ON/OFF Beep |
 | Version | Shows the version of both units and the source that they were built from |
 
 ## CW Focus
@@ -229,6 +232,8 @@ A message can repeat with a pause of 0.5 to 30 seconds. To stop a message, press
 To correct a message, turn the volume knob or the filter knob until the cursor is behind the wrong character. Press DEL, and then send or insert the correct one. The radio adds spaces between words, but it does not add one inside a word that you correct. To insert a space yourself, press the filter knob. Press the volume knob to go to the end of the message, and press it again to go to the start.
 
 A message can have 75 characters. `=` is BT, `+` is AR, `(` is KN, and `>` is SK.
+
+**Callsign:** Hold VM to write the callsign that the radio shows when you turn it on. The editor is the same, but a callsign can have only 19 characters. You can also send it with your key.
 
 **Voice:** Hold PTT and speak for up to 15 seconds. The radio does not transmit while you record. Press PLAY to hear the message and SAVE to keep it.
 

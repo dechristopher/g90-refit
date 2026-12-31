@@ -175,7 +175,7 @@ func (p paper) tiles() map[string]tile {
 		}
 		for _, count := range []int{5, 4} {
 			if at := x + 15 - 2*count; one.mhz == "" && !p.Blank(at, y+33, at+1, y+38) {
-				one.mhz = p.says(at, y+33, count, Tiny)
+				one.mhz = p.says(at, y+33, count, emu.Tiny)
 			}
 		}
 		out[name] = one
@@ -258,7 +258,7 @@ func TestTheNumbersBelowAreRound(t *testing.T) {
 				from := max(left, min(int(math.Round(x))-2*len(word), 156-4*len(word)))
 				seen := 0
 				for at := max(0, from-1); at <= from+1; at++ {
-					if page.reads(at, 102, word, Tiny) {
+					if page.reads(at, 102, word, emu.Tiny) {
 						seen++
 					}
 				}

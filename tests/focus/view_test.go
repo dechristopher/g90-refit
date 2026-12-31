@@ -174,7 +174,7 @@ func TestTheLineAtTheTop(t *testing.T) {
 	f.Flag(FlagMemory, true)
 	f.PutByte(Settings+0x35, 7)
 	f.Frame()
-	check.Equal(t, f.Says(19, 2, 2, Tiny, InAmber), "07")
+	check.Equal(t, f.Says(19, 2, 2, emu.Tiny, InAmber), "07")
 	f.Whole()
 }
 
@@ -360,7 +360,7 @@ func TestWhatIsSentElsewhere(t *testing.T) {
 			f.Frame()
 			check.Equal(t, f.FirstRow(InBlue), c.first)
 			if c.second == "7.005.12" { // another band
-				check.Equal(t, f.Says(147-4*8, 35, 8, Tiny, c.ink), c.second)
+				check.Equal(t, f.Says(147-4*8, 35, 8, emu.Tiny, c.ink), c.second)
 			} else {
 				check.Equal(t, f.SecondRow(c.ink), c.second)
 			}

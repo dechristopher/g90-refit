@@ -237,6 +237,15 @@ func TestEveryPageIsTheSameInOtherColors(t *testing.T) {
 			check.That(t, len(seen[0]) == len(seen[1]) && len(seen[0]) >= 3, "%d and %d pictures", len(seen[0]), len(seen[1]))
 			for n, dark := range seen[0] {
 				day, want := seen[1][n], byDay(dark)
+				if Same(dark[1][41], InRed) { // the letters of the TX tile stay white: black ones could not be read on that red
+					for y := 1; y < 11; y++ {
+						for x := 41; x < 59; x++ {
+							if dark[y][x] == emu.White {
+								want[y][x] = emu.White
+							}
+						}
+					}
+				}
 				for y := range day {
 					check.That(t, day[y] == want[y] || y >= c.own[0] && y < c.own[1], "picture %d, row %d", n, y)
 				}

@@ -378,7 +378,7 @@ func TestTheSpanIsBelowItIfThereIsNoText(t *testing.T) {
 	f := NewFocus(t, FocusView{NoDecoder: true})
 	says := func(want string) {
 		t.Helper()
-		check.Equal(t, f.Says(84-2*len(want), 120, len(want), Tiny, InGray), want)
+		check.Equal(t, f.Says(84-2*len(want), 120, len(want), emu.Tiny, InGray), want)
 	}
 	last := ""
 	for _, c := range []struct {

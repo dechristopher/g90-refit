@@ -3,6 +3,7 @@ package screen
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,45 +147,34 @@ func TestCWFocusHasNone(t *testing.T) {
 // ---- the small windows ----
 
 type smallWindow struct {
-	name, value string
-	mark        int // of the bar, or -1
+	name, value, size string
+	ink               int // InGreen, InAmber or InRed
+	mark              int // of the bar, or -1
 }
 
 // windowOf reads it. The value is without its spaces.
-func windowOf(f *Focus) (out smallWindow) {
+func windowOf(f *Focus) smallWindow {
 	f.T.Helper()
 	const end = windowLeft + 52
 	r, p := emu.Reader{Picture: f.LCD, T: f.T}, f.LCD
 	check.That(f.T, p.Blank(end, windowTop, emu.WIDTH, windowEnd), "it touches the edge")
-	for n := 1; n < 9 && out.name == ""; n++ {
-		x := end - 6*n
-		said, err := r.TryText(x, windowTop+1, n, emu.Small)
-		if err == nil && strings.TrimSpace(said.Text) == said.Text && p.Blank(windowLeft, windowTop+1, x, windowTop+9) {
-			ink, _ := said.Ink()
-			check.That(f.T, Same(ink, InGreen), "the name is not green")
-			out.name = said.Text
+	name, ok := r.Title(windowLeft, end, windowTop+1)
+	value, size, ok2 := r.Value(windowLeft, end, windowTop+9)
+	for x := windowLeft; x < end-18 && !ok2; x++ { // a small word in front of a number: MAX 5W
+		word, err := r.TryText(x, windowTop+14, 3, emu.Small)
+		if value, size, ok2 = r.Value(x+18, end, windowTop+9); ok2 {
+			ok2 = err == nil && slices.Equal(word.Inks, value.Inks) && p.Blank(windowLeft, windowTop+9, x, windowTop+23)
+			value.Text = word.Text + value.Text
 		}
 	}
-	for m := 0; m < 5 && out.value == ""; m++ {
-		for n := 1; n < 7 && out.value == ""; n++ {
-			for gap := 0; gap <= min(m, 1) && out.value == ""; gap++ {
-				unitAt := end - 6*m
-				x := unitAt - gap - 8*n
-				if x < windowLeft || !p.Blank(windowLeft, windowTop+9, x, windowTop+23) || m > 0 && !p.Blank(unitAt, windowTop+9, end, windowTop+14) {
-					continue
-				}
-				number, err := r.TryText(x, windowTop+9, n, emu.Large)
-				unit, err2 := r.TryText(unitAt, windowTop+14, m, emu.Small)
-				if err != nil || err2 != nil || strings.TrimSpace(number.Text) != number.Text || strings.TrimSpace(unit.Text) != unit.Text {
-					continue
-				}
-				if last := number.Text[n-1]; m == 0 || last >= '0' && last <= '9' {
-					out.value = number.Text + unit.Text
-				}
-			}
+	check.That(f.T, ok && ok2, "it says %q and %q", name.Text, value.Text)
+	out := smallWindow{name.Text, strings.ReplaceAll(value.Text, " ", ""), size, -1, -1}
+	for _, ink := range []int{InGreen, InAmber, InRed} {
+		if Same(name.Inks[0], ink) && Same(value.Inks[0], ink) {
+			out.ink = ink
 		}
 	}
-	out.mark = -1
+	check.That(f.T, out.ink >= 0, "it has the colors %x and %x", name.Inks, value.Inks)
 	for x := range 52 {
 		if out.mark < 0 && Same(p[windowTop+25][windowLeft+x], InWhite) {
 			out.mark = x - 8
@@ -193,8 +183,8 @@ func windowOf(f *Focus) (out smallWindow) {
 	return out
 }
 
-// windowNames has what stock calls the functions of a knob.
-var windowNames = map[int]string{1: "SQL", 2: "POWER", 3: "SPEED", 4: "SPAN", 5: "RF GAIN", 8: "RIT", 9: "XIT", 12: "CW Tone", 13: "CW Vol"}
+// windowNames has the names of the functions of a knob.
+var windowNames = map[int]string{1: "SQL", 2: "POWER", 3: "SPEED", 4: "SPAN", 5: "RF GAIN", 8: "RIT", 9: "XIT", 12: "CW TONE", 13: "CW VOLUME"}
 
 func TestTheValueIsLargeAndTheBarShowsWhereItIs(t *testing.T) {
 	t.Parallel()
@@ -204,13 +194,15 @@ func TestTheValueIsLargeAndTheBarShowsWhereItIs(t *testing.T) {
 			icon := f.Look()
 			f.Filter(2)
 			f.Frame()
-			seen := windowOf(f)
-			check.Equal(t, seen.name, name)
-			check.Equal(t, seen.value, strings.ReplaceAll(f.Popup(), " ", ""))
-			check.Equal(t, seen.mark < 0, n == OnTone)
+			seen, value := windowOf(f), strings.ReplaceAll(f.Popup(), " ", "")
+			if n == OnTone { // stock has the number alone
+				value += "Hz"
+			}
+			check.Equal(t, []string{seen.name, seen.value, seen.size}, []string{name, value, "large"})
+			check.That(t, seen.mark >= 0 && seen.ink == InGreen, "it is %+v", seen)
 			f.Filter(9)
 			f.Frame()
-			check.That(t, seen.mark < 0 || windowOf(f).mark > seen.mark, "the mark does not move")
+			check.That(t, windowOf(f).mark > seen.mark, "the mark does not move")
 			f.Idle(35 * 500)
 			check.That(t, sameWindow(f.LCD, icon), "the filter icon is not back")
 		})
@@ -226,11 +218,10 @@ func TestAWindowWithoutANumberHasNoBar(t *testing.T) {
 	f.Frame()
 	f.Hold(KeyAB)
 	f.Frame()
-	check.Equal(t, windowOf(f), smallWindow{"Break-In", "OFF", -1})
+	check.Equal(t, windowOf(f), smallWindow{"BREAK-IN", "OFF", "large", InGreen, -1})
 	f.Press(KeyNB)
 	f.Frame()
-	seen := windowOf(f)
-	check.Equal(t, [2]string{seen.name, seen.value}, [2]string{"NB SW", "OFF"})
+	check.Equal(t, windowOf(f), smallWindow{"NB", "OFF", "large", InGreen, -1})
 }
 
 func TestTheSWROfTheTunerIsLarge(t *testing.T) {
@@ -240,13 +231,7 @@ func TestTheSWROfTheTunerIsLarge(t *testing.T) {
 	f.Write(0x2000B000, []byte("MATCHED\x00"))
 	f.Write(0x2000B010, []byte("SWR 1.2\x00"))
 	f.Call(0x08009A54, 0x20000224, 0x2000B000, 0x2000B010)
-	for _, part := range []struct {
-		x, y int
-		text string
-		font emu.Font
-	}{{10, 1, "MATCHED", emu.Small}, {28, 9, "1.2", emu.Large}, {6, 14, "SWR", emu.Small}} {
-		check.Equal(t, f.Says(windowLeft+part.x, windowTop+part.y, len(part.text), part.font, InGreen), part.text)
-	}
+	check.Equal(t, windowOf(f), smallWindow{"MATCHED", "SWR1.2", "large", InGreen, -1})
 	for _, empty := range [][4]int{{0, 9, 28, 14}, {0, 23, 54, 29}, {52, 0, 54, 29}, {24, 9, 28, 29}} {
 		check.That(t, f.LCD.Blank(windowLeft+empty[0], windowTop+empty[1], windowLeft+empty[2], windowTop+empty[3]), "something is at %v", empty)
 	}
@@ -638,7 +623,7 @@ func swrSays(f *Focus) string {
 	r, p := emu.Reader{Picture: f.LCD, T: f.T}, f.LCD
 	for _, at := range [][2]int{{120, 7}, {122, 6}, {128, 3}} {
 		if x, end := at[0], at[0]+4*at[1]; p.Blank(swrLeft, swrTop, x, swrTop+6) && p.Blank(end, swrTop, swrRight, swrTop+6) {
-			if text, err := r.TryText(x, swrTop, at[1], Tiny); err == nil {
+			if text, err := r.TryText(x, swrTop, at[1], emu.Tiny); err == nil {
 				return strings.TrimSpace(text.Text)
 			}
 		}
@@ -685,6 +670,11 @@ func TestThereIsNoSWRBelow1W(t *testing.T) {
 	f.PutByte(Newer+7, 1)
 	sendWith(f, 1.7)
 	check.Equal(t, swrSays(f), "SWR")
+	word := f.LCD.Colors(swrLeft, swrTop, swrRight, swrTop+6) // as bright as its scale
+	check.That(t, len(word) == 2 && Same(word[1], InWhite), "it has the colors %x", word)
+	receiveNow(f, 30)
+	word = f.LCD.Colors(swrLeft, swrTop, swrRight, swrTop+6)
+	check.That(t, len(word) == 2 && Same(word[1], dimWhite), "it has the colors %x", word)
 }
 
 func TestNothingElseChangesWithTheSWR(t *testing.T) {
@@ -695,7 +685,9 @@ func TestNothingElseChangesWithTheSWR(t *testing.T) {
 	sendWith(f, 2.2)
 	check.That(t, !samePart(f.LCD, before, swrLeft, swrTop, swrRight, swrBottom), "the number is not there")
 	f.TX = false
-	check.That(t, samePart(f.LCD, before, 113, 59, 159, 60) && !before.Blank(113, 59, 159, 60), "the top of the box has changed")
+	for x := 113; x < 159; x++ {
+		check.That(t, (f.LCD[59][x] == 0) == (before[59][x] == 0) && !before.Blank(113, 59, 159, 60), "the top of the box has changed")
+	}
 	f.Frames(40)
 	check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 62), "it is not as before")
 }

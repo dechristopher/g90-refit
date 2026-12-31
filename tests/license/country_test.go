@@ -108,12 +108,18 @@ func TestTheFirstStartAsksOnce(t *testing.T) {
 
 const usualScreen = 0x0800BCC0
 
-// With 13 the list goes on to the right, and does not cover the words below it.
+// With 13 the list goes on to the right, and does not cover the words below it. A long name has room there, too.
 func TestThereIsRoomForMoreCountries(t *testing.T) {
 	t.Parallel()
+	for land, right := range map[string]int{"Land": 86, "Liechtenstein": 82} {
+		check.Each(t, land, func(t *testing.T) { hasRoomFor(t, land, right) })
+	}
+}
+
+func hasRoomFor(t *testing.T, land string, right int) {
 	const name = 0x0803C800 // room in the flash
 	d := newUnset(t)
-	d.Write(name, slices.Concat([]byte{0x00, 0x48, 0x70, 0x47}, emu.Words(name+8), []byte("Land\x00"))) // ldr r0, [pc]; bx lr: all have this name
+	d.Write(name, slices.Concat([]byte{0x00, 0x48, 0x70, 0x47}, emu.Words(name+8), []byte(land+"\x00"))) // ldr r0, [pc]; bx lr: all have this name
 	setting := d.Address("country")
 	d.PutHalf(setting+2, 12)
 	d.Put(setting+12, name|1)
@@ -123,17 +129,17 @@ func TestThereIsRoomForMoreCountries(t *testing.T) {
 		p := seen[n]
 		words := func(x int) (out []string) {
 			for row := range 5 {
-				out = append(out, strings.TrimSpace(emu.Reader{Picture: p, T: t}.Text(x, 22+13*row, 4, emu.Small).Text))
+				out = append(out, strings.TrimSpace(emu.Reader{Picture: p, T: t}.Text(x, 22+13*row, len(land), emu.Small).Text))
 			}
 			return out
 		}
 		check.Equal(t, below(t, p), explained)
-		check.Equal(t, words(2), []string{"Land", "Land", "Land", "Land", "Land"})
+		check.Equal(t, words(2), []string{land, land, land, land, land})
 		for x := range emu.WIDTH {
 			check.Equal(t, p[15][x] == 0xFFFF, x >= bar[0] && x < bar[1], "the bar at %d", x)
 		}
 		if n == 1 {
-			check.Equal(t, words(83), []string{"Land", "Land", "Land", "", ""})
+			check.Equal(t, words(right), []string{land, land, land, "", ""})
 		}
 	}
 }

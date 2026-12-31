@@ -1,10 +1,12 @@
 /* Details of the usual screen, head unit V1.81, for all who do not use CW Focus:
  *
  *   TX             a red tile in the line at the top as long as the radio transmits, where stock has SQL while it receives with squelch
- *   small windows  the value large and its unit small, and a bar that shows where it is between its limits
+ *   amber          what is easy to forget, and then puzzling: attenuator, AGC off, lock, split, and CW without Break-In, which stock has in red
+ *   small windows  the value large and its unit small, a bar that shows where it is between its limits, and amber or red for a warning
  *   filter         what the knob changes is on light blue, instead of a > before it
  *   scope          the numbers on it have a thin black outline, no zeros in front, and end where the scope does. The boxes R and X have the colours
  *                  of the lines that they are about: light blue where one hears, amber where one sends
+ *   memories       EMPTY behind the number of one that is free, where stock has a tiny E, on the page for saving
  *   voltage        two columns further to the left, away from the edge, and 9.8V instead of 09.8V
  *
  * The grey zero of 07.030.00 is license-head's, which has the colours of the digits. */
@@ -12,14 +14,15 @@
 #include "../direct.h"
 #include "../draw.h"
 #include "../colours.h"
+#include "../daylight.h"
 #include "../milliwatt.h"
+#include "../window.h"
 #include "../zoom.h"
 
 #define ON_AIR (*(const volatile unsigned char *)0x200071c7)
 #define SHOWN (*(volatile unsigned char *)0x200098ba)         /* unused, after meter-head's: TX is there. Not cleared at start-up */
 #define SQUELCH (*(const unsigned char *)0x20005819)
 #define SQL ((const void *)0x08020e84)                        /* 18 x 8 */
-#define WINDOW_TEXT ((const char *)0x20000270)
 #define OFFSETS (*(const unsigned *)(0x200057ec + RIT_WORD))
 
 void print_char(int, int, int) AT(0x08016f55);
@@ -29,9 +32,7 @@ void print_in(const char *, const short *, int) AT(0x08016d8b);  /* a rectangle 
 void draw_bitmap(const void *, int, int) AT(0x08016bad);
 int format(char *, const char *, ...) AT(0x0801baed);
 #define SMALL_FONT ((const void *)0x08022e34)
-enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, RED = 0x4040ff, AMBER = 0x00bfff, LIGHT_BLUE = 0xffcc66, PITCH = 6, LARGE_PITCH = 8 };
-void draw_value(const char *value, int x0, int x1, int y);    /* cwview-head: 14 rows */
-void draw_bar(int part, int middle, int x1, int y);           /* 6 rows */
+enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, RED = 0x4040ff, AMBER = 0x00bfff, LIGHT_BLUE = 0xffcc66, GRAY = 0x808080, PITCH = 6, LARGE_PITCH = 8 };
 void boxed_x(int x, int y);                                   /* xit-head: in the present colour, which is another one after that */
 
 /* ---- TX ---- */
@@ -43,7 +44,7 @@ __attribute__((used)) static void tx_or_squelch(void)
     int on = SHOWN;
     set_colour(on ? RED : BLACK);
     fill(41, 1, 58, 10);
-    set_colour(WHITE);
+    set_colour(on && ON_THE_WAY & TURNED ? BLACK : WHITE);    /* by day black is white, and the red is a dark one */
     if (on) {
         set_font(SMALL_FONT);
         set_background(RED);
@@ -64,32 +65,45 @@ void usual_pass(void)                                         /* cwview-head, ev
 /* 0x0800c4ea, stock paints that line: instead of its sign, and on behind it */
 __attribute__((naked)) void squelch_painter(void) { __asm__("bl tx_or_squelch\n ldr pc, =0x0800c50b\n .ltorg"); }
 
+/* ---- the other signs ---- */
+
+void set_amber(void) { set_colour(AMBER); }                   /* the mode without Break-In: instead of red */
+void print_agc_off(const char *text, int x, int y)
+{
+    set_colour(AMBER);
+    print(text, x, y);
+    set_colour(WHITE);
+}
+
+enum { SIGN_X = 48, SIGN_Y = 41 };
+void sign_for_empty(void) { write_small("EMPTY", SIGN_X, SIGN_Y, GRAY); }
+void no_sign_for_empty(int x0, int y0, int x1, int y1)        /* stock's place for its E */
+{
+    (void)x1;
+    fill(x0, y0, SIGN_X + 5 * PITCH, y1);
+}
+
 /* ---- the small windows, and the label of the filter icon ---- */
 
 enum { WIDE = 54, HIGH = 29 };                                /* of the picture in memory that stock draws both into, and shows when it is ready */
 
-void usual_window(const char *title, int part, int middle)    /* instead of what stock has drawn there */
+void usual_window(const struct small_window *w)               /* instead of what stock has drawn there */
 {
     enum { X1 = WIDE - 3 };                                   /* its last two columns are the edge of the screen */
-    int x = X1 + 1 - PITCH * length(title);
-    set_colour(BLACK);
-    fill(0, 0, WIDE - 1, HIGH - 1);
-    set_font(SMALL_FONT);
-    set_background(BLACK);
-    set_colour(GREEN);
-    print(title, x < 0 ? 0 : x, 1);
-    const char *number = WINDOW_TEXT;                         /* "SWR 1.2": large, behind a small word */
+    box(0, 0, WIDE - 1, HIGH - 1, BLACK);
+    draw_title(w->title, X1, 1, w->ink);
+    const char *number = w->value;                            /* "SWR 1.2": large, behind a small word */
     while (*number && !(*number == ' ' && number[1] >= '0' && number[1] <= '9'))
         number++;
     if (*number) {
         int from = X1 - 1 - LARGE_PITCH * length(number + 1);
-        print(WINDOW_TEXT, from - 2 - PITCH * (number - WINDOW_TEXT), 9 + 5);                 /* all of it. The number is painted over */
-        draw_value(number + 1, from, X1, 9);
+        write_small(w->value, from - 2 - PITCH * (number - w->value), 9 + 5, w->ink);         /* all of it. The number is painted over */
+        draw_value(number + 1, from, X1, 9, w->ink);
     } else {
-        draw_value(WINDOW_TEXT, 0, X1, 9);
+        draw_value(w->value, 0, X1, 9, w->ink);
     }
-    if (part <= 42)
-        draw_bar(part, middle, X1, HIGH - 6);
+    if (w->part != NO_BAR)
+        draw_bar(w->part, w->middle, X1, HIGH - 6);
 }
 
 void filter_label(const char *text, const short *where, int how)

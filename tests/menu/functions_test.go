@@ -88,8 +88,8 @@ func TestFUNCAndHoldingPREHasBothLists(t *testing.T) {
 	for _, start := range []struct {
 		open   func(*Desk)
 		titles [2]string
-	}{{func(d *Desk) { d.Press(KeyFunc); d.Hold(KeyPre) }, [2]string{"User define 5: PRE", "FUNC, then PRE"}},
-		{func(d *Desk) { funcAnd(d, KeyPre) }, [2]string{"FUNC, then PRE", "User define 5: PRE"}}} {
+	}{{func(d *Desk) { d.Press(KeyFunc); d.Hold(KeyPre) }, [2]string{"Hold PRE", "FUNC, then PRE"}},
+		{func(d *Desk) { funcAnd(d, KeyPre) }, [2]string{"FUNC, then PRE", "Hold PRE"}}} {
 		check.Each(t, start.titles[0], func(t *testing.T) {
 			d := NewSaved(t)
 			before := d.Kept()
@@ -104,7 +104,7 @@ func TestFUNCAndHoldingPREHasBothLists(t *testing.T) {
 			check.Equal(t, d.Kept(), before)
 			d.MenuBy(func() { start.open(d) }, ByKnob(2), next, ByKnob(1), ok)
 			want := []string{"Notch", "Not set"}
-			if b != "User define 5: PRE" {
+			if b != "Hold PRE" {
 				want = []string{"Span Wide", "Break-In"}
 			}
 			check.Equal(t, []string{d.Value("PRE"), d.Value("F+PRE")}, want)
@@ -116,7 +116,7 @@ func TestNEXTAlsoWorksInTheListsOfTheMenu(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)
 	seen := d.In("PRE", pressDial, next, ByKnob(1), ok)
-	check.Equal(t, []string{ListOf(t, seen[1]).Title, ListOf(t, seen[2]).Title}, []string{"User define 5: PRE", "FUNC, then PRE"})
+	check.Equal(t, []string{ListOf(t, seen[1]).Title, ListOf(t, seen[2]).Title}, []string{"Hold PRE", "FUNC, then PRE"})
 	AreLines(t, seen[4:], Line("PRE", "Span Wide")) // back where it was
 	check.Equal(t, d.Value("F+PRE"), "Break-In")
 	seen = d.In("NB", pressDial, next, exit)

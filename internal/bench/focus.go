@@ -212,9 +212,6 @@ const (
 	FocusTop   = 46
 )
 
-// Tiny is the smallest font.
-var Tiny = emu.FontAt(0x08023788, 4, 6)
-
 // Same compares a color of the screen with one as 0xBBGGRR: stock rounds it, and we cut it off.
 func Same(value uint16, color int) bool {
 	for _, part := range [3][3]int{{11, 5, 16}, {5, 6, 8}, {0, 5, 0}} {
@@ -305,6 +302,7 @@ func (f *Focus) Words() [2]string {
 // Readout is what the corner shows for something that has just been changed: its value without spaces, and below it a bar, or some text.
 type Readout struct {
 	Name, Value string
+	Size        string // of the value: "large", "tall" or "tiny"
 	Below       string
 	Mark, Green int // the bar: where its mark is, from 0 to 42, and how much of it is green. Mark is -1 if there is none
 }
@@ -312,49 +310,19 @@ type Readout struct {
 // Readout reads it, if it is there.
 func (f *Focus) Readout() (out Readout, there bool) {
 	f.T.Helper()
-	const left, top = 97, 12
-	inks := slices.DeleteFunc(f.LCD.Colors(left, top, 147, 26), func(c uint16) bool { return c == emu.Black })
+	const left, end = 97, 147
+	inks := slices.DeleteFunc(f.LCD.Colors(left, 12, end, 26), func(c uint16) bool { return c == emu.Black })
 	if len(inks) != 1 || !Same(inks[0], InGreen) {
 		return out, false
 	}
-	r, value := emu.Reader{Picture: f.LCD, T: f.T}, ""
-	blank := func(x0, y0, x1, y1 int) bool { return f.LCD.Blank(left+x0, top+y0, left+x1, top+y1) }
-	try := func(m, n, gap int) bool { // large, and behind it small
-		x, end := 50-6*m-gap-8*n, 50-6*m
-		if x < 0 || !blank(0, 0, x, 14) || m > 0 && !(blank(end, 0, 50, 5) && blank(end, 13, 50, 14)) {
-			return false
-		}
-		number, err := r.TryText(left+x, top, n, emu.Large)
-		unit, err2 := r.TryText(left+end, top+5, m, emu.Small)
-		if err != nil || err2 != nil || strings.TrimSpace(number.Text) != number.Text || strings.TrimSpace(unit.Text) != unit.Text {
-			return false
-		}
-		if last := number.Text[n-1]; m > 0 && (last < '0' || last > '9') {
-			return false
-		}
-		value = number.Text + unit.Text
-		return true
-	}
-	found := false
-	for m := 0; m < 5 && !found; m++ {
-		for n := 1; n < 7 && !found; n++ {
-			found = try(m, n, 0) || m > 0 && try(m, n, 1)
-		}
-	}
-	for _, font := range []emu.Font{emu.Small, Tiny} {
-		for n := 1; n <= 50/font.Width && !found; n++ {
-			x := 50 - font.Width*n
-			if blank(0, 0, x, 14) && blank(0, font.Height, 50, 14) {
-				text, err := r.TryText(left+x, top, n, font)
-				found, value = err == nil, text.Text
-			}
-		}
-	}
-	check.That(f.T, found, "nothing that can be read")
-	out = Readout{Name: f.FirstRow(InGreen), Value: strings.ReplaceAll(value, " ", ""), Mark: -1}
-	row, brightest := f.LCD[38][left:147], slices.Max(f.LCD.Colors(left, 35, 147, 43))
+	r := emu.Reader{Picture: f.LCD, T: f.T}
+	name, ok := r.Title(left, end, 27)
+	value, size, ok2 := r.Value(left, end, 12)
+	check.That(f.T, ok && ok2 && Same(name.Inks[0], InGreen), "the corner says %q and %q", name.Text, value.Text)
+	out = Readout{Name: name.Text, Value: strings.ReplaceAll(value.Text, " ", ""), Size: size, Mark: -1}
+	row, brightest := f.LCD[38][left:end], slices.Max(f.LCD.Colors(left, 35, end, 43))
 	if Same(brightest, InGray) {
-		out.Below = f.Corner(35, 12, Tiny, AnyInk)
+		out.Below = f.Corner(35, 12, emu.Tiny, AnyInk)
 	} else if slices.ContainsFunc(row, func(c uint16) bool { return c != 0 }) {
 		mark := Where(row, func(c uint16) bool { return Same(c, InWhite) })
 		check.That(f.T, len(mark) == 2 && mark[1] == mark[0]+1 && f.LCD.Blank(left, 38, left+6, 39), "the bar has its mark at %v", mark)

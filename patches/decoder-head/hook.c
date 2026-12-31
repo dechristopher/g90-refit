@@ -1,6 +1,6 @@
 /* CW decoder line, head unit V1.81. Stock centres the text, so it grows both ways and is cut off at the left when it is long, and
  * it takes the place of the whole waterfall. Now it enters at the right, moves left, and leaves the top of the waterfall in view.
- * Prosigns are underlined.
+ * Prosigns are underlined, and what we send ourselves is amber, as in CW Focus.
  *
  * To make room, the spectrum gives up one of its six sections of 6 rows while the decoder is on. The trace is squeezed into the other
  * five, so nothing is cut off, and the labels at the top stay where they are. Band noise is at 8 of 36 levels, with peaks at 12 to 16,
@@ -21,6 +21,8 @@ enum { COLUMNS = 25, PITCH = 6, LEFT = 5 };                   /* pixels; 5 are f
 #define LEVELS ((const unsigned short *)0x20006f08)           /* what stock hands to its waterfall */
 #define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* stock's 15 rows, a ring */
 #define NEWEST (*(unsigned char *)0x200001f8)                 /* the one to write next */
+void print_char(int, int, int) AT(0x08016f55);
+#define AMBER 0x00bfff
 void lcd_window(int, int, int, int) AT(0x08011979);           /* x0, x1, y0, y1 */
 void lcd_pixels(const unsigned short *, int) AT(0x08011a79);
 
@@ -75,20 +77,24 @@ static void waterfall(void)                                   /* as stock does i
     }
 }
 
-void decoder_line(const char *text)                           /* font and colour are set */
+/* cwview-head puts a branch to its own here: a bit for each character of the frame that is our own, bit 0 = the last one. */
+__attribute__((naked, weak)) unsigned whose_text(void) { __asm__("movs r0, #0\n bx lr"); }
+
+void decoder_line(const char *text)                           /* the font is set */
 {
-    char line[COLUMNS + 1];
-    unsigned short row[160], colour = lcd_colour(decoder_colour());
+    char line[COLUMNS];
+    unsigned short row[160];
+    unsigned whose = whose_text(), theirs = decoder_colour(), colours[COLUMNS];
     int length = 0, at = COLUMNS;
     for (int x = 0; x < 160; x++)
         row[x] = 0;
     while (length < RECEIVED && text[length])
         length++;
-    line[at] = 0;
     while (at) {                                              /* from the right */
-        unsigned c = length ? (unsigned char)text[--length] : ' ';
+        unsigned c = length ? (unsigned char)text[--length] : ' ', colour = whose >> (RECEIVED - 1 - length) & 1 ? AMBER : theirs;
         if (c - 1 >= PROSIGNS) {
             line[--at] = (char)c;
+            colours[at] = colour;
             continue;
         }
         const char *letters = prosign_letters[c - 1];
@@ -98,12 +104,17 @@ void decoder_line(const char *text)                           /* font and colour
             continue;
         }
         for (int x = 0; x < PITCH * n - 1; x++)               /* so there is a gap between two prosigns */
-            row[LEFT + PITCH * (at - n) + x] = colour;
-        while (n)
+            row[LEFT + PITCH * (at - n) + x] = lcd_colour(colour);
+        while (n) {
             line[--at] = letters[--n];
+            colours[at] = colour;
+        }
     }
     waterfall();
-    print(line, LEFT, TEXT_TOP);
+    for (int i = 0; i < COLUMNS; i++) {
+        set_colour(colours[i]);
+        print_char(line[i], LEFT + PITCH * i, TEXT_TOP);
+    }
     lcd_window(0, 159, UNDERLINE, UNDERLINE + 1);
     lcd_pixels(row, 160);
 }

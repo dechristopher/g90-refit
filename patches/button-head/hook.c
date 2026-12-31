@@ -52,7 +52,7 @@ static const char *flip(unsigned flag, unsigned draw)
     REDRAW |= draw;
     return FLAGS & flag ? "ON" : "OFF";
 }
-static int break_in(void) { return say("Break-In", flip(BREAK_IN, DRAW_MODE)); }
+static int break_in(void) { return say("BREAK-IN", flip(BREAK_IN, DRAW_MODE)); }
 static int noise_blanker(void) { return say("NB", flip(NOISE_BLANKER, DRAW_NB)); }
 
 static int filter(void)
@@ -76,11 +76,11 @@ static int sideband(void)                                     /* AM and FM have 
 
 static int key_type(void)
 {
-    static const char names[][7] = {"MAN", "AUTO-L", "AUTO-R"};               /* as stock calls them */
+    static const char names[][9] = {"STRAIGHT", "PADDLE L", "PADDLE R"};      /* as in the menu */
     unsigned type = KEYS >> 8 & 3;
     type = type < 2 ? type + 1 : 0;
     KEYS = (KEYS & ~0x300u) | type << 8;
-    return say("KEY", names[type]);
+    return say("KEY TYPE", names[type]);
 }
 
 static int offsets(void)                                      /* RIT and XIT to 0, then both back to what they were */

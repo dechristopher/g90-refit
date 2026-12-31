@@ -31,9 +31,9 @@ type define struct {
 }
 
 var defines = map[string]define{
-	"KNOB": {KeyFilter, "User define: KNOB", functions, 0}, "VOL": {KeyVolume, "User define 2: VOL", functions, 0},
-	"MW": {KeyMW, "User define 3: MW", switches, 1}, "A/B": {KeyAB, "User define 4: A/B", switches, 0}, "PRE": {KeyPre, "User define 5: PRE", switches, 6},
-	"CMP": {KeyCmp, "User define 6: CMP", switches, 9}, "NB": {KeyNB, "User define 7: NB", switches, 7}}
+	"KNOB": {KeyFilter, "Filter knob", functions, 0}, "VOL": {KeyVolume, "Volume knob", functions, 0},
+	"MW": {KeyMW, "Hold MW", switches, 1}, "A/B": {KeyAB, "Hold A/B", switches, 0}, "PRE": {KeyPre, "Hold PRE", switches, 6},
+	"CMP": {KeyCmp, "Hold CMP", switches, 9}, "NB": {KeyNB, "Hold NB", switches, 7}}
 
 // menuOf opens the list of a user define: FUNC, then hold, or just hold for the filter knob.
 func menuOf(d *Desk, key int, acts ...Act) []*emu.Picture {

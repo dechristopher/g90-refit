@@ -27,6 +27,7 @@ void hline(int, int, int) AT(0x08016ac5);                     /* y, x0, x1 */
 #define GREEN 0x00c000
 #define GREY 0x808080
 #define DARK 0x404040
+#define TITLE_LINE 0x909090
 #define BLACK 0
 
 /* ---- what the main unit is told, and what it says ---- */
@@ -115,9 +116,9 @@ static void draw_state(int state, int pause)
     char text[24];
     set_font(LARGE);
     set_colour(BLACK);
-    fill(0, 16, 159, 30);
+    fill(0, 18, 159, 32);
     set_colour(states[state].colour);
-    centred(states[state].name, 16, 8, 14);
+    centred(states[state].name, 18, 8, 14);
     set_font(SMALL);
     set_colour(BLACK);
     fill(0, 84, 159, 106);
@@ -145,9 +146,9 @@ static void draw_time(int state, int length, int at)          /* tenths of a sec
     if (done < WIDTH)
         fill(LEFT + done, 37, LEFT + WIDTH - 1, 43);
     at = moves ? at : length;
-    set_colour(WHITE);
-    format(text, "%2d.%d s", at / 10, at % 10);
-    print(text, 119, 2);
+    set_colour(GREY);
+    format(text, "%2d.%ds", at / 10, at % 10);
+    print(text, 126, 5);
 }
 
 static void draw_level(int level)                             /* of 15 */
@@ -162,17 +163,17 @@ static void draw_page(int n)
 {
     char title[20];
     clear_screen();
-    set_background(BLACK);
+    format(title, "Voice Message %d", n);
+    write_large(title, 3, 0, WHITE);                          /* as on the page of a CW message */
+    set_colour(TITLE_LINE);
+    hline(16, 0, 159);
     set_font(SMALL);
     set_colour(WHITE);
-    format(title, "VOICE MESSAGE %d", n);
-    print(title, 5, 2);
     print("SAVE", 1, 118);
     print("REC", 37, 118);
     print("DEL", 69, 118);
     print("PLAY", 99, 118);
-    print("QUIT", 133, 118);
-    hline(11, 0, 159);
+    print("EXIT", 133, 118);
     hline(110, 0, 159);
     set_colour(GREY);
     print("MIC", 5, 65);

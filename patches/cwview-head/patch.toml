@@ -34,15 +34,30 @@ addr = 0x0800cba8
 old = "0af0f4f8"
 bl = "print_tuning"
 
-[[site]]                # the transmitter cannot be used: print("TX ERROR ") ...
+[[site]]                # the transmitter cannot be used here: print("TX ERROR ") ...
 addr = 0x0800d81a
 old = "09f0bbfa"
-bl = "print_error"
+bl = "out_of_band"
 
 [[site]]                # ... and print("         "), four times
 addr = 0x0800d834
 old = "09f0aefa"
-bl = "print_no_error"
+new = "00bf00bf"
+
+[[site]]                # VM without a memory: print("        ") ...
+addr = 0x0800ad48
+old = "0cf024f8"
+bl = "print_blank"
+
+[[site]]                # ... and print("NO MEMO"), six times
+addr = 0x0800ad5e
+old = "0cf019f8"
+bl = "print_no_memory"
+
+[[site]]                # FUNC and A/B, the end: pop {r3,r4,r5,pc}; nop
+addr = 0x0800aa78
+old = "38bd00bf"
+b = "copied_vfo"
 
 [[site]]                # choosing a memory: push.w {r4-r6,r8-fp,lr}
 addr = 0x0800cc98
@@ -53,3 +68,8 @@ b = "memory_to_use"
 addr = 0x0800cef6
 old = "2de9704f"
 b = "memory_to_save"
+
+[[site]]                # decoder-head, whose text it is: movs r0,#0; bx lr
+addr = "whose_text"
+old = "00207047"
+b = "whose_text_is"

@@ -13,7 +13,7 @@ enum { DONE = 1, TUNES = 2, FAILED = 3 };
 void delay_ms(int) AT(0x0800a465);
 void paint_screen(void) AT(0x0800c171);
 int format(char *, const char *, ...) AT(0x0801baed);
-enum { GREEN = 0x00ff00, AMBER = 0x00bfff, RED = 0x4040ff };
+enum { GREEN = 0x00ff00, AMBER = 0x00bfff };
 int tuner_card(const char *value, const char *below, unsigned colour);        /* cwview-head: 0 = it is the usual screen */
 
 void wait_until_it_tunes(int most)                            /* ms */
@@ -35,7 +35,7 @@ static __attribute__((used)) void tell(void)
         return;
     if (knows && !(failed && tenths == 10))
         format(swr, tenths < 40 ? failed ? "best SWR %d.%d" : "SWR %d.%d" : "best SWR >4", tenths / 10, tenths % 10);
-    if (failed ? tuner_card(result, swr, RED) : tuner_card(*swr ? swr : result, *swr ? result : "", tenths <= 20 ? GREEN : AMBER))
+    if (failed ? tuner_card(result, swr, AMBER) : tuner_card(*swr ? swr : result, *swr ? result : "", tenths <= 20 ? GREEN : AMBER))
         return;
     paint_screen();                                           /* stock has just asked for all of it again, and that would go over the window */
     if (failed)
