@@ -1,5 +1,5 @@
 # Everything that building and testing Refit needs, for any computer with Docker: "make container". The project itself is not in here. The container
-# sees its folder, and may only write to build/. Debian 13 stays with clang 19, so the same source gives the same firmware on every computer.
+# sees its folder, and may only write to build/ and web/firmware/. Debian 13 stays with clang 19, so the same source gives the same firmware on every computer.
 FROM golang:1.26-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045
 
 RUN apt-get update \

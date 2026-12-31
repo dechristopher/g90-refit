@@ -31,7 +31,7 @@ Build both units:
 
     make build
 
-The new files are in `build/`. The tool also shows their size and the room that is left. It does not overwrite a file. If a file is there already, use `go run ./cmd/g90fw build -o build/NAME.xgf head`. `make` without a word after it shows what else there is.
+The new files are in `build/`, and the flasher on your computer now has them too. The tool also shows their size and the room that is left. It does not overwrite a file. If a file is there already, use `go run ./cmd/g90fw build -o build/NAME.xgf head`. `make` without a word after it shows what else there is.
 
 The tests need two more things:
 
@@ -46,9 +46,9 @@ With [Docker](https://www.docker.com), you do not need any of these tools on you
     make container DO=test
     make container DO='test T=menu'
 
-The first line builds both units into `build/`. The others run all tests, or only those in `tests/menu`. The first time, Docker downloads the tools, and the image needs 2 GB on your disk. The tests use up to 4 GB of memory.
+The first line builds both units into `build/` and updates the flasher on your computer. The others run all tests, or only those in `tests/menu`. The first time, Docker downloads the tools, and the image needs 2 GB on your disk. The tests use up to 4 GB of memory.
 
-The container can read your copy of the project, but it can only write to `build/`. For `make docs`, `make sizes`, `make pictures` and `make release` you need the tools on your computer.
+The container can read your copy of the project, but it can only write to `build/` and `web/firmware/`. For `make docs`, `make sizes`, `make pictures` and `make release` you need the tools on your computer.
 
 The container has its own version of clang, so its files are not the same, byte for byte, as those from a Mac. The tests in the container check the code that this version makes. Nobody has tried it on a radio yet.
 
@@ -82,7 +82,7 @@ The [architecture page](docs/architecture.md#memory) explains them, and also has
 
 1. Read [Before you start](docs/install.md#before-you-start). Make sure that you can go back: flash the stock V1.81 once and see that it works.
 2. Run the tests. The emulator finds most mistakes before your radio does.
-3. Start the flasher on your computer with `make serve` and open http://localhost:8000. Use "Flash files of your own" for the files in `build/`.
+3. Start the flasher on your computer with `make serve` and open http://localhost:8000. It has the version that `make build` made last. For other files, use "Flash files of your own".
 4. Do the checks in [flashing.md](docs/flashing.md) for the functions that you changed.
 
 The flasher never writes to the bootloader, so you can flash the radio again if your build does not start. For checks that transmit, use low power and a clear frequency where you may send this mode, and give your callsign. A dummy load is better if you have one.

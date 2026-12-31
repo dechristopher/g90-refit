@@ -8,7 +8,7 @@ docs     := go run ./cmd/docs
 only      = $(if $(filter command line,$(origin T)),./tests/$(T),./...)
 
 help:
-	@echo "make build           both units into build/, to try them"
+	@echo "make build           both units into build/ and onto the page of the flasher, to try them"
 	@echo "make test            all tests"
 	@echo "make test T=menu     only those in tests/menu"
 	@echo "make serve           the page of the flasher on this computer. R=FILE.json: with this release"
@@ -25,6 +25,7 @@ build: id = $(word 1,$(digits))$(word 2,$(digits))$(word 3,$(digits))
 build:
 	$(g90fw) build -id $(id) main
 	$(g90fw) build -id $(id) head
+	$(g90fw) offer
 
 # A test program has up to 450 MB. So many of them run together, and each does so many tests at once.
 test:
@@ -49,10 +50,10 @@ pictures:
 release:
 	$(g90fw) release
 
-# The container may read the project, but only write to build/, and to the volume that keeps what has been compiled.
+# The container may read the project, but only write to build/, to the firmware of the page, and to the volume that keeps what has been compiled.
 container:
-	mkdir -p build
+	mkdir -p build web/firmware
 	docker build -t g90-refit - < Dockerfile
-	docker run --rm --init --memory 4g -u "$$(id -u):$$(id -g)" -v "$(CURDIR)":/refit:ro -v "$(CURDIR)/build":/refit/build -v g90-refit:/home/refit g90-refit make $(DO)
+	docker run --rm --init --memory 4g -u "$$(id -u):$$(id -g)" -v "$(CURDIR)":/refit:ro -v "$(CURDIR)/build":/refit/build -v "$(CURDIR)/web/firmware":/refit/web/firmware -v g90-refit:/home/refit g90-refit make $(DO)
 
 .PHONY: help build test serve docs sizes pictures release container

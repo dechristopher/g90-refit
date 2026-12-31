@@ -29,6 +29,7 @@ const usage = `G90 Refit, an open-source patch set for the Xiegu G90. This tool 
                                                       and six random digits, or these
   g90fw release                                       both units from the last commit, with its hash in them (docs/releasing.md)
   g90fw pack    MAIN.xgf HEAD.xgf OUT.json            what they have that stock V1.81 has not, as a release has it
+  g90fw offer                                         packs both units of this version in build/ for the page: web/firmware/refit.json
   g90fw check   FILE.xgf...                           builds the commit that a release says it is from, and compares
   g90fw sizes                                         of the versions in build/, and the room that is left (docs/sizes.md)
   g90fw serve   [-port 8000] [REFIT.json]             the page of the flasher on this computer, with web/firmware/refit.json or this release
@@ -54,7 +55,7 @@ var commands = map[string]struct {
 }{
 	"info": {1, -1, info}, "decrypt": {2, 2, decrypt}, "encrypt": {2, 2, encrypt}, "release": {0, 0, release}, "pack": {3, 3, pack},
 	"check": {1, -1, check}, "sizes": {0, 0, sizes}, "build": {1, -1, build}, "apply": {2, -1, apply},
-	"serve": {0, 1, serve},
+	"serve": {0, 1, serve}, "offer": {0, 0, offer},
 }
 
 var (
@@ -249,28 +250,54 @@ func release(p firmware.Project, _ []string) error {
 }
 
 func pack(p firmware.Project, files []string) error {
+	text, err := packed(p, files[0], files[1])
+	if err != nil {
+		return err
+	}
+	return write(files[2], text)
+}
+
+// offer has the page flash what has just been built. The file there may go: it can be packed again from the files in build/.
+func offer(p firmware.Project, _ []string) error {
+	version, err := p.Version()
+	if err != nil {
+		return err
+	}
+	made := filepath.Join(p.Root, "build", "G90_%sUnit_v"+version+".xgf")
+	text, err := packed(p, fmt.Sprintf(made, "Main"), fmt.Sprintf(made, "Disp"))
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(p.Root, "web", "firmware", "refit.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("%s\n  the page of the flasher has %s now\n", path, version)
+	return nil
+}
+
+func packed(p firmware.Project, files ...string) ([]byte, error) {
 	made, sources := map[firmware.Unit]firmware.NamedFile{}, []string{}
 	for i, unit := range []firmware.Unit{firmware.Main, firmware.Head} {
 		xgf, err := os.ReadFile(files[i])
 		if err != nil {
-			return err
+			return nil, err
 		}
 		image, err := p.Decrypt(xgf)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if is, err := firmware.UnitOf(image); err != nil || is != unit {
-			return fmt.Errorf("%s is not for the %s unit", files[i], unit)
+			return nil, fmt.Errorf("%s is not for the %s unit", files[i], unit)
 		}
 		made[unit] = firmware.NamedFile{Name: filepath.Base(files[i]), Data: xgf}
 		sources = append(sources, firmware.SourceOf(image))
 	}
 	slices.Sort(sources)
-	text, err := p.Pack(made, strings.Join(slices.Compact(sources), "/"))
-	if err != nil {
-		return err
-	}
-	return write(files[2], text)
+	return p.Pack(made, strings.Join(slices.Compact(sources), "/"))
 }
 
 func apply(_ firmware.Project, files []string) error {
