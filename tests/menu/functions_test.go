@@ -439,7 +439,7 @@ func TestFavoritesOnAButton(t *testing.T) {
 
 func TestTheHelpNamesTheButtonsOfTheNewFunctions(t *testing.T) {
 	t.Parallel()
-	for name, usual := range map[string]string{"CW Focus": "", "Daylight": "", "Split": "Button: FUNC, AGC", "Low Power": "Choose one in Buttons"} {
+	for name, usual := range map[string]string{"CW Focus": "", "Daylight": "", "Split": "Button: FUNC, AGC", "Low Power": "Choose a button in Buttons"} {
 		d := NewSaved(t)
 		n := slices.Index(slices.Concat(switches...), name)
 		check.Equal(t, d.Told(name, emu.Amber), usual)

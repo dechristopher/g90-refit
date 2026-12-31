@@ -157,6 +157,8 @@ func TestEveryLineChangesItsOwnSettingAndNothingElse(t *testing.T) {
 		{"F+VM", -1, becomes{Latest + 1: 0x7F, Latest + 2: 0xF9}, "Favorites"},
 		{"Low Power", 1, becomes{Latest + 2: 0x4F, Latest + 3: 0xFE}, "2 W"},
 		{"Low Power", -9, becomes{Latest + 2: 0x0F, Latest + 3: 0xFE}, "0.1 W"},
+		{"FUNC Wink", -1, becomes{Latest + 3: 0xBF}, "Off"},
+		{"FUNC Wink", 1, becomes{}, "On"},
 		{"Peak Width", 1, becomes{ours: 3 << 2}, "150 Hz"},
 		{"Peak Width", -1, becomes{ours: 1 << 2}, "40 Hz"},
 		{"Peak Width", 9, becomes{ours: 3 << 2}, "150 Hz"},

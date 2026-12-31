@@ -70,6 +70,15 @@ func TestEveryFilmCanBeMade(t *testing.T) {
 	}
 }
 
+// The settings move in the menu now and then, and the film counts the clicks to this one.
+func TestTheFilmOfTheMenuPinsCWFocus(t *testing.T) {
+	t.Parallel()
+	f := Take(t, "menu")
+	p := emu.Reader{Picture: f.steps[len(f.steps)-1].picture, T: t}.Page()
+	check.Equal(t, []string{p.Lines[p.At].Name, p.Lines[p.At].Value}, []string{"CW Focus", "On"})
+	check.Equal(t, p.Pinned, []string{"CW Focus"})
+}
+
 func TestTheListOfAFilm(t *testing.T) {
 	t.Parallel()
 	a, b := &emu.Picture{}, &emu.Picture{}

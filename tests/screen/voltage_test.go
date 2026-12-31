@@ -453,12 +453,7 @@ func TestThePowerWindowShowsBoth(t *testing.T) {
 func TestTheMenuWantsABatteryFirst(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)
-	words := func() []string {
-		return Map(d.Page("Low Batt Power").Help, func(l emu.HelpLine) string { return l.Text })
-	}
-	with := words()
+	with := d.Page("Low Batt Power").Help
 	d.Set("Battery", -1)
-	without := words()
-	check.Equal(t, without[:2], with[:2])
-	check.Equal(t, without[len(without)-1], "Set Battery first")
+	check.Equal(t, d.Page("Low Batt Power").Help, append(with, emu.HelpLine{Text: "Set Battery first", Ink: emu.Amber}))
 }

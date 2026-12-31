@@ -7,6 +7,9 @@
  * What counts is where the radio transmits: with XIT, and with split the frequency of the other VFO, so then that one changes colour. Where
  * the radio refuses to transmit by itself, outside the bands, the digits stay white.
  *
+ * Two things that need no license: the VFO that is not in use is gray, and its label, too, except with split, when it is the one that sends. And the
+ * digit that the dial tunes has no box around it while the dial sets something else.
+ *
  * On the scope and the waterfall dashed lines show where the segments end, for the mode that is set. The signal has to stay between them. */
 #include "../direct.h"
 #include "../draw.h"
@@ -209,8 +212,12 @@ __attribute__((naked)) void stock_row(void)
 
 /* ---- the digits ---- */
 
-#define COLOURS (*(volatile unsigned char *)0x20008877)       /* bits 0-1 the large frequency, 2-3 the small one, 4-5 noise-head's */
+#define COLOURS (*(volatile unsigned char *)0x20008877)       /* bits 0-1 the large frequency, 2-3 the small one, 4-5 noise-head's, and: */
+enum { SPARE = 0x40, NOT_TUNING = 0x80, OURS = 0xcf };        /* the small one is not in use; the dial sets something else */
 static const unsigned colours[] = {0xffffff, 0x00bfff, 0x4040ff};             /* as the voltage has them */
+enum { SPARE_COLOUR = 0x6c6c6c, SPARE_ZERO = 0x383838, LOWER = 20 };          /* the small one is below that row */
+#define DIAL_FUNCTION (*(const unsigned char *)0x200071b0)    /* 0 = it tunes */
+#define VFO_LABELS 0x2000u
 
 void check_license(void)                                      /* with every pass of the painter, before it draws the digits: zoom-head */
 {
@@ -220,16 +227,25 @@ void check_license(void)                                      /* with every pass
         if (may_transmit(v->hz) && !licensed(license_now(0), v->mode, v->hz + XIT))
             now = (TRANSMITTING ? 2u : 1u) << (SPLIT && !SWAPPED ? 2 : 0);
     }
-    if (now != (COLOURS & 15)) {
-        COLOURS = (unsigned char)((COLOURS & ~15) | now);
-        REDRAW |= BOTH_VFOS;
+    now |= (SPLIT ? 0 : SPARE) | (DIAL_FUNCTION ? NOT_TUNING : 0);
+    unsigned other = now ^ (COLOURS & OURS);
+    if (other) {
+        COLOURS = (unsigned char)((COLOURS & ~OURS) | now);
+        REDRAW |= BOTH_VFOS | (other & SPARE ? VFO_LABELS : 0);
     }
 }
 
-static unsigned colour_of(int y) { return colours[COLOURS >> (y > 20 ? 2 : 0) & 3]; }
+static int is_spare(int y) { return y > LOWER && COLOURS & SPARE; }
+static unsigned colour_of(int y) { return is_spare(y) ? SPARE_COLOUR : colours[COLOURS >> (y > LOWER ? 2 : 0) & 3]; }
 void ink(int y, int digit, unsigned hz)                       /* the zero in front of 7 MHz is there, but does not count */
 {
-    set_colour(digit == 6 && hz < 10000000 ? GREY : colour_of(y));
+    set_colour(digit == 6 && hz < 10000000 ? is_spare(y) ? SPARE_ZERO : GREY : colour_of(y));
+}
+void other_label(const char *text, int x, int y)              /* V-A or V-B in front of the small one. The large one's is there already */
+{
+    set_colour(colour_of(y));
+    print(text, x, y);
+    set_colour(colours[0]);
 }
 void paper(int y) { set_background(colour_of(y)); }
 
@@ -237,3 +253,9 @@ void paper(int y) { set_background(colour_of(y)); }
  * digits, for the dots, and for the box of the digit that is tuned. */
 __attribute__((naked)) void digit_ink(void) { __asm__("mov r0, r6\n mov r1, r11\n mov r2, r9\n b ink"); }
 __attribute__((naked)) void digit_paper(void) { __asm__("mov r0, r6\n b paper"); }
+
+/* 0x0800c402, stock is about to draw the large one, and r1 is the digit that has a box: ldrb.w r1,[r5,#0x34]. -1 is none. It has r0, r2 and r3 already. */
+__attribute__((naked)) void tuned_digit(void)
+{
+    __asm__("ldr r1, =0x200071b0\n ldrb r1, [r1]\n cbz r1, 1f\n mov.w r1, #-1\n bx lr\n 1: ldrb.w r1, [r5, #0x34]\n bx lr\n .ltorg");
+}

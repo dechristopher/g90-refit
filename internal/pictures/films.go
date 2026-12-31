@@ -211,7 +211,7 @@ func sweeps(t testing.TB) *Film {
 
 // favorites finds CW Focus in the menu, turns it on, and pins it.
 func favorites(t testing.TB) *Film {
-	const down = 14 // from Speed to CW Focus
+	const down = 8 // from Speed to CW Focus
 	pin := Key(KeyOK)
 	acts := Acts(GoTo("RIT"), exit, Times(3, ByDial(-1)), pin, Times(down, ByDial(1)), ByKnob(1), pin, Close)
 	film := &Film{}

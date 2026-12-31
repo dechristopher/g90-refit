@@ -741,10 +741,10 @@ func TestTheLineOfTheSplitInTheMenu(t *testing.T) {
 	for n, p := range PagesOf(t, NewSaved(t).In("Separate VFOs", ByKnob(1), ByKnob(1))) {
 		check.Equal(t, p.Tab, "Tuning")
 		check.Equal(t, p.Lines[p.At], Line("Separate VFOs", []string{"Off", "Basic", "Full"}[n]))
-		check.Equal(t, Map(p.Help, func(l emu.HelpLine) string { return l.Text }), append([]string{"The A/B key switches:"}, [][]string{
-			{"frequency, mode, PRE/ATT,", "AGC. All else is shared"},
-			{"also volume, RIT, XIT,", "span, averaging, filters"},
-			{"all of Basic, plus notch,", "peak, noise, step, scroll"}}[n]...))
+		check.Equal(t, Map(p.Help, func(l emu.HelpLine) string { return l.Text }), append([]string{"What the A/B key switches."}, [][]string{
+			{"Frequency, mode, PRE/ATT,", "AGC. All else is shared"},
+			{"Volume, RIT, XIT, span,", "averaging and filters too"},
+			{"All of Basic, plus notch,", "peak, noise, step, scroll"}}[n]...))
 	}
 }
 

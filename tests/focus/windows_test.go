@@ -499,7 +499,7 @@ func TestThereIsNoMemoryYet(t *testing.T) {
 	f := NewFocus(t, FocusView{})
 	before, polls := f.Look(), 0
 	f.OnDelay = func(int) {
-		if polls++; polls > 1 { // it blinks on stock's screen. This one stays
+		if polls++; polls > 1 { // stock's own blinks. This one stays
 			isCard(f, Card{Title: "MEMORY", Value: "EMPTY", Color: InAmber})
 			check.That(t, samePart(f.LCD, before, 0, 0, emu.WIDTH, 49), "it is somewhere else, too")
 		}

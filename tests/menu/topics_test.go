@@ -92,7 +92,7 @@ var atFirst = map[string][]string{
 	"Display":  {"48 kHz", "1", "Stock", "Classic", "Center", "Off", "Off", "80 %", "Off"},
 	"Buttons": {"Freq 100 kHz", "Freq 100 kHz", "Filter Mode", "Break-In", "Span Wide", "Peak Filter", "Notch", "Not set", "Not set", "Frequency", "PRE/ATT",
 		"Split"},
-	"System": {"LiFePO4", "Off", "5 s", "CRT", "CRT", "Tune", "0 Hz", number},
+	"System": {"LiFePO4", "Off", "5 s", "On", "CRT", "CRT", "Tune", "0 Hz", number},
 }
 
 func TestAllSettings(t *testing.T) {
@@ -471,8 +471,8 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	t.Parallel()
 	names := slices.Clone(lineNames)
 	slices.Reverse(names)
-	names = names[15:] // all but the last fifteen, because there is room for 78
-	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 93})
+	names = names[16:] // all but the last sixteen, because there is room for 78
+	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 94})
 	d := NewSaved(t)
 	pinned(d, names...)
 	seen := d.In("Favorites", Times(len(names), ByDial(1))...)
@@ -485,7 +485,7 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	places := different(mostPinned)
 	check.Equal(t, len(places), mostPinned)
 	for _, n := range places {
-		check.That(t, n > 0 && n < 95 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
+		check.That(t, n > 0 && n < 96 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
 	}
 	pinned(d, "Version") // nothing happens, and nothing behind them changes
 	check.Equal(t, different(mostPinned), places)
@@ -502,7 +502,7 @@ func TestDamagedFavorites(t *testing.T) {
 		junk []byte
 		want []string
 	}{{filled(0xFF), []string{}}, {filled(0), []string{}}, {filled(0xFF, 0xEE, 1, 0xFF, 0, 2), []string{"Filter Mode", "Digital NR"}}, {filled(0x7F), []string{}},
-		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"F+VM"}}} {
+		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"FUNC Wink"}}} {
 		check.Each(t, n, func(t *testing.T) {
 			d := NewSaved(t)
 			d.Write(Favorites, c.junk)

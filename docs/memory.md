@@ -49,7 +49,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x20008874` | `0x20008874` | 1 | `peak-head` | The peak filter is on |
 | `0x20008875` | `0x20008875` | 1 | `autotune-head` | It asks for the station (`station.h`) |
 | `0x20008876` | `0x20008876` | 1 | `daylight-head`, `power-head` | What happens to pixels on their way to the screen (`daylight.h`) |
-| `0x20008877` | `0x20008877` | 1 | `license-head` | Which frequency is amber |
+| `0x20008877` | `0x20008877` | 1 | `license-head` | Which frequency is amber, red or gray |
 | `0x20008878` | `0x2000887f` | 8 | `dial-head` | The speed of the dial |
 | `0x20008880` | `0x200088ff` | 128 | `saved-head` | Settings that are saved (`struct saved` in `saved.h`) |
 | `0x20008900` | `0x2000891b` | 28 | `notch-head` | The notch in use (`notch.h`) |
@@ -65,7 +65,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x200097fc` | `0x200097ff` | 4 | `saved-head` | The last settings that are saved (`struct latest` in `saved.h`) |
 | `0x20009800` | `0x20009813` | 20 | `filter-head` | The filter that was asked for |
 | `0x20009814` | `0x2000981b` | 8 | `filter-head` | The filter while it is edited (`filter.h`) |
-| `0x2000981c` | `0x2000981f` | 4 | free |  |
+| `0x2000981c` | `0x2000981c` | 1 | `dial-head` | When the main loop was last there, for the light of FUNC |
+| `0x2000981d` | `0x2000981f` | 3 | free |  |
 | `0x20009820` | `0x20009897` | 120 | `knob-head` | The contacts of the three knobs |
 | `0x20009898` | `0x2000989f` | 8 | `saved-head` | Since when the settings are the same |
 | `0x200098a0` | `0x200098ab` | 12 | `scroll-head` | Where the scope is (`scroll.h`) |

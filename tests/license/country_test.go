@@ -63,16 +63,19 @@ func newUnset(t testing.TB) *Desk {
 	return d
 }
 
-// below are the words that explain it, on the last two lines.
+// below are the words that explain it, on the last two lines: gray, and the key in amber.
 func below(t testing.TB, p *emu.Picture) (out []string) {
 	t.Helper()
-	for _, y := range []int{92, 101} {
-		out = append(out, strings.TrimSpace(emu.Reader{Picture: p, T: t}.Text(2, y, 26, emu.Small).Text))
+	for y, ink := range map[int]uint16{93: emu.Light, 102: emu.Amber} {
+		text := emu.Reader{Picture: p, T: t}.Text(2, y, 26, emu.Small)
+		check.That(t, text.On(emu.Black, ink), "line %d has the colors %x", y, text.Inks)
+		out = append(out, strings.TrimSpace(text.Text))
 	}
+	slices.Sort(out) // EXIT, Marks
 	return out
 }
 
-var explained = []string{"Marks where you may send.", "EXIT: not now"}
+var explained = []string{"EXIT: not now", "Marks where you may send."}
 
 func TestTheFirstStartAsksOnce(t *testing.T) {
 	t.Parallel()

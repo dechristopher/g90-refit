@@ -2,7 +2,6 @@ package license_test
 
 import (
 	"math"
-	"slices"
 	"strings"
 	"testing"
 
@@ -129,6 +128,7 @@ const (
 	white = "white"
 	amber = "amber"
 	red   = "red"
+	gray  = "gray" // the VFO that is not in use
 )
 
 // both are the colors of the large and the small frequency.
@@ -148,7 +148,7 @@ func (r *owner) looks(transmits bool) (out both) {
 			for x := 23; x < 97; x++ {
 				c := r.LCD[y][x]
 				rgb := emu.RGB(c)
-				zero := !slices.ContainsFunc(rgb[:], func(part int) bool { return part <= 0x60-9 || part >= 0x60+9 }) // the grey one in front
+				zero := rgb[0] == rgb[2] && rgb[0] < 0x60+9 // the grey one in front
 				if c != 0 && !zero {
 					seen[c] = true
 				}
@@ -157,7 +157,7 @@ func (r *owner) looks(transmits bool) (out both) {
 		check.Equal(r.T, len(seen), 1, "colors of frequency %d: %v", n, seen)
 		for c := range seen {
 			least := math.MaxInt
-			for name, want := range map[string][3]int{white: {255, 255, 255}, amber: {255, 0xBF, 0}, red: {255, 64, 64}} {
+			for name, want := range map[string][3]int{white: {255, 255, 255}, gray: {0x6C, 0x6C, 0x6C}, amber: {255, 0xBF, 0}, red: {255, 64, 64}} {
 				away, rgb := 0, emu.RGB(c)
 				for i := range rgb {
 					away += max(rgb[i]-want[i], want[i]-rgb[i])
@@ -191,21 +191,21 @@ func (r *owner) mustLookSending(top, below string) {
 func TestTheDigitsSaySo(t *testing.T) {
 	t.Parallel()
 	r := newOwner(t, general)
-	r.mustLook(white, white)
+	r.mustLook(white, gray)
 	for _, c := range []struct {
 		hz, mode int
 		color    string
 	}{{7_010_000, CW, amber}, {7_026_000, CW, white}, {7_150_000, LSB, amber}, {7_200_000, LSB, white}, {14_074_000, UData, white},
 		{14_074_000, USB, amber}, {14_346_000, USB, white}, {14_348_000, USB, amber}} {
 		r.tune(0, c.hz, c.mode)
-		r.mustLook(c.color, white)
+		r.mustLook(c.color, gray)
 	}
-	r.mustLookSending(red, white)
-	r.mustLook(amber, white)
+	r.mustLookSending(red, gray)
+	r.mustLook(amber, gray)
 	r.PutByte(More, extra<<2)
 	r.tune(0, 7_010_000, CW)
-	r.mustLook(white, white)
-	r.mustLookSending(white, white)
+	r.mustLook(white, gray)
+	r.mustLookSending(white, gray)
 }
 
 func TestItFollowsAtOnceAndDrawsOnlyWhenSomethingChanges(t *testing.T) {
@@ -218,38 +218,76 @@ func TestItFollowsAtOnceAndDrawsOnlyWhenSomethingChanges(t *testing.T) {
 	}
 	check.Equal(t, r.drawn, 0, "drawn for nothing")
 	r.SetMode(0, USB) // the mode alone does not redraw the frequency in stock
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 	check.Equal(t, r.drawn, 2, "drawn")
 	r.PutByte(More, off)
-	r.mustLook(white, white)
+	r.mustLook(white, gray)
 	check.Equal(t, r.drawn, 4, "drawn")
 	r.looks(false)
 	check.Equal(t, r.drawn, 4, "drawn")
+}
+
+func TestTheVFOThatIsNotInUseIsGray(t *testing.T) {
+	// With its label. With split it is the one that sends, and white again. No license is needed for that.
+	t.Parallel()
+	labels := func(r *owner) (out both) {
+		for n, y := range []int{26, 44} {
+			text := emu.Reader{Picture: r.LCD, T: t}.Text(2, y, 3, emu.Small)
+			color := map[uint16]string{emu.White: white, 0x6B6D: gray}[text.Inks[0]]
+			check.That(t, len(text.Inks) == 1 && color != "" && text.OnPaper(emu.Black), "%s has the colors %x", text.Text, text.Inks)
+			out[n] = text.Text + " " + color
+		}
+		return out
+	}
+	hasZero := func(r *owner, ink uint16) { // in front of 7.030, darker than the digits behind it
+		t.Helper()
+		at := Where(r.LCD[45][23:97], func(c uint16) bool { return c == 0x630C || c == 0x39C7 })
+		check.That(t, len(at) > 0 && r.LCD[45][23+at[0]] == ink, "the zero in front is not %x", ink)
+	}
+	for _, license := range []int{off, general} {
+		r := newOwner(t, license)
+		r.Put(Redraw, 0x202F)
+		r.mustLook(white, gray)
+		hasZero(r, 0x39C7)
+		check.Equal(t, labels(r), both{"V-A white", "V-B gray"})
+		r.Flag(FlagSplit, true) // stock does not draw any of it again for that
+		r.mustLook(white, white)
+		hasZero(r, 0x630C)
+		check.Equal(t, labels(r), both{"V-A white", "V-B white"})
+		r.drawn = 0
+		r.mustLook(white, white)
+		check.Equal(t, r.drawn, 0, "drawn for nothing")
+		r.Flag(FlagSplit, false)
+		r.PutByte(Settings+0x36, 1)
+		r.Put(Redraw, 0x202F)
+		r.mustLook(white, gray)
+		check.Equal(t, labels(r), both{"V-B white", "V-A gray"})
+	}
 }
 
 func TestSplitAndXITCount(t *testing.T) {
 	t.Parallel()
 	r := newOwner(t, general)
 	r.tune(1, 7_010_000, CW)
-	r.mustLook(white, white)
+	r.mustLook(white, gray)
 	r.Flag(FlagSplit, true)
 	r.mustLook(white, amber)
 	r.tune(1, 7_030_000, CW)
 	r.tune(0, 7_010_000, CW) // only listening there
 	r.mustLook(white, white)
 	r.Flag(FlagSplit, false)
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 	r.tune(0, 7_025_200, CW)
 	xit := func(hz int) { r.PutHalf(Offsets, 0, 2*hz) }
-	r.mustLook(white, white)
+	r.mustLook(white, gray)
 	xit(-300)
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 	r.tune(0, 7_024_900, CW)
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 	xit(300)
-	r.mustLook(white, white)
+	r.mustLook(white, gray)
 	r.PutHalf(Offsets, -300, -1) // RIT does not move the transmitter
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 }
 
 func TestWithSplitTheTransmittedFrequencyIsRedWhereStockShowsIt(t *testing.T) {
@@ -275,21 +313,21 @@ func TestWhereTheRadioDoesNotTransmitAnywayItStaysWhite(t *testing.T) {
 	for _, c := range [][2]int{{9_500_000, AM}, {6_000_000, AM}, {15_000_000, USB}} {
 		r.tune(0, c[0], c[1])
 		r.jumper = 0
-		r.mustLook(white, white)
+		r.mustLook(white, gray)
 		check.Equal(t, r.Call(mayTransmit, c[0]), 0, "stock at %d Hz", c[0])
 		r.jumper = 1
-		r.mustLook(amber, white)
+		r.mustLook(amber, gray)
 		check.That(t, r.Call(mayTransmit, c[0]) != 0, "stock at %d Hz with the jumper", c[0])
 	}
 	r.jumper = 0
 	r.tune(0, 7_010_000, CW)
-	r.mustLook(amber, white)
+	r.mustLook(amber, gray)
 	check.That(t, r.Call(mayTransmit, 7_010_000) != 0, "stock at 7,010 kHz")
 }
 
 func TestOffIsWhatARadioHasAndStockToThePixel(t *testing.T) {
 	t.Parallel()
-	const grey = 0x630C // of the zero in front
+	const grey, darkGrey, spare = 0x630C, 0x39C7, 0x6B6D // of the zero in front, of the one of the other VFO, and that one itself
 	for _, c := range [][2]int{{7_010_000, CW}, {14_100_000, USB}, {3_900_000, UData}} {
 		for _, split := range []bool{false, true} {
 			var pictures []*emu.Picture
@@ -306,7 +344,9 @@ func TestOffIsWhatARadioHasAndStockToThePixel(t *testing.T) {
 			for y := 12; y < 52; y++ {
 				for x := 23; x < 97; x++ {
 					ours, stocks := pictures[0][y][x], pictures[1][y][x]
-					if ours == grey {
+					if other := y > 37 && !split; other && ours == spare {
+						ours = 0xFFFF
+					} else if ours == grey || other && ours == darkGrey {
 						zeros++
 						check.Equal(t, stocks, 0xFFFF, "stock below the zero at %d, %d", x, y)
 						continue
@@ -324,7 +364,7 @@ func TestOffIsWhatARadioHasAndStockToThePixel(t *testing.T) {
 	for _, junk := range []int{5, 6, 7} { // licenses that do not exist
 		r := newOwner(t, junk)
 		r.tune(0, 7_010_000, CW)
-		r.mustLook(white, white)
+		r.mustLook(white, gray)
 	}
 }
 
@@ -394,7 +434,7 @@ func TestTheLicenseOfBeforeIsForTheUSA(t *testing.T) {
 		r.PutByte(CountryAt, junk[0], junk[1])
 		r.Put(SoldInAt, 3)
 		r.tune(0, 7_010_000, CW)
-		r.mustLook(amber, white)
+		r.mustLook(amber, gray)
 		check.That(t, r.Call("is_set_up") != 0, "it would ask for the country")
 	}
 }

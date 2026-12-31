@@ -505,6 +505,8 @@ func TestRITOnTheDialIsOverButStaysOn(t *testing.T) {
 func TestNothingHappensWhileTheKeysAreLocked(t *testing.T) {
 	t.Parallel()
 	const ours, notch = 0x20008868, 0x20008900
+	want := append(make([]byte, 0x18), slices.Repeat([]byte{0xFF}, 0x28)...)
+	want[0x20008877-ours] = 0x40 // the other VFO is gray, whatever one does
 	eachButton(t, func(t *testing.T, key int) {
 		for _, n := range []int{DoNotch, DoNotchOnOff, DoBreakIn, DoFilterMode, DoSpan, DoPeak, DoAutoTune, DoCWFocus, DoSplit, DoDaylight, DoLowPower} {
 			d := NewButton(t, key, n, simple)
@@ -514,7 +516,7 @@ func TestNothingHappensWhileTheKeysAreLocked(t *testing.T) {
 			d.Hold(key)
 			check.Equal(t, d.Config(), before)
 			check.Equal(t, len(d.Stock), 0)
-			check.Equal(t, d.Read(ours, 0x40), append(make([]byte, 0x18), slices.Repeat([]byte{0xFF}, 0x28)...))
+			check.Equal(t, d.Read(ours, 0x40), want)
 			check.Equal(t, d.Read(notch, 0x1C), make([]byte, 0x1C))
 			check.Equal(t, d.Read(Newer, 8), slices.Repeat([]byte{0xFF}, 8)) // Daylight and CW Focus are there
 		}

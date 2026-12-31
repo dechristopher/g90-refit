@@ -105,7 +105,7 @@ func TestAWarningHasItsColor(t *testing.T) {
 		ink         int
 	}{{"KEY", "STUCK", "large", InRed}, {"PTT", "STUCK", "large", InRed}, {"TX LIMIT", "STOPPED", "tall", InRed}, {"TX LIMIT", "10 s", "large", InAmber},
 		{"LOW BATT", "MAX 5W", "large", InAmber}, {"OFF BAND", "NO TX", "large", InAmber}, {"TUNER", "NO MATCH", "tall", InAmber},
-		{"TUNER", "NO POWER", "tall", InAmber}, {"MATCHED", "OK", "large", InGreen}} {
+		{"TUNER", "NO POWER", "tall", InAmber}, {"MATCHED", "OK", "large", InGreen}, {"MEM 1", "EMPTY", "large", InAmber}, {"MEM 1", "SEND", "large", InGreen}} {
 		f := usual(t, FocusView{})
 		icon := f.Look()
 		saysThere(f, c.title, c.text)
@@ -125,6 +125,29 @@ func TestAWarningHasItsColor(t *testing.T) {
 		check.That(t, there, "there is no window")
 		check.Equal(t, card, Card{Title: c.title, Value: c.text, Color: c.ink})
 	}
+}
+
+// Stock writes NO MEMO in red over the other VFO, and it blinks six times.
+func TestThereIsNoMemoryYetOnTheUsualScreen(t *testing.T) {
+	t.Parallel()
+	f := usual(t, FocusView{})
+	f.Frames(2)
+	before, polls := f.Look(), 0
+	f.OnDelay = func(int) {
+		if polls++; polls > 1 { // before the first one it waits, too
+			check.Equal(t, windowOf(f), smallWindow{"MEMORY", "EMPTY", "large", InAmber, -1})
+			check.That(t, samePart(f.LCD, before, 0, 0, windowLeft, emu.HEIGHT), "it is somewhere else, too")
+		}
+	}
+	f.Press(KeyVM)
+	check.That(t, polls > 4, "it does not wait")
+	f.OnDelay = func(int) {}
+	check.Equal(t, f.Word(Flags)&FlagMemory, 0)
+	f.Idle(2000)
+	check.That(t, samePart(f.LCD, before, windowLeft, windowTop, emu.WIDTH, windowEnd), "the window stays")
+	hz := f.Freq()
+	f.Tune(1)
+	check.That(t, f.Freq() != hz, "the dial does not tune")
 }
 
 // Stock has "TX ERROR" across the scope for the microphone's key outside of the bands, and nothing says what is wrong. Now it is a window that says why.

@@ -620,8 +620,8 @@ func TestTheStackStaysClearOfOurRAM(t *testing.T) {
 	EditMessage(h, 1, edits("CQ", SaveText)...)
 	h.Spectrum(slices.Repeat([]int{5}, 160))
 	data := h.Read(free, end-free)
-	// saved-head's clocks; where the scope is; the number for the SWR, and if TX is there; saved-head's again
-	for _, ours := range [][2]int{{0x20009898, 0x200098A0}, {0x200098A0, 0x200098AC}, {0x200098B6, 0x200098BB}, {0x200098BC, 0x200098BE}} {
+	// the light of FUNC; saved-head's clocks; where the scope is; the number for the SWR, and if TX is there; saved-head's again
+	for _, ours := range [][2]int{{0x2000981C, 0x2000981D}, {0x20009898, 0x200098A0}, {0x200098A0, 0x200098AC}, {0x200098B6, 0x200098BB}, {0x200098BC, 0x200098BE}} {
 		part := data[ours[0]-free : ours[1]-free]
 		check.That(t, slices.ContainsFunc(part, func(b byte) bool { return b != pattern }), "nothing is at %#x", ours[0])
 		for n := range part {

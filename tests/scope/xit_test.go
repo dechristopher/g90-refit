@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
-	"slices"
 	"testing"
 
 	. "github.com/dechristopher/g90-refit/internal/bench"
@@ -167,65 +166,17 @@ func TestXITDoesNotTouchReception(t *testing.T) {
 
 // ---- the label under the signal strength ----
 
-// label has the green pixels of its line, from x = 90 on.
-type label [8][70]bool
-
-func labelOf(t *testing.T, patches []string, rit, xit int, transmit bool) (l label) {
-	t.Helper()
-	h := emu.NewHead(t, patches...)
-	h.Put(Offsets, 2*xit<<16|rit&0xFFFF)
-	h.SpectrumAt(make([]int, 160), transmit, 0)
-	for y := range l {
-		for x := range l[y] {
-			l[y][x] = h.LCD[85+y][90+x] == emu.Green
-		}
-	}
-	return l
-}
-
-// part is from one column of the screen to before another.
-func (l label) part(from, to int) (out [8][]bool) {
-	for y := range l {
-		out[y] = l[y][from-90 : to-90]
-	}
-	return out
-}
-
-func (l label) blank(from, to int) bool {
-	return !slices.ContainsFunc(l[:], func(row [70]bool) bool { return slices.Contains(row[from-90:to-90], true) })
-}
-
-func TestLabel(t *testing.T) {
-	t.Parallel()
-	stock := func(rit int) label { return labelOf(t, []string{"head"}, rit, 0, false) }
-	for _, patches := range [][]string{{"colour-head", "xit-head"}, emu.HeadPatches("usual-head")} { // that one gives them colors, and has its own tests
-		ours := func(rit, xit int) label { return labelOf(t, patches, rit, xit, false) }
-		check.That(t, ours(0, 0).blank(90, 160), "a label without an offset")
-		for _, hz := range []int{-500, -7, 60, 500} {
-			check.Equal(t, ours(hz, 0), stock(hz)) // RIT alone, as in stock
-			only := ours(0, hz)                    // XIT alone: the same place, another sign
-			for y, row := range []string{"#####", "#.#.#", "#.#.#", "##.##", "#.#.#", "#.#.#", "#####"} {
-				for x, c := range row {
-					check.Equal(t, only[y][128-90+x], c == '#', "the X at %d, %d", x, y)
-				}
-			}
-			check.Equal(t, only.part(134, 160), stock(hz).part(134, 160))
-			check.That(t, only.blank(90, 128), "something is before the X")
-			both := ours(hz, hz) // the same offset: once, with both signs
-			check.Equal(t, both.part(128, 160), only.part(128, 160))
-			check.Equal(t, both.part(122, 128), stock(hz).part(128, 134))
-			check.That(t, both.blank(90, 122), "something is before both signs")
-			two := ours(-hz, hz)
-			check.Equal(t, two.part(128, 160), only.part(128, 160))
-			check.Equal(t, two.part(94, 124), stock(-hz).part(128, 158))
-			check.That(t, two.blank(124, 128) && two.blank(90, 94), "something is around the RIT")
-		}
-	}
-}
-
-// Stock uses that line for ALC then.
+// Stock uses that line for ALC then. What is there while it receives is in tests/screen/usual_test.go.
 func TestNoLabelWhileTransmitting(t *testing.T) {
 	t.Parallel()
-	check.Equal(t, labelOf(t, emu.HeadPatches("usual-head"), 250, -300, true), labelOf(t, []string{"head"}, 0, 0, true))
-	check.Equal(t, labelOf(t, emu.HeadPatches(), 250, -300, true), labelOf(t, emu.HeadPatches(), 0, 0, true))
+	see := func(rit, xit int) *emu.Picture {
+		h := emu.NewHead(t, emu.HeadPatches()...)
+		h.Put(Offsets, 2*xit<<16|rit&0xFFFF)
+		h.SpectrumAt(make([]int, 160), true, 0)
+		return h.Look()
+	}
+	with, without := see(250, -300), see(0, 0)
+	for y := ScopeTop; y < ScopeTop+26; y++ { // right of the lines in the middle
+		check.Equal(t, with[y][90:], without[y][90:], "row %d", y-ScopeTop)
+	}
 }

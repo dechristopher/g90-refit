@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.159.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.159.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.160.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.160.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -717,6 +717,21 @@ V1.159 (the head is enough if the main unit has V1.137):
 401. FUNC, hold the filter knob, EXIT: FUNC is off.
 402. Set De-FUNC to Off: FUNC winks until you press it again. Then set it back.
 403. With a busy band on the scope, is the wink even?
+
+V1.160 (the head is enough if the main unit has V1.137):
+
+404. Menu: go through a few topics. Is it clear at once what is gray, green and amber below the settings? No sentence goes from one color into the next, and the amber line is always the lowest.
+405. Filter Mode, AGC, Battery: open the list and turn. The gray line stays, and the green one says what the marked choice does.
+406. What is off is gray at the right side. Is it still easy to read in daylight?
+407. BK Delay at 0 ms: press the dial, and turn it. The value changes. Up to V1.159 the press did nothing there.
+408. Usual screen: the other VFO is gray. Turn on split: it is white at once. A/B: the large one is always white.
+409. Press POW: the box around the tuned digit is gone while the dial sets the power, and comes back when the dial tunes again.
+410. RIT, and XIT with it: two rows in words below the signal strength, blue and amber. With XIT alone it is in the upper row.
+411. VM without a saved memory: MEMORY and EMPTY in the small window, and nothing blinks. Do not delete yours for this.
+412. FUNC and MODE left with an empty CW message, or hold MODE left: MEM 1 and EMPTY are amber.
+413. FUNC winks for 50 ms now, half as long as in V1.159. Can you still see it at a glance? With a busy band on the scope: is it even? Hold VOL after FUNC, or open another page: the light is steady there.
+414. Hold POW for the SWR page, All bands, SWEEP, EXIT: the usual screen is as before, with black between its parts. Do the same after a sweep of one band.
+415. System menu, System, FUNC Wink is On, below De-FUNC. Off: the light is steady after FUNC, and De-FUNC still turns it off. It is still Off after you turn the radio off and on.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -31,7 +31,7 @@ An `.xgf` file is the program as it is in the flash from `0x08004000` on, encryp
 1. It adds its own code behind the end of Xiegu's code.
 2. It changes a few of Xiegu's instructions so that they jump to the new code. These places are called sites.
 
-All other bytes stay as they are. Refit changes fewer than 700 bytes of Xiegu's firmware. Everything else is new code behind it.
+All other bytes stay as they are. Refit changes fewer than 750 bytes of Xiegu's firmware. Everything else is new code behind it.
 
 ## How a patch gets in
 

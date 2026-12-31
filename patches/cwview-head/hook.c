@@ -1159,7 +1159,8 @@ APART static void on_card(int field, const char *text, int y, const struct font 
 static unsigned ink_of(const char *title, const char *value)  /* red: it does not send any more. Amber: something else that one should know */
 {
     static const struct { char text[9]; unsigned ink; } warnings[] = {
-        {"STUCK", RED}, {"STOPPED", RED}, {"LOW BATT", AMBER}, {"TX LIMIT", AMBER}, {"OFF BAND", AMBER}, {"NO MATCH", AMBER}, {"NO POWER", AMBER}};
+        {"STUCK", RED}, {"STOPPED", RED}, {"LOW BATT", AMBER}, {"TX LIMIT", AMBER}, {"OFF BAND", AMBER}, {"NO MATCH", AMBER}, {"NO POWER", AMBER},
+        {"EMPTY", AMBER}};
     for (unsigned i = 0; i < sizeof warnings / sizeof *warnings; i++)
         if (same(title, warnings[i].text) || same(value, warnings[i].text))
             return warnings[i].ink;
@@ -1298,34 +1299,34 @@ __attribute__((naked)) void keep_between(void)
             "pop {r1, r2, r3, lr}\n push {r0, lr}\n bl note_limits\n pop {r0, pc}\n .ltorg");
 }
 
-static void print_or_card(const char *text, int x, int y, const char *title, const char *value)                /* stock now waits */
+static void card_now(const char *title, const char *value)    /* stock now waits */
 {
     struct rectangle r;
-    if (!VIEW->shown) {
-        print(text, x, y);
-        return;
-    }
     notice(STATE, title, value);
     draw_card(STATE, &r);
 }
-void print_tuning(const char *text, int x, int y) { print_or_card(text, x, y, TUNING_CARD); }
-void print_no_memory(const char *text, int x, int y) { print_or_card(text, x, y, "MEMORY", "EMPTY"); }         /* six times */
-void print_blank(const char *text, int x, int y)              /* in between */
+void print_tuning(const char *text, int x, int y)
 {
-    if (!VIEW->shown)
+    if (VIEW->shown)
+        card_now(TUNING_CARD);
+    else
         print(text, x, y);
+}
+void no_memory(void)                                          /* six times. Stock has NO MEMO for it, which blinks where V-B is */
+{
+    if (VIEW->shown)
+        card_now("MEMORY", "EMPTY");
+    else
+        brief_popup("MEMORY", "EMPTY");
 }
 /* The microphone's key outside of the bands of the region, as long as it is down. Stock has "TX ERROR" for it, across the scope, and nothing there
  * says what is wrong. */
 void out_of_band(void)                                        /* four times, and stock waits 0.2 s after each */
 {
-    struct rectangle r;
-    if (!VIEW->shown) {
+    if (VIEW->shown)
+        card_now("OUT OF BAND", "NO TX");
+    else
         brief_popup("OFF BAND", "NO TX");
-        return;
-    }
-    notice(STATE, "OUT OF BAND", "NO TX");
-    draw_card(STATE, &r);
 }
 
 /* FUNC, then A/B: the other VFO gets the frequency and the mode of this one. Stock's screen shows both. */

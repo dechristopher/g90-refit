@@ -76,10 +76,10 @@ var choices = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 
 	"Power Off": 3, "Power Beep": 3, "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
 
 func TestTheHelpOfEachLine(t *testing.T) {
-	// First what it is for, then in green what this choice does, then in amber the button. And the same lines however one gets there.
+	// First what it is for, then in green what this choice does, then in amber the button. And the same lines however one gets there. The gray
+	// line does not depend on the choice, and none of its sentences goes on in green: it ends with a full stop, and the green one begins anew.
 	t.Parallel()
 	inSource := wordsOf(t)
-	tells := []string{"Filter Width", "Filter Center", "Filter Low", "Filter High", "CW Message"} // why not. The tests of the settings have more
 	for _, name := range lineNames {
 		check.Each(t, name, func(t *testing.T) {
 			d, count := NewSaved(t), max(choices[name], 1)
@@ -92,19 +92,25 @@ func TestTheHelpOfEachLine(t *testing.T) {
 			pages := PagesOf(t, pictures[:last])
 			purpose := Told(pages[0], emu.Light)
 			check.That(t, len(purpose) > 0, "it does not say what it is for")
+			check.That(t, strings.HasSuffix(purpose[len(purpose)-1], "."), "the gray sentence goes on: %q", purpose)
+			check.That(t, len(purpose) == 1 || choices[name] == 0, "there are %d gray lines, and then green ones", len(purpose))
 			seen := map[string]bool{}
 			for _, p := range pages {
 				check.Equal(t, Told(p, emu.Light), purpose)
-				order := Map(p.Help, func(l emu.HelpLine) int { return slices.Index([]uint16{emu.Light, emu.Green, emu.Amber}, l.Ink) })
-				check.That(t, slices.IsSorted(order) && order[0] >= 0, "the colors are in the order %v", order)
 				green := Told(p, emu.Green)
-				check.Equal(t, len(green) > 0, choices[name] > 0 || slices.Contains(tells, name))
+				check.Equal(t, len(green) > 0, choices[name] > 0 || name == "CW Message")
+				if choices[name] > 0 {
+					standsAlone(t, green)
+				}
+				if amber := Told(p, emu.Amber); len(amber) > 0 {
+					standsAlone(t, amber)
+				}
 				seen[strings.Join(green, " ")] = true
 			}
 			check.That(t, choices[name] == 0 || len(seen) == count, "there are only %d texts for %d choices", len(seen), count)
 			said, ok := inSource[name]
 			if !ok { // MW to NB: made by a macro
-				check.Equal(t, purpose, []string{fmt.Sprintf("Hold %s for a second:", name)})
+				check.Equal(t, purpose, []string{fmt.Sprintf("What holding %s does.", name)})
 				return
 			}
 			check.Equal(t, purpose, said[0])
@@ -113,7 +119,7 @@ func TestTheHelpOfEachLine(t *testing.T) {
 				if len(amber) == 0 || len(said) > 1 && slices.Equal(amber, said[1]) {
 					continue
 				}
-				check.That(t, slices.ContainsFunc([]string{"Button: hold ", "VOL knob: hold, turn", "Filter knob: ", "Send it: hold "}, func(s string) bool { return strings.HasPrefix(amber[0], s) }),
+				check.That(t, slices.ContainsFunc([]string{"Button: hold ", "VOL knob: hold, turn", "Filter knob: ", "Send it: hold ", "Not with Filter Mode Stock", "Only in "}, func(s string) bool { return strings.HasPrefix(amber[0], s) }),
 					"in amber it says %q", amber)
 			}
 			if len(said) > 2 { // they are in the order of the source, from any one on
@@ -128,18 +134,25 @@ func TestTheHelpOfEachLine(t *testing.T) {
 	}
 }
 
+// standsAlone: words in green and amber begin with a capital, and are no sentence that something could follow.
+func standsAlone(t *testing.T, lines []string) {
+	t.Helper()
+	first, last := lines[0][0], lines[len(lines)-1]
+	check.That(t, first >= 'A' && first <= 'Z' && !strings.ContainsAny(last[len(last)-1:], ".,:"), "%q does not stand alone", lines)
+}
+
 func TestWhatTheKnobsAndButtonsDoIsToldInTheRightOrder(t *testing.T) {
 	// The green line belongs to the choice beside it: a word of it, or of what it does.
 	t.Parallel()
 	for name, words := range map[string]map[string]string{
 		"KNOB": {"Freq 100 kHz": "100 kHz", "Freq 10 kHz": "10 kHz", "Freq 1 kHz": "1 kHz", "RIT": "receiver", "XIT": "your signal", "Filter Width": "wide",
-			"Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest", "Squelch": "silence", "Power": "power", "RF Gain": "sensitive",
-			"Span": "scope", "Speed": "speed", "CW Tone": "pitch of", "CW Volume": "loudness", "Notch Pitch": "notch", "Mic Gain": "mic"},
+			"Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest", "Squelch": "Silence", "Power": "power", "RF Gain": "sensitive",
+			"Span": "scope", "Speed": "Speed", "CW Tone": "Pitch of", "CW Volume": "Loudness", "Notch Pitch": "Notch", "Mic Gain": "mic"},
 		"MW": {"Break-In": "only practice", "Filter Mode": "filter", "Noise Blanker": "ticking", "Sideband": "USB", "Key Type": "paddle",
-			"RIT/XIT": "both to 0", "Span Wide": "scope", "Notch": "four settings", "Notch On/Off": "cuts out", "Peak Filter": "stands out",
-			"CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB", "CW Focus": "made for CW", "Split": "other VFO",
+			"RIT/XIT": "Both to 0", "Span Wide": "Scope", "Notch": "four settings", "Notch On/Off": "Cuts out", "Peak Filter": "stands out",
+			"CW Auto Tune": "Tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB", "CW Focus": "made for CW", "Split": "other VFO",
 			"Daylight": "light screen", "Low Power": "low power", "Favorites": "favorites"},
-		"Mic F1": {"PRE/ATT": "preamp", "Split": "other VFO", "NB": "ticking", "Compressor": "voice", "AGC": "volume"},
+		"Mic F1": {"PRE/ATT": "Preamp", "Split": "other VFO", "NB": "ticking", "Compressor": "voice", "AGC": "volume"},
 	} {
 		check.Each(t, name, func(t *testing.T) {
 			got := map[string]bool{}
@@ -159,13 +172,31 @@ func TestWhatBreakInDoesIsToldInTheWordsOfOtherRadios(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)
 	pages := PagesOf(t, d.In("Break-In", ByKnob(-1)))
-	check.Equal(t, textOf(pages[0]), []string{"Xiegu's QSK. When you key:", "you transmit", "Button: hold A/B"})
-	check.Equal(t, textOf(pages[1]), []string{"Xiegu's QSK. When you key:", "practice. Hold PTT to send", "Button: hold A/B"})
-	pages = PagesOf(t, d.In("BK Delay", ByKnob(-20), ByKnob(1))[1:])
-	first, usual := pages[0].Help, pages[1].Help
-	check.Equal(t, []int{len(first), len(usual)}, []int{3, 3})
-	check.Equal(t, first[2], helpLine("0 ms is the closest to QSK", emu.Green))
-	check.Equal(t, usual[2], helpLine("Button: KEY 5 times", emu.Amber))
+	check.Equal(t, textOf(pages[0]), []string{"What your key does (QSK).", "Transmits when you key", "Button: hold A/B"})
+	check.Equal(t, textOf(pages[1]), []string{"What your key does (QSK).", "Practice. Hold PTT to send", "Button: hold A/B"})
+}
+
+func TestTheDelayAt0CanBeSetWithTheDial(t *testing.T) {
+	// Up to V1.159 the help had something to say about 0 ms, and the dial could not go in: that was for what says why it cannot be set.
+	t.Parallel()
+	seen := PagesOf(t, NewSaved(t).In("BK Delay", ByKnob(-20), pressDial, ByDial(1), pressDial))
+	check.Equal(t, Map(seen[1:], func(p emu.Page) string { return p.Lines[p.At].Value }), []string{"0 ms", "0 ms", "50 ms", "50 ms"})
+	check.Equal(t, Map(seen, func(p emu.Page) bool { return p.Editing }), []bool{false, false, true, true, false})
+	for _, p := range seen {
+		check.Equal(t, p.Help, seen[0].Help)
+	}
+}
+
+func TestInTheMenuOffIsGray(t *testing.T) {
+	// What is on stands out. The reader knows which values are gray, and that all others are green.
+	t.Parallel()
+	d := NewSaved(t)
+	r := emu.Reader{Picture: d.In("RF Gain")[0], T: t}
+	check.That(t, r.Text(154-24, 12, 3, emu.Large).On(emu.Black, emu.Green), "Auto is not green")
+	d.Set("AGC", -3)
+	check.Equal(t, d.Value("AGC"), "Off")
+	r.Picture = d.In("RF Gain")[0]
+	check.That(t, r.Text(154-24, 12, 3, emu.Large).On(emu.Black, emu.Gray), "Off is not gray")
 }
 
 func helpLine(text string, ink uint16) emu.HelpLine { return emu.HelpLine{Text: text, Ink: ink} }
@@ -187,7 +218,7 @@ func TestTheBatteryHelpHasTheLimitsThatCount(t *testing.T) {
 		amber, _ := strconv.Atoi(found[2])
 		red, _ := strconv.Atoi(found[3])
 		if amber > 0 {
-			limits[found[1]] = fmt.Sprintf("amber %.1f V, red %.1f V", float64(amber)/10, float64(red)/10)
+			limits[found[1]] = fmt.Sprintf("Amber %.1f V, red %.1f V", float64(amber)/10, float64(red)/10)
 		}
 	}
 	check.Equal(t, len(limits), 3)

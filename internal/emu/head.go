@@ -209,7 +209,7 @@ var Topics = []Topic{{"Favorites", nil},
 	{"Tuning", []string{"RIT", "XIT", "Split", "Fast Dial", "Dial Returns", "Band Stack", "Separate VFOs"}},
 	{"Display", []string{"Span", "Averaging", "Contrast", "Palette", "VFO Scroll", "Recenter", "Daylight", "Backlight", "Dim After"}},
 	{"Buttons", []string{"KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "F+PRE", "F+VM", "Mic Up/Dn", "Mic F1", "Mic F2"}},
-	{"System", []string{"Battery", "Low Batt Power", "De-FUNC", "Power On", "Power Off", "Power Beep", "RCLK Tune", "Version"}}}
+	{"System", []string{"Battery", "Low Batt Power", "De-FUNC", "FUNC Wink", "Power On", "Power Off", "Power Beep", "RCLK Tune", "Version"}}}
 
 // FindLine says where a line of the menu is.
 func FindLine(name string) (topic, line int) {

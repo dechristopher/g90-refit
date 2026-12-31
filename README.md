@@ -9,7 +9,7 @@
 
 Refit is an open-source patch set for the Xiegu G90. It takes Xiegu's own firmware, V1.81, and adds a zoomable scope, a new CW decoder, a clearer menu, and much more. It also fixes a long list of small things that G90 owners have lived with for years.
 
-It still feels like a G90. The new screens use Xiegu's fonts, colors and buttons, every button keeps its old function, and most new settings do what the stock firmware does until you change them. Refit changes fewer than 700
+It still feels like a G90. The new screens use Xiegu's fonts, colors and buttons, every button keeps its old function, and most new settings do what the stock firmware does until you change them. Refit changes fewer than 750
 of the 309,520 bytes in Xiegu's firmware, choosing mostly to add on to it.
 
 | Stock 1.81 | Refit 2.0 |

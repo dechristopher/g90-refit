@@ -4,8 +4,8 @@
  *   amber          what is easy to forget, and then puzzling: attenuator, AGC off, lock, split, and CW without Break-In, which stock has in red
  *   small windows  the value large and its unit small, a bar that shows where it is between its limits, and amber or red for a warning
  *   filter         what the knob changes is on light blue, instead of a > before it
- *   scope          the numbers on it have a thin black outline, no zeros in front, and end where the scope does. The boxes R and X have the colours
- *                  of the lines that they are about: light blue where one hears, amber where one sends
+ *   scope          the numbers on it have a thin black outline, no zeros in front, and end where the scope does. RIT and XIT are there in words, one
+ *                  below the other, in the colours of the lines that they are about: light blue where one hears, amber where one sends
  *   memories       EMPTY behind the number of one that is free, where stock has a tiny E, on the page for saving
  *   voltage        two columns further to the left, away from the edge, and 9.8V instead of 09.8V
  *
@@ -25,7 +25,6 @@
 #define SQL ((const void *)0x08020e84)                        /* 18 x 8 */
 #define OFFSETS (*(const unsigned *)(0x200057ec + RIT_WORD))
 
-void print_char(int, int, int) AT(0x08016f55);
 void print_next(int) AT(0x08016f51);                          /* a character, behind the last one */
 void print_number(int, int, int) AT(0x080152cb);              /* the same. How many characters; how many of them behind the point */
 void print_in(const char *, const short *, int) AT(0x08016d8b);  /* a rectangle */
@@ -33,7 +32,6 @@ void draw_bitmap(const void *, int, int) AT(0x08016bad);
 int format(char *, const char *, ...) AT(0x0801baed);
 #define SMALL_FONT ((const void *)0x08022e34)
 enum { BLACK = 0, WHITE = 0xffffff, GREEN = 0x00ff00, RED = 0x4040ff, AMBER = 0x00bfff, LIGHT_BLUE = 0xffcc66, GRAY = 0x808080, PITCH = 6, LARGE_PITCH = 8 };
-void boxed_x(int x, int y);                                   /* xit-head: in the present colour, which is another one after that */
 
 /* ---- TX ---- */
 
@@ -130,9 +128,9 @@ struct spectrum {                                             /* signal: dBm; po
     int signal, power, gap3[2], alc;
 };
 _Static_assert(__builtin_offsetof(struct spectrum, signal) == 0x1c && __builtin_offsetof(struct spectrum, alc) == 0x2c, "as in stock");
-enum { END = 158, ROW_1 = 1, ROW_2 = 9 };
+enum { END = 158, ROW_1 = 1, ROW_2 = 9, ROW_3 = 17 };
 
-static int outlined(const char *text, int end, int y, unsigned ink)           /* returns where it begins */
+static void outlined(const char *text, int end, int y, unsigned ink)
 {
     int x = end - PITCH * length(text);
     set_colour(BLACK);
@@ -142,22 +140,15 @@ static int outlined(const char *text, int end, int y, unsigned ink)           /*
     }
     set_colour(ink);
     print(text, x, y);
-    return x;
 }
-static int offset(int hz, int end, int is_xit, int alone)     /* one of them, and its box in front of it. alone: the box and no number */
+static int offset(const char *name, int hz, int y, unsigned ink)              /* the row for the next one */
 {
-    char t[8];
-    unsigned ink = is_xit ? AMBER : LIGHT_BLUE;
-    format(t, hz > 0 ? "+%d" : "%d", hz);
-    int x = (alone ? end : outlined(t, end, ROW_2, ink)) - PITCH;
-    set_colour(BLACK);
-    fill(x - 1, ROW_2 - 1, x + 5, ROW_2 + 7);
-    set_colour(ink);
-    if (is_xit)
-        boxed_x(x, ROW_2);
-    else
-        print_char(0xae, x, ROW_2);                           /* stock's own sign for RIT */
-    return x;
+    char t[12];
+    if (!hz)
+        return y;
+    format(t, hz > 0 ? "%s +%d" : "%s %d", name, hz);
+    outlined(t, END, y, ink);
+    return y + ROW_3 - ROW_2;
 }
 
 __attribute__((used)) static void numbers(const struct spectrum *s)
@@ -173,13 +164,9 @@ __attribute__((used)) static void numbers(const struct spectrum *s)
         outlined(t, END, ROW_2, ink);
         return;
     }
-    int rit = (short)OFFSETS, xit = xit_of(OFFSETS), end = END;
     format(t, "%d dBm", s->signal);
     outlined(t, END, ROW_1, ink);
-    if (xit)
-        end = offset(xit, end, 1, 0) - (rit == xit ? 0 : 5);
-    if (rit)
-        offset(rit, end, 0, rit == xit);
+    offset("XIT", xit_of(OFFSETS), offset("RIT", (short)OFFSETS, ROW_2, LIGHT_BLUE), AMBER);
 }
 /* 0x08009774, where stock is about to print them: movs r1,#1; movs r0,#0x74. r4 is what to draw. It goes on behind all of its numbers. */
 __attribute__((naked)) void scope_numbers(void) { __asm__("mov r0, r4\n bl numbers\n ldr pc, =0x0800979b\n .ltorg"); }

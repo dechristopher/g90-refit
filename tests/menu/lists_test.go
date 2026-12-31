@@ -148,30 +148,25 @@ func TestAPressListsWhatTheDialGoesThrough(t *testing.T) {
 }
 
 func TestAShortListTellsWhatTheMarkedChoiceDoes(t *testing.T) {
-	// The same as the green lines on the page.
+	// The same as on the page, in the same place: all but the amber line. With five choices there is only room for what the marked one does.
 	t.Parallel()
 	for name, count := range lists {
-		if count >= 6 {
+		if count >= 6 || name == "License" || name == "Contrast" { // these two have no room for it
 			continue
 		}
 		check.Each(t, name, func(t *testing.T) {
 			d := NewSaved(t)
 			pages := PagesOf(t, d.In(name, Times(count, ByKnob(1))...))
 			seen := d.In(name, Acts(pressDial, Times(count, ByKnob(1)), exit)...)[1 : count+2]
-			rows := []int{84, 93, 102}
-			if count == 5 {
-				rows = rows[2:]
-			}
 			for n, p := range pages {
 				check.Equal(t, ListOf(t, seen[n]).At, p.Lines[p.At].Value)
-				told := []string{}
-				for _, y := range rows {
-					if text := (emu.Reader{Picture: seen[n], T: t}).Text(2, y, 26, emu.Small).Text; trimmed(text) != "" {
-						told = append(told, trimmed(text))
-					}
+				r := emu.Reader{Picture: seen[n], T: t}
+				if count == 5 {
+					check.Equal(t, []string{trimmed(r.Text(2, 102, 26, emu.Small).Text)}, Told(p, emu.Green))
+					check.That(t, seen[n].Blank(0, 95, emu.WIDTH, 102), "something is above it")
+					continue
 				}
-				check.Equal(t, told, Told(p, emu.Green))
-				check.That(t, (count < 5 || seen[n].Blank(0, 95, emu.WIDTH, 102)) && seen[n].Blank(0, 110, emu.WIDTH, 112), "something is around the help")
+				check.Equal(t, r.Help(3), slices.DeleteFunc(slices.Clone(p.Help), func(l emu.HelpLine) bool { return l.Ink == emu.Amber }))
 			}
 		})
 	}

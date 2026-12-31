@@ -1,6 +1,7 @@
 package screen
 
 import (
+	"cmp"
 	"testing"
 
 	. "github.com/dechristopher/g90-refit/internal/bench"
@@ -28,7 +29,13 @@ func TestWhatOneForgetsIsAmber(t *testing.T) {
 				c.set(f, on)
 				f.Put(Redraw, f.Word(Redraw)|allSigns)
 				f.Frames(3)
-				return f.Look()
+				p := f.Look()
+				for y := 38; y < 53; y++ { // the other VFO is gray without split. tests/license looks at that
+					for x := range 97 {
+						p[y][x] = cmp.Or(map[uint16]uint16{0x6B6D: emu.White}[p[y][x]], p[y][x])
+					}
+				}
+				return p
 			}
 			off, on := show(false), show(true)
 			lit := 0

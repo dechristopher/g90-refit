@@ -22,7 +22,7 @@ After the update, the radio looks almost the same. Most new settings are off or 
 - The knobs and some buttons have a second function when you [hold them](#knobs-and-buttons).
 - The CW decoder, the antenna tuner and the SWR meter are new.
 - The small windows use the same names as the menu. Warnings are amber or red.
-- On the main screen, amber shows things that you can easily forget: the attenuator, AGC off, lock, split, and CW with Break-In off. The scale that is not in use is gray: power and SWR when you receive, and the S-meter when you transmit.
+- On the main screen, amber shows things that you can easily forget: the attenuator, AGC off, lock, split, and CW with Break-In off. What is not in use is gray: the other VFO, unless split is on, the scales for power and SWR when you receive, and the S-meter when you transmit.
 - Your sidetone and the edges of your CW signal are a little softer. Clean TX is on for SSB. You can set Sidetone and Clean TX back to the stock behavior in the menu.
 - If a Morse key stays closed for 10 seconds, the radio stops the transmission. For voice and data, it stops after 10 minutes. You can change both times or turn them off.
 - The voltage becomes amber and then red when a LiFePO4 battery is low. If you use a different battery, set its type in System, Battery.
@@ -84,7 +84,7 @@ Hold FUNC to open the menu. It has ten topics, and each topic has a list of sett
 - Every change takes effect immediately. You do not have to save it.
 - PREV and NEXT open the previous and the next topic. EXIT goes back one level. FUNC closes the menu.
 - PIN adds a setting to the page Favorites.
-- The gray text explains the setting. The green text explains your selection. The amber text shows which button or knob does the same thing.
+- The gray text explains the setting. The green text explains your selection. The amber text shows which button or knob does the same thing, or why you cannot change the setting now.
 
 Use POWER to turn off the radio. If the power fails, your settings stay. Refit saves a setting when you close the menu, and a few seconds after you change it with a button or a knob.
 
@@ -192,7 +192,8 @@ RCLK Tune is the same as in the stock firmware.
 |---|---|
 | Battery | LiFePO4: amber below 12.0 V, red below 11.5 V. Li-ion 3S: 11.1 V and 10.8 V. Lead-acid: 12.2 V and 11.8 V. Off: no colors |
 | Low Batt Power | Off, or 1 to 20 W. The maximum power when the voltage is red |
-| De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. After you press FUNC, its light winks until you press another button. If you do not, FUNC turns itself off after this time. Off: FUNC stays on, as in the stock firmware |
+| De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. If you press FUNC and then no other button, FUNC turns itself off after this time. Off: FUNC stays on, as in the stock firmware |
+| FUNC Wink | On. After you press FUNC, its light winks until you press another button. Off: the light is steady, as in the stock firmware |
 | Power On | CRT, Refit, Noise, Fade in, Stock |
 | Power Off | CRT, Band fade, Stock |
 | Power Beep | Off, Tune, Dit dit. Tune is the stock melody and the default. With Dit dit, the radio sends two dits when you turn it off, and no sound when you turn it on. The stock name is ON/OFF Beep |

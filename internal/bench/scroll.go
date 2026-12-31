@@ -491,7 +491,7 @@ func (s *Scroller) OffMiddle() float64 {
 
 // Passband has the first and the last column that is drawn in its color.
 func (s *Scroller) Passband() (first, last int) {
-	teal := Where(s.LCD[ScopeTop+20][:], func(c uint16) bool { return !slices.Contains([]uint16{emu.Black, GridLine, Orange, SkyBlue}, c) })
+	teal := Where(s.LCD[ScopeTop+26][:], func(c uint16) bool { return !slices.Contains([]uint16{emu.Black, GridLine, Orange, SkyBlue}, c) })
 	return teal[0], teal[len(teal)-1]
 }
 
@@ -500,7 +500,7 @@ func (s *Scroller) Grid() (lines, sent, heard []int) {
 	s.T.Helper()
 	*s.LCD = emu.Picture{}
 	s.NextOf(make([]int, emu.WIDTH))
-	row := s.LCD[ScopeTop+20][:]
+	row := s.LCD[ScopeTop+26][:] // below the words for RIT and XIT
 	in := func(colors ...uint16) []int {
 		return Where(row, func(c uint16) bool { return slices.Contains(colors, c) })
 	}

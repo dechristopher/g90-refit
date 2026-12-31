@@ -351,8 +351,11 @@ func TestTheFilterKnobIsNamedForWhatItSetsByItself(t *testing.T) {
 				if mode > 0 && i/2 == mode-1 {
 					want = step.want[i%2]
 				}
+				if mode == 0 {
+					want = "Not with Filter Mode Stock"
+				}
 				check.Equal(t, d.Told(name, emu.Amber), want, mode, n, name)
-				check.Equal(t, len(Told(d.Page(name), emu.Green)) > 0, mode == 0, mode, name) // in Stock it says why there is nothing to set
+				check.Equal(t, d.Told(name, emu.Green), "", mode, name)
 			}
 		}
 	}
@@ -630,17 +633,17 @@ func TestAMAndFMOnlyHaveAWidth(t *testing.T) {
 			for _, name := range []string{"Filter Center", "Filter Low", "Filter High"} {
 				check.Equal(t, passbandOf(d), [2]int{-100, 100})
 				d.In(name, ByKnob(5), ByKnob(-7))
-				check.Equal(t, d.Told(name, emu.Green), "AM, FM: only Filter Width")
+				check.Equal(t, d.Told(name, emu.Amber), "AM, FM: only Filter Width")
 			}
 			check.Equal(t, passbandOf(d), [2]int{-100, 100})
-			check.Equal(t, d.Told("Filter Width", emu.Green), "")
+			check.Equal(t, Told(d.Page("Filter Width"), emu.Amber), []string{"Filter knob: press, turn"})
 		})
 	}
 }
 
 func TestTheHelpIsRightAboutTheFilterKnob(t *testing.T) {
 	t.Parallel()
-	for kind, says := range map[FilterKind]string{StockFilters: "overlap of two filters", Simple: "width. Press it: center", EdgeFilters: "low end. Press: high end"} {
+	for kind, says := range map[FilterKind]string{StockFilters: "Overlap of two filters", Simple: "Width. Press for center", EdgeFilters: "Low end. Press for high"} {
 		check.Each(t, kind, func(t *testing.T) {
 			check.Equal(t, withMode(t, USB, kind).Told("Filter Mode", emu.Green), says)
 			m := NewFilters(t, FilterView{Mode: USB, Simple: kind.Byte()}, "filter-head")
@@ -677,7 +680,7 @@ func TestStocksFilterWindowsAreLeftAlone(t *testing.T) {
 	before := allFilters(d)
 	for _, name := range []string{"Filter Width", "Filter Center", "Filter Low", "Filter High"} {
 		check.Equal(t, Values(t, d.In(name, ByKnob(5), ByKnob(-7))), []string{"---", "---", "---"})
-		check.Equal(t, d.Told(name, emu.Green), "Not with Filter Mode Stock")
+		check.Equal(t, d.Told(name, emu.Amber), "Not with Filter Mode Stock")
 		check.That(t, !PageOf(t, d.In(name, pressDial)[1]).Editing, "%s: there is nothing to go into", name)
 	}
 	check.That(t, allFilters(d) == before, "the filters have changed")
@@ -756,7 +759,7 @@ func TestMessages(t *testing.T) {
 						check.Equal(t, Marked(t, seen[len(way)+2]).Value, "4")
 					} else {
 						equalPictures(t, inside, third)
-						check.Equal(t, d.Told(kind.name, emu.Green), kind.why)
+						check.Equal(t, d.Told(kind.name, emu.Amber), kind.why)
 					}
 					check.Equal(t, d.Byte(FuncIsOn), 0)
 					d.Set(kind.name, -9)
@@ -782,6 +785,16 @@ func TestTheMenuShowsHowAMessageBegins(t *testing.T) {
 	check.Equal(t, inGreen(t, seen[len(seen)-1]), "K") // it was saved, and the menu knows
 }
 
+func TestTheMenuShowsAMessageThatCannotBeSentNow(t *testing.T) {
+	// In green what it says, in amber why it cannot be opened.
+	t.Parallel()
+	d := withMode(t, USB, StockFilters)
+	d.LetsGo()
+	d.Write(emu.MessagesPage, Messages(map[int]Message{1: {Text: "TU 73"}}, [4]byte{}))
+	check.Equal(t, d.Page("CW Message").Help,
+		[]emu.HelpLine{helpLine("Press to write or change.", emu.Light), helpLine("TU 73", emu.Green), helpLine("Only in CW and CWR", emu.Amber)})
+}
+
 func TestTheHelpKnowsHowAMessageIsSent(t *testing.T) {
 	// Hold MODE or BAND, left or right.
 	t.Parallel()
@@ -795,7 +808,9 @@ func TestTheHelpKnowsHowAMessageIsSent(t *testing.T) {
 			d.In(name, ByKnob(-9), ByKnob(n-1))
 		}
 		said := d.Told("CW Message", emu.Amber)
+		d.SetMode(0, USB)
 		check.Equal(t, d.Told("Voice Message", emu.Amber), said)
+		d.SetMode(0, CW)
 		where, ok := strings.CutPrefix(said, "Send it: hold ")
 		key := map[string]int{"MODE left": 0x18, "MODE right": 0x28, "BAND left": 0x48, "BAND right": 0x88}[where]
 		check.That(t, ok && key != 0, "the help says %q", said)

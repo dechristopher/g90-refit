@@ -25,7 +25,7 @@ var screens = []struct {
 		return view{span: 3200, frames: 83, focus: FocusView{View: ViewZero, NoDecoder: true, RIT: -420}}.draw(t) // there is a station
 	}},
 	{"stock-menu", stockMenu},
-	{"refit-menu", func(t testing.TB) *emu.Picture { return menu(t, GoTo("CW Tone")) }},
+	{"refit-menu", func(t testing.TB) *emu.Picture { return menu(t, GoTo("Break-In")) }},
 	{"refit-menu-topics", func(t testing.TB) *emu.Picture { return menu(t, GoTo("RIT"), exit) }},
 	{"cw-focus", func(t testing.TB) *emu.Picture { return view{span: 8000, frames: 70, letters: inReport}.draw(t) }},
 	{"cw-focus-big", func(t testing.TB) *emu.Picture {

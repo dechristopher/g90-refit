@@ -253,17 +253,17 @@ func TestGridAndLabelsStayWhereTheyAre(t *testing.T) {
 	gray, last := on.LCD[ScopeTop][5], 0
 	for x := 94; x < 158; x++ {
 		label := Where(slices.Collect(func(yield func(uint16) bool) {
-			for y := range 24 {
+			for y := range 26 {
 				if !yield(on.LCD[ScopeTop+y][x]) {
 					return
 				}
 			}
 		}), func(c uint16) bool { return c != 0 && c != gray })
-		if len(label) > 0 && label[len(label)-1] < 17 { // else it is a line for RIT or XIT
+		if len(label) > 0 && label[len(label)-1] < 25 { // else it is a line for RIT or XIT
 			last = max(last, label[len(label)-1])
 		}
 	}
-	check.Equal(t, last, 15) // the last row of the lower one
+	check.Equal(t, last, 23) // the last row of the lowest one
 }
 
 func TestNoiseStaysBelowTheLabels(t *testing.T) {

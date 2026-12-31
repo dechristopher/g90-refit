@@ -47,12 +47,12 @@ new = "00bf00bf"
 [[site]]                # VM without a memory: print("        ") ...
 addr = 0x0800ad48
 old = "0cf024f8"
-bl = "print_blank"
+new = "00bf00bf"
 
 [[site]]                # ... and print("NO MEMO"), six times
 addr = 0x0800ad5e
 old = "0cf019f8"
-bl = "print_no_memory"
+bl = "no_memory"
 
 [[site]]                # FUNC and A/B, the end: pop {r3,r4,r5,pc}; nop
 addr = 0x0800aa78

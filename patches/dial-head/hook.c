@@ -105,32 +105,44 @@ static void choose_func(int which, int n) { (void)which, LATEST->func_off = (uns
 static const char *func_name(int which, int n, char *room) { return (void)which, n ? format(room, "%d s", func_s[n]), room : "Off"; }
 const struct setting func_off = {0, TIMES - 1, func_now, choose_func, func_name, 0};
 
-/* Its light winks as long as it waits for a key: on for 1 s and off for a tenth, as a call on hold does on an old office telephone. It is steady while
- * something is open that FUNC and a key have opened. A page has a loop of its own, so nothing winks there. The main loop may be busy with the scope for
- * 30 ms, and one would see that in so short a time. So it only turns the light off, and the timer turns it on again. */
+static int wink_now(int which) { return (void)which, (int)LATEST->func_wink; }
+static void choose_wink(int which, int n) { (void)which, LATEST->func_wink = (unsigned)n & 1; }
+static const char *wink_name(int which, int n, char *room) { return (void)which, (void)room, n ? "On" : "Off"; }
+const struct setting func_wink = {0, 1, wink_now, choose_wink, wink_name, 0};
+
+/* With that on, its light winks as long as it waits for a key: on for 1 s and off for 50 ms, as a call on hold does on an old office telephone. It is steady while
+ * something is open that FUNC and a key have opened. The main loop may be busy with the scope for as long as a wink takes, so the timer does all of
+ * it. A page has a loop of its own, and nothing winks there: the timer asks whether the main loop has just been through. */
 #define LIGHT_ON (*(volatile unsigned *)0x40010c14 = 0x400)
 #define LIGHT_OFF (*(volatile unsigned *)0x40010c10 = 0x400)
-enum { LIT = 31, WINK = 34 };                                 /* of UNIT_OF_TIME */
+#define PASSED (*(volatile unsigned char *)0x2000981c)        /* ticks that are left of JUST_NOW since the main loop went through. Not cleared at start-up */
+enum { LIT = 2000, DARK = 100, JUST_NOW = 200 };              /* ticks */
 void after_the_keys(void) AT(0x08012c2d);
 
 static int func_waits(void) { return (unsigned short)(TICKS / UNIT_OF_TIME - FUNC_USED); }
 
-void func_light(void)                                         /* timer interrupt; replaces the call of what it ends with */
+void func_light(void)                                         /* timer interrupt, every tick; replaces the call of what it ends with */
 {
-    if (FUNC && func_waits() % WINK < LIT)
-        LIGHT_ON;
+    int passed = PASSED;
+    if (passed)
+        PASSED = (unsigned char)(passed - 1);
+    if (FUNC) {
+        if (passed && LATEST->func_wink && (func_waits() * UNIT_OF_TIME + (int)(TICKS % UNIT_OF_TIME)) % (LIT + DARK) >= LIT)
+            LIGHT_OFF;
+        else
+            LIGHT_ON;
+    }
     after_the_keys();
 }
 
 static void func_goes_off(void)
 {
-    int most = func_s[func_now(0)] * SECOND / UNIT_OF_TIME, waits = func_waits();
+    int most = func_s[func_now(0)] * SECOND / UNIT_OF_TIME;
+    PASSED = JUST_NOW;
     if (!FUNC || KEYS || DIAL_FUNCTION)
         FUNC_USED = (unsigned short)(TICKS / UNIT_OF_TIME);
-    else if (most && waits >= most)
+    else if (most && func_waits() >= most)
         func_key(1);
-    else if (waits % WINK >= LIT)
-        LIGHT_OFF;
 }
 
 void dial_comes_back(void)                                    /* vfo-head, every pass of the main loop */

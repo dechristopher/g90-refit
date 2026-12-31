@@ -246,7 +246,8 @@ func TestNothingAroundTheWindowChanges(t *testing.T) {
 	for y := range ScopeTop {
 		for x := range emu.WIDTH {
 			inside := y >= windowTop && y < windowEnd && x >= windowLeft
-			check.That(t, inside || f.LCD[y][x] == before[y][x], "%d, %d has changed", x, y)
+			tuned := y >= 12 && y < 38 && x >= 86 && x < 97 // that digit has no box while the dial is for the power
+			check.That(t, inside || tuned || f.LCD[y][x] == before[y][x], "%d, %d has changed", x, y)
 		}
 	}
 	check.That(t, !sameWindow(f.LCD, before), "there is no window")
@@ -325,36 +326,29 @@ func TestThePowerAndTheALC(t *testing.T) {
 }
 
 func TestRITAndXITHaveTheColorsOfTheirLines(t *testing.T) {
-	// Each with its box in front. If they are the same, both boxes with one number.
+	// In words, one below the other, and what is 0 is not there.
 	t.Parallel()
-	type box struct{ x, ink int }
 	for _, want := range []struct {
-		rit, xit int
-		boxes    []box
-		numbers  []string
-	}{{0, 0, nil, nil}, {120, 0, []box{{128, InBlue}}, []string{"+120"}}, {0, -50, []box{{134, InAmber}}, []string{"-50"}},
-		{5, 0, []box{{140, InBlue}}, []string{"+5"}}, {-500, 490, []box{{93, InBlue}, {128, InAmber}}, []string{"-500", "+490"}},
-		{30, -5, []box{{111, InBlue}, {140, InAmber}}, []string{"+30", "-5"}}, {250, 250, []box{{122, InBlue}, {128, InAmber}}, []string{"+250"}}} {
+		rit, xit     int
+		first, below string
+	}{{0, 0, "", ""}, {120, 0, "RIT +120", ""}, {0, -50, "", "XIT -50"}, {5, 0, "RIT +5", ""}, {-500, 490, "RIT -500", "XIT +490"},
+		{30, -5, "RIT +30", "XIT -5"}, {250, 250, "RIT +250", "XIT +250"}} {
 		check.Each(t, fmt.Sprint(want.rit, want.xit), func(t *testing.T) {
 			f := usual(t, FocusView{RIT: want.rit, XIT: want.xit})
 			f.Levels = Flat(0)
 			f.Frames(3)
-			const row = ScopeTop + 9
-			var boxes []box
-			for x := 80; x < 156; x++ {
-				for _, ink := range []int{InBlue, InAmber} {
-					if AllSame(f.LCD, x, row, x+5, row+1, ink) && AllSame(f.LCD, x, row+6, x+5, row+7, ink) {
-						boxes = append(boxes, box{x, ink})
-					}
-				}
+			xitRow := 17
+			if want.rit == 0 { // it moves up
+				xitRow = 9
 			}
-			check.Equal(t, boxes, want.boxes)
-			for n, number := range want.numbers {
-				at := want.boxes[len(want.boxes)-len(want.numbers)+n]
-				r := emu.Reader{Picture: OnlyInk(f.LCD, at.ink), T: t}
-				check.Equal(t, r.Text(at.x+6, row, len(number), emu.Small).Text, number)
-				for _, c := range f.LCD.Colors(at.x+6, row, at.x+6+6*len(number), row+8) {
-					check.That(t, c == 0 || c == GridLine || Same(c, at.ink), "%x is behind %s", c, number)
+			check.Equal(t, onScope(f, 9, InBlue), want.first)
+			check.Equal(t, onScope(f, xitRow, InAmber), want.below)
+			for y := ScopeTop + 8; y < ScopeTop+26; y++ { // and nothing else
+				for x := 100; x < emu.WIDTH; x++ {
+					c, row := f.LCD[y][x], y-ScopeTop
+					blue := want.rit != 0 && row >= 9 && row < 17
+					amber := want.xit != 0 && row >= xitRow && row < xitRow+8
+					check.That(t, (blue || !Same(c, InBlue)) && (amber || !Same(c, InAmber)), "%x is at %d, %d", c, x, row)
 				}
 			}
 		})
@@ -384,6 +378,39 @@ func TestAStrongSignalDoesNotRunIntoTheNumbers(t *testing.T) {
 }
 
 // ---- the frequency and the voltage ----
+
+func TestTheTunedDigitHasItsBoxOnlyWhileTheDialTunes(t *testing.T) {
+	t.Parallel()
+	const l, r, up, down = 23, 97, 12, 37 // where the frequency is
+	for name, act := range map[string]func(f *Focus){"power": func(f *Focus) { f.Press(KeyPOW) }, "speed": func(f *Focus) { f.Press(keyKEY) },
+		"RIT": func(f *Focus) { f.Hold(KeyDial) }, "volume": func(f *Focus) { f.Volume(3) }} {
+		check.Each(t, name, func(t *testing.T) {
+			f := usual(t, FocusView{})
+			f.Frames(2)
+			with := f.Look()
+			act(f)
+			f.Frames(2)
+			without := f.Look()
+			left, right, top, bottom := emu.WIDTH, 0, emu.HEIGHT, 0
+			for y := up; y < down; y++ {
+				for x := l; x < r; x++ {
+					if with[y][x] != without[y][x] {
+						left, right, top, bottom = min(left, x), max(right, x), min(top, y), max(bottom, y)
+					}
+				}
+			}
+			if name == "volume" { // that is not the dial's
+				check.That(t, right == 0, "the box is gone")
+				return
+			}
+			check.That(t, right-left > 4 && right-left < 10 && bottom-top > 20, "from %d, %d to %d, %d is something else", left, top, right, bottom)
+			check.That(t, with[top][left] == emu.White && without[top][left] == emu.Black, "there is another box")
+			check.Equal(t, without.Colors(l, up, r, down), []uint16{emu.Black, emu.White})
+			waits(f, 16, false) // the dial tunes again
+			check.That(t, samePart(f.LCD, with, l, up, r, down), "the box has not come back")
+		})
+	}
+}
 
 func TestTheZeroInFrontIsGray(t *testing.T) {
 	// In the same place and of the same shape as the others.
@@ -628,14 +655,20 @@ func newWinking(t *testing.T, v FocusView) *winking {
 	return l
 }
 
+// tick is one of the timer.
+func (l *winking) tick() {
+	l.T.Helper()
+	l.Now++
+	l.Put(HalfMs, l.Now)
+	l.ms += 0.5
+	l.Call("func_light")
+}
+
 // passes lets so many ms go by, with the timer twice in each of them, and the main loop only once in so many.
 func (l *winking) passes(ms, busy int) {
 	l.T.Helper()
 	for n := range 2 * ms {
-		l.Now++
-		l.Put(HalfMs, l.Now)
-		l.ms += 0.5
-		l.Call("func_light")
+		l.tick()
 		if n%(2*busy) == 0 {
 			l.Call(onePass)
 		}
@@ -643,10 +676,10 @@ func (l *winking) passes(ms, busy int) {
 }
 
 func TestTheLightOfFUNCWinks(t *testing.T) {
-	// 1 s on, 0.1 s off, for as long as it waits for a key. The main loop can be busy with a picture for 30 ms, and the dark is no longer for that.
+	// 1 s on, 50 ms off, for as long as it waits for a key. The main loop can be busy with a picture for as long as that, and the winks stay even.
 	t.Parallel()
-	for choice, winks := range []int{12, 2, 4, 9, 27} { // none of them ends in the dark. Off: never, so they are those of 14 s
-		for _, busy := range []int{1, 30} {
+	for choice, winks := range []int{13, 2, 4, 9, 28} { // none of them ends in the dark. Off: never, so they are those of 14 s
+		for _, busy := range []int{1, 49} {
 			check.Each(t, fmt.Sprint(choice, busy), func(t *testing.T) {
 				l := newWinking(t, FocusView{})
 				setFuncOff(l.Desk, choice)
@@ -663,10 +696,10 @@ func TestTheLightOfFUNCWinks(t *testing.T) {
 					check.That(t, !l.lit && l.Byte(FuncIsOn) == 0, "it is still on")
 					check.Equal(t, len(l.Times), 2*winks+1)
 					for i, ms := range l.Times[:2*winks] {
-						if i%2 == 0 {
+						if i == 0 { // from the pass that has seen the key go up
 							check.Between(t, ms, 960, 1000+float64(busy))
 						} else {
-							check.Between(t, ms, 96-float64(busy), 96)
+							check.Equal(t, ms, []float64{1000, 50}[i%2])
 						}
 					}
 				}
@@ -688,10 +721,51 @@ func TestTheLightOfFUNCIsSteadyWhileSomethingIsOpen(t *testing.T) {
 			l.passes(5000, 20)
 			check.Equal(t, len(l.Times), 0, "it winks")
 			l.Put(PopupOf, 0) // it closes, and FUNC still waits for a key
-			l.passes(1040, 20)
-			check.Equal(t, len(l.Times), 1)
+			for l.passes(1, 1); l.lit && l.ms < 7000; l.passes(1, 1) {
+			}
 			check.That(t, !l.lit, "it does not wink")
+			check.Between(t, l.Times[0]-5000, 0, 1500) // the time that is left of the window, and 1 s
 		})
+	}
+}
+
+func TestTheLightOfFUNCIsSteadyWithoutTheWink(t *testing.T) {
+	// FUNC Wink is Off. FUNC still goes off by itself, and its light with it. Turned on again, it winks at once.
+	t.Parallel()
+	l := newWinking(t, FocusView{})
+	d := l.Byte(Latest + 3)
+	l.PutByte(Latest+3, d&^(1<<6))
+	l.Press(KeyFunc)
+	l.Times = nil
+	l.passes(4900, 20)
+	check.Equal(t, len(l.Times), 0, "it winks")
+	check.That(t, l.lit, "it is dark")
+	l.passes(200, 20)
+	check.That(t, !l.lit && l.Byte(FuncIsOn) == 0, "it stays on")
+	check.Equal(t, len(l.Times), 1)
+	l.PutByte(Latest+3, d)
+	l.Press(KeyFunc)
+	l.Times = nil
+	l.passes(1500, 20)
+	check.Equal(t, len(l.Times), 2, "it does not wink")
+}
+
+func TestTheLightOfFUNCIsSteadyOnAPage(t *testing.T) {
+	// A page has a loop of its own, and the timer goes on. Whenever it opens: a wink that is about to begin is over in time, and no other follows.
+	t.Parallel()
+	for before, most := range map[int]float64{100: 0, 850: 0, 950: 50, 1010: 50} {
+		l := newWinking(t, FocusView{})
+		l.Press(KeyFunc)
+		l.Times = nil
+		l.passes(before, 1)
+		for range 2 * 5000 {
+			l.tick()
+		}
+		dark := 0.0
+		for i, ms := range l.Times {
+			dark += ms * float64(i%2)
+		}
+		check.That(t, l.lit && dark <= most, "it winks on a page that opens after %d ms: %v", before, l.Times)
 	}
 }
 
@@ -730,6 +804,17 @@ func TestDeFUNCInTheMenu(t *testing.T) {
 	d.PutByte(funcAfter, 0xFF)
 	PowerOn(d.Head)
 	check.Equal(t, d.Value("De-FUNC"), "Off")
+}
+
+func TestFUNCWinkInTheMenu(t *testing.T) {
+	// On, also in a radio that has never saved it, and it stays Off without power.
+	t.Parallel()
+	d := NewSaved(t)
+	check.Equal(t, Values(t, d.In("FUNC Wink", ByKnob(-1), ByKnob(1), ByKnob(1))), []string{"On", "Off", "On", "On"})
+	d.Set("FUNC Wink", -1)
+	d.PutByte(Latest+3, 0xFF)
+	PowerOn(d.Head)
+	check.Equal(t, []string{d.Value("FUNC Wink"), d.Value("De-FUNC")}, []string{"Off", "5 s"})
 }
 
 // ---- the SWR as a number, above its bar ----

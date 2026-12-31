@@ -52,7 +52,8 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
-| The light of FUNC winks while FUNC waits for a key, and is steady while something is open that it has opened (V1.159). The owner's idea | **emulated** only | `G90_DispUnit_v1.159.xgf`; the main unit only has the new number |
+| The help of the menu has one job for each color and no sentence that goes from one into the next, what is off is gray, the VFO that is not in use is gray, RIT and XIT are on the scope in words, nothing of the SWR tiles stays on the usual screen, the setting FUNC Wink, and three more details (V1.160). The owner chose them from pictures | **radio**: "looks good" | `G90_DispUnit_v1.160.xgf`; the main unit only has the new number |
+| The light of FUNC winks while FUNC waits for a key, and is steady while something is open that it has opened (V1.159). The owner's idea | **radio**: it winks, and the owner wanted the dark half as long. With 50 ms (V1.160) it "looks good" | `G90_DispUnit_v1.159.xgf`; the main unit only has the new number |
 | A last pass over all screens: the menu's names in the small windows, warnings in amber and red, the scale that does not count is dimmed, one editor for the messages and the callsign, and nine more details (V1.158). The owner chose all 13 from pictures | **radio**: "tested and looks good" | `G90_DispUnit_v1.158.xgf`; the main unit only has the new number |
 | With Notch Pitch on a knob, holding that knob turns the notch off (V1.157). The owner found that it could only be turned on there | **radio**: "is good" | `G90_DispUnit_v1.157.xgf`; the main unit only has the new number |
 | CW Focus, Split, Daylight, Low Power and Favorites for the buttons, Notch Pitch and Mic Gain for the knobs, and FUNC with PRE or VM as two more buttons. The hints know whether the filter knob is on its function (V1.156). The owner's wishes | **radio**: the hints are right, POW agrees with the small window, Low Power "persisted after shutdown", CW Focus and Daylight leave the screen complete, and the notch is "definitely" quicker to set with a knob. **emulated**: the rest | `G90_DispUnit_v1.156.xgf`; the main unit only has the new number |
@@ -624,8 +625,8 @@ amber line, and also while transmitting. Up to V1.105 it marked the middle of th
 centered on the CW tone: with a tone of 390 Hz and a filter from 90 to 540 Hz it was 75 Hz off, and in SSB it was in the middle of the audio.
 
 **RIT and XIT label.** Under the signal strength while receiving, where stock shows a boxed R and the RIT offset (`0x08009790`).
-XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
-line for ALC while transmitting, so there is no label then.
+XIT had a boxed X in the same place, and with both on it was one line, `R-500 X+300`. Since V1.160 they are words, one below the other: `RIT -500` and
+`XIT +300` (`usual-head`, which has the whole label; `xit-head` had it before). The letters in the boxes were three pixels wide. Stock uses the line for ALC while transmitting, so there is no label then.
 
 **Separate VFOs.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC. Until V1.134 the
 setting was called "VFO A/B", and Off was "Shared", and from then until V1.154 "VFO A/B Split". It has nothing to do with "Split", which transmits on the other VFO.
@@ -957,7 +958,10 @@ volume. The usual screen looks for that with every pass, and CW Focus does since
 - While the filter knob is for the filter, what it changes is black on light blue. Stock puts a > in front of it, which moves the text.
 - The numbers on the scope have a black outline, one pixel wide, so that they can be read in front of a strong signal. No zeros in front: "-80 dBm" and "ALC 0", stock has "-080dBm" and "ALC:000". They end two pixels
   before the edge.
-- R and X, the boxes in front of RIT and XIT, have the colours of the two dotted lines on the scope: light blue where the radio hears, amber where it sends. If both offsets are the same, one number has both boxes.
+- RIT and XIT have the colours of the two dotted lines on the scope: light blue where the radio hears, amber where it sends.
+- The VFO that is not in use is gray with its label, and white again with split, because then it is the one that sends (V1.160, `license-head`, which has all the colours of the digits). Amber was no choice for it: amber digits say
+  that the license does not cover the frequency.
+- The digit that the dial tunes has a box around it only while the dial tunes, as in CW Focus. With POWER or SPEED in the window it is gone (V1.160).
 - The zero in front of a frequency below 10 MHz is grey, on both screens, so that 7.030 stands out and nothing moves (`license-head`).
 - The voltage ends two pixels before the edge, and below 10 V it is "9.8V" instead of "09.8V".
 
@@ -973,7 +977,7 @@ The outlines cost 2 ms, and up to 3 ms with RIT and XIT, of the 85 ms from one f
 - *Warnings.* Amber: LOW BATT, TX LIMIT while it counts down, OFF BAND, NO MATCH, NO POWER. Red: STUCK and STOPPED, which have ended a transmission. The same on both screens.
 - *TX ERROR* has one cause: the microphone's key is down, and the frequency is outside of the bands of the region (`0x0800dd94` with the table at `0x20000290`). It never means that something is broken. So it says OFF BAND and NO TX
   in the small window, and CW Focus has a card OUT OF BAND. Stock wrote it across the scope, and four times black over it again, which left a hole in the picture.
-- *NO MEMO* of the VM key was painted into CW Focus as well, over the waterfall. It is a card there. The usual screen has stock's text, because it is where the memory's number would be.
+- *NO MEMO* of the VM key was painted into CW Focus as well, over the waterfall. It is a card there. The usual screen kept stock's text until V1.159, red and blinking over the second VFO. Now it is a small window, MEMORY and EMPTY in amber.
 - *A=B* only changes the other VFO, and CW Focus does not show that one, so nothing was to be seen. The corner says it for a moment.
 - *Scales.* One row of segments is for the signal and for the power, with a scale above it and one below. The one that does not count is at 3/8 of its brightness, and the box and the numbers of the SWR go with the power. The power
   scale stays for 2 s after transmitting, as the number does, and that of the signal comes back after half a second: with Break-In both would flicker at every dit. The number is red above 3.0.
@@ -1102,6 +1106,8 @@ and draws the byte of the old SWR meter.
   tune. The strip below the curve is green where the SWR is up to 2. An amber triangle shows where the dial is tuned. The scale goes from 1 to 10, each row is 3.16 % more, and ">10" is all above.
 - All bands: each tile has the best SWR of its band and the frequency in MHz, on green up to 2, on amber up to 3, else on red, and gray above 10. The dial moves the frame, and a press of it opens that band.
   Another press goes back to the tiles. PREV, NEXT and the other two knobs go from page to page. Only SWEEP sends. Up to V1.141 a press of any knob did, too.
+- From V1.142 to V1.159 the usual screen came back with the color of the last tile between its parts, dark green or gray, because stock's `clear` (`0x0801720c`) fills the screen with the last background
+  color of a text. Stock's own pages set black before they call it. `clear_screen` in `patches/draw.h` does that for all pages of Refit now.
 - While it sends there is TX in red at the top. The strip fills from the left as far as the time says, because the main unit does not tell how far it is. Among the tiles the one of the band has an amber frame.
 - "< too long" means that the SWR is above 2, best at the lower end of the band, and still falling there, "too short >" the same at the upper end. That is true for a dipole or a vertical; one with a tuner of its own in the feed line can fool it.
 - The head asks with a word that stock uses for the letters of the Version page (settings word `0x48`, kind 4, which stock's main unit ignores), and the numbers
@@ -1378,7 +1384,7 @@ V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
 
 **The name.** Stock calls the switch QSK and the hang time QSK Time. To everyone else QSK is full break-in, where one hears the band between one's own dits, and the switch is called break-in:
 BK-IN at Yaesu, where the manual of the FT-991A also has one switch it off to practise, BKIN and F-BKIN at Icom, and Kenwood's delay goes from 50 to 1000 ms, or FBK (**reported**, manuals). So since
-V1.126 they are Break-In and BK Delay here, in the menu, in stock's windows for the KEY button, for the held buttons and in CW Focus. The help says that it is Xiegu's QSK.
+V1.126 they are Break-In and BK Delay here, in the menu, in stock's windows for the KEY button, for the held buttons and in CW Focus. The help has the word QSK in it, for those who look for it.
 
 **With PTT held** the key sends on stock, whether Break-In is on or off, and the transmitter stays on between the elements (**emulated**). From V1.119 to V1.125 nothing went out while the
 microphone's key was held; with PTT at the ACC socket it did. The delay line waits until the radio transmits, and asked bit 30 of the frame to the head, which stock leaves alone for the microphone's
@@ -1464,7 +1470,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Tuning | RIT, XIT, Split, Fast Dial, Dial Returns, Band Stack, Separate VFOs |
 | Display | Span, Averaging, Contrast and Palette with a sample of the colours, VFO Scroll, Recenter, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: what stock calls User define, and six more. F+PRE, F+VM: FUNC, then that button. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Low Batt Power, De-FUNC, Power On, Power Off, Power Beep, RCLK Tune, Version |
+| System | Battery, Low Batt Power, De-FUNC, FUNC Wink, Power On, Power Off, Power Beep, RCLK Tune, Version |
 
 - The order is new in V1.155. What is needed often comes first, what belongs to a setting comes right behind it, and what is set once comes last. Favorites are saved by numbers that have nothing to do with the order, so they stay.
 
@@ -1486,6 +1492,11 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 - Below the settings it says what the marked one is for, in green what the present choice does, and in amber which button does the same without
   the menu. That last line follows the choices for the held buttons and the knobs. Until V1.154 it said "Knob: hold VOL, turn it" for the volume knob, which one could take for the filter knob, as that is called KNOB in the menu. Now it begins with "Filter knob" or "VOL knob". Filter Width and Center in Simple, Low and High in Edges name the filter knob as well, which sets them without being held. Since V1.156 the line also looks at what the filter knob is doing: "turn it" if that is enough, "press, turn" or "press 2 times" if it is
   for the filter and has to be told so, and "hold, turn" only while it is on the filter and has to leave it. With Notch Pitch on a knob the line Notch says how to turn it on or off there, whichever is next (V1.157). V1.155 always said "hold, turn", which one read as holding it while turning. The texts are in `topics.h`, 26 letters a line and three lines at most.
+- The three colors of the help have rules since V1.160. Until then a gray line could end with a colon and go on in green, or worse, in the middle of a sentence: "The filter knob sets the" and "width. Press it: center". The owner found that odd.
+  Gray is what the setting is for: whole sentences with a full stop, the same for every choice. Green is what the present choice does: on a line of its own, with a capital, and it can be read without the gray one. Amber is something
+  to do: the button or the knob that gets there without the menu, or what is in the way ("Not with Filter Mode Stock"). It is always the third line. A setting with green words has exactly one gray line, so nothing moves from one choice to
+  the next, and its list has the same two lines in the same place. The tests check all of this on every page that they read (`Help()` in `internal/emu/screen.go`).
+- A value that is off, not set or cannot be set ("Off", "Not set", "---") is gray in the menu, so what is on stands out.
 - What a button sets, too, is the same value, with the same range (`stock.h` has the bits; the tests press what the help says and compare settings and
   main screen). AGC and PRE/ATT are those of the VFO in use, the notch those of the kind of mode. The one difference: a click to the right switches on
   and one to the left off, where stock's small windows change over with any click.
@@ -1545,9 +1556,10 @@ the speed while sending. RIT, XIT and the notch keep their 15 s: they are set by
 **De-FUNC.** In stock FUNC stays on until it or the dial is pressed, also after A=B and all the others that are done at once, and the next key then does something else than one thinks. System menu, topic System: Off (stock), 3, 5, 10 or 30 s,
 5 s at first (V1.155, `dial-head`, the owner's idea). It counts from the last moment when a key was down. As long as the dial is for what a key has opened, FUNC stays on, because the same key then goes on to the next value, and is another one
 without FUNC. Tuning does not keep it on.
-Since V1.159 the light of FUNC winks while it waits for a key, 1 s on and 0.1 s off, like a call on hold on an old office telephone (the owner's idea). It is steady while a small window or a page is open that FUNC and a
-key have opened. The light is pin PB10 of the head, on when it is low. The main loop turns it off and the timer turns it on again, so the dark is no longer than 96 ms when a picture keeps the main loop busy for 30 ms.
-With De-FUNC off it winks for as long as FUNC is on. The lists for the knobs and buttons keep the light on, and FUNC goes off when they close. Before, the light went out when such a list opened, and after the one for the
+Since V1.159 the light of FUNC winks while it waits for a key, 1 s on and 50 ms off (0.1 s in V1.159), like a call on hold on an old office telephone (the owner's idea). It is steady while a small window or a page is open that FUNC and a
+key have opened. The light is pin PB10 of the head, on when it is low. A picture can keep the main loop busy for as long as the dark lasts, so the timer interrupt does all of it, to half a
+millisecond. A page has a loop of its own, and must not wink: the timer only turns the light off if the main loop has been through in the last 0.1 s.
+FUNC Wink, below De-FUNC in the menu, turns that off (V1.160, on at first, the owner's wish). Then the light is steady as in stock. With De-FUNC off it winks for as long as FUNC is on. The lists for the knobs and buttons keep the light on, and FUNC goes off when they close. Before, the light went out when such a list opened, and after the one for the
 filter knob FUNC stayed on.
 
 **Country and License.** System menu, topic Transmit (`license-head`). The frequency is amber where the rules of the country do not let that license transmit with this mode, and red while transmitting there. It only shows; nothing is

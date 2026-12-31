@@ -1,7 +1,7 @@
 name = "license-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The frequency turns amber where a license may not transmit in this mode, in ten countries and regions, and dashed lines show where that is. Needs zoom-head, xit-head and decoder-head before it and menu-head after it."
+about = "The frequency turns amber where a license may not transmit in this mode, in ten countries and regions, and dashed lines show where that is. The VFO that is not in use is gray, and the tuned digit has its box only while the dial tunes. Needs zoom-head, xit-head and decoder-head before it and menu-head after it."
 src = "hook.c"
 
 [[site]]                # zoom-head, before anything is drawn: nop; bx lr
@@ -23,6 +23,21 @@ bl = "digit_paper"
 addr = 0x0800aefe
 old = "0af06ffa"
 bl = "digit_ink"
+
+[[site]]                # which digit is tuned: ldrbeq.w r1,[r5,#0x34], the last one behind an it
+addr = 0x0800c402
+old = "95f83410"
+bl = "tuned_digit"
+
+[[site]]                # the label of the other VFO: print("V-A") ...
+addr = 0x0800c69c
+old = "0af07afb"
+bl = "other_label"
+
+[[site]]                # ... or print("V-B")
+addr = 0x0800c9d0
+old = "0af0e0f9"
+bl = "other_label"
 
 [[site]]                # zoom-head, on the scope behind its own lines: nop; bx lr
 addr = "behind_lines"

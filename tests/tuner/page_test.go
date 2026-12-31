@@ -639,7 +639,7 @@ func TestItSaysThatItIsOnTheAir(t *testing.T) {
 // The usual screen, or CW Focus, is as if it had never been there. The waterfall begins anew, as after the system menu.
 func TestNothingOfThePageIsLeft(t *testing.T) {
 	t.Parallel()
-	for name, acts := range map[string][]Act{"opened": nil, "one band": {sweepKey}, "all": {Key(KeyPrev), sweepKey}} {
+	for name, acts := range map[string][]Act{"opened": nil, "one band": {sweepKey}, "all": {Key(KeyDial)}, "all, swept": {Key(KeyDial), sweepKey}} {
 		for _, focus := range []int{0, 1} {
 			check.Each(t, fmt.Sprint(name, focus), func(t *testing.T) {
 				s := newPage(t, 28.45, 28_060_000)
@@ -648,7 +648,7 @@ func TestNothingOfThePageIsLeft(t *testing.T) {
 				paint := func() *emu.Picture {
 					s.Put(Redraw, 0x3FFF)
 					s.Write(Waterfall, make([]byte, 15*320))
-					s.Call(0x0800BCC0)
+					s.Call(0x0800BCC0) // it only draws over what is there, and leaves gaps
 					for range 40 {
 						s.Spectrum(Flat(3))
 					}
@@ -656,7 +656,10 @@ func TestNothingOfThePageIsLeft(t *testing.T) {
 				}
 				*s.LCD = emu.Picture{}
 				before := paint()
-				s.SweepPage(append(slices.Clone(acts), exit)...)
+				pages := each(s, acts...)
+				if strings.HasPrefix(name, "all") {
+					check.That(t, pages[0].reads(3, 1, "All bands", emu.Large), "it is another page")
+				}
 				check.That(t, *paint() == *before && *before != emu.Picture{}, "the screen is another one")
 			})
 		}

@@ -10,7 +10,7 @@ void set_colour(unsigned) AT(0x080153e1);
 void set_background(unsigned) AT(0x080153dd);
 void print(const char *, int, int) AT(0x08016d95);            /* x, y */
 void fill(int, int, int, int) AT(0x080161ed);                 /* x0, y0, x1, y1 */
-void clear_screen(void) AT(0x0801720d);
+void clear_with_background(void) AT(0x0801720d);              /* with the paper of what was written last, whatever that is */
 void window(int, int, int, int) AT(0x080118a5);               /* x0, x1, y0, y1: for pixels, past the library */
 void begin_pixels(void) AT(0x08011ab1);                       /* they follow, row by row */
 void send_pixels(const unsigned short *, int) AT(0x080134f9);
@@ -20,6 +20,11 @@ static const struct font tiny = {(const void *)0x08023788, 4, 6}, small = {(cons
 
 #define HELPER static inline __attribute__((noinline))        /* inline only means that it is no mistake not to use it */
 
+HELPER void clear_screen(void)
+{
+    set_background(0);
+    clear_with_background();
+}
 HELPER int length(const char *s)
 {
     int n = 0;

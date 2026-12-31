@@ -333,20 +333,23 @@ type HelpLine struct {
 	Ink  uint16
 }
 
-// Help reads that text.
+// Help reads that text. It has rules: gray from the top on, green right below it, and amber only at the bottom.
 func (r Reader) Help(rows int) (lines []HelpLine) {
 	r.T.Helper()
+	inks, above := []uint16{Light, Green, Amber}, 0
 	r.must(r.Blank(0, 83, WIDTH, 84) && r.Blank(0, 84, 2, 112) && r.Blank(158, 84, WIDTH, 112), "something is around the help")
 	for y := 84; y < 84+9*rows; y += 9 {
 		text := r.Text(2, y, 26, Small)
 		r.must(text.OnPaper(Black) && len(text.Inks) < 2 && r.Blank(0, y+8, WIDTH, y+9), "the help has two colors: %v", text)
-		ink, _ := text.Ink()
-		lines = append(lines, HelpLine{strings.TrimRight(text.Text, " "), ink})
+		ink, words := text.Ink()
+		if !words {
+			continue
+		}
+		line, n, at := HelpLine{strings.TrimRight(text.Text, " "), ink}, (y-84)/9, slices.Index(inks, ink)
+		r.must(at >= above && (n > 0 || at == 0), "the colors of the help are in another order: %v, then %v", lines, line)
+		r.must((at == 2) == (n == 2 && at == 2) && (at == 2 || n == len(lines)), "%v is on line %d of the help", line, n+1)
+		lines, above = append(lines, line), at
 	}
-	for len(lines) > 0 && lines[len(lines)-1].Text == "" {
-		lines = lines[:len(lines)-1]
-	}
-	r.must(!slices.ContainsFunc(lines, func(l HelpLine) bool { return l.Text == "" }), "the help has an empty line")
 	r.must(rows < 3 || r.Blank(0, 111, WIDTH, 112), "something is below the help")
 	return lines
 }
@@ -568,7 +571,7 @@ func (r Reader) line(page *Page, y int) {
 			r.must(cells[first].Ink == there && cells[first].Paper == Black, "the digit of %s has other colors", name)
 		}
 	} else {
-		r.must(paper == Black && slices.Equal(ink, []uint16{White}) && slices.Equal(inks, []uint16{Green}), "%s has other colors", name)
+		r.must(paper == Black && slices.Equal(ink, []uint16{White}) && slices.Equal(inks, []uint16{valueInk(value)}), "%s has other colors", name)
 	}
 	page.Lines = append(page.Lines, Line{name, value})
 }
@@ -578,8 +581,16 @@ var (
 	largeLists = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "Contrast": 3, "VFO Scroll": 4,
 		"Separate VFOs": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3, "Power Beep": 3, "AGC": 4,
 		"PRE/ATT": 3, "Key Type": 3, "Side Jack": 3}
-	silent = []string{"License", "Mic Up/Dn", "Contrast"} // what their choices mean needs no more words
+	silent = []string{"License", "Contrast"} // there is no room for the help
 )
+
+// valueInk is the color of a value on a line that is not marked: gray if there is nothing on.
+func valueInk(value string) uint16 {
+	if slices.Contains([]string{"Off", "Not set", "---"}, value) {
+		return Gray
+	}
+	return Green
+}
 
 // List is one of choices.
 type List struct {
@@ -622,6 +633,11 @@ func (r Reader) Choices() List {
 			end = 84
 		}
 		r.must(r.Blank(0, 20+rows*pitch, WIDTH, end) && !r.Blank(0, end, WIDTH, end+8) && r.Blank(0, 110, WIDTH, 112), "the help is not in its place")
+		if text := r.Text(2, 102, 26, Small); rows < 5 {
+			r.Help(3)
+		} else {
+			r.must(text.On(Black, Green), "the words about the choice are %v", text)
+		}
 	}
 	bottom := 20 + rows*pitch
 	for _, c := range columns {
