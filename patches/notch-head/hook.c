@@ -1,13 +1,14 @@
 /* Notch filter, head unit V1.81: its settings, where it is, and how it looks on the scope. notch-main filters.
  *
  * The settings work like stock's for the noise blanker. A held button (button-head) opens them, the dial changes one, a press of the
- * same button goes on to the next, and after the last one they close. So does holding it again, or 30 s without a turn.
+ * same button goes on to the next, and after the last one they close. So does holding it again, or 15 s without a turn.
  *
  * It normally follows a carrier: it stays on one frequency, and its pitch changes with the dial, RIT, the mode and the CW tone. Or it
  * stays at one pitch. In AM and FM it always does, because there the pitch of a whistle does not depend on the dial.
  *
  * CW, SSB, data, and AM with FM each have their own. What the dial has set is saved, and also that it is on. */
 #include "../direct.h"
+#include "../define.h"
 #include "../draw.h"
 #include "../menu.h"
 #include "../notch.h"
@@ -177,7 +178,7 @@ void notch_mode(void)                                         /* before every pi
 
 static int close(void)
 {
-    DIAL_MS = 0;                                              /* the main loop does the rest, as after 30 s */
+    DIAL_MS = 0;                                              /* the main loop does the rest, as after 15 s */
     return 0;
 }
 
@@ -208,6 +209,18 @@ int notch_on_off(void)
     NOTCH->on ^= 1 << group(m);
     return is_on(m);
 }
+
+/* A knob that sets Notch Pitch turns the notch on. Holding the knob turns it off: 1 = it was on. A press would be in the way, because it gives the
+ * knob back to the filter or the volume, and then the whistle has to stay away. */
+int notch_ends(unsigned function)
+{
+    if (function != NOTCH_PITCH_FUNCTION || !is_on(mode(SETTINGS)))
+        return 0;
+    brief_popup("NOTCH", say_on(notch_on_off()));
+    return 1;
+}
+unsigned on_the_filter_knob(void);                            /* define-head */
+int filter_knob_ends(void) { return notch_ends(on_the_filter_knob()); }
 
 /* The same in the system menu, for the mode that is set. */
 static int menu_now(int which)

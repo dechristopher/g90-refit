@@ -241,11 +241,25 @@ static void pin(int line)                                     /* behind the othe
 
 /* ---- help ---- */
 
-static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
+static const char *button_that_does(int held, char *room)      /* 0 = none */
 {
     char name[NAME_LETTERS];
+    for (int i = 0; i < 5; i++)
+        if (button_settings[i].now(i + 1) + 1 == held) {
+            format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
+            return room;
+        }
+    for (int i = 0; i < 2; i++)
+        if (after_func[i].now(i) == held)
+            return part_of(TEXT("Button: FUNC, PRE" "|Button: FUNC, VM"), i, room);
+    return 0;
+}
+
+static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
+{
+    const char *button = line->held ? button_that_does(line->held, room) : 0;
     int which = line->setting ? line->setting->which : 0, for_filter = EDITING->on == EDITING_ON, knob = -1;
-    enum { TURN, PRESS_IT, PRESS_TWICE, HOLD, HOLD_VOL };
+    enum { TURN, PRESS_IT, PRESS_TWICE, HOLD, HOLD_VOL, HOLD_ONLY, HOLD_TWICE };
     for (int i = 1; line->knob && i >= 0; i--)
         if (knob_settings[i].now(i + 1) + 1 == (int)line->knob)
             knob = i ? HOLD_VOL : for_filter ? HOLD : TURN;
@@ -254,19 +268,19 @@ static const char *button_for(const struct line *line, char *room)            /*
         if (knob < 0 || !presses)
             knob = presses;
     }
+    if (line == &lines[NOTCH]) {                              /* Notch Pitch on a knob: turning turns it on, holding turns it off */
+        if (button)
+            return button;
+        if (knob >= 0 && line->setting->now(which))
+            knob = knob == TURN ? HOLD_ONLY : knob - HOLD + HOLD_TWICE;
+    }
     if (knob >= 0)
         return part_of(TEXT("Filter knob: turn it" "|Filter knob: press, turn" "|Filter knob: press 2 times" "|Filter knob: hold, turn"
-                            "|VOL knob: hold, turn"), knob, room);
-    for (int held = line->held; held; held = held == HELD_NOTCH_ON_OFF ? HELD_NOTCH : 0) {     /* that opens its settings */
-        for (int i = 0; i < 5; i++)
-            if (button_settings[i].now(i + 1) + 1 == held) {
-                format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
-                return room;
-            }
-        for (int i = 0; i < 2; i++)
-            if (after_func[i].now(i) == held)
-                return part_of(TEXT("Button: FUNC, PRE" "|Button: FUNC, VM"), i, room);
-    }
+                            "|VOL knob: hold, turn" "|Filter knob: hold" "|Filter knob: hold 2 times" "|VOL knob: hold 2 times"), knob, room);
+    if (!button && line->held == HELD_NOTCH_ON_OFF)
+        button = button_that_does(HELD_NOTCH, room);          /* that opens its settings */
+    if (button)
+        return button;
     if (line->page == MESSAGE_PAGE)
         return part_of(HOLDS_FOR_A_MESSAGE, message_now(line->setting->which), room);
     return part_of(line->text, BUTTON, room);

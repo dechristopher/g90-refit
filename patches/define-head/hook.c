@@ -1,5 +1,5 @@
-/* More functions for "User define", head unit V1.81. With stock's, the dial also sets the value for the next 30 s. With ours it goes on
- * tuning, unless it was setting the same thing already, and the popup is gone after 3 s. */
+/* More functions for "User define", head unit V1.81. With stock's, the dial also sets the value for the next 15 s. With ours it goes on
+ * tuning, unless it was setting the same thing already, and the popup is gone after 1.5 s. */
 #include "../direct.h"
 #include "../define.h"
 #include "../filter.h"
@@ -14,7 +14,7 @@
 #define DRAW_FREQUENCY 1u
 #define DIAL_FUNCTION (*(int *)0x200071b0)                    /* 0 = tuning */
 #define POPUP_SHOWN (*(unsigned char *)0x200071c6)            /* stock then puts the filter icon back after ... */
-#define POPUP_MS (*(volatile int *)0x200071bc)
+#define POPUP_MS (*(volatile int *)0x200071bc)                /* really in half ms */
 
 void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
@@ -39,12 +39,12 @@ static int shown(struct before b, int function)
 {
     int same = b.dial && b.dial == function;
     DIAL_FUNCTION = same ? function : TUNING;
-    POPUP_MS = same ? 30000 : b.ms > 3000 ? b.ms : 3000;      /* more than 3 s left: the volume knob has 30 */
+    POPUP_MS = same ? 30000 : b.ms > 3000 ? b.ms : 3000;      /* more than 1.5 s left: the volume knob has 15 */
     POPUP_SHOWN = 1;
     return 0;
 }
 
-/* Stock gives any popup another 30 s when the dial turns, because it is for what the dial sets. Not one that only shows something. */
+/* Stock gives any popup another 15 s when the dial turns, because it is for what the dial sets. Not one that only shows something. */
 /* As many steps as clicks. dial-head puts a branch here; weak, so that the call stays. */
 __attribute__((naked, weak)) int dial_speed(__attribute__((unused)) int clicks) { __asm__("nop\n bx lr"); }
 
@@ -154,7 +154,7 @@ const struct function functions[LAST_FUNCTION + 1] = {
     {"CW Volume", cw_volume, 0},
     {"Filter Low", low_edge, 0},
     {"Filter High", high_edge, 0},
-    {"Notch Pitch", notch_pitch, 0},
+    [NOTCH_PITCH_FUNCTION] = {"Notch Pitch", notch_pitch, 0},
     {"Mic Gain", mic_gain, 0},
 };
 

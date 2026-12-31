@@ -258,6 +258,56 @@ func TestTheFilterKnobComesFirst(t *testing.T) {
 	check.Equal(t, d.Told("Power", emu.Amber), "Filter knob: turn it")
 }
 
+func TestTheHintOfTheNotchTurnsItOnAndOff(t *testing.T) {
+	// With Notch Pitch on a knob, that is what the line Notch says, and doing it does it. A button that turns it on and off is the shorter way, but
+	// not one that opens its settings.
+	t.Parallel()
+	hold := func(key, times int) func(*Desk) {
+		return func(d *Desk) {
+			for range times {
+				d.Hold(key)
+			}
+		}
+	}
+	todo := map[string]func(*Desk){
+		"Filter knob: turn it":      func(d *Desk) { d.Turn(emu.Filter, 1) },
+		"Filter knob: hold, turn":   func(d *Desk) { d.Hold(KeyFilter); d.Turn(emu.Filter, 1) },
+		"Filter knob: hold":         hold(KeyFilter, 1),
+		"Filter knob: hold 2 times": hold(KeyFilter, 2),
+		"VOL knob: hold, turn":      func(d *Desk) { d.Hold(KeyVolume); d.Turn(emu.Volume, 1); d.Passes(2); d.Press(KeyVolume) },
+		"VOL knob: hold 2 times":    hold(KeyVolume, 2),
+	}
+	const notchPitch = 9 // clicks from the first function
+	for _, c := range []struct {
+		knob    string
+		pressed bool
+		want    [2]string
+	}{{"KNOB", false, [2]string{"Filter knob: turn it", "Filter knob: hold"}}, {"KNOB", true, [2]string{"Filter knob: hold, turn", "Filter knob: hold 2 times"}},
+		{"VOL", false, [2]string{"VOL knob: hold, turn", "VOL knob: hold 2 times"}}, {"VOL", true, [2]string{"VOL knob: hold, turn", "VOL knob: hold 2 times"}}} {
+		d := NewSaved(t)
+		check.Equal(t, d.Told("Notch", emu.Amber), "Button: hold NB")
+		d.Set(c.knob, notchPitch)
+		check.Equal(t, d.Value(c.knob), "Notch Pitch")
+		for n, want := range slices.Concat(c.want[:], c.want[:]) {
+			if c.pressed { // the filter knob is for the filter
+				d.Press(KeyFilter)
+			}
+			check.Equal(t, d.Value("Notch"), []string{"Off", "On"}[n%2], c, n)
+			check.Equal(t, d.Told("Notch", emu.Amber), want, c, n)
+			todo[want](d)
+			d.Passes(2)
+			check.Equal(t, d.Value("Notch"), []string{"On", "Off"}[n%2], c, n)
+			closePopup(d)
+		}
+		d.Set("MW", 7)
+		check.Equal(t, d.Value("MW"), "Notch On/Off")
+		for range 2 {
+			check.Equal(t, d.Told("Notch", emu.Amber), "Button: hold MW", c)
+			d.Hold(KeyMW)
+		}
+	}
+}
+
 func TestAKnobIsOnlyNamedWhereItIsBound(t *testing.T) {
 	// Whatever the two knobs have been given, the lines of the other functions do not name them, also after the radio has been off.
 	t.Parallel()

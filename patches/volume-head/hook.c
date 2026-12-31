@@ -1,7 +1,8 @@
 /* Volume, head unit V1.81: the steps of volume.h, a solid bar, and a second user-defined function on the volume knob.
  *
- * Hold the knob and it sets that function, shown in the usual popup, while the bar is grey. A press, holding it again, 30 s
- * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: the menu to choose the function. */
+ * Hold the knob and it sets that function, shown in the usual popup, while the bar is grey. A press, holding it again, 15 s
+ * without a turn, or giving the dial a function makes it the volume knob again. FUNC, then hold: the menu to choose the function. With Notch
+ * Pitch, holding it again also turns the notch off. */
 #include "../direct.h"
 #include "../draw.h"
 #include "../define.h"
@@ -24,6 +25,7 @@
 void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
 int clamp(int *, int, int, int) AT(0x080117a1);               /* value, change, lowest, highest */
+int notch_ends(unsigned function);                            /* notch-head */
 
 /* ---- volume ---- */
 
@@ -113,6 +115,8 @@ int volume_key(int pressed)                                   /* 0: held for a s
         define_menu(2);
     } else if (active) {
         POPUP_MS = 0;
+        if (!pressed)
+            notch_ends(volume_knob_choice());                 /* its window is there for 1.5 s then */
     } else if (pressed) {
         FLAGS ^= PHONES;
     } else {

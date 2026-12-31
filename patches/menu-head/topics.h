@@ -33,7 +33,7 @@ static const char *const shared[] = {                         /* from WHAT_A_BUT
          "|tunes to the CW you hear" "|less hiss behind signals" "|removes whistles in SSB" "|the screen made for CW" "|send on the other VFO"
          "|dark on a light screen" "|to low power, and back" "|opens your favorites"),
     TEXT("tunes 100 kHz a click" "|tunes 10 kHz a click" "|tunes 1 kHz a click" "|moves only your receiver" "|moves only your signal"
-         "|how wide the filter is" "|where the filter sits" "|the lowest pitch you hear" "|the highest pitch you hear" "|the pitch the notch cuts" "|silence below this signal"
+         "|how wide the filter is" "|where the filter sits" "|the lowest pitch you hear" "|the highest pitch you hear" "|notch. While on, hold: off" "|silence below this signal"
          "|how much power you send" "|how sensitive it receives" "|how much the scope shows" "|speed of the CW keyer" "|pitch of the CW you hear"
          "|loudness of your keying" "|how loud your mic is"),
     TEXT("preamp, attenuator or none" "|send on the other VFO" "|removes ticking noise" "|makes your voice stronger" "|how fast volume adapts"),
@@ -80,7 +80,8 @@ static const struct line {
     [BLANKER_LEVEL] = {TEXT("NB Level" "|Higher removes more ticks.\nToo high distorts voices." "|Button: NB 2 times"), STOCKS(NB_LEVEL)},
     [BLANKER_WIDTH] = {TEXT("NB Width" "|Higher for longer ticks.\nToo high distorts voices." "|Button: NB 3 times"), STOCKS(NB_WIDTH)},
     [AUTO_NOTCH] = {TEXT("Auto Notch" "|Finds steady whistles and\nremoves them. SSB only."), OURS(automatic_notch), .held = HELD_AUTO_NOTCH},
-    [NOTCH] = {TEXT("Notch" "|Cuts out one whistle or\nstation that you choose."), OURS(notch_settings[0]), .held = HELD_NOTCH_ON_OFF},
+    [NOTCH] = {TEXT("Notch" "|Cuts out one whistle or\nstation that you choose."), OURS(notch_settings[0]), .held = HELD_NOTCH_ON_OFF,
+               .knob = TURN_NOTCH},
     [NOTCH_PITCH] = {TEXT("Notch Pitch" "|Turn on Notch, then change\nthis until it is gone."), OURS(notch_settings[1]), .held = HELD_NOTCH,
                      .knob = TURN_NOTCH, .digits = 2, .first = 1, .zeros = 1},
     [NOTCH_WIDTH] = {TEXT("Notch Width" "|100 or 200 for a whistle,\n500 or more for a station."), OURS(notch_settings[2]), .held = HELD_NOTCH},

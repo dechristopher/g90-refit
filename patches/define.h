@@ -19,12 +19,12 @@ struct function {
     int (*set)(int);                                          /* number of steps; 0 only shows the value */
     const char *step;                                         /* for a function without a popup: what one step is */
 };
-enum { LAST_FUNCTION = 17 };
+enum { NOTCH_PITCH_FUNCTION = 16, LAST_FUNCTION };
 /* The same in the order of the menu, from 1. */
 enum knob { TURN_100_KHZ = 1, TURN_10_KHZ, TURN_1_KHZ, TURN_RIT, TURN_XIT, TURN_WIDTH, TURN_CENTER, TURN_LOW, TURN_HIGH, TURN_NOTCH,
             TURN_SQUELCH, TURN_POWER, TURN_RF_GAIN, TURN_SPAN, TURN_SPEED, TURN_TONE, TURN_CW_VOLUME, TURN_MIC_GAIN, TURN_END };
 extern const struct function functions[LAST_FUNCTION + 1];
-int brief_popup(const char *title, const char *text);         /* for 3 s, and the dial goes on tuning; returns 0 */
+int brief_popup(const char *title, const char *text);         /* for 1.5 s, and the dial goes on tuning; returns 0 */
 
 /* The first word of what the stock menus save: a byte for each menu of ours. A radio that never saved it has -1. Stock never sets it, but
  * starts the system menu with the line of that number, or clears it. menu-head stops that. */

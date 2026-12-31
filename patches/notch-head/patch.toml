@@ -33,3 +33,8 @@ b = "notch_mode"
 addr = "pitch_of_notch"
 old = "00207047"
 b = "notch_pitch"
+
+[[site]]                # filter-head: the filter knob is held while it is on its function
+addr = "its_function_ends"
+old = "00207047"
+b = "filter_knob_ends"

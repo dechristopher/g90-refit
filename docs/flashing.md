@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.156.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.156.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.157.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.157.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -88,7 +88,7 @@ The knobs, in simple filter mode:
 
 31. Hold the filter knob: choose "Filter Center". FUNC, then hold the volume knob: "Filter Width". Hold the volume knob: now one knob sets
     the width and the other the center, and the dial still tunes. Press the volume knob: it is the volume again.
-32. "RIT" on the filter knob: steps of 10 Hz, the dial tunes on, and the filter icon is back 3 s after the last turn.
+32. "RIT" on the filter knob: steps of 10 Hz, the dial tunes on, and the filter icon is back 1.5 s after the last turn.
 33. "Freq 1 kHz" and "CW Tone" the same way. Off and on: the choices are still there, on the filter knob too.
 
 The buttons:
@@ -684,6 +684,13 @@ V1.156 (the head is enough if the main unit has V1.137):
 377. Notch Pitch on a knob, with a whistle or a carrier: turn it. The notch is on with the first click, and the mark moves on the scope. Is it easier to find the whistle than with the NB button?
 378. Mic Gain on a knob: the number is that of FUNC and POW.
 379. Turn the radio off and on: the functions of 368 to 378 are where you have put them.
+
+V1.157 (the head is enough if the main unit has V1.137):
+
+380. Notch Pitch on the filter knob, and a whistle: turn it until the whistle is gone. Hold the knob: "NOTCH OFF", and the whistle is back. Turn it one click: the notch is on again, at the same place.
+381. The same on the volume knob: hold it, turn it, and press it. The knob sets the volume, and the notch is still on. Hold it 2 times: the notch is off, and the knob sets the volume.
+382. With the notch off, hold the filter knob: its list opens. With the notch on: FUNC, and then hold the knob.
+383. Look at Notch in the menu, with the notch off and on: is the amber line right each time?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

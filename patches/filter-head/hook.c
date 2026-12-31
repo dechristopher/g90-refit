@@ -321,15 +321,17 @@ void keep_filter_knob(void)                                   /* vfo-head, every
     EDITING->again = 0;
 }
 
-__attribute__((used)) static void stop_editing(void)          /* the knob is held */
+__attribute__((weak)) int its_function_ends(void) { return 0; }                /* notch-head puts a branch here. 1 = there was something to end */
+__attribute__((used)) static int stop_editing(void)           /* the knob is held: 0 = stock goes on, with User define or the menu for it */
 {
     EDITING->on = 0;
-    if (FUNC)                                                 /* that is for the menu of its User define */
+    if (FUNC)                                                 /* that is for the menu */
         SELECTED = 0;
+    return !FUNC && !SELECTED && its_function_ends();
 }
 __attribute__((naked)) void filter_knob_held(void)            /* 0x0800bf50: push {r4,lr}; ldr r4,[pc] */
 {
-    __asm__("push {r4, lr}\n bl stop_editing\n ldr r4, =0x200071a8\n ldr pc, =0x0800bf55\n .ltorg");
+    __asm__("push {r4, lr}\n bl stop_editing\n cbnz r0, 1f\n ldr r4, =0x200071a8\n ldr pc, =0x0800bf55\n 1: movs r0, #0\n pop {r4, pc}\n .ltorg");
 }
 
 /* Entry of the stock filter knob handler, 0x0800aba8. In stock mode, do the two instructions this replaced and go back. */

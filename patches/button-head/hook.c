@@ -1,5 +1,5 @@
 /* User define 3 to 7, head unit V1.81: what holding the MW, A/B, PRE, CMP and NB buttons does. Stock does nothing then. They switch or do
- * something, and the result is shown for 3 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it.
+ * something, and the result is shown for 1.5 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it.
  *
  * FUNC, then a press of PRE or VM, which is nothing in stock either, can do the same things. As long as none is chosen, that opens the menu to choose
  * it. Later FUNC and holding VM does, and for PRE the menu of FUNC and holding PRE has both. */

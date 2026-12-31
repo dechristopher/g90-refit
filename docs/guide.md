@@ -66,7 +66,7 @@ You can put these functions on the two knobs: Freq 100 kHz, Freq 10 kHz, Freq 1 
 
 You can put these functions on the five buttons, and on FUNC with PRE or VM: Break-In, Filter Mode, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch, CW Focus, Split, Daylight, Low Power, Favorites.
 
-- Notch Pitch turns the notch filter on when you turn the knob.
+- Notch Pitch turns the notch filter on when you turn the knob. Hold the same knob to turn the notch off. A press of the knob keeps the notch on. While the notch is on, press FUNC and then hold the knob to open the list of functions.
 - RIT/XIT sets both offsets to 0. Hold the button again to restore them.
 - Low Power sets the power to 1 W. Hold the button again to go back to your usual power. You can set a different low power in the topic Transmit.
 - Favorites opens your page of [favorite settings](#the-menu).

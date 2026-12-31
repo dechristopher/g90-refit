@@ -216,15 +216,14 @@ func TestNotchPitch(t *testing.T) {
 	// By 10 Hz, as the dial does it in the settings of the notch. What one turns has to be heard, so the first click turns the notch on, but only to
 	// look at it does not.
 	t.Parallel()
-	const state, on = 0x20008900, 0x18 // where it is, on the air and in the audio; and whether it is on, for each group of modes
 	forEach(t, []int{USB, LSB, CW, CWR, AM}, func(t *testing.T, w which, mode int) {
 		v := TwoView{Mode: lsb(mode)}
 		d := w.ready(t, OnNotchPitch, v)
 		v.Filter, v.Volume = OnSpeed, OnSpeed
 		byDial := NewButtons(t, v, DoNotch, DoNotchOnOff)
-		notch := func(d *Two) string { return string(d.Read(state, on+1)) }
+		notch := func(d *Two) string { return string(d.Read(notchAt, notchOn+1)) }
 		start := notch(d)
-		check.Equal(t, start[on], byte(0)) // the volume knob has shown it already
+		check.Equal(t, start[notchOn], byte(0)) // the volume knob has shown it already
 		byDial.Hold(KeyAB)
 		byDial.Hold(KeyMW)
 		byDial.Press(KeyMW)
@@ -232,13 +231,110 @@ func TestNotchPitch(t *testing.T) {
 			w.turn(d, clicks)
 			byDial.Tune(clicks)
 			check.Equal(t, notch(d), notch(byDial.Two), n)
-			check.That(t, notch(d)[on] != 0, "it is off")
+			check.That(t, notch(d)[notchOn] != 0, "it is off")
 			check.Equal(t, d.Read(OurSaved, 8), byDial.Read(OurSaved, 8), n)
 			check.That(t, notch(d) != start, "nothing has changed")
 			check.That(t, d.Icon() == byDial.Icon(), "%d: the windows differ", n)
 			start = notch(d)
 		}
 	})
+}
+
+// notchAt is where the notch is: on the air and in the audio, then whether it is on, a bit for each group of modes.
+const notchAt, notchOn = 0x20008900, 0x18
+
+// key of this knob.
+func (w which) key() int { return map[which]int{"filter": KeyFilter, "volume": KeyVolume}[w] }
+
+func TestHoldingTheKnobTurnsTheNotchOff(t *testing.T) {
+	// And nothing else, with a window for 3 s. The next turn has it on again, a click away from where it was.
+	t.Parallel()
+	forEach(t, []int{USB, CW, AM}, func(t *testing.T, w which, mode int) {
+		d := w.ready(t, OnNotchPitch, TwoView{Mode: mode})
+		w.turn(d, 3) // in CW the filter ends after 5
+		on, place := d.Byte(notchAt+notchOn), d.Read(notchAt, notchOn)
+		check.That(t, on != 0, "a turn does not turn it on")
+		before := d.Config()
+		for again := range 2 {
+			d.Hold(w.key())
+			check.Equal(t, d.Byte(notchAt+notchOn), 0, again)
+			check.Equal(t, d.Read(notchAt, notchOn), place, again)
+			check.Equal(t, d.Config(), before, again)
+			check.Equal(t, d.Bar().Color, BarWhite) // the volume knob is for the volume again
+			d.MustShow("NOTCH", "OFF")
+			shown := d.Icon()
+			d.Ms(2700) // some of the 3 s went by while the key was still down
+			check.That(t, d.Icon() == shown, "the window is gone too early")
+			d.Ms(300)
+			gone(t, d.Knob, shown)
+			if w == "volume" {
+				d.Hold(KeyVolume)
+			}
+			check.Equal(t, d.Byte(notchAt+notchOn), 0, again)
+			w.turn(d, 1)
+			w.turn(d, -1)
+			check.Equal(t, d.Byte(notchAt+notchOn), on, again)
+			check.Equal(t, d.Read(notchAt, notchOn), place, again)
+		}
+	})
+}
+
+func TestAPressOfTheKnobLeavesTheNotchOn(t *testing.T) {
+	// It is the way back to the filter and to the volume, with the whistle gone.
+	t.Parallel()
+	onBoth(t, func(t *testing.T, w which) {
+		d := w.ready(t, OnNotchPitch, simple)
+		w.turn(d, 7)
+		notch := d.Read(notchAt, 0x1C)
+		d.Press(w.key())
+		check.Equal(t, d.Read(notchAt, 0x1C), notch)
+		width, _ := d.Passband()
+		volume := d.VolumeWord()
+		w.turn(d, -2)
+		now, _ := d.Passband()
+		check.Equal(t, []bool{now < width, d.VolumeWord() != volume}, []bool{w == "filter", w == "volume"})
+		d.Hold(w.key()) // back to the pitch, and only the next one ends it
+		check.Equal(t, d.Read(notchAt, 0x1C), notch)
+		d.Hold(w.key())
+		check.Equal(t, d.Byte(notchAt+notchOn), 0)
+	})
+}
+
+func TestHoldingTheKnobIsWhatItWasWithoutANotch(t *testing.T) {
+	// With the notch off, or on in another mode only, or with something else on the knob, or after FUNC: the filter knob opens its list, and the
+	// volume knob is for the volume again. The notch stays as it is.
+	t.Parallel()
+	exit := Key(KeyExit)
+	for name, c := range map[string]struct {
+		function int
+		on, fn   bool
+		mode     int
+	}{"off": {function: OnNotchPitch}, "FUNC": {function: OnNotchPitch, on: true, fn: true}, "other mode": {function: OnNotchPitch, on: true, mode: USB},
+		"Mic Gain": {function: OnMicGain, on: true}, "Freq 100 kHz": {function: On100kHz, on: true}, "Filter High": {function: OnHigh, on: true}} {
+		onBoth(t, func(t *testing.T, w which) {
+			d := w.ready(t, c.function, simple)
+			if c.on {
+				d.PutByte(notchAt+notchOn, 1) // in CW
+			}
+			if c.mode != 0 {
+				d.SetMode(0, c.mode)
+			}
+			notch := d.Read(notchAt, 0x1C)
+			switch {
+			case c.fn:
+				d.Menu(w.key(), exit)
+			case w == "filter":
+				d.Held(KeyFilter, exit)
+			default:
+				check.Equal(t, d.Bar().Color, BarHalf, name)
+				d.Hold(KeyVolume)
+				check.Equal(t, d.Bar().Color, BarWhite, name)
+				d.Ms(100)
+				check.That(t, !d.Shows("NOTCH", "OFF"), "%s: it says that the notch is off", name)
+			}
+			check.Equal(t, d.Read(notchAt, 0x1C), notch, name)
+		})
+	}
 }
 
 func TestMicGain(t *testing.T) {
