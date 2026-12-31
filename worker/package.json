@@ -5,6 +5,6 @@
     "dev": "wrangler dev --env development",
     "preview": "wrangler deploy --env development"
   },
-  "devDependencies": { "wrangler": "4.172.1" },
+  "devDependencies": { "wrangler": "4.177.0" },
   "overrides": { "ws": "8.23.4" }
 }
