@@ -1,6 +1,6 @@
 # Everything that building and testing Refit needs, for any computer with Docker: "make container". The project itself is not in here. The container
 # sees its folder, and may only write to build/ and web/firmware/. Debian 13 stays with clang 19, so the same source gives the same firmware on every computer.
-FROM golang:1.26-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045
+FROM golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends clang-19 libunicorn-dev pkg-config chromium nodejs \
