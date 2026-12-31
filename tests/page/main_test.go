@@ -17,6 +17,7 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/log"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
@@ -107,8 +108,17 @@ type tab struct {
 	ctx context.Context
 }
 
-// open opens the page in a window of this size, and waits until it has read the release. The test fails if the page reports an error.
+// open opens the page in a window of this size, and waits until it has read the release. The test fails if the page reports an error, or if it asks
+// for anything at another address.
 func open(t testing.TB, wide, high int) tab {
+	t.Helper()
+	p := visit(t, "", port, chromedp.EmulateViewport(int64(wide), int64(high), chromedp.EmulateScale(2)))
+	p.ready()
+	return p
+}
+
+// visit is for any page of the site, in any window. script: what is there before the page.
+func visit(t testing.TB, path, script string, window chromedp.Action[chromedp.Void]) tab {
 	t.Helper()
 	all, err := started()
 	if errors.Is(err, browser.ErrNone) {
@@ -128,6 +138,10 @@ func open(t testing.TB, wide, high int) tab {
 		case *runtime.EventConsoleAPICalled:
 			if ev.Type == runtime.ConsoleAPICalledTypeError {
 				said = fmt.Sprintf("%s", ev.Args[0].Value)
+			}
+		case *network.EventRequestWillBeSent:
+			if at := ev.Request.URL; !strings.HasPrefix(at, address) && !strings.HasPrefix(at, "data:") && !strings.HasPrefix(at, "blob:") {
+				said = "it asks for " + at
 			}
 		case *log.EventEntryAdded:
 			if ev.Entry.Level == log.EntryLevelError {
@@ -150,10 +164,8 @@ func open(t testing.TB, wide, high int) tab {
 			t.Errorf("the page reports: %s", strings.Join(wrong, "\n"))
 		}
 	})
-	check.That(t, chromedp.Do(ctx, browser.OnEveryPage(port), focused) == nil, "no tab") // it lives as long as the context of its first step
-	p.size(wide, high)
-	p.do(chromedp.Navigate(address))
-	p.ready()
+	check.That(t, chromedp.Do(ctx, browser.OnEveryPage(script), focused) == nil, "no tab") // it lives as long as the context of its first step
+	p.do(window, chromedp.Navigate(address+path))
 	return p
 }
 

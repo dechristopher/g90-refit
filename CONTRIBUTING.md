@@ -57,11 +57,11 @@ The container has its own version of clang, so its files are not the same, byte 
 | Folder or file | Contents |
 |---|---|
 | `cmd/g90fw/`, `internal/firmware/` | The build tool. `internal/firmware/doc.go` explains how it works |
-| `cmd/docs/` | Makes the maps, the pictures and the films |
+| `cmd/docs/` | Makes the maps, the pictures, the films, the charts, and the guide on the site |
 | `patches/` | The patches, one folder each, and the headers that they share |
 | `tests/` | The tests, one folder for each part of the radio |
 | `internal/emu/`, `internal/bench/` | The emulator that runs the firmware, and the radios for the tests |
-| `web/` | The page that flashes the radio. It has no build step and no libraries |
+| `web/` | The site: the page that flashes the radio, and the guide. It has no build step and no libraries, and it loads nothing from other addresses |
 | [docs/architecture.md](docs/architecture.md) | How the patches, the build tool and the memory work together. **Read this before you write code** |
 | [docs/memory.md](docs/memory.md) | Maps of the memory, and who has which part of it |
 | [docs/patches.md](docs/patches.md) | All patches with their size, their sites and what they need |
@@ -121,7 +121,7 @@ Read [How a patch gets in](docs/architecture.md#how-a-patch-gets-in) first. `pat
 4. If it needs memory, take a free region in `docs/memory.toml`.
 5. Write a test, in the folder of `tests/` that fits best or in a new one. First show with the stock firmware that the problem exists. Then show that your patch solves it, and that nothing else changes.
 6. Add what you found out to `docs/findings.md`: the addresses, how it works, and its status (**static**, **emulated** or **radio**).
-7. Run `make docs`. This updates the maps and the table of patches.
+7. Run `make docs`. This updates the maps, the table of patches, and the guide on the site. Also run it after you change `docs/guide.md` or `docs/install.md`.
 
 ## Test your change
 

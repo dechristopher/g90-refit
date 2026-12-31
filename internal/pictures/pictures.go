@@ -50,12 +50,19 @@ var screens = []struct {
 	}},
 }
 
+// dark is daylight-usual without Daylight. Only the site of the flasher has it.
+var dark = view{focus: FocusView{View: ViewZero, NoDecoder: true, RIT: 120}}
+
 var (
 	usual  = FocusView{View: ViewZero, NoDecoder: true}
 	noText = FocusView{View: FocusThin, NoDecoder: true}
 	// inReport is where K4SWL is sending the report.
 	inReport = lettersOf(3) + 14
 )
+
+// OnPage are those that the site of the flasher shows.
+var OnPage = []string{"stock-main", "refit-main", "contrast-stock", "contrast", "stock-menu", "refit-menu", "dark", "daylight-usual", "cw-focus", "cw-focus-big",
+	"daylight", "start", "swr-band", "swr-bands", "transmit"}
 
 // Screens are the names of these pictures.
 func Screens() []string {
@@ -69,11 +76,20 @@ func Screens() []string {
 // Screen draws one of them, in a frame like that of the radio.
 func Screen(t testing.TB, name string) image.Image {
 	t.Helper()
+	return framed(Plain(t, name), 3, 14)
+}
+
+// Plain is the same without a frame, a pixel for a pixel.
+func Plain(t testing.TB, name string) image.Image {
+	t.Helper()
+	if name == "dark" {
+		return toImage(dark.draw(t))
+	}
 	n := slices.Index(Screens(), name)
 	if n < 0 {
 		t.Fatal(fmt.Sprint("there is no picture ", name))
 	}
-	return framed(toImage(screens[n].draw(t)), 3, 14)
+	return toImage(screens[n].draw(t))
 }
 
 // view is the main screen or CW Focus, as FocusView has it, in thin letters if that says nothing. 80 frames of 16 kHz if these are 0.
@@ -91,7 +107,7 @@ func (v view) draw(t testing.TB) *emu.Picture {
 	if v.focus.View == 0 {
 		v.focus.View = FocusThin
 	}
-	r := &radio{Focus: NewFocus(t, v.focus), band: newBand()}
+	r := newRadio(t, v.focus)
 	r.setSpan(orElse(v.span, 16000))
 	r.palette(0)
 	if v.contrast != nil {
@@ -109,7 +125,7 @@ func (v view) draw(t testing.TB) *emu.Picture {
 		r.Frames(8)
 	}
 	if v.then != nil {
-		v.then(r)
+		v.then(&r)
 	}
 	return r.Look()
 }
@@ -125,6 +141,7 @@ func orElse(v, usual int) int {
 func stock(t testing.TB) *emu.Picture {
 	t.Helper()
 	h, b := emu.NewHeadIn(t, emu.Boot{Mode: CW, Pitch: 600, Freq: dial}, "head"), newBand()
+	h.Put(otherVFO, other)
 	h.Put(Redraw, 0x3FFF)
 	h.Call(usualScreen)
 	for range 40 {

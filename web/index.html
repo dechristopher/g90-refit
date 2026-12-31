@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G90 Refit: flash your Xiegu G90</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Install G90 Refit, an open-source patch set for the Xiegu G90, from your browser.">
 <meta property="og:title" content="G90 Refit">
 <meta property="og:description" content="An open-source patch set for the Xiegu G90. Install it from your browser.">
@@ -15,24 +16,36 @@
 <link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/bootloader.js">
+<link rel="modulepreload" href="js/drawings.js">
+<link rel="modulepreload" href="js/lcd.js">
+<link rel="modulepreload" href="js/port.js">
+<link rel="modulepreload" href="js/refit.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/zip.js">
 </head>
 <body>
+<a class="skip" href="#title">Skip to the flasher</a>
 <header>
   <a class="brand" href="./"><img src="logo.svg" alt="G90 Refit" width="111" height="27"></a>
   <ol id="path" class="path" aria-label="Steps"><li data-step="files">Firmware</li><li data-step="main">Main unit</li><li data-step="head">Head unit</li><li data-step="done">Done</li></ol>
-  <nav><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Guide</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
+  <nav aria-label="Site"><a href="guide.html">Guide</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
 </header>
+
+<nav id="bar" aria-label="On this page"><a href="#top"><img src="logo.svg" alt="G90 Refit: back to the flasher" width="99" height="24"></a><div><a href="#gallery">Functions</a><a href="#compare">Compare</a><a href="#cw">CW</a><a href="#signal">Voice</a><a href="#fixes">Fixes</a><a href="#inside">Inside</a><a href="#questions">FAQ</a></div><a class="cta" href="#top">Refit your G90</a></nav>
 
 <main>
   <p id="eyebrow" class="eyebrow">For OEM 1.81</p>
   <h1 id="title" tabindex="-1">Refit your G90</h1>
-  <p id="lead" class="lead"></p>
+  <p id="lead" class="lead">Refit adds a zoomable scope, a new CW decoder, a clearer menu and many fixes &amp; improvements. Install it from this page, or go back at any time.</p>
   <figure id="stage" class="stage"><div id="view"></div><canvas id="lcd" aria-hidden="true"></canvas></figure>
-  <section id="panel" class="panel"></section>
+  <section id="panel" class="panel" aria-label="What to do"><noscript><p>The flasher needs JavaScript. You can also <a href="install.html#use-another-program">use another program</a>.</p></noscript></section>
   <p id="other" class="other"></p>
   <details id="log-box" class="log" hidden><summary>Messages from the radio</summary><pre id="log"></pre><button id="copy" class="link">Copy</button></details>
   <input type="file" id="choose" multiple accept=".xgf,.zip" hidden>
 
+  <div id="refit">
   <section id="gallery" class="section" aria-labelledby="gallery-title">
     <h2 id="gallery-title">Your G90 with Refit</h2>
     <div class="show">
@@ -42,9 +55,123 @@
         <figcaption>These are real screens of the firmware, in an emulator. <button id="pause" class="link plain" type="button">Pause</button></figcaption>
       </figure>
     </div>
-    <div class="figures"></div>
-    <p class="more"><a href="https://github.com/dechristopher/g90-refit#readme">See everything that is new</a><a href="https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md">Read the guide</a></p>
   </section>
+
+  <section id="compare" class="section" aria-labelledby="compare-title">
+    <p class="eyebrow">Stock and Refit</p>
+    <h2 id="compare-title">The same radio, before and after</h2>
+    <div class="both">
+      <figure class="slide" style="--at: 50%">
+        <div class="glass"><div class="pair"><input type="range" id="edge" min="0" max="100" value="50" aria-label="Move the edge between the two screens"><img id="was" alt="" width="160" height="128"><img id="is" alt="" width="160" height="128"><i class="edge" aria-hidden="true"></i></div></div>
+        <figcaption aria-hidden="true"><b class="left"></b><b class="right"></b></figcaption>
+      </figure>
+      <div class="choices" role="radiogroup" aria-label="What to compare"></div>
+    </div>
+  </section>
+
+  <section id="cw" class="section" aria-labelledby="cw-title">
+    <p class="eyebrow">Morse code</p>
+    <h2 id="cw-title">Made for CW operators</h2>
+    <div class="focus">
+      <figure><div class="glass"><div class="parts"><img src="screens/cw-focus.webp" width="160" height="128" loading="lazy" alt="CW Focus: a tall waterfall with a line of decoded text below it"></div></div></figure>
+      <div>
+        <h3>CW Focus, part by part</h3>
+        <ol id="parts">
+          <li data-box="16 1 130 11"><b>Your settings</b> The VFO, the mode, your speed, the filter width and the voltage are in one line.</li>
+          <li data-box="22 38 78 6"><b>Tuning line</b> It shows how far the station is from your CW tone.</li>
+          <li data-box="68 44 36 74"><b>Your filter</b> The bar and the dotted lines show what you hear, drawn to scale.</li>
+          <li data-box="18 114 132 12"><b>Decoded text</b> What you hear is green, and what you send is amber.</li>
+          <li data-box="0 0 17 39"><b>What is on</b> The icons show Break-In, RIT, split, lock, messages and more.</li>
+          <li data-box="146 0 13 127"><b>S-meter</b> When you transmit, it shows your power and the SWR.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="card wide" id="dits">
+      <div class="say"><h3>Full power from the first dit</h3>
+        <p>After you change the power or the mode, the stock firmware needs eight dits to get back to 20&nbsp;W. The first one has less than 2&nbsp;W. Refit reaches full power within the first dit.</p></div>
+      <div class="plot" role="img" aria-label="The power of the first eight dits. Stock: 1.7, 6.2, 11.6, 15.5, 17.4, 18.7, 19.5 and 20.1 watts. Refit: about 20 watts from the first dit on."></div>
+      <p class="hear">What the other station hears: <button class="link" type="button" data-play="stock">Play stock</button><button class="link" type="button" data-play="refit">Play Refit</button></p>
+    </div>
+
+    <div class="pairs">
+      <div class="card" id="breakin">
+        <h3>Hear the band sooner</h3>
+        <p>This is the time from the end of your last dit until you hear the band again, at 20&nbsp;WPM. The stock firmware adds 50&nbsp;ms to a QSK Time of 0.</p>
+        <ul class="bars">
+          <li class="was" style="--part: 1"><span>Stock, QSK Time 0&nbsp;ms</span><i></i><b>175&nbsp;ms</b></li>
+          <li style="--part: .754"><span>Refit, BK Delay 0&nbsp;ms</span><i></i><b>132&nbsp;ms</b></li>
+          <li style="--part: .56"><span>Refit, also with RX Delay 20&nbsp;ms</span><i></i><b>98&nbsp;ms</b></li>
+        </ul>
+      </div>
+      <div class="card" id="speeds">
+        <h3>Decode slow and fast stations</h3>
+        <p>The stock decoder needs a speed of 18 to 22&nbsp;WPM, exactly on your tone. The new one follows the station from 8 to 47&nbsp;WPM, up to 90&nbsp;Hz off your tone.</p>
+        <ul class="bars range">
+          <li class="was" style="--from: .26; --part: .08"><span>Stock</span><i></i><b>18 to 22&nbsp;WPM</b></li>
+          <li style="--from: .06; --part: .78"><span>Refit</span><i></i><b>8 to 47&nbsp;WPM</b></li>
+        </ul>
+        <p class="scale" aria-hidden="true"><span>5</span><span>15</span><span>25</span><span>35</span><span>45</span><span>55</span></p>
+      </div>
+    </div>
+    <p class="note">These times and speeds come from the real firmware of both versions in an emulator.</p>
+  </section>
+
+  <section id="signal" class="section" aria-labelledby="signal-title">
+    <p class="eyebrow">Voice</p>
+    <h2 id="signal-title">Less noise for your neighbors</h2>
+    <div class="card spread">
+      <div class="say">
+        <h3>Clean TX</h3>
+        <p>When you speak, the stock firmware turns the power up in each pause, so the next word begins too loud. The signal then spreads onto the stations next to you.</p>
+        <p>Refit looks 2&nbsp;ms ahead and keeps the power steady. You see the largest difference when you transmit with less than full power.</p>
+        <dl><div class="was"><dt>Peaks with stock</dt><dd id="peak-was">16.5&nbsp;W</dd></div><div><dt>Peaks with Refit</dt><dd id="peak-is">6.6&nbsp;W</dd></div></dl>
+      </div>
+      <figure>
+        <div class="top"><p id="spread-says" aria-live="polite"><i class="was"></i>Stock <i></i>Refit</p><div class="pick" role="radiogroup" aria-label="Power that is set"><button type="button" role="radio" data-watts="5" aria-checked="true">5&nbsp;W</button><button type="button" role="radio" data-watts="20" aria-checked="false" tabindex="-1">20&nbsp;W</button></div></div>
+        <div class="plot" id="spectrum"></div>
+        <figcaption>A voice in USB. Both firmware versions run in an emulator with a simulated amplifier. Nobody has measured this on a real radio yet.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="more" class="section" aria-labelledby="more-title">
+    <h2 id="more-title">And there is more</h2>
+    <div class="figures"></div>
+    <p class="more"><a href="guide.html#all-settings">See everything that is new</a><a href="guide.html">Read the guide</a></p>
+  </section>
+
+  <section id="fixes" class="section" aria-labelledby="fixes-title">
+    <p class="eyebrow">Fixes</p>
+    <h2 id="fixes-title">Old annoyances, fixed</h2>
+    <div class="fixes">
+      <article class="card" data-fix="swr"><div class="plot"></div><h3>The SWR meter is right</h3><p>At 5&nbsp;W, the stock meter shows 1.0 when the real SWR is 1.5. Refit shows 1.5.</p></article>
+      <article class="card" data-fix="volume"><div class="plot"></div><h3>The volume goes down</h3><p>The steps are even now, and the lowest one is 23&nbsp;dB quieter. The loudest is the same.</p></article>
+      <article class="card" data-fix="early"><div class="plot"></div><h3>Early dits count</h3><p>If you press the paddle too early, the stock keyer misses the dit. Refit remembers it.</p></article>
+      <article class="card" data-fix="fade"><div class="plot"></div><h3>No loud start</h3><p>The stock radio can be very loud when you turn it on. With Refit, the audio fades in.</p></article>
+      <article class="card" data-fix="call"><div class="plot"></div><h3>Your callsign stays</h3><p>A stock update erases the callsign on the start-up screen. Refit keeps a copy and restores it.</p></article>
+      <article class="card" data-fix="stuck"><div class="plot"></div><h3>A stuck PTT stops</h3><p>The transmission ends after a time that you set. A stuck Morse key stops, too.</p></article>
+    </div>
+    <dl class="lines">
+      <div><dt>After you transmit, a false signal appears on the scope</dt><dd>The false signal is gone, and the receiver is ready immediately.</dd></div>
+      <div><dt>The filter knob suddenly tunes by 100&nbsp;kHz</dt><dd>The knob controls the filter until you hold it.</dd></div>
+      <div><dt>A worn knob jumps in the wrong direction</dt><dd>The clicks go in the direction that you turn the knob.</dd></div>
+      <div><dt>You cannot turn off the radio when the screen is off</dt><dd>Hold POWER, and the radio turns off.</dd></div>
+    </dl>
+  </section>
+
+  <section id="inside" class="section" aria-labelledby="inside-title">
+    <p class="eyebrow">Inside</p>
+    <h2 id="inside-title">Still Xiegu's firmware, with fewer than 750&nbsp;bytes changed</h2>
+    <p class="lead">Each gold point is a place where Refit connects to the original program. All other bytes stay as they are, and the new code is behind them.</p>
+    <figure class="card map"><div class="plot" id="map" role="img" aria-label="A map of the 309,520 bytes in both units, with a point for each of the 208 places that Refit changes"></div><figcaption id="map-says">Select a point to see what it does.</figcaption></figure>
+    <div class="facts">
+      <div><h3>More than 4,000 tests</h3><p>They run the real firmware of both units in an emulator, and compare what Refit and the stock firmware receive, send and draw.</p></div>
+      <div><h3>Open source</h3><p>You can read every line, change it, and <a href="https://github.com/dechristopher/g90-refit#build-it-yourself">build the same files yourself</a>.</p></div>
+      <div><h3>A way back</h3><p>The flasher never writes to the bootloader. You can go back to the stock firmware at any time.</p></div>
+    </div>
+  </section>
+  </div>
 
   <section id="questions" class="section" aria-labelledby="questions-title">
     <p class="eyebrow">FAQ</p>
@@ -67,10 +194,12 @@
         <details name="after"><summary>Who makes Refit?</summary><p>We all make Refit as a hobby project. The source is open, and Xiegu has no part in it. If something does not work, <a href="https://github.com/dechristopher/g90-refit/issues">open an issue</a> and share the info on your Version page readout.</p></details>
       </div>
     </div>
+    <p class="end"><a class="cta" href="#top">Refit your G90 <svg class="arrow" viewBox="0 0 20 14" aria-hidden="true"><path d="M1 7h17M12.5 1.5L18 7l-5.5 5.5"/></svg></a></p>
   </section>
 </main>
 
 <footer>
+  <nav class="ways" aria-label="Site and project"><a href="guide.html">Guide</a><a href="install.html">Installing and going back</a><a href="https://github.com/dechristopher/g90-refit/releases">Releases</a><a href="https://github.com/dechristopher/g90-refit/issues">Report a problem</a></nav>
   <p class="sign">73 de KF1BER</p>
   <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
   <p class="crafted">Crafted in Fitchburg with tons of pure precision</p>

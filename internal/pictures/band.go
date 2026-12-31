@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"strings"
+	"testing"
 
 	. "github.com/dechristopher/g90-refit/internal/bench"
 	"github.com/dechristopher/g90-refit/internal/emu"
@@ -19,6 +20,7 @@ type band struct {
 
 const (
 	dial    = 14_061_500 // where the radio is, in the middle of it
+	other   = 7_030_000  // VFO B, so that the two are not the same in a picture
 	loudest = 36
 )
 
@@ -87,6 +89,14 @@ type radio struct {
 	span int
 }
 
+func newRadio(t testing.TB, v FocusView) radio {
+	t.Helper()
+	r := radio{Focus: NewFocus(t, v), band: newBand()}
+	r.Put(otherVFO, other)
+	r.paint()
+	return r
+}
+
 func (r *radio) setSpan(hz int) {
 	for n, span := range SpanTable() {
 		if span == hz {
@@ -106,7 +116,10 @@ func (r *radio) contrast(n int) { r.PutByte(Newer+4, r.Byte(Newer+4)&15|(n|(2-n)
 // paint draws all of the screen again.
 func (r *radio) paint() { r.Put(Redraw, 0x3FFF); r.Call(usualScreen) }
 
-const usualScreen = 0x0800BCC0
+const (
+	usualScreen = 0x0800BCC0
+	otherVFO    = Settings + 16 + AtFreq
+)
 
 // receive takes some frames of the band.
 func (r *radio) receive(frames int) {

@@ -1,0 +1,73 @@
+/* The guide and the instructions: long text beside a list of its chapters. */
+header { grid-template-columns: 1fr auto; }
+main.text { display: grid; grid-template-columns: 210px minmax(0, 760px); justify-content: center; gap: 0 64px; padding-top: 34px; text-align: left; }
+.chapters { position: sticky; top: 28px; align-self: start; max-height: calc(100vh - 56px); overflow: auto; font-size: .9375rem; }
+.chapters summary { margin-bottom: 8px; list-style: none; font-weight: 600; color: var(--white); pointer-events: none; }
+.chapters summary::-webkit-details-marker { display: none; }
+.chapters ul { padding: 0; border-left: 1px solid #383838; list-style: none; }
+.chapters a { display: block; padding: 6px 0 6px 16px; color: var(--soft); font-weight: 400; line-height: 1.45; }
+.chapters ul ul { margin-left: 16px; border: 0; }
+.chapters ul ul a { padding: 3px 0 3px 14px; font-size: .875rem; }
+.chapters a:hover { color: var(--white); }
+.chapters [aria-current] { margin-left: -1px; border-left: 2px solid var(--gold); color: var(--gold); }
+.chapters span { display: none; }
+.link-here { margin-left: 6px; opacity: 0; font-weight: 400; transition: opacity .15s; }
+:is(h2, h3):hover > .link-here, .link-here:focus-visible { opacity: 1; }
+article h1 { margin: 0 0 18px; font-size: clamp(2rem, 4.6vw, 2.75rem); }
+article h2 { clear: both; margin: 60px 0 14px; padding-top: 28px; border-top: 1px solid #2f2f2f; font: 600 1.625rem/1.25 var(--head); letter-spacing: -.015em; color: var(--white); scroll-margin-top: 8px; }
+article h3 { margin: 34px 0 10px; scroll-margin-top: 20px; }
+article p, article ul, article ol, article pre, article .table { margin: 0 0 16px; }
+article ul, article ol { padding-left: 24px; }
+article li { margin-bottom: 8px; }
+article li::marker { color: var(--gold); }
+article strong { color: var(--white); }
+article code { padding: 2px 6px; border-radius: 5px; background: #ffffff12; font: .875em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+article pre { padding: 16px 20px; border-radius: 12px; background: #111; overflow-x: auto; }
+article pre code { padding: 0; background: none; overflow-wrap: normal; }
+article table { width: 100%; margin: 0 0 22px; border-collapse: collapse; font-size: .9375rem; line-height: 1.6; }
+article th { padding: 9px 16px 9px 0; border-bottom: 1px solid #f6bb4659; text-align: left; font-weight: 600; color: var(--white); }
+article td { padding: 11px 16px 11px 0; border-bottom: 1px solid #2f2f2f; vertical-align: top; }
+article td:first-child { min-width: 9.5em; font-weight: 600; color: var(--white); }
+article td:last-child, article th:last-child { padding-right: 0; }
+article td[data-is=Values] { width: 27%; color: var(--white); }
+.screen { display: block; width: 340px; max-width: 100%; height: auto; aspect-ratio: 5 / 4; padding: 9px; border-radius: 12px; background: #000; box-shadow: 0 0 0 1px #3d3d3d; image-rendering: pixelated; }
+.screen.right { float: right; margin: 6px 0 20px 28px; }
+td .screen { width: 100%; }
+table:has(.screen) { table-layout: fixed; }
+table:has(.screen) :is(th, td) { padding-inline: 8px; }
+
+@media (max-width: 960px) {
+  main.text { grid-template-columns: minmax(0, 760px); padding-top: 20px; }
+  .chapters { position: static; max-height: none; margin-bottom: 34px; padding: 14px 20px; border: 1px solid #383838; border-radius: 12px; }
+  .chapters ul { border: 0; }
+  .chapters a { padding: 9px 0; }
+  .chapters [aria-current] { margin: 0; border: 0; }
+  /* with js/text.js it is a bar that stays at the top and says where one is, as wide as the window */
+  main.text:has(.live) { --side: max(20px, 50% - 380px); display: block; padding-inline: 0; }
+  .live ~ article { padding-inline: var(--side); }
+  .live { position: sticky; top: 0; z-index: 3; overflow: visible; margin: 0 0 26px; padding: 0; border: solid #383838; border-width: 1px 0; border-radius: 0; background: #1a1a1a; }
+  .live summary { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px var(--side); pointer-events: auto; cursor: pointer; }
+  .live summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+  .live [open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
+  .live span { display: block; overflow: hidden; color: var(--soft); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+  .live ul { position: absolute; inset: 100% 0 auto; max-height: 70vh; margin: 0; padding: 6px var(--side) 14px; overflow: auto; border: solid #383838; border-width: 1px 0; background: #1a1a1a; box-shadow: 0 18px 30px #000a; }
+  .live a { padding: 11px 0; }
+  .live ul ul { position: static; display: grid; grid-template-columns: 1fr 1fr; padding: 0; border: 0; box-shadow: none; }
+  .live ul ul a { padding: 9px 0; }
+  :has(.live) article :is(h2, h3) { scroll-margin-top: 62px; }
+}
+@media (max-width: 480px) { header { grid-template-columns: 1fr; gap: 14px; } header nav { justify-self: stretch; justify-content: space-between; } }
+@media (max-width: 640px) {
+  header nav { gap: 18px; font-size: .9375rem; }
+  .screen.right { float: none; margin: 0 auto 20px; }
+  article table, article tbody, article tr, article td { display: block; }
+  article thead { display: none; }
+  article tr { padding: 12px 0; border-bottom: 1px solid #2f2f2f; }
+  article td { padding: 0 0 4px; border: 0; }
+  article td:nth-child(n + 3)::before { content: attr(data-is) ": "; color: var(--soft); }
+  article td[data-is=Values] { width: auto; font-size: .875rem; }
+  article td[data-is="What it does"]::before { content: none; }
+  article td:empty { display: none; }
+  article td:has(.screen) { padding: 0 0 12px; }
+}
+@media print { header, footer, .chapters, .skip { display: none; } body, article * { color: #000 !important; background: none !important; } }

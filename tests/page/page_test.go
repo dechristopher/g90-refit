@@ -267,6 +267,7 @@ func TestAnErrorOnTheWayBackToStock(t *testing.T) {
 	check.Equal(t, ask[string](p, "document.querySelector('#now').role"), "alert")                // it is read out at once
 	p.wait("/^Writing, [0-9]+%$/.test(" + howFar + ") && !document.querySelector('#lcd').hidden") // and the screen still tells how far it came
 	p.has("#start", "Try again")
+	check.Equal(t, p.count("#other a[href='install.html#troubleshooting'][target=_blank]"), 1) // in a tab of its own, or the files are gone from here
 	p.shoot("error")
 	p.size(390, 1500)
 	p.shoot("phone")
@@ -287,14 +288,15 @@ func TestTheQuestions(t *testing.T) {
 	check.Equal(t, p.count("#questions details[open]"), 2) // one in each group
 	check.Equal(t, p.count(".other .dot"), 2)
 	check.That(t, ask[bool](p, "[...document.querySelectorAll('.other .dot')].every(d => !d.closest('a, button'))"), "a dot belongs to a link")
-	p.do(chromedp.Click(chromedp.Search("//summary[.='Can this damage my radio?']")))
+	ask[string](p, "[...document.querySelectorAll('#questions summary')].find(s => s.textContent === 'Can this damage my radio?').id = 'damage'")
+	p.click("#damage")
 	p.wait("[...document.querySelectorAll('#questions details[open] summary')].some(s => s.textContent === 'Can this damage my radio?')")
 	check.Equal(t, p.count("#questions details[name=before][open]"), 1) // the one before is closed again
 	p.click("#goal-stock")
-	p.wait("document.querySelector('#gallery').hidden") // it is about Refit
+	p.wait("document.querySelector('#refit').hidden") // it is about Refit
 	p.shoot("questions")
 	p.click("#goal-refit")
-	p.wait("!document.querySelector('#gallery').hidden")
+	p.wait("!document.querySelector('#refit').hidden")
 }
 
 // ---- the gallery ----

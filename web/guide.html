@@ -1,0 +1,617 @@
+<!doctype html>
+<!-- Made by `go run ./cmd/docs maps` from docs/guide.md. Change that, and run it again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide to Refit 2.0 · G90 Refit</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="text.css">
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+  <a class="brand" href="./"><img src="logo.svg" alt="G90 Refit" width="111" height="27"></a>
+  <nav aria-label="Site"><a href="./">Flasher</a><a href="guide.html" aria-current="page">Guide</a><a href="install.html">Install</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
+</header>
+<main class="text">
+<nav class="chapters" aria-label="On this page"><details open><summary>On this page<span></span></summary><ul><li><a href="#whats-different-right-away">What's different right away</a></li><li><a href="#five-things-to-try-first">Five things to try first</a></li><li><a href="#knobs-and-buttons">Knobs and buttons</a></li><li><a href="#the-menu">The menu</a></li><li><a href="#cw-focus">CW Focus</a></li><li><a href="#messages">Messages</a></li><li><a href="#swr-sweep">SWR sweep</a></li><li><a href="#all-settings">All settings</a><ul><li><a href="#new-names">New names</a></li><li><a href="#receive">Receive</a></li><li><a href="#noise">Noise</a></li><li><a href="#cw">CW</a></li><li><a href="#voice">Voice</a></li><li><a href="#transmit">Transmit</a></li><li><a href="#tuning">Tuning</a></li><li><a href="#display">Display</a></li><li><a href="#buttons">Buttons</a></li><li><a href="#system">System</a></li></ul></li></ul></details></nav>
+<script src="js/text.js"></script>
+<article id="text">
+<h1>Guide to Refit 2.0</h1>
+<p>You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.</p>
+<h2 id="whats-different-right-away">What's different right away <a class="link-here" href="#whats-different-right-away" aria-label="Link to: What's different right away">#</a></h2>
+<img class="screen right" src="screens/start.webp" width="320" height="256" loading="lazy" alt="The start-up screen with the logo, a callsign and the version">
+<p>Most of the new functions are off, or do what stock does, until you change them. These are the exceptions.</p>
+<p>At the first power-up, the radio asks for your country and license class. From then on, the frequency turns amber wherever your license doesn't cover the mode you're in. It's only a warning, and the radio still transmits there. If you'd rather not have it, press EXIT. You can always set it later, under <a href="#transmit">Transmit</a>.</p>
+<h3 id="on-the-air">On the air <a class="link-here" href="#on-the-air" aria-label="Link to: On the air">#</a></h3>
+<ul>
+<li>The volume has 39 even steps and finally gets quiet at the bottom. Full volume is the same as before, and your radio keeps the level you had.</li>
+<li>The CW decoder, the antenna tuner and the SWR meter are new, but you use them the same way.</li>
+<li>Your CW signal has smoother edges, which means fewer key clicks. The sidetone is softer, too. If you miss the old one, set Sidetone to Stock.</li>
+<li>Clean TX keeps your voice peaks in check, so you splatter less. You can turn it off.</li>
+<li>If the key stays down for 10 seconds, the radio stops transmitting. In voice and data, it stops after 10 minutes. Stuck Key and TX Limit change these times or turn them off.</li>
+</ul>
+<h3 id="on-the-screen">On the screen <a class="link-here" href="#on-the-screen" aria-label="Link to: On the screen">#</a></h3>
+<ul>
+<li>Amber is for things you might forget: attenuator, AGC off, lock, split, and CW with break-in off.</li>
+<li>Gray is for what's not in use: the second VFO unless you're working split, the power and SWR scales on receive, and the S-meter on transmit.</li>
+<li>The voltage turns amber and then red as the battery runs down. The levels are for LiFePO4. If you run something else, choose it in System, Battery.</li>
+<li>The start-up and shutdown screens are new. Xiegu's are still there, under Power On and Power Off in System.</li>
+</ul>
+<h3 id="saved-as-you-go">Saved as you go <a class="link-here" href="#saved-as-you-go" aria-label="Link to: Saved as you go">#</a></h3>
+<p>Every setting is saved about a second after you change it, so you lose nothing if the DC lead comes out. The frequency is saved once you've been on it for 30 seconds.</p>
+<h2 id="five-things-to-try-first">Five things to try first <a class="link-here" href="#five-things-to-try-first" aria-label="Link to: Five things to try first">#</a></h2>
+<ol>
+<li>Press FUNC, then LOCK, and turn the dial. The scope zooms from 48 kHz down to 1.6 kHz.</li>
+<li>Hold FUNC to open the new menu. The dial picks a topic, and a press opens it.</li>
+<li>If you work CW, turn on CW Focus in the CW topic.</li>
+<li>In the Receive topic, set Filter Mode to Simple. The filter knob now sets the width of the passband. Press it, and it sets the center.</li>
+<li>Listen first, then hold POW and press SWEEP. The radio plots the SWR of your antenna from one end of the band to the other.</li>
+</ol>
+<h2 id="knobs-and-buttons">Knobs and buttons <a class="link-here" href="#knobs-and-buttons" aria-label="Link to: Knobs and buttons">#</a></h2>
+<p>Short presses do what they always did. The new functions are on a long press of about a second, and you can change most of them.</p>
+<table>
+<thead>
+<tr>
+<th>Hold</th>
+<th>Out of the box</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Hold">Volume knob</td>
+<td data-is="Out of the box">Tunes in 100 kHz steps. Press the knob to get the volume back</td>
+</tr>
+<tr>
+<td data-is="Hold">Filter knob</td>
+<td data-is="Out of the box">Leaves the filter and goes to the function you've chosen (User define in stock)</td>
+</tr>
+<tr>
+<td data-is="Hold">MW</td>
+<td data-is="Out of the box">Next Filter Mode</td>
+</tr>
+<tr>
+<td data-is="Hold">A/B</td>
+<td data-is="Out of the box">Break-in on or off</td>
+</tr>
+<tr>
+<td data-is="Hold">PRE</td>
+<td data-is="Out of the box">Scope to the full 48 kHz, and back to your span</td>
+</tr>
+<tr>
+<td data-is="Hold">CMP</td>
+<td data-is="Out of the box">Peak filter on or off</td>
+</tr>
+<tr>
+<td data-is="Hold">NB</td>
+<td data-is="Out of the box">Notch. The dial changes the value, and a press of NB goes to the next one</td>
+</tr>
+</tbody>
+</table>
+<p>To put something else there, press FUNC, then hold the same knob or button, and pick from the list. The filter knob doesn't need FUNC: once it has left the filter, just hold it again.</p>
+<p>There are two more slots, called F+PRE and F+VM: press FUNC, then PRE or VM. They start out empty, so the first press opens the list. To change F+VM later, press FUNC and hold VM. For F+PRE, press FUNC, hold PRE, and press NEXT.</p>
+<p>All of these are in the Buttons topic of the menu, too.</p>
+<p>The rest is fixed:</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Control">Hold MODE or BAND, left or right</td>
+<td data-is="What it does">Sends <a href="#messages">message</a> 1, 2, 3 or 4</td>
+</tr>
+<tr>
+<td data-is="Control">Hold the dial</td>
+<td data-is="What it does">RIT, as before</td>
+</tr>
+<tr>
+<td data-is="Control">FUNC, then hold the dial</td>
+<td data-is="What it does">XIT</td>
+</tr>
+<tr>
+<td data-is="Control">Hold POW</td>
+<td data-is="What it does"><a href="#swr-sweep">SWR sweep</a></td>
+</tr>
+<tr>
+<td data-is="Control">Hold VM</td>
+<td data-is="What it does"><a href="#your-callsign">Your callsign</a> for the start-up screen</td>
+</tr>
+</tbody>
+</table>
+<h3 id="functions-for-the-knobs">Functions for the knobs <a class="link-here" href="#functions-for-the-knobs" aria-label="Link to: Functions for the knobs">#</a></h3>
+<p>Freq 100 kHz, Freq 10 kHz, Freq 1 kHz, RIT, XIT, Filter Width, Filter Center, Filter Low, Filter High, Notch Pitch, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume, Mic Gain.</p>
+<p>With Notch Pitch, turning the knob also turns the notch on. A press of the knob leaves it on, and holding the knob turns it off. To get to the list while the notch is on, press FUNC first.</p>
+<h3 id="functions-for-the-buttons">Functions for the buttons <a class="link-here" href="#functions-for-the-buttons" aria-label="Link to: Functions for the buttons">#</a></h3>
+<p>Break-In, Filter Mode, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch, CW Focus, Split, Daylight, Low Power, Favorites.</p>
+<ul>
+<li>CW Auto Tune zero-beats the station you hear. If RIT is on, it moves RIT and leaves your transmit frequency alone.</li>
+<li>RIT/XIT zeroes both offsets, and brings them back the next time.</li>
+<li>Low Power drops you to 1 W, and takes you back to your usual power the next time. Transmit, Low Power sets a different level.</li>
+<li>Favorites opens the settings you've <a href="#the-menu">pinned</a>.</li>
+</ul>
+<h2 id="the-menu">The menu <a class="link-here" href="#the-menu" aria-label="Link to: The menu">#</a></h2>
+<img class="screen right" src="screens/refit-menu.webp" width="320" height="256" loading="lazy" alt="The CW topic of the menu, with a list of settings and three lines of help">
+<p>Hold FUNC, as before. Everything is now sorted into ten topics.</p>
+<ul>
+<li>Pick a setting with the dial, and change it with the volume or filter knob. If you prefer to stay on the dial, press it, turn it, and press it again.</li>
+<li>What you change takes effect right away, so there is no SAVE any more.</li>
+<li>PREV and NEXT take you to the topics on either side. EXIT goes up a level, and FUNC closes the menu.</li>
+<li>PIN puts a setting on your Favorites page.</li>
+</ul>
+<p>Below the list, the gray text says what a setting is for, and the green text what your present choice does. The amber text is the shortcut for it. If you can't change the setting right now, it says why.</p>
+<h2 id="cw-focus">CW Focus <a class="link-here" href="#cw-focus" aria-label="Link to: CW Focus">#</a></h2>
+<p>This is a second main screen, for CW and CWR only. Turn it on in the CW topic, or put it on a button.</p>
+<ul>
+<li>The line below the frequency shows how far you are from zero beat. When it says TUNED, you're there.</li>
+<li>The bar above the waterfall is your passband, drawn to scale, and the dotted lines are its edges.</li>
+<li>The decoder prints below the waterfall: green for what you hear, amber for what you send. Set Decoder Style to Big if you'd rather have two lines of large letters and a shorter waterfall.</li>
+<li>The icons on the left show what's switched on. The amber ones are things you might forget, like the attenuator, split, lock, or a message on repeat.</li>
+<li>The bar on the right is the S-meter, and on transmit your power and SWR.</li>
+<li>When you change a setting, its value shows up in the top right corner for a moment and stays clear of the waterfall.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Decoder Style: Thin</th>
+<th style="text-align:center">Decoder Style: Big</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Decoder Style: Thin"><img class="screen" src="screens/cw-focus.webp" width="320" height="256" loading="lazy" alt="One thin line of text"></td>
+<td data-is="Decoder Style: Big"><img class="screen" src="screens/cw-focus-big.webp" width="320" height="256" loading="lazy" alt="Two lines of large letters"></td>
+</tr>
+</tbody>
+</table>
+<h2 id="messages">Messages <a class="link-here" href="#messages" aria-label="Link to: Messages">#</a></h2>
+<p>You have four memories for CW and four for voice, on the same buttons. CW and CWR send the CW ones, and LSB, USB, AM and FM the voice ones.</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Send</th>
+<th>Write or record</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Message">1</td>
+<td data-is="Send">Hold MODE left</td>
+<td data-is="Write or record">FUNC, then MODE left</td>
+</tr>
+<tr>
+<td data-is="Message">2</td>
+<td data-is="Send">Hold MODE right</td>
+<td data-is="Write or record">FUNC, then MODE right</td>
+</tr>
+<tr>
+<td data-is="Message">3</td>
+<td data-is="Send">Hold BAND left</td>
+<td data-is="Write or record">FUNC, then BAND left</td>
+</tr>
+<tr>
+<td data-is="Message">4</td>
+<td data-is="Send">Hold BAND right</td>
+<td data-is="Write or record">FUNC, then BAND right</td>
+</tr>
+</tbody>
+</table>
+<p>A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message.</p>
+<h3 id="cw-messages">CW messages <a class="link-here" href="#cw-messages" aria-label="Link to: CW messages">#</a></h3>
+<p>Just send the text with your key or paddle. While the editor is open, you only hear the sidetone, and nothing goes out. You can also pick characters with the dial and press it to insert them. A message holds 75 characters. <code>=</code> is BT, <code>+</code> is AR, <code>(</code> is KN and <code>&gt;</code> is SK.</p>
+<p>To fix a mistake, move the cursor behind the wrong character with the volume or filter knob, press DEL, and send the right one. The radio puts the spaces between words for you, except inside a word you're fixing. Press the filter knob to insert a space yourself. Press the volume knob to jump to the end of the message, and again to jump to the start.</p>
+<h3 id="voice-messages">Voice messages <a class="link-here" href="#voice-messages" aria-label="Link to: Voice messages">#</a></h3>
+<p>Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it.</p>
+<h3 id="your-callsign">Your callsign <a class="link-here" href="#your-callsign" aria-label="Link to: Your callsign">#</a></h3>
+<p>Hold VM to set the callsign on the start-up screen. It's the same editor, so you can key it in. There's room for 19 characters.</p>
+<h2 id="swr-sweep">SWR sweep <a class="link-here" href="#swr-sweep" aria-label="Link to: SWR sweep">#</a></h2>
+<p>Hold POW, where stock has its SWR scanner. The radio doesn't transmit until you press SWEEP. The sweep crosses the whole band, so listen first.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">One band</th>
+<th style="text-align:center">All bands</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="One band"><img class="screen" src="screens/swr-band.webp" width="320" height="256" loading="lazy" alt="The SWR of a dipole on 40 m"></td>
+<td data-is="All bands"><img class="screen" src="screens/swr-bands.webp" width="320" height="256" loading="lazy" alt="The best SWR of each band as colored tiles"></td>
+</tr>
+</tbody>
+</table>
+<p>One band takes 0.8 seconds at 2 W, and the sweep never leaves the ham bands. The cursor starts at the lowest SWR, and you move it along the curve with the dial. The amber triangle is where you're tuned. &quot;&lt; too long&quot; and &quot;too short &gt;&quot; tell you which way to trim a dipole or a vertical.</p>
+<p>Press the dial to see all ten bands, then press SWEEP to measure them. Green means an SWR of up to 2, amber up to 3, and red anything above. To look at one of them, turn to it and press the dial.</p>
+<p>The sweep always shows the antenna itself, even if the tuner is on.</p>
+<h2 id="all-settings">All settings <a class="link-here" href="#all-settings" aria-label="Link to: All settings">#</a></h2>
+<p>Here is every setting that's new, renamed, or does more than it did in stock, in the order of the menu. What isn't listed works as before. For a new setting, the first value is the default.</p>
+<h3 id="new-names">New names <a class="link-here" href="#new-names" aria-label="Link to: New names">#</a></h3>
+<p>The small windows on the main screen use these names, too.</p>
+<table>
+<thead>
+<tr>
+<th>Stock</th>
+<th>Refit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Stock">QSK</td>
+<td data-is="Refit">Break-In</td>
+</tr>
+<tr>
+<td data-is="Stock">QSK Time</td>
+<td data-is="Refit">BK Delay</td>
+</tr>
+<tr>
+<td data-is="Stock">MAN, AUTO-L, AUTO-R</td>
+<td data-is="Refit">Key Type: Straight, Paddle L, Paddle R</td>
+</tr>
+<tr>
+<td data-is="Stock">User define</td>
+<td data-is="Refit">KNOB, in the Buttons topic</td>
+</tr>
+<tr>
+<td data-is="Stock">ON/OFF Beep</td>
+<td data-is="Refit">Power Beep</td>
+</tr>
+</tbody>
+</table>
+<h3 id="receive">Receive <a class="link-here" href="#receive" aria-label="Link to: Receive">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Filter Mode</td>
+<td data-is="Values">Stock, Simple, Edges</td>
+<td data-is="What it does">Stock works like twin passband tuning: two fixed filters, and you hear where they overlap. With Simple, the filter knob sets the width, or the center after a press. With Edges, it sets the low edge, or the high edge after a press</td>
+</tr>
+<tr>
+<td data-is="Setting">Filter Width, Center, Low, High</td>
+<td data-is="Values">Hz</td>
+<td data-is="What it does">The same passband by the numbers, in Simple and Edges</td>
+</tr>
+</tbody>
+</table>
+<h3 id="noise">Noise <a class="link-here" href="#noise" aria-label="Link to: Noise">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Digital NR</td>
+<td data-is="Values">Off, Low, Medium, High</td>
+<td data-is="What it does">Less hiss behind voice and CW. Very weak signals get weaker, too, so turn it off when you're digging for one. It leaves the data modes alone</td>
+</tr>
+<tr>
+<td data-is="Setting">Auto Notch</td>
+<td data-is="Values">Off, On</td>
+<td data-is="What it does">Finds and removes up to three steady carriers. SSB only</td>
+</tr>
+<tr>
+<td data-is="Setting">Notch, Notch Pitch, Notch Width</td>
+<td data-is="Values">50 to 1500 Hz wide</td>
+<td data-is="What it does">Your own notch: 50 to 300 Hz for a carrier, 500 Hz and up for a station next to yours. CW, SSB, data and AM/FM each remember theirs</td>
+</tr>
+<tr>
+<td data-is="Setting">Notch Follow</td>
+<td data-is="Values">On, Off</td>
+<td data-is="What it does">The notch stays on the carrier when you tune</td>
+</tr>
+<tr>
+<td data-is="Setting">Peak Filter, Peak Width</td>
+<td data-is="Values">80 Hz (40 or 150)</td>
+<td data-is="What it does">An audio peak filter at your CW tone. The station you're on stands out, and you still hear the others behind it. CW only</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cw">CW <a class="link-here" href="#cw" aria-label="Link to: CW">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">CW Message</td>
+<td data-is="Values"></td>
+<td data-is="What it does">Opens the four <a href="#messages">messages</a></td>
+</tr>
+<tr>
+<td data-is="Setting">CW Volume</td>
+<td data-is="Values">0 to 100 %</td>
+<td data-is="What it does">Sidetone level, now down to almost nothing. 50 % is the stock default</td>
+</tr>
+<tr>
+<td data-is="Setting">Sidetone</td>
+<td data-is="Values">Soft, Warm, Stock</td>
+<td data-is="What it does">Soft is smooth, Warm is a bit fuller, and Stock is the slightly harsher one you know</td>
+</tr>
+<tr>
+<td data-is="Setting">Break-In</td>
+<td data-is="Values">On, Off</td>
+<td data-is="What it does">Off is for practice: sidetone only</td>
+</tr>
+<tr>
+<td data-is="Setting">BK Delay</td>
+<td data-is="Values">0 to 1000 ms</td>
+<td data-is="What it does">Time from your last dit until the radio goes back to receive. 0 really is 0 now. In stock, it's 50 ms</td>
+</tr>
+<tr>
+<td data-is="Setting">RX Delay</td>
+<td data-is="Values">53 ms (down to 20)</td>
+<td data-is="What it does">The receiver stays muted this long after the changeover. Less lets you hear more between letters, but it can click</td>
+</tr>
+<tr>
+<td data-is="Setting">CW Focus</td>
+<td data-is="Values">Off, On</td>
+<td data-is="What it does">The <a href="#cw-focus">second main screen</a></td>
+</tr>
+<tr>
+<td data-is="Setting">CW Decoder</td>
+<td data-is="Values">Off, On</td>
+<td data-is="What it does">Copies 8 to 47 WPM. Hold KEY to turn it on or off</td>
+</tr>
+<tr>
+<td data-is="Setting">Decoder Style</td>
+<td data-is="Values">Thin, Big</td>
+<td data-is="What it does">One scrolling line in CW Focus, or two lines of large letters</td>
+</tr>
+<tr>
+<td data-is="Setting">Text Color</td>
+<td data-is="Values"></td>
+<td data-is="What it does">The color of the decoded text</td>
+</tr>
+<tr>
+<td data-is="Setting">Key Type</td>
+<td data-is="Values">Straight, Paddle L, Paddle R</td>
+<td data-is="What it does">Straight is also for bugs</td>
+</tr>
+<tr>
+<td data-is="Setting">Side Jack</td>
+<td data-is="Values">CAT, Paddle, Straight</td>
+<td data-is="What it does">Lets you plug a second key into the lower jack of the head unit. Set it before you connect the key, and set it back to CAT before you connect a computer</td>
+</tr>
+<tr>
+<td data-is="Setting">Key Debounce</td>
+<td data-is="Values">5 ms (1 to 15, or Off)</td>
+<td data-is="What it does">Cleans up bouncing contacts, or a bug with scratchy dits</td>
+</tr>
+<tr>
+<td data-is="Setting">Stuck Key</td>
+<td data-is="Values">10 s (5 to 60, or Off)</td>
+<td data-is="What it does">A key that's down for this long is ignored until you let go. Raise it if you key down to tune an amplifier</td>
+</tr>
+</tbody>
+</table>
+<h3 id="voice">Voice <a class="link-here" href="#voice" aria-label="Link to: Voice">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Clean TX</td>
+<td data-is="Values">On, Off</td>
+<td data-is="What it does">Keeps voice peaks close to the power you set, so you splatter less. Off is the stock transmitter</td>
+</tr>
+<tr>
+<td data-is="Setting">Voice Message</td>
+<td data-is="Values"></td>
+<td data-is="What it does">Opens the four <a href="#messages">messages</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="transmit">Transmit <a class="link-here" href="#transmit" aria-label="Link to: Transmit">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Power</td>
+<td data-is="Values">0.1, 0.2, 0.5 and 1 to 20 W</td>
+<td data-is="What it does">Now also for QRPp. TUNE still sends 5 W, and the SWR sweep 2 W, whatever you set</td>
+</tr>
+<tr>
+<td data-is="Setting">Low Power</td>
+<td data-is="Values">1 W (0.1 to 20)</td>
+<td data-is="What it does">Where the button function Low Power takes you</td>
+</tr>
+<tr>
+<td data-is="Setting">SWR Sweep</td>
+<td data-is="Values"></td>
+<td data-is="What it does">Opens the <a href="#swr-sweep">SWR sweep</a></td>
+</tr>
+<tr>
+<td data-is="Setting">TX Limit</td>
+<td data-is="Values">10 min (1 to 30, or Off)</td>
+<td data-is="What it does">Time-out timer for voice and data. The screen counts down the last 10 seconds</td>
+</tr>
+<tr>
+<td data-is="Setting">Country</td>
+<td data-is="Values">USA, Canada, UK, Germany, Australia, New Zealand, Japan, or an IARU region</td>
+<td data-is="What it does">Not on the list? Take your IARU region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific</td>
+</tr>
+<tr>
+<td data-is="Setting">License</td>
+<td data-is="Values">Off, or a class of your country</td>
+<td data-is="What it does">The frequency turns amber where you can't use this mode, and dashed lines on the scope mark the edges. It counts your whole signal, so LSB on 7.177 is amber for a US General. It never stops you from transmitting, and it doesn't know power limits</td>
+</tr>
+</tbody>
+</table>
+<p>For the USA and Japan, the mode segments are the legal ones. For all others, they come from the IARU band plan, which is a recommendation.</p>
+<h3 id="tuning">Tuning <a class="link-here" href="#tuning" aria-label="Link to: Tuning">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">XIT</td>
+<td data-is="Values">-500 to +500 Hz</td>
+<td data-is="What it does">Shifts only your transmit frequency</td>
+</tr>
+<tr>
+<td data-is="Setting">Fast Dial</td>
+<td data-is="Values">Off, Low, Medium, High</td>
+<td data-is="What it does">Spin the dial fast, and each click goes further. Slow tuning stays as it is</td>
+</tr>
+<tr>
+<td data-is="Setting">Dial Returns</td>
+<td data-is="Values">15, 10, 5, 3 s</td>
+<td data-is="What it does">After POW, KEY and the like, the dial goes back to tuning after this time</td>
+</tr>
+<tr>
+<td data-is="Setting">Separate VFOs</td>
+<td data-is="Values">Off, Basic, Full</td>
+<td data-is="What it does">What each VFO keeps to itself. Off is stock. Basic adds volume, RIT, XIT, span and filters. Full adds notch, noise reduction, tuning step and VFO Scroll on top</td>
+</tr>
+</tbody>
+</table>
+<h3 id="display">Display <a class="link-here" href="#display" aria-label="Link to: Display">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Span</td>
+<td data-is="Values">48, 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2, 1.6 kHz</td>
+<td data-is="What it does">How much of the band the scope shows</td>
+</tr>
+<tr>
+<td data-is="Setting">Contrast</td>
+<td data-is="Values">Stock, Medium, High</td>
+<td data-is="What it does">Makes weak signals stand out in the waterfall. Daylight has its own value, which starts at High</td>
+</tr>
+<tr>
+<td data-is="Setting">Palette</td>
+<td data-is="Values">Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night, Gray, Pink</td>
+<td data-is="What it does">Scope and waterfall colors</td>
+</tr>
+<tr>
+<td data-is="Setting">VFO Scroll</td>
+<td data-is="Values">Center, Straight, Push, Page</td>
+<td data-is="What it does">What moves when you tune. Center is stock: the signals move and leave slanted trails. Straight keeps the trails vertical. With Push and Page, the scope stands still and you move across it. At the edge, it slides (Push) or jumps (Page)</td>
+</tr>
+<tr>
+<td data-is="Setting">Recenter</td>
+<td data-is="Values">Off, 3, 5, 10 s</td>
+<td data-is="What it does">For Push and Page: puts you back in the center when you've stopped tuning</td>
+</tr>
+<tr>
+<td data-is="Setting">Daylight</td>
+<td data-is="Values">Off, On</td>
+<td data-is="What it does">Dark text on a light screen, for operating in the sun</td>
+</tr>
+<tr>
+<td data-is="Setting">Dim After</td>
+<td data-is="Values">Off, 15 s to 10 min</td>
+<td data-is="What it does">Dims the backlight when you've left the radio alone. Any knob or button brings it back</td>
+</tr>
+</tbody>
+</table>
+<h3 id="buttons">Buttons <a class="link-here" href="#buttons" aria-label="Link to: Buttons">#</a></h3>
+<p>Here you choose the functions for the <a href="#knobs-and-buttons">knobs and buttons</a>, and for the keys of the hand mic as before.</p>
+<h3 id="system">System <a class="link-here" href="#system" aria-label="Link to: System">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Values</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Setting">Battery</td>
+<td data-is="Values">LiFePO4, Li-ion 3S, Lead-acid, Off</td>
+<td data-is="What it does">Sets where the voltage turns amber and red: 12.0 and 11.5 V for LiFePO4, 11.1 and 10.8 V for Li-ion 3S, 12.2 and 11.8 V for lead-acid</td>
+</tr>
+<tr>
+<td data-is="Setting">Low Batt Power</td>
+<td data-is="Values">Off, 1 to 20 W</td>
+<td data-is="What it does">Caps your power once the voltage is red</td>
+</tr>
+<tr>
+<td data-is="Setting">De-FUNC</td>
+<td data-is="Values">5 s (3, 10 or 30, or Off)</td>
+<td data-is="What it does">FUNC turns itself off if you don't press another button. With Off it stays on, as in stock</td>
+</tr>
+<tr>
+<td data-is="Setting">FUNC Wink</td>
+<td data-is="Values">On, Off</td>
+<td data-is="What it does">The FUNC light winks while it's waiting for a button</td>
+</tr>
+<tr>
+<td data-is="Setting">Power On</td>
+<td data-is="Values">CRT, Refit, Noise, Fade in, Stock</td>
+<td data-is="What it does">How the screen comes up</td>
+</tr>
+<tr>
+<td data-is="Setting">Power Off</td>
+<td data-is="Values">CRT, Band fade, Stock</td>
+<td data-is="What it does">How it goes out</td>
+</tr>
+<tr>
+<td data-is="Setting">Power Beep</td>
+<td data-is="Values">Tune, Off, Dit dit</td>
+<td data-is="What it does">Tune is the stock melody. Dit dit is silent at power-on and sends you off with two dits</td>
+</tr>
+<tr>
+<td data-is="Setting">Version</td>
+<td data-is="Values"></td>
+<td data-is="What it does">The version of both units, the day you last flashed, and the source they were built from</td>
+</tr>
+</tbody>
+</table>
+</article>
+</main>
+<footer>
+  <nav class="ways" aria-label="Site and project"><a href="./">Flasher</a><a href="guide.html">Guide</a><a href="install.html">Installing and going back</a><a href="https://github.com/dechristopher/g90-refit/releases">Releases</a><a href="https://github.com/dechristopher/g90-refit/issues">Report a problem</a></nav>
+  <p class="sign">73 de KF1BER</p>
+  <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
+</footer>
+</body>
+</html>

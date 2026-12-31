@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"maps"
@@ -18,9 +19,9 @@ import (
 	"github.com/dechristopher/g90-refit/internal/pictures"
 )
 
-const usage = `go run ./cmd/docs maps               docs/memory.md, docs/patches.md, and the maps and diagrams in docs/images
+const usage = `go run ./cmd/docs maps               docs/memory.md, docs/patches.md, the maps and diagrams in docs/images, and what web/ has of docs/ and patches/
 go run ./cmd/docs pictures [NAME...] docs/images: the screens of the radio, the film of the README, the banner and the page of the flasher
-go run ./cmd/docs films [NAME...]    web/films: what the page of the flasher shows
+go run ./cmd/docs films [NAME...]    web/films, web/screens and web/measured.json: what the page of the flasher shows
 go run ./cmd/docs logo               patches/boot-head/logo.h: the logo on the start-up screen, from logo.svg
 
 They need what a build needs. The films, the banner and the page also need a browser: Chromium, Chrome, or the one that $G90_BROWSER names.
@@ -59,7 +60,29 @@ func makeMaps(p firmware.Project, _ []string) error {
 			}
 		}
 	}
-	return nil
+	return makeSite(p, d)
+}
+
+// makeSite writes what the site of the flasher has from docs/ and from patches/.
+func makeSite(p firmware.Project, d *docs.Docs) error {
+	pages, err := d.Site()
+	if err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
+		if err := write(p, "web/"+name, []byte(pages[name])); err != nil {
+			return err
+		}
+	}
+	changed, err := d.Changed()
+	if err != nil {
+		return err
+	}
+	text, err := json.Marshal(changed)
+	if err != nil {
+		return err
+	}
+	return write(p, "web/changed.json", append(text, '\n'))
 }
 
 func makeLogo(p firmware.Project, _ []string) error {
@@ -112,10 +135,23 @@ func makePictures(p firmware.Project, names []string) error {
 }
 
 func makeFilms(p firmware.Project, names []string) error {
-	if len(names) == 0 {
+	all := len(names) == 0
+	if all {
 		names = pictures.Films()
+		var measured pictures.Measured
+		if err := check.Outside(func(t testing.TB) { measured = pictures.Measure(t) }); err != nil {
+			return err
+		}
+		if err := write(p, "web/measured.json", measured.JSON()); err != nil {
+			return err
+		}
 	}
 	return inBrowser(func(ctx context.Context) error {
+		if all {
+			if err := makeOnPage(ctx, p); err != nil {
+				return err
+			}
+		}
 		for _, name := range names {
 			var film *pictures.Film
 			if err := check.Outside(func(t testing.TB) { film = pictures.Take(t, name) }); err != nil {
@@ -139,6 +175,27 @@ func makeFilms(p firmware.Project, names []string) error {
 		}
 		return nil
 	})
+}
+
+// makeOnPage writes the screens that the site shows as they are, a pixel for a pixel.
+func makeOnPage(ctx context.Context, p firmware.Project) error {
+	for _, name := range pictures.OnPage {
+		var screen image.Image
+		if err := check.Outside(func(t testing.TB) { screen = pictures.Plain(t, name) }); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		data, err := pictures.PNG(screen)
+		if err != nil {
+			return err
+		}
+		if data, err = browser.WebP(ctx, data); err != nil {
+			return err
+		}
+		if err := write(p, "web/screens/"+name+".webp", data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func inBrowser(f func(ctx context.Context) error) error {

@@ -108,7 +108,7 @@ type scene struct {
 // newScene has seen some of the band before the film begins.
 func newScene(t testing.TB, v FocusView, span, way, before int) *scene {
 	t.Helper()
-	s := &scene{radio: radio{Focus: NewFocus(t, v), band: newBand()}}
+	s := &scene{radio: newRadio(t, v)}
 	s.setSpan(span)
 	s.palette(0)
 	s.PutHalf(More, way<<9)

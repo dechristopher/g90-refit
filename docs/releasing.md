@@ -14,7 +14,7 @@ After the check, both put today's date into the file, and the Version page of th
 1. Change `VERSION` in `patches/version.h`.
 2. Run all tests with `make test`. This needs a browser and Node.js. Without them, the tests of the page are skipped.
 3. Build both units with `make build`. This also updates the flasher on your computer. Run `make serve`, flash both units and do the checks in `flashing.md`.
-4. Update `README.md` and `docs/`. Use `make sizes` for the sizes, `make docs` for the memory maps and `patches.md`, and `make pictures` for the pictures and the films on the page. Commit everything.
+4. Update `README.md` and `docs/`. Use `make sizes` for the sizes, `make docs` for the memory maps, `patches.md` and the guide on the site, and `make pictures` for the pictures, and for the films and charts on the site. Commit everything.
 5. Run `make release`. The command stops if `patches/` or the build tool have changes that are not committed. It builds both units twice from the last commit and compares the results. Then it makes a new folder,
    for example `build/release-v2.0-8e0147c/`:
 

@@ -10,7 +10,7 @@ import { keep, kept } from './store.js';
 import { firmwareIn } from './zip.js';
 
 const $ = id => document.getElementById(id);
-const REPO = 'https://github.com/dechristopher/g90-refit', XIEGU = 'https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25';
+const XIEGU = 'https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25';
 const lcd = new Lcd($('lcd')), STEPS = ['files', 'main', 'head', 'done'], NAME = document.title, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let release = null, goal = 'refit', step = 'files', port = null, stop = false;
@@ -31,6 +31,8 @@ function el(tag, more = {}, ...inside) {
   made.append(...inside.filter(piece => piece || piece === 0));
   return made;
 }
+const away = !canFlash() && matchMedia('(hover: none) and (pointer: coarse)').matches;         // a phone or a tablet
+let here = false;                                              // it is to make the files, though
 const icon = (d, box = '0 0 20 14') => `<svg class="arrow" viewBox="${box}" aria-hidden="true"><path d="${d}"/></svg>`;
 const ARROW = icon('M1 7h17M12.5 1.5L18 7l-5.5 5.5'), OUT = icon('M3 11L13 1M5 1h8v8', '0 0 14 12'), CHECK = '<svg viewBox="0 0 16 16" aria-label="Done"><path d="M2.5 8.5l3.5 3.5 7.5 -8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const button = (id, text, on) => el('button', { id, class: 'cta', on, html: `${text} ${ARROW}` });
@@ -70,6 +72,14 @@ function slots(has, optional) {
     el('small', {}, has[unit] ? has[unit].name : optional ? 'No file' : FILE[unit])))));
 }
 const choose = () => $('choose').click();
+/** The address of this page, for the computer. */
+async function send() {
+  const url = location.href.split('#')[0];
+  try {
+    if (navigator.share) await navigator.share({ title: 'G90 Refit', url });
+    else await navigator.clipboard.writeText(url), $('send').firstChild.data = 'Copied ';
+  } catch {}                                                   // somebody has changed their mind
+}
 /** Somebody wants to go on too early: the missing ones light up. */
 function nudge() {
   for (const slot of document.querySelectorAll('.slot:not(.here)')) slot.classList.remove('look'), void slot.offsetWidth, slot.classList.add('look');
@@ -97,8 +107,10 @@ function files() {
   const third = canFlash()
     ? cell(3, all ? 'now' : '', 'Flash your radio', `${mine ? 'You flash one unit at a time.' : 'You flash the main unit first, and then the head unit.'} You need the USB cable for G90 updates.`, act('go', 'Flash my G90', begin), wait || refit && link('save', 'Save files', saveFiles, true))
     : cell(3, all ? 'now' : '', refit ? 'Save the files' : 'Flash your radio', el('p', { class: 'say' }, `This browser cannot use the USB cable. Open this page in Chrome, Edge or Firefox on a computer. You can also ${refit ? 'save the files and flash them' : 'flash your files'} with g90updatefw.`), refit && act('save', 'Save both files', saveFiles), refit && wait);
-  $('panel').replaceChildren(el('div', { class: 'cells' }, first, second, third));
-  others(refit && el('a', { href: '#gallery' }, 'See what\'s new'), ...Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
+  const elsewhere = away && !here;
+  $('panel').replaceChildren(elsewhere ? notice(sign('', LAPTOP), 'Continue on a computer', 'To flash your radio, open this page in Chrome, Edge or Firefox on a computer. This device cannot use the USB cable.', '', button('send', navigator.share ? 'Send the link' : 'Copy the link', send))
+    : el('div', { class: 'cells' }, first, second, third));
+  others(refit && el('a', { href: '#gallery' }, 'See what\'s new'), elsewhere ? link('here', 'Save the files here', () => { here = true, render(); }, true) : null, ...elsewhere ? [] : Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
   $('view').innerHTML = front([], true);
   usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: all ? 'Ready' : count ? `${count} of 2 files` : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, note: '',
     tiles: Object.keys(UNITS).map(unit => [unit.toUpperCase(), has[unit] ? '#00ff00' : '#6a6a70']) });
@@ -109,7 +121,7 @@ function notice(sign, title, text, note, act) {
   return el('div', { class: 'notice' }, sign, el('div', {}, el('h2', { id: 'todo', role: 'status' }, title), el('p', { class: 'say', id: 'now', role: !!trouble && 'alert' }, text), note && el('p', {}, note)), el('div', { class: 'act' }, act));
 }
 const sign = (name, d) => el('span', { class: `num ${name}`, html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` });
-const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4';
+const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4', LAPTOP = 'M5 5.5h14v10h-14zM2.5 18.5h19';
 
 function unit() {
   const main = step === 'main', stopping = link('stop', 'Stop', halt, true);
@@ -123,7 +135,8 @@ function unit() {
           cell(2, 'now', 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
           cell(3, 'now', 'Start the transfer', `Click Start before you turn on the radio.${main ? ' If the browser asks for a port, select the USB cable.' : ''}`, button('start', 'Start', start))));
   others(...doing ? [] : [
-    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true)]);
+    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true),
+    trouble && el('a', { href: 'install.html#troubleshooting', target: '_blank', html: `Troubleshooting ${OUT}` })]);
   if (!doing && percent !== null) usual({ ...shown, line: 'Stopped', note: '' });
 }
 /** Is the front in sight? For the cable of a unit it is the back or the side. */
@@ -134,7 +147,7 @@ function done() {
   $('panel').replaceChildren(el('div', { class: 'cells' },
     cell(1, 'now', 'Disconnect the cable', 'Disconnect the USB cable before you turn on the radio.'),
     cell(2, 'now', 'Turn it on', refit ? 'The start-up screen shows the G90 Refit logo. The first time, the radio asks for your country.' : all ? 'Your radio is ready to use.' : 'You flashed only one unit. The other unit must have the same version.'),
-    refit ? cell(3, 'now', 'Open the menu', 'Hold FUNC to open the new menu. Most new functions are off until you turn them on there.', el('a', { class: 'cta', href: `${REPO}/blob/HEAD/docs/guide.md`, html: `Open the guide ${ARROW}` }))
+    refit ? cell(3, 'now', 'Open the menu', 'Hold FUNC to open the new menu. Most new functions are off until you turn them on there.', el('a', { class: 'cta', href: 'guide.html', html: `Open the guide ${ARROW}` }))
       : cell(3, 'now', 'If something is wrong', 'Do a factory reset. Turn off the radio, hold FUNC, press POWER, and press PRE to confirm.')));
   others(link('again', 'Start over', () => { delete flashed.main, delete flashed.head, go('files'); }, true));
   $('view').innerHTML = front([], true);
@@ -148,9 +161,9 @@ function render(jump) {
   for (const li of $('path').children) {
     const at = STEPS.indexOf(li.dataset.step), here = STEPS.indexOf(step);
     li.className = at === here ? step === 'done' ? 'on past' : 'on' : at < here && (li.dataset.step === 'files' || flashed[li.dataset.step]) ? 'past' : '';
-    li.toggleAttribute('aria-current', at === here);
+    at === here ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current');
   }
-  $('questions').hidden = step !== 'files', $('gallery').hidden = step !== 'files' || goal !== 'refit';
+  $('questions').hidden = step !== 'files', $('refit').hidden = step !== 'files' || goal !== 'refit', bar();
   $('log-box').hidden = !$('log').textContent;
   ({ files, main: unit, head: unit, done })[step]();
   $('stage').classList.toggle('busy', !!UNITS[step] && shows());
@@ -353,9 +366,19 @@ addEventListener('beforeunload', event => { if (doing) event.preventDefault(); }
 addEventListener('resize', () => lcd.draw());
 gallery($('gallery'));
 
+/** A bar with the parts of the page, while the flasher is out of sight above. */
+let below = false;
+function bar() { $('bar').classList.toggle('on', below && !$('refit').hidden); }
+new IntersectionObserver(([one]) => { below = !one.isIntersecting && one.boundingClientRect.top < 0, bar(); }).observe($('panel'));
+const links = [...$('bar').querySelectorAll('div a')], sections = new Map(links.map(a => [$(a.hash.slice(1)), a]));
+const middle = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) sections.get(target).classList.toggle('here', isIntersecting); }, { rootMargin: '-45% 0px -55%' });
+sections.forEach((_, section) => middle.observe(section));
+/** The rest of the page is alive when somebody goes there. */
+new IntersectionObserver((seen, me) => { if (seen[0].isIntersecting) me.disconnect(), import('./show.js').then(({ show }) => show()); }, { rootMargin: '200px' }).observe($('refit'));
+
 render();
 try {
-  const answer = await fetch('firmware/refit.json', { cache: 'no-cache' });
+  const answer = await fetch('firmware/refit.json', { cache: 'no-cache', priority: 'low' });
   if (!answer.ok) throw new Error();
   release = await answer.json();
 } catch {

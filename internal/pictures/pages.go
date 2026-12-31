@@ -93,11 +93,16 @@ func share(ctx context.Context, root string) ([]byte, error) {
 
 func page(html string) map[string]string { return map[string]string{"picture.html": html} }
 
+// still is for a page whose picture is always the same: it has a cable, nothing moves, and the noise on the radio's screen starts from the same number.
+const still = `Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [] } });
+{ let last = 90; Math.random = () => (last = last * 48271 % 2147483647) / 2147483647; }
+{ const real = matchMedia; window.matchMedia = asked => real.call(window, asked.includes('prefers-reduced-motion') ? 'all' : asked); }`
+
 // shot is a picture of a page of the project. instead: files that it does not have, or that are different here. The radio is not there.
 func shot(ctx context.Context, root, path string, instead map[string]string, width, height int, scale float64) ([]byte, error) {
 	address, stop := browser.Serve(root, instead)
 	defer stop()
-	data, err := browser.Picture(ctx, width, height, scale, browser.OnEveryPage("Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [] } })"),
+	data, err := browser.Picture(ctx, width, height, scale, browser.OnEveryPage(still),
 		chromedp.Navigate(address+path), chromedp.Evaluate[chromedp.Void]("document.fonts.ready", chromedp.EvalAwaitPromise), chromedp.Sleep(900*time.Millisecond))
 	if err != nil {
 		return nil, err

@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dechristopher/g90-refit/internal/browser"
@@ -67,6 +68,21 @@ func TestEveryFilmCanBeMade(t *testing.T) {
 			}
 			check.Near(t, float64(ms)/1000, f.Seconds(), 1e-9)
 		})
+	}
+}
+
+// Where the main screen has both VFOs, two different bands say more than the same one twice.
+func TestVFOBIsOnAnotherBand(t *testing.T) {
+	t.Parallel()
+	seen := map[string]*emu.Picture{"zoom": Take(t, "zoom").steps[0].picture, "dark": dark.draw(t)}
+	for _, s := range screens {
+		if slices.Contains([]string{"stock-main", "refit-main", "daylight-usual", "transmit", "window"}, s.name) {
+			seen[s.name] = s.draw(t)
+		}
+	}
+	check.Equal(t, len(seen), 7)
+	for name, p := range seen {
+		check.Equal(t, emu.Reader{Picture: p, T: t}.Text(23, 38, 9, emu.Large).Text, "07.030.00", "%s", name)
 	}
 }
 

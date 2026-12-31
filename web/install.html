@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Made by `go run ./cmd/docs maps` from docs/install.md. Change that, and run it again. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing and going back · G90 Refit</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="text.css">
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header>
+  <a class="brand" href="./"><img src="logo.svg" alt="G90 Refit" width="111" height="27"></a>
+  <nav aria-label="Site"><a href="./">Flasher</a><a href="guide.html">Guide</a><a href="install.html" aria-current="page">Install</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
+</header>
+<main class="text">
+<nav class="chapters" aria-label="On this page"><details open><summary>On this page<span></span></summary><ul><li><a href="#before-you-start">Before you start</a></li><li><a href="#install-from-the-browser">Install from the browser</a></li><li><a href="#update-refit">Update Refit</a></li><li><a href="#go-back-to-the-stock-firmware">Go back to the stock firmware</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#use-another-program">Use another program</a></li></ul></details></nav>
+<script src="js/text.js"></script>
+<article id="text">
+<h1>Installing and going back</h1>
+<p>If you've updated a G90 before, you know most of this. It's the same cable and the same two files, and the main unit goes first. The difference is that your browser does the flashing.</p>
+<h2 id="before-you-start">Before you start <a class="link-here" href="#before-you-start" aria-label="Link to: Before you start">#</a></h2>
+<p>You need:</p>
+<ul>
+<li>The USB cable for G90 updates, the one with the 3.5 mm plug. It has a serial chip inside, so an audio cable won't do.</li>
+<li>A computer with a recent Chrome, Edge, Opera or Firefox. Safari and phones can't talk to the cable. If Safari is all you have, <a href="#use-another-program">use another program</a>.</li>
+<li>A power supply you trust, or a full battery.</li>
+<li><a href="https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25">Xiegu's V1.81 firmware</a>, both files: <code>G90_MainUnit_Fw_V1.81.xgf</code> and <code>G90_DispUnit_Fw_V1.81.xgf</code>. If you get a ZIP, leave it as it is.</li>
+</ul>
+<p>If your radio isn't on V1.81 yet, flash the stock V1.81 first, with &quot;Go back to stock 1.81&quot; on the flasher page. That also proves that your cable works and that you know the way back.</p>
+<p>Take a few photos of your settings. On the test radio, everything survived except the callsign on the start-up screen, but Xiegu recommends a factory reset with every update.</p>
+<p>Refit runs on a G90 with a serial number that starts with V. We haven't heard from anyone with a different one yet, so if that's you, please <a href="https://github.com/dechristopher/g90-refit/issues">tell us how it went</a>.</p>
+<h2 id="install-from-the-browser">Install from the browser <a class="link-here" href="#install-from-the-browser" aria-label="Link to: Install from the browser">#</a></h2>
+<ol>
+<li>Open the <a href="./">flasher</a> and drop both of Xiegu's files on the page.</li>
+<li>Look for the check mark on each file. It means that the page has checked it against the original V1.81. The files never leave your computer.</li>
+<li>Click &quot;Flash my G90&quot; and follow the steps on the page. Here they are, too, in case you want to read ahead.</li>
+</ol>
+<h3 id="main-unit">Main unit <a class="link-here" href="#main-unit" aria-label="Link to: Main unit">#</a></h3>
+<ol>
+<li>Turn the radio off: hold POWER until it's really off, because a short press only blanks the screen. The DC lead can stay connected.</li>
+<li>Plug the USB cable into the COMM jack on the back.</li>
+<li>Click Start. If the browser asks for a port, pick the USB serial port.</li>
+<li>Press POWER.</li>
+</ol>
+<p>COMM LOST may blink on the radio while the main unit is being flashed. That's normal.</p>
+<h3 id="head-unit">Head unit <a class="link-here" href="#head-unit" aria-label="Link to: Head unit">#</a></h3>
+<ol>
+<li>Turn the radio off again.</li>
+<li>Move the USB cable to the lower jack on the left side of the head unit. The upper one is for headphones.</li>
+<li>Click Start.</li>
+<li>Hold the VOL knob in and press POWER.</li>
+<li>Let go of the knob when the page says &quot;Erasing&quot;.</li>
+</ol>
+<p>The radio's screen stays dark until the transfer is done.</p>
+<h3 id="first-power-up">First power-up <a class="link-here" href="#first-power-up" aria-label="Link to: First power-up">#</a></h3>
+<ol>
+<li>Unplug the USB cable first. According to Xiegu's manual, the radio can start an update if you turn it on with the cable connected.</li>
+<li>Turn the radio on. You should see the G90 Refit logo and the version.</li>
+<li>Choose your country and license class, or press EXIT to skip this. The radio only asks once.</li>
+<li>Hold FUNC and go to System, Version. Both units should show the same number.</li>
+<li>If you had a callsign on the start-up screen, hold VM and enter it again. The stock firmware keeps it where every update erases it. Refit keeps a second copy, so you only do this once.</li>
+</ol>
+<p>The <a href="guide.html">guide</a> shows what to try next.</p>
+<h2 id="update-refit">Update Refit <a class="link-here" href="#update-refit" aria-label="Link to: Update Refit">#</a></h2>
+<p>Do the same again with the new version, right over the old one. In the same browser, you don't even need Xiegu's files again.</p>
+<p>Your settings, callsign and CW messages stay. We don't know yet about the voice messages, which are in the main unit. A factory reset does erase the callsign.</p>
+<h2 id="go-back-to-the-stock-firmware">Go back to the stock firmware <a class="link-here" href="#go-back-to-the-stock-firmware" aria-label="Link to: Go back to the stock firmware">#</a></h2>
+<p>Click &quot;Go back to stock 1.81&quot; on the flasher page and go through the same steps. The stock firmware keeps its own settings and ignores the ones that only Refit has.</p>
+<p>You can always do this, even after a transfer that failed. The bootloader is what receives new firmware, and the flasher never writes to it.</p>
+<h2 id="troubleshooting">Troubleshooting <a class="link-here" href="#troubleshooting" aria-label="Link to: Troubleshooting">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-is="Problem">The transfer stopped</td>
+<td data-is="What to do">Unplug the DC lead for 5 seconds, plug it back in, and flash the same unit again. Until then that unit won't start, because its old firmware is already erased. The bootloader is still there</td>
+</tr>
+<tr>
+<td data-is="Problem">POWER doesn't turn the radio off</td>
+<td data-is="What to do">This happens when the two units can't talk to each other, for example after a transfer that stopped. Unplug the DC lead for 5 seconds</td>
+</tr>
+<tr>
+<td data-is="Problem">Nothing happens after you press POWER</td>
+<td data-is="What to do">Main unit: push the plug all the way into the COMM jack. Head unit: check that you're in the lower jack, and hold VOL before you press POWER</td>
+</tr>
+<tr>
+<td data-is="Problem">&quot;The radio started normally&quot;</td>
+<td data-is="What to do">VOL wasn't held in, or you let go too soon. Turn the radio off and try again</td>
+</tr>
+<tr>
+<td data-is="Problem">The browser shows no port</td>
+<td data-is="What to do">Try another USB port. Windows may need a driver for the chip in the cable, usually a CH340, FTDI or Silicon Labs</td>
+</tr>
+<tr>
+<td data-is="Problem">&quot;Another program is using the USB cable&quot;</td>
+<td data-is="What to do">Close WSJT-X, your logger, rig control, and any other browser tab that uses the port</td>
+</tr>
+<tr>
+<td data-is="Problem">COMM LOST stays on after both units are done</td>
+<td data-is="What to do">Turn the radio off, wait 15 seconds, unplug the USB cable, and turn it on again. If it still says so, flash the main unit again</td>
+</tr>
+<tr>
+<td data-is="Problem">The radio acts up</td>
+<td data-is="What to do">Do a factory reset: with the radio off, hold FUNC, press POWER, and press PRE to confirm. Your messages, and most of the settings that only Refit has, should survive it</td>
+</tr>
+</tbody>
+</table>
+<p>Still stuck? Under &quot;Messages from the radio&quot;, the flasher page has everything that the bootloader said. Copy that into an <a href="https://github.com/dechristopher/g90-refit/issues">issue</a>, and we'll have a look.</p>
+<h2 id="use-another-program">Use another program <a class="link-here" href="#use-another-program" aria-label="Link to: Use another program">#</a></h2>
+<p>You need the two patched files first. The easy way is &quot;Save files&quot; on the flasher page.</p>
+<p>You can also make them without a browser. For that, you need <a href="https://go.dev">Go</a>, a copy of this repository, a <a href="https://github.com/dechristopher/g90-refit/releases">release</a> and Xiegu's two files:</p>
+<pre><code>go run ./cmd/g90fw apply G90_Refit_v2.0.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
+</code></pre>
+<p>Either way, you get <code>G90_MainUnit_v2.0.xgf</code> and <code>G90_DispUnit_v2.0.xgf</code>. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.</p>
+<p>Then flash them with <a href="https://github.com/DaleFarnsworth/g90updatefw">g90updatefw</a> by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above. Do one unit at a time:</p>
+<pre><code>g90updatefw G90_MainUnit_v2.0.xgf PORT
+g90updatefw G90_DispUnit_v2.0.xgf PORT
+</code></pre>
+<p><code>PORT</code> is your serial port: something like <code>COM5</code> on Windows, <code>/dev/cu.…</code> on a Mac, or <code>/dev/ttyUSB0</code> on Linux.</p>
+<ul>
+<li>The program always tells you to hold the volume knob. On the G90, that's only for the head unit.</li>
+<li>Wait for <code>Complete!</code>, which comes from the radio. <code>Upload complete.</code> comes from the program, and it prints that even if the transfer failed.</li>
+<li>An <code>R</code> between the dots means that a block was sent again. If the <code>R</code>s don't stop, press Ctrl-C, unplug the DC lead for 5 seconds, and flash that unit again.</li>
+</ul>
+<p>A terminal program with XMODEM-1K works, too. Set it to 115200 baud, 8N1, press a key while the bootloader counts down, select 1, and send the file.</p>
+<p><strong>Careful:</strong> neither the bootloader nor these programs check that a file is for the right unit. The flasher page does.</p>
+</article>
+</main>
+<footer>
+  <nav class="ways" aria-label="Site and project"><a href="./">Flasher</a><a href="guide.html">Guide</a><a href="install.html">Installing and going back</a><a href="https://github.com/dechristopher/g90-refit/releases">Releases</a><a href="https://github.com/dechristopher/g90-refit/issues">Report a problem</a></nav>
+  <p class="sign">73 de KF1BER</p>
+  <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
+</footer>
+</body>
+</html>

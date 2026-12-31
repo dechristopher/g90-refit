@@ -1,215 +1,123 @@
 # Guide to Refit 2.0
 
-The menu of the radio explains every setting, so you can use Refit without this guide. Read it to find out what is new and where it is.
+You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.
 
-- [What changes immediately](#what-changes-immediately)
+- [What's different right away](#whats-different-right-away)
 - [Five things to try first](#five-things-to-try-first)
 - [Knobs and buttons](#knobs-and-buttons)
 - [The menu](#the-menu)
-- [All settings](#all-settings)
 - [CW Focus](#cw-focus)
 - [Messages](#messages)
 - [SWR sweep](#swr-sweep)
+- [All settings](#all-settings)
 
-## What changes immediately
+## What's different right away
 
 <img align="right" hspace="14" src="images/start.png" width="260" alt="The start-up screen with the logo, a callsign and the version">
 
-After the update, the radio looks almost the same. Most new settings are off or do what the stock firmware does. These things are different:
+Most of the new functions are off, or do what stock does, until you change them. These are the exceptions.
 
-- The first time you turn it on, the radio asks for your country and your license class. It then [marks the frequencies](#transmit) that you cannot use. If you do not want this, press EXIT. The radio does not ask again, but you can change both settings in the menu.
-- The volume has 39 even steps. The highest step is as loud as before, and your radio keeps its volume.
-- The knobs and some buttons have a second function when you [hold them](#knobs-and-buttons).
-- The CW decoder, the antenna tuner and the SWR meter are new.
-- The small windows use the same names as the menu. Warnings are amber or red.
-- On the main screen, amber shows things that you can easily forget: the attenuator, AGC off, lock, split, and CW with Break-In off. What is not in use is gray: the other VFO, unless split is on, the scales for power and SWR when you receive, and the S-meter when you transmit.
-- Your sidetone and the edges of your CW signal are a little softer. Clean TX is on for SSB. You can set Sidetone and Clean TX back to the stock behavior in the menu.
-- If a Morse key stays closed for 10 seconds, the radio stops the transmission. For voice and data, it stops after 10 minutes. You can change both times or turn them off.
-- The voltage becomes amber and then red when a LiFePO4 battery is low. If you use a different battery, set its type in System, Battery.
-- The start-up screen shows the G90 Refit logo, your callsign if you saved one, and the version. The radio also has new pictures when you turn it off.
-- The radio saves a setting about one second after you change it, and a loss of DC power does not reset it. The frequency is saved when you stay on it for 30 seconds.
+At the first power-up, the radio asks for your country and license class. From then on, the frequency turns amber wherever your license doesn't cover the mode you're in. It's only a warning, and the radio still transmits there. If you'd rather not have it, press EXIT. You can always set it later, under [Transmit](#transmit).
+
+### On the air
+
+- The volume has 39 even steps and finally gets quiet at the bottom. Full volume is the same as before, and your radio keeps the level you had.
+- The CW decoder, the antenna tuner and the SWR meter are new, but you use them the same way.
+- Your CW signal has smoother edges, which means fewer key clicks. The sidetone is softer, too. If you miss the old one, set Sidetone to Stock.
+- Clean TX keeps your voice peaks in check, so you splatter less. You can turn it off.
+- If the key stays down for 10 seconds, the radio stops transmitting. In voice and data, it stops after 10 minutes. Stuck Key and TX Limit change these times or turn them off.
+
+### On the screen
+
+- Amber is for things you might forget: attenuator, AGC off, lock, split, and CW with break-in off.
+- Gray is for what's not in use: the second VFO unless you're working split, the power and SWR scales on receive, and the S-meter on transmit.
+- The voltage turns amber and then red as the battery runs down. The levels are for LiFePO4. If you run something else, choose it in System, Battery.
+- The start-up and shutdown screens are new. Xiegu's are still there, under Power On and Power Off in System.
+
+### Saved as you go
+
+Every setting is saved about a second after you change it, so you lose nothing if the DC lead comes out. The frequency is saved once you've been on it for 30 seconds.
 
 <br clear="right">
 
 ## Five things to try first
 
-1. Press FUNC, press LOCK, and turn the dial. The scope zooms in and out. To put this function on the filter knob, hold the knob until a list opens. Then select Span.
-2. Hold FUNC to open the menu. Turn the dial to select a topic, and press the dial to open it.
-3. If you operate CW, open the topic CW and turn on CW Focus.
-4. Open the topic Receive and set Filter Mode to Simple. The filter knob now sets the width of the filter. Press the knob to set the center.
-5. Hold POW and press SWEEP to see the SWR of your antenna.
+1. Press FUNC, then LOCK, and turn the dial. The scope zooms from 48 kHz down to 1.6 kHz.
+2. Hold FUNC to open the new menu. The dial picks a topic, and a press opens it.
+3. If you work CW, turn on CW Focus in the CW topic.
+4. In the Receive topic, set Filter Mode to Simple. The filter knob now sets the width of the passband. Press it, and it sets the center.
+5. Listen first, then hold POW and press SWEEP. The radio plots the SWR of your antenna from one end of the band to the other.
 
 ## Knobs and buttons
 
-A short press does the same as before. To use the second function, hold the control for a second.
+Short presses do what they always did. The new functions are on a long press of about a second, and you can change most of them.
 
-| Hold | First function | To change the function |
-|---|---|---|
-| Volume knob | The knob tunes in steps of 100 kHz. Press it to set the volume again | Press FUNC, and then hold the knob |
-| Filter knob | The knob stops setting the filter and does what you selected, as in the stock firmware | Hold the knob again |
-| MW | Changes the filter mode | Press FUNC, and then hold MW |
-| A/B | Turns Break-In on or off | Press FUNC, and then hold A/B |
-| PRE | Shows all 48 kHz on the scope. Hold it again to go back | Press FUNC, and then hold PRE |
-| CMP | Turns the peak filter on or off | Press FUNC, and then hold CMP |
-| NB | Opens the notch filter. Turn the dial to change a setting, and press NB for the next one | Press FUNC, and then hold NB |
-| MODE or BAND, left or right | Sends [message](#messages) 1, 2, 3 or 4 | Press FUNC, and then the button, to write or record the message |
-| Dial | Sets RIT, as in the stock firmware | |
-| FUNC, and then hold the dial | Sets XIT, which moves only your transmit frequency | |
-| POW | Opens the [SWR sweep](#swr-sweep) | |
-| VM | Opens the editor for [your callsign](#messages) | |
+| Hold | Out of the box |
+|---|---|
+| Volume knob | Tunes in 100 kHz steps. Press the knob to get the volume back |
+| Filter knob | Leaves the filter and goes to the function you've chosen (User define in stock) |
+| MW | Next Filter Mode |
+| A/B | Break-in on or off |
+| PRE | Scope to the full 48 kHz, and back to your span |
+| CMP | Peak filter on or off |
+| NB | Notch. The dial changes the value, and a press of NB goes to the next one |
 
-Two more functions need only short presses. They are not set at first:
+To put something else there, press FUNC, then hold the same knob or button, and pick from the list. The filter knob doesn't need FUNC: once it has left the filter, just hold it again.
 
-| Press | First function | To change the function |
-|---|---|---|
-| FUNC, and then PRE | Opens a list. Select a function, and the two buttons do it from then on | Press FUNC, hold PRE, and press NEXT |
-| FUNC, and then VM | The same | Press FUNC, and then hold VM |
+There are two more slots, called F+PRE and F+VM: press FUNC, then PRE or VM. They start out empty, so the first press opens the list. To change F+VM later, press FUNC and hold VM. For F+PRE, press FUNC, hold PRE, and press NEXT.
 
-You can put these functions on the two knobs: Freq 100 kHz, Freq 10 kHz, Freq 1 kHz, RIT, XIT, Filter Width, Filter Center, Filter Low, Filter High, Notch Pitch, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume, Mic Gain.
+All of these are in the Buttons topic of the menu, too.
 
-You can put these functions on the five buttons, and on FUNC with PRE or VM: Break-In, Filter Mode, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch, CW Focus, Split, Daylight, Low Power, Favorites.
+The rest is fixed:
 
-- Notch Pitch turns the notch filter on when you turn the knob. Hold the same knob to turn the notch off. A press of the knob keeps the notch on. While the notch is on, press FUNC and then hold the knob to open the list of functions.
-- RIT/XIT sets both offsets to 0. Hold the button again to restore them.
-- Low Power sets the power to 1 W. Hold the button again to go back to your usual power. You can set a different low power in the topic Transmit.
-- Favorites opens your page of [favorite settings](#the-menu).
-- CW Auto Tune tunes to the CW station that you hear, until it is at your CW tone. If RIT is on, only RIT changes, and your transmit frequency stays the same.
+| Control | What it does |
+|---|---|
+| Hold MODE or BAND, left or right | Sends [message](#messages) 1, 2, 3 or 4 |
+| Hold the dial | RIT, as before |
+| FUNC, then hold the dial | XIT |
+| Hold POW | [SWR sweep](#swr-sweep) |
+| Hold VM | [Your callsign](#your-callsign) for the start-up screen |
+
+### Functions for the knobs
+
+Freq 100 kHz, Freq 10 kHz, Freq 1 kHz, RIT, XIT, Filter Width, Filter Center, Filter Low, Filter High, Notch Pitch, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume, Mic Gain.
+
+With Notch Pitch, turning the knob also turns the notch on. A press of the knob leaves it on, and holding the knob turns it off. To get to the list while the notch is on, press FUNC first.
+
+### Functions for the buttons
+
+Break-In, Filter Mode, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch, CW Focus, Split, Daylight, Low Power, Favorites.
+
+- CW Auto Tune zero-beats the station you hear. If RIT is on, it moves RIT and leaves your transmit frequency alone.
+- RIT/XIT zeroes both offsets, and brings them back the next time.
+- Low Power drops you to 1 W, and takes you back to your usual power the next time. Transmit, Low Power sets a different level.
+- Favorites opens the settings you've [pinned](#the-menu).
 
 ## The menu
 
-Hold FUNC to open the menu. It has ten topics, and each topic has a list of settings.
+<img align="right" hspace="14" src="images/refit-menu.png" width="340" alt="The CW topic of the menu, with a list of settings and three lines of help">
 
-- Turn the dial to go to a setting. Turn the volume knob or the filter knob to change it.
-- You can also use only the dial. Press it, turn it to change the setting, and press it again.
-- Every change takes effect immediately. You do not have to save it.
-- PREV and NEXT open the previous and the next topic. EXIT goes back one level. FUNC closes the menu.
-- PIN adds a setting to the page Favorites.
-- The gray text explains the setting. The green text explains your selection. The amber text shows which button or knob does the same thing, or why you cannot change the setting now.
+Hold FUNC, as before. Everything is now sorted into ten topics.
 
-Use POWER to turn off the radio. If the power fails, your settings stay. Refit saves a setting when you close the menu, and a few seconds after you change it with a button or a knob.
+- Pick a setting with the dial, and change it with the volume or filter knob. If you prefer to stay on the dial, press it, turn it, and press it again.
+- What you change takes effect right away, so there is no SAVE any more.
+- PREV and NEXT take you to the topics on either side. EXIT goes up a level, and FUNC closes the menu.
+- PIN puts a setting on your Favorites page.
 
-## All settings
+Below the list, the gray text says what a setting is for, and the green text what your present choice does. The amber text is the shortcut for it. If you can't change the setting right now, it says why.
 
-The tables show the settings that are new, or that have more functions or a different name than in the stock firmware. The first value of a new setting is its default.
-
-### Receive
-
-AGC, RF Gain, PRE/ATT and Squelch are the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| Filter Mode | Stock: two filters with a fixed width that overlap. Simple: the knob sets the width, and after a press the center. Edges: the knob sets the low edge, and after a press the high edge |
-| Filter Width, Center, Low, High | The same filter in numbers. These settings work in Simple and Edges |
-
-### Noise
-
-| Setting | Values and function |
-|---|---|
-| Digital NR | Off, Low, Medium, High. Reduces the hiss behind voice and CW. It also makes very weak stations weaker, so turn it off for those |
-| Auto Notch | Off, On. Removes up to three steady whistles automatically. It works only in SSB |
-| Notch, Notch Pitch, Notch Width | Remove one signal that you select. Use 50 to 300 Hz for a carrier, and 500 to 1500 Hz for a station next to yours. CW, SSB, data and AM/FM each have their own notch |
-| Notch Follow | Keeps the notch on the whistle when you turn the dial |
-| Peak Filter, Peak Width | 80, 40 or 150 Hz. Makes the station at your CW tone stand out. You still hear the other stations behind it. It works only in CW |
-| Noise Blanker, NB Level, NB Width | Remove ticking noise, as in the stock firmware |
-
-### CW
-
-Speed, CW Tone, Iambic Mode and Dah Ratio are the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| CW Message | Opens the four CW [messages](#messages) |
-| CW Volume | In percent of loudness, down to a very quiet level. 50 % is the stock default |
-| Sidetone | Soft, Warm, Stock. Changes the sound of your own keying |
-| Break-In | On: the key transmits. Off: you hear only the sidetone. The stock name is QSK |
-| BK Delay | The time from your last dit until the radio receives. 0 ms is now a real 0 ms. The stock name is QSK Time |
-| RX Delay | 53 ms. You can set down to 20 ms. The receiver stays silent for this time after the change to receive. A shorter time lets you hear more between letters, but it can cause clicks |
-| CW Focus | Off, On. Turns on the [screen for CW](#cw-focus) |
-| CW Decoder | Copies 8 to 47 WPM. You can also hold KEY to turn it on or off |
-| Decoder Style | Thin, Big. Sets how CW Focus shows decoded text: one thin line that moves to the left, or two lines of large letters |
-| Text Color | The color of the decoded text |
-| Key Type | Straight, Paddle L, Paddle R. The stock names are MAN, AUTO-L and AUTO-R |
-| Side Jack | CAT, Paddle, Straight. Lets you connect a second key to the lower jack of the head unit. Set this before you connect the key. Set it to CAT again before you connect a computer |
-| Key Debounce | 5 ms. You can set 1 to 15 ms, or Off. Corrects a key with contacts that bounce, or a bug with rough dits |
-| Stuck Key | 10 s. You can set 5, 20, 30 or 60 s, or Off. After this time, the radio ignores a closed key until you release it |
-
-### Voice
-
-Mic Gain, Compressor, the VOX settings, Mic Input, AUX IN Volume and AUX OUT Volume are the same as in the stock firmware. If you use digital modes, the last three set the sound to and from the computer.
-
-| Setting | Values and function |
-|---|---|
-| Clean TX | On, Off. Your signal spreads less when you speak loudly. Off uses the stock transmitter |
-| Voice Message | Opens the four voice [messages](#messages) |
-
-### Transmit
-
-Tuner and SWR Limit are the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| Power | 1 to 20 W, and also 0.5, 0.2 and 0.1 W. TUNE always transmits 5 W, and the SWR sweep always transmits 2 W |
-| Low Power | 1 W. You can set 0.1 to 20 W. The power that the button function Low Power changes to |
-| SWR Sweep | Opens the [SWR sweep](#swr-sweep) |
-| TX Limit | 10 min. You can set 1 to 30 min, or Off. This is the longest time for one voice or data transmission. The radio counts down the last 10 seconds. For CW, use Stuck Key |
-| Country | USA, Canada, UK, Germany, Australia, New Zealand, Japan, or one of the three IARU regions. If your country is not in the list, select its region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific |
-| License | Off, or a license class of your country. The frequency becomes amber where this license does not permit your mode. Dashed lines show the limits. The radio does not block the transmission. In the USA and in Japan, the law says where you can use each mode. For the other countries, the radio uses the band plan of the IARU, which is a recommendation. The radio does not check the power limits |
-
-### Tuning
-
-RIT, Split and Band Stack are the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| XIT | Moves only your transmit frequency |
-| Fast Dial | Off, Low, Medium, High. When you turn the dial quickly, each click tunes further. Slow turns stay exact |
-| Dial Returns | 15, 10, 5 or 3 s. After you press POW, KEY or a similar button, the dial tunes again after this time |
-| Separate VFOs | Sets what each VFO keeps for itself. Off: as in the stock firmware. Basic: also the volume, RIT, XIT, span and filters. Full: also the notch, noise reduction, tuning step and VFO Scroll |
-
-### Display
-
-Averaging and Backlight are the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| Span | 48, 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2 or 1.6 kHz |
-| Contrast | Stock, Medium, High. Makes weak signals easier to see in the waterfall. Daylight has its own value, and its default is High |
-| Palette | Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night, Gray, Pink |
-| VFO Scroll | Sets what the scope does when you tune. Center: the stations move and leave slanted trails, as in the stock firmware. Straight: the trails move with the stations and stay vertical. Push: the scope stands still, and slides when you reach its edge. Page: the scope stands still, and jumps when you reach its edge |
-| Recenter | Off, 3, 5 or 10 s. In Push and Page, the view moves back to the center when you stop tuning |
-| Daylight | Off, On. Shows a light screen with dark text |
-| Dim After | Off, or 15 s to 10 min. Reduces the backlight after this time. Touch any knob or button to restore it |
-
-### Buttons
-
-This topic contains the functions for the [knobs and buttons](#knobs-and-buttons), and the stock settings for the hand mic.
-
-### System
-
-RCLK Tune is the same as in the stock firmware.
-
-| Setting | Values and function |
-|---|---|
-| Battery | LiFePO4: amber below 12.0 V, red below 11.5 V. Li-ion 3S: 11.1 V and 10.8 V. Lead-acid: 12.2 V and 11.8 V. Off: no colors |
-| Low Batt Power | Off, or 1 to 20 W. The maximum power when the voltage is red |
-| De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. If you press FUNC and then no other button, FUNC turns itself off after this time. Off: FUNC stays on, as in the stock firmware |
-| FUNC Wink | On. After you press FUNC, its light winks until you press another button. Off: the light is steady, as in the stock firmware |
-| Power On | CRT, Refit, Noise, Fade in, Stock |
-| Power Off | CRT, Band fade, Stock |
-| Power Beep | Off, Tune, Dit dit. Tune is the stock melody and the default. With Dit dit, the radio sends two dits when you turn it off, and no sound when you turn it on. The stock name is ON/OFF Beep |
-| Version | Shows the date of the last flash, the version of both units, and the source that they were built from |
+<br clear="right">
 
 ## CW Focus
 
-CW Focus replaces the main screen in CW and CWR. The other modes keep the usual screen.
+This is a second main screen, for CW and CWR only. Turn it on in the CW topic, or put it on a button.
 
-- The top line shows the VFO, the mode, your speed, the filter width and the voltage.
-- The thin line below the frequency shows how far the station is from your CW tone. When you see TUNED, you are on its frequency.
-- The bar above the waterfall is your filter. Dotted lines show its edges.
-- The decoded text is below the waterfall. Received text is green, and sent text is amber. With Decoder Style on Big, you see two lines of large letters and a shorter waterfall.
-- When you change a setting, its value appears in the top right corner for a moment. It does not cover the waterfall.
-- The icons on the left show the functions that are on. Amber icons show things that you can easily forget, for example the attenuator, split, lock, or a message that repeats.
-- The bar on the right is the S-meter. When you transmit, it shows your power and the SWR.
+- The line below the frequency shows how far you are from zero beat. When it says TUNED, you're there.
+- The bar above the waterfall is your passband, drawn to scale, and the dotted lines are its edges.
+- The decoder prints below the waterfall: green for what you hear, amber for what you send. Set Decoder Style to Big if you'd rather have two lines of large letters and a shorter waterfall.
+- The icons on the left show what's switched on. The amber ones are things you might forget, like the attenuator, split, lock, or a message on repeat.
+- The bar on the right is the S-meter, and on transmit your power and SWR.
+- When you change a setting, its value shows up in the top right corner for a moment and stays clear of the waterfall.
 
 | Decoder Style: Thin | Decoder Style: Big |
 |:---:|:---:|
@@ -217,37 +125,151 @@ CW Focus replaces the main screen in CW and CWR. The other modes keep the usual 
 
 ## Messages
 
-The radio has four CW messages and four voice messages. In CW and CWR, the buttons send the CW messages. In LSB, USB, AM and FM, they send the voice messages.
+You have four memories for CW and four for voice, on the same buttons. CW and CWR send the CW ones, and LSB, USB, AM and FM the voice ones.
 
 | Message | Send | Write or record |
 |---|---|---|
-| 1 | Hold MODE left | Press FUNC, and then MODE left |
-| 2 | Hold MODE right | Press FUNC, and then MODE right |
-| 3 | Hold BAND left | Press FUNC, and then BAND left |
-| 4 | Hold BAND right | Press FUNC, and then BAND right |
+| 1 | Hold MODE left | FUNC, then MODE left |
+| 2 | Hold MODE right | FUNC, then MODE right |
+| 3 | Hold BAND left | FUNC, then BAND left |
+| 4 | Hold BAND right | FUNC, then BAND right |
 
-A message can repeat with a pause of 0.5 to 30 seconds. To stop a message, press any button or use your key. PTT also stops a voice message.
+A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message.
 
-**CW:** Turn the dial to a character and press the dial to insert it. You can also send the text with your key. The radio does not transmit while the editor is open.
+### CW messages
 
-To correct a message, turn the volume knob or the filter knob until the cursor is behind the wrong character. Press DEL, and then send or insert the correct one. The radio adds spaces between words, but it does not add one inside a word that you correct. To insert a space yourself, press the filter knob. Press the volume knob to go to the end of the message, and press it again to go to the start.
+Just send the text with your key or paddle. While the editor is open, you only hear the sidetone, and nothing goes out. You can also pick characters with the dial and press it to insert them. A message holds 75 characters. `=` is BT, `+` is AR, `(` is KN and `>` is SK.
 
-A message can have 75 characters. `=` is BT, `+` is AR, `(` is KN, and `>` is SK.
+To fix a mistake, move the cursor behind the wrong character with the volume or filter knob, press DEL, and send the right one. The radio puts the spaces between words for you, except inside a word you're fixing. Press the filter knob to insert a space yourself. Press the volume knob to jump to the end of the message, and again to jump to the start.
 
-**Callsign:** Hold VM to write the callsign that the radio shows when you turn it on. The editor is the same, but a callsign can have only 19 characters. You can also send it with your key.
+### Voice messages
 
-**Voice:** Hold PTT and speak for up to 15 seconds. The radio does not transmit while you record. Press PLAY to hear the message and SAVE to keep it.
+Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it.
+
+### Your callsign
+
+Hold VM to set the callsign on the start-up screen. It's the same editor, so you can key it in. There's room for 19 characters.
 
 ## SWR sweep
 
-<img align="right" hspace="14" src="images/swr-band.png" width="340" alt="The SWR of a dipole on 40 m">
+Hold POW, where stock has its SWR scanner. The radio doesn't transmit until you press SWEEP. The sweep crosses the whole band, so listen first.
 
-Hold POW to open the SWR sweep. The radio transmits only after you press SWEEP. Before you press it, make sure that the frequency is not in use.
+| One band | All bands |
+|:---:|:---:|
+| <img src="images/swr-band.png" width="340" alt="The SWR of a dipole on 40 m"> | <img src="images/swr-bands.png" width="340" alt="The best SWR of each band as colored tiles"> |
 
-- The sweep of one band takes 0.8 seconds with 2 W. Turn the dial to move the cursor, which starts at the lowest SWR. The amber triangle shows your current frequency.
-- Press the dial to see all bands. SWEEP then measures all ten. A band is green up to an SWR of 2, amber up to 3, and red above 3. To open a band, select it and press the dial.
-- "< too long" and "too short >" tell you how to change the length of a dipole or a vertical antenna.
+One band takes 0.8 seconds at 2 W, and the sweep never leaves the ham bands. The cursor starts at the lowest SWR, and you move it along the curve with the dial. The amber triangle is where you're tuned. "< too long" and "too short >" tell you which way to trim a dipole or a vertical.
 
-The sweep always shows the antenna without the tuner, even when the tuner is on.
+Press the dial to see all ten bands, then press SWEEP to measure them. Green means an SWR of up to 2, amber up to 3, and red anything above. To look at one of them, turn to it and press the dial.
 
-<br clear="right">
+The sweep always shows the antenna itself, even if the tuner is on.
+
+## All settings
+
+Here is every setting that's new, renamed, or does more than it did in stock, in the order of the menu. What isn't listed works as before. For a new setting, the first value is the default.
+
+### New names
+
+The small windows on the main screen use these names, too.
+
+| Stock | Refit |
+|---|---|
+| QSK | Break-In |
+| QSK Time | BK Delay |
+| MAN, AUTO-L, AUTO-R | Key Type: Straight, Paddle L, Paddle R |
+| User define | KNOB, in the Buttons topic |
+| ON/OFF Beep | Power Beep |
+
+### Receive
+
+| Setting | Values | What it does |
+|---|---|---|
+| Filter Mode | Stock, Simple, Edges | Stock works like twin passband tuning: two fixed filters, and you hear where they overlap. With Simple, the filter knob sets the width, or the center after a press. With Edges, it sets the low edge, or the high edge after a press |
+| Filter Width, Center, Low, High | Hz | The same passband by the numbers, in Simple and Edges |
+
+### Noise
+
+| Setting | Values | What it does |
+|---|---|---|
+| Digital NR | Off, Low, Medium, High | Less hiss behind voice and CW. Very weak signals get weaker, too, so turn it off when you're digging for one. It leaves the data modes alone |
+| Auto Notch | Off, On | Finds and removes up to three steady carriers. SSB only |
+| Notch, Notch Pitch, Notch Width | 50 to 1500 Hz wide | Your own notch: 50 to 300 Hz for a carrier, 500 Hz and up for a station next to yours. CW, SSB, data and AM/FM each remember theirs |
+| Notch Follow | On, Off | The notch stays on the carrier when you tune |
+| Peak Filter, Peak Width | 80 Hz (40 or 150) | An audio peak filter at your CW tone. The station you're on stands out, and you still hear the others behind it. CW only |
+
+### CW
+
+| Setting | Values | What it does |
+|---|---|---|
+| CW Message | | Opens the four [messages](#messages) |
+| CW Volume | 0 to 100 % | Sidetone level, now down to almost nothing. 50 % is the stock default |
+| Sidetone | Soft, Warm, Stock | Soft is smooth, Warm is a bit fuller, and Stock is the slightly harsher one you know |
+| Break-In | On, Off | Off is for practice: sidetone only |
+| BK Delay | 0 to 1000 ms | Time from your last dit until the radio goes back to receive. 0 really is 0 now. In stock, it's 50 ms |
+| RX Delay | 53 ms (down to 20) | The receiver stays muted this long after the changeover. Less lets you hear more between letters, but it can click |
+| CW Focus | Off, On | The [second main screen](#cw-focus) |
+| CW Decoder | Off, On | Copies 8 to 47 WPM. Hold KEY to turn it on or off |
+| Decoder Style | Thin, Big | One scrolling line in CW Focus, or two lines of large letters |
+| Text Color | | The color of the decoded text |
+| Key Type | Straight, Paddle L, Paddle R | Straight is also for bugs |
+| Side Jack | CAT, Paddle, Straight | Lets you plug a second key into the lower jack of the head unit. Set it before you connect the key, and set it back to CAT before you connect a computer |
+| Key Debounce | 5 ms (1 to 15, or Off) | Cleans up bouncing contacts, or a bug with scratchy dits |
+| Stuck Key | 10 s (5 to 60, or Off) | A key that's down for this long is ignored until you let go. Raise it if you key down to tune an amplifier |
+
+### Voice
+
+| Setting | Values | What it does |
+|---|---|---|
+| Clean TX | On, Off | Keeps voice peaks close to the power you set, so you splatter less. Off is the stock transmitter |
+| Voice Message | | Opens the four [messages](#messages) |
+
+### Transmit
+
+| Setting | Values | What it does |
+|---|---|---|
+| Power | 0.1, 0.2, 0.5 and 1 to 20 W | Now also for QRPp. TUNE still sends 5 W, and the SWR sweep 2 W, whatever you set |
+| Low Power | 1 W (0.1 to 20) | Where the button function Low Power takes you |
+| SWR Sweep | | Opens the [SWR sweep](#swr-sweep) |
+| TX Limit | 10 min (1 to 30, or Off) | Time-out timer for voice and data. The screen counts down the last 10 seconds |
+| Country | USA, Canada, UK, Germany, Australia, New Zealand, Japan, or an IARU region | Not on the list? Take your IARU region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific |
+| License | Off, or a class of your country | The frequency turns amber where you can't use this mode, and dashed lines on the scope mark the edges. It counts your whole signal, so LSB on 7.177 is amber for a US General. It never stops you from transmitting, and it doesn't know power limits |
+
+For the USA and Japan, the mode segments are the legal ones. For all others, they come from the IARU band plan, which is a recommendation.
+
+### Tuning
+
+| Setting | Values | What it does |
+|---|---|---|
+| XIT | -500 to +500 Hz | Shifts only your transmit frequency |
+| Fast Dial | Off, Low, Medium, High | Spin the dial fast, and each click goes further. Slow tuning stays as it is |
+| Dial Returns | 15, 10, 5, 3 s | After POW, KEY and the like, the dial goes back to tuning after this time |
+| Separate VFOs | Off, Basic, Full | What each VFO keeps to itself. Off is stock. Basic adds volume, RIT, XIT, span and filters. Full adds notch, noise reduction, tuning step and VFO Scroll on top |
+
+### Display
+
+| Setting | Values | What it does |
+|---|---|---|
+| Span | 48, 40, 32, 25, 20, 16, 12.8, 10, 8, 6.4, 5, 4, 3.2, 2.5, 2, 1.6 kHz | How much of the band the scope shows |
+| Contrast | Stock, Medium, High | Makes weak signals stand out in the waterfall. Daylight has its own value, which starts at High |
+| Palette | Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night, Gray, Pink | Scope and waterfall colors |
+| VFO Scroll | Center, Straight, Push, Page | What moves when you tune. Center is stock: the signals move and leave slanted trails. Straight keeps the trails vertical. With Push and Page, the scope stands still and you move across it. At the edge, it slides (Push) or jumps (Page) |
+| Recenter | Off, 3, 5, 10 s | For Push and Page: puts you back in the center when you've stopped tuning |
+| Daylight | Off, On | Dark text on a light screen, for operating in the sun |
+| Dim After | Off, 15 s to 10 min | Dims the backlight when you've left the radio alone. Any knob or button brings it back |
+
+### Buttons
+
+Here you choose the functions for the [knobs and buttons](#knobs-and-buttons), and for the keys of the hand mic as before.
+
+### System
+
+| Setting | Values | What it does |
+|---|---|---|
+| Battery | LiFePO4, Li-ion 3S, Lead-acid, Off | Sets where the voltage turns amber and red: 12.0 and 11.5 V for LiFePO4, 11.1 and 10.8 V for Li-ion 3S, 12.2 and 11.8 V for lead-acid |
+| Low Batt Power | Off, 1 to 20 W | Caps your power once the voltage is red |
+| De-FUNC | 5 s (3, 10 or 30, or Off) | FUNC turns itself off if you don't press another button. With Off it stays on, as in stock |
+| FUNC Wink | On, Off | The FUNC light winks while it's waiting for a button |
+| Power On | CRT, Refit, Noise, Fade in, Stock | How the screen comes up |
+| Power Off | CRT, Band fade, Stock | How it goes out |
+| Power Beep | Tune, Off, Dit dit | Tune is the stock melody. Dit dit is silent at power-on and sends you off with two dits |
+| Version | | The version of both units, the day you last flashed, and the source they were built from |

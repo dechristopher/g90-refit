@@ -11,15 +11,15 @@ const FILMS = [
   ['colors', 'Contrast, colors and daylight', 'Make weak signals easier to see, select one of ten color palettes, or use a light screen in the sun.'],
 ];
 const FIGURES = [
-  ['39', 'Volume steps', 'The steps are even, and the lowest one is 23 dB quieter than before.'],
   ['0.2s', 'Antenna tuner', 'A new algorithm calculates the match, and then shows the SWR that it reached.'],
   ['0.1W', 'QRPp', 'You can set the power to 0.5, 0.2 or 0.1 W.'],
-  ['4+4', 'Messages', 'Four CW messages and four voice messages can call CQ for you.'],
-  ['0ms', 'Break-in delay', 'Zero is a real zero, so you hear the band sooner after your last dit.'],
   ['12.0V', 'Battery warning', 'The voltage changes color at the right level for your battery. The radio can also reduce its power.', 'amber'],
+  ['4+4', 'Messages', 'Four CW messages and four voice messages can call CQ for you.'],
+  ['TUNED', 'CW Auto Tune', 'Hold a button, and the radio tunes to the CW station that you hear.', 'green'],
+  ['2nd', 'Another key', 'Connect a second paddle or a straight key to the jack on the head unit.'],
   ['NR', 'Noise reduction', 'It has three levels. An automatic notch removes whistles in SSB.'],
-  ['TX', 'Clean TX', 'Loud words spread less onto the stations next to you.', 'red'],
-  ['10min', 'Transmit limit', 'A stuck PTT or Morse key does not keep you on the air.'],
+  ['7.177', 'License limits', 'The frequency turns amber where your license does not permit your mode. You select your country and your class.', 'amber'],
+  ['18+18', 'Your own functions', 'There are 18 functions for the two knobs, and 18 for the buttons. You select them on the radio.'],
 ];
 const WIDE = 4;                                                // frames side by side in a sheet
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -94,7 +94,7 @@ export function gallery(root) {
   }, { rootMargin: '120px' }).observe(canvas);
   addEventListener('resize', () => { if (films[at].steps) films[at].draw(canvas, ms); });
 
-  root.querySelector('.figures').replaceChildren(...FIGURES.map(([figure, title, text, colour]) => {
+  document.querySelector('.figures').replaceChildren(...FIGURES.map(([figure, title, text, colour]) => {
     const item = document.createElement('div'), picture = digits(figure);
     if (colour) picture.classList.add(colour);
     const h = document.createElement('h3'), p = document.createElement('p');
