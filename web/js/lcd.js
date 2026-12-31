@@ -57,7 +57,7 @@ export class Lcd {
     out.drawImage(this.c.canvas, 0, 0, WIDTH * times, HEIGHT * times);
   }
 
-  /** unit: small, at the left. line: what happens. big: a number, as the frequency is. meter: 0 to 1. tiles: [[text, colour]]. note: below it */
+  /** unit: small, at the left. line: what happens. big: a number, as the frequency is, and larger with a %. meter: 0 to 1. tiles: [[text, colour]]. note: below it */
   set(show) {
     Object.assign(this.show, show);
     this.draw();
@@ -97,16 +97,21 @@ export class Lcd {
     if (note) this.right(note, 157, 3, C.text);
     this.print(unit, 3, 18, C.gray);
     this.print(line, 3, 30, C.gold);
-    this.right(big, 156, 17, C.text, 2, 3);
-    this.meter(meter ?? (this.levels[80] + this.levels[81] + this.levels[72]) / 60);
+    if (big.endsWith('%')) this.right('%', 156, 26, C.text, 2, 3), this.right(big.slice(0, -1), 143, 14, C.text, 4, 5);          // how far it is, to be read from afar
+    else this.right(big, 156, 17, C.text, 2, 3);
+    this.meter(meter ?? (this.levels[80] + this.levels[81] + this.levels[72]) / 60, meter === null);
     this.scope();
     this.enlarge();
   }
 
-  meter(part) {                                                // the S-meter, which goes over the end when all is done
-    const scale = ['1', '3', '5', '7', '9', '+20', '+40', '+60'], lit = Math.round(part * 36);
+  meter(part, scale) {                                         // the S-meter, or without its scale how far it is
+    const lit = Math.round(part * 36);
+    if (!scale) {
+      for (let i = 0; i < 39; i++) this.box(3 + i * 4, 53, 3, 8, i < part * 39 ? C.green : C.dim);
+      return;
+    }
     this.print('S', 2, 50, C.gray);
-    scale.forEach((label, i) => this.print(label, [12, 28, 44, 60, 76, 92, 114, 136][i], 43, C.gray));
+    ['1', '3', '5', '7', '9', '+20', '+40', '+60'].forEach((label, i) => this.print(label, [12, 28, 44, 60, 76, 92, 114, 136][i], 43, C.gray));
     for (let i = 0; i < 36; i++) this.box(12 + i * 4, 52, 3, 8, i < lit ? i < 22 ? C.green : i < 27 ? C.yellow : C.red : C.dim);
   }
 

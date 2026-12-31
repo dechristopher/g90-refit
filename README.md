@@ -139,7 +139,7 @@ Do you want to help? [CONTRIBUTING.md](CONTRIBUTING.md) tells you how, with or w
 
 ## Thanks
 
-- Xiegu, for a radio that is worth all this work.
+- Xiegu, for a killer radio.
 - Dale Farnsworth, for [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw). It flashed every version of Refit on the way to 2.0.
 - He-no3opbc9l, for [xg-flasher](https://github.com/He-no3opbc9l/xg-flasher), which showed that a web page can flash a G90.
 - Everyone who wrote down what bothers them about the G90. Many of the fixes above are yours.

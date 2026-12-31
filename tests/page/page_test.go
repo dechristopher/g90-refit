@@ -25,6 +25,8 @@ const (
 	usualWide, usualHigh = 1240, 860
 	cursor               = "getComputedStyle(document.querySelector('[data-key=\"%s\"]')).cursor"
 	isDark               = "document.querySelector('#lcd').classList.contains('off')"
+	comesUp              = "getComputedStyle(document.querySelector('#lcd')).animationName === 'expand'" // as the picture of an old television
+	howFar               = "document.querySelector('#lcd').getAttribute('aria-valuetext')"
 )
 
 // What the page is made of has tests of its own, which need no browser.
@@ -62,11 +64,69 @@ func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
 	p.click(`[data-key="POWER"]`)
 	check.That(t, ask[bool](p, isDark), "POWER does not switch the screen off")
 	p.shoot("off")
+	check.That(t, !ask[bool](p, comesUp), "it comes up while it goes off")
 	p.click(`[data-key="DIAL"]`)
-	check.That(t, !ask[bool](p, isDark), "the screen stays dark")
+	check.That(t, !ask[bool](p, isDark) && ask[bool](p, comesUp), "the screen stays dark, or is there at once")
+	p.shoot("on")
 	p.click("#goal-stock")
 	p.is("#title", "Go back to stock")
 	p.click(`[data-key="FUNC"]`) // it tells nothing about Refit there
+
+	for _, button := range []string{"#go", "#goal-own", "#goal-refit"} { // #go: there are no files yet, so it only shows what is missing
+		p.click(`[data-key="POWER"]`)
+		check.That(t, ask[bool](p, isDark), "before %s: POWER does not switch the screen off", button)
+		p.click(button)
+		check.That(t, !ask[bool](p, isDark) && ask[bool](p, comesUp), "%s leaves the screen dark", button)
+	}
+}
+
+// The little screen of the page lies in the glass of the drawing, at any size.
+func TestTheScreenIsInItsPlace(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	for _, size := range [][2]int{{1240, 860}, {1366, 700}, {390, 900}} {
+		p.size(size[0], size[1])
+		edge := ask[[5]float64](p, `(() => { const a = document.querySelector('#view .glass').getBoundingClientRect(), b = document.querySelector('#lcd').getBoundingClientRect(), one = a.width / 100;
+			return [(b.left - a.left) / one, (a.right - b.right) / one, (b.top - a.top) / one, (a.bottom - b.bottom) / one, b.width / b.height]; })()`)
+		for _, percent := range edge[:4] {
+			check.Between(t, percent, 3.5, 6.5, "%v: %v", size, edge)
+		}
+		check.Between(t, edge[4], 1.24, 1.26, "%v", size)
+	}
+}
+
+// Nobody is to turn the radio on before the page listens to it. While it does, the POWER on the page is not the one that it asks for.
+func TestTheRadioIsTurnedOnAfterStart(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.has("#panel", "Both files verified")
+	p.click(`[data-key="POWER"]`)
+	p.click("#go")
+	for _, now := range []struct {
+		unit  firmware.Unit
+		says  string
+		parts int // that it points at
+	}{{firmware.Main, "Press POWER on your radio", 1}, {firmware.Head, "Hold the VOL knob in and press POWER", 2}} {
+		unit := now.unit
+		p.is("#title", fmt.Sprintf("Flash the %s unit", unit))
+		check.That(t, ask[bool](p, "document.querySelector('#lcd').hidden"), "%s: there is a screen where the cable goes", unit)
+		said := p.text("#panel")
+		check.That(t, !regexp.MustCompile("(?i)press power|turn it on|vol knob").MatchString(said), "%s: it says %s", unit, said)
+		check.That(t, strings.Contains(said, "Click Start before you turn on the radio"), "%s: it says %s", unit, said)
+
+		p.flash(unit, "")
+		p.is("#todo", now.says)
+		check.That(t, !ask[bool](p, isDark) && ask[bool](p, comesUp), "%s: the screen does not come up", unit)
+		check.Equal(t, p.count(".hot"), now.parts)
+		p.click(`[data-key="POWER"]`)
+		check.That(t, !ask[bool](p, isDark), "%s: the POWER on the page switches the screen off", unit)
+		p.click("#stop") // nothing has happened: it begins again
+		p.wait("document.querySelectorAll('.cell').length === 3 && !!document.querySelector('#start')")
+		check.Equal(t, p.text("#start"), "Start")
+		p.click("#skip")
+	}
+	p.is("#title", "That's it. 73!")
 }
 
 func TestWhichFilesItTakes(t *testing.T) {
@@ -167,9 +227,12 @@ func TestFlashingBothUnits(t *testing.T) {
 	p.said("Press POWER")
 	p.shoot("main-waiting")
 	check.That(t, ask[string](p, fmt.Sprintf(cursor, "POWER")) != "pointer", "the POWER of the page can be pressed, but now it is about the real one")
-	p.said("Erasing")
+	p.said("Erasing, ")
 	p.shoot("erasing")
-	p.wait("/^Writing/.test(document.querySelector('#doing')?.textContent) && /^[5-7][0-9]%$/.test(document.querySelector('#percent').textContent)")
+	p.wait("/^Writing, [5-7][0-9]%$/.test(" + howFar + ")")
+	p.click(`[data-key="POWER"]`)
+	check.That(t, !ask[bool](p, isDark), "the screen can be switched off while it tells how far it is")
+	check.That(t, !regexp.MustCompile(`\d|(?i)writing`).MatchString(p.text("#panel")), "the panel tells it, too: %s", p.text("#panel"))
 	p.shoot("writing")
 	p.is("#title", "Flash the head unit")
 	p.received(today(t, firmware.Main))
@@ -201,6 +264,8 @@ func TestAnErrorOnTheWayBackToStock(t *testing.T) {
 	p.click("#go")
 	p.flash(firmware.Main, "r.switchOn(3000); r.faults[20] = { error: true }")
 	p.has("#now", "could not erase or write")
+	check.Equal(t, ask[string](p, "document.querySelector('#now').role"), "alert")                // it is read out at once
+	p.wait("/^Writing, [0-9]+%$/.test(" + howFar + ") && !document.querySelector('#lcd').hidden") // and the screen still tells how far it came
 	p.has("#start", "Try again")
 	p.shoot("error")
 	p.size(390, 1500)

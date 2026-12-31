@@ -15,6 +15,7 @@ const lcd = new Lcd($('lcd')), STEPS = ['files', 'main', 'head', 'done'], NAME =
 
 let release = null, goal = 'refit', step = 'files', port = null, stop = false;
 let doing = '', before = '';                                   // with the radio: '' nothing, 'waiting' for it, 'going'; the same when the page was last drawn
+let percent = null;                                            // how much of the unit is written, also when it broke off there
 let said = '', trouble = '', fetched = false;                  // about the files; what went wrong with a unit; has Xiegu's page been opened
 const stock = {}, own = {}, flashed = {};                      // unit: { name, bytes }; what is to go in, if it is somebody's own; unit: true
 const chosen = () => goal === 'own' ? own : stock;
@@ -58,7 +59,7 @@ const GOALS = {
 const FILE = { main: 'G90_MainUnit_Fw_V1.81.xgf', head: 'G90_DispUnit_Fw_V1.81.xgf' };
 const OTHER = { refit: 'Install Refit', stock: 'Go back to stock 1.81', own: 'Flash your own files' };
 const ABOUT = {
-  main: ['Step 1 of 2', 'Flash the main unit', 'The main unit is the box with the antenna connector.'],
+  main: ['Step 1 of 2', 'Flash the main unit', 'The main unit is the radio body with the antenna connector.'],
   head: ['Step 2 of 2', 'Flash the head unit', 'The head unit is the front panel with the screen and the knobs.'],
 };
 
@@ -73,6 +74,7 @@ const choose = () => $('choose').click();
 function nudge() {
   for (const slot of document.querySelectorAll('.slot:not(.here)')) slot.classList.remove('look'), void slot.offsetWidth, slot.classList.add('look');
   document.querySelector('.slot:not(.here)')?.focus({ preventScroll: true });
+  power(true);
 }
 
 function files() {
@@ -102,29 +104,30 @@ function files() {
     tiles: Object.keys(UNITS).map(unit => [unit.toUpperCase(), has[unit] ? '#00ff00' : '#6a6a70']) });
 }
 
+/** While the radio is busy, its screen on the page tells how far it is, and only that. The panel tells what to do, one thing at a time. */
+function notice(sign, title, text, note, act) {
+  return el('div', { class: 'notice' }, sign, el('div', {}, el('h2', { id: 'todo', role: 'status' }, title), el('p', { class: 'say', id: 'now', role: !!trouble && 'alert' }, text), note && el('p', {}, note)), el('div', { class: 'act' }, act));
+}
+const sign = (name, d) => el('span', { class: `num ${name}`, html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` });
+const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4';
+
 function unit() {
-  const main = step === 'main', waiting = doing === 'waiting', state = waiting ? 'done' : 'now';
-  $('view').innerHTML = doing ? front(!waiting ? [] : main ? ['power'] : ['volume', 'power']) : main ? back(['comm', 'still']) : side(['head', 'still']);
-  if (doing === 'going') {
-    $('panel').replaceChildren(el('div', { class: 'going' },
-      el('p', { class: 'percent', id: 'percent', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100 }),
-      el('div', {}, el('h2', { id: 'doing', role: 'status' }), el('p', { class: 'say', id: 'now' }), el('p', {}, main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.')),
-      el('div', { class: 'act' }, link('stop', 'Stop', halt, true))));
-  } else if (trouble) {
-    $('panel').replaceChildren(el('div', { class: 'going' },
-      el('span', { class: 'num' }, '!'), el('div', {}, el('h2', {}, 'Not finished'), el('p', { class: 'say', id: 'now', role: 'alert' }, trouble)), el('div', { class: 'act' }, button('start', 'Try again', start))));
-  } else {
-    $('panel').replaceChildren(el('div', { class: 'cells' },
-      cell(1, state, 'Turn it off', 'Hold POWER until the radio turns off. If it stays on, disconnect the DC power cable for 5 seconds.'),
-      cell(2, state, 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
-      cell(3, 'now', 'Turn it on',
-        waiting ? el('p', { class: 'say', id: 'now', role: 'status' }) : main ? 'Click Start. Then press POWER.' : 'Click Start. Then hold the VOL knob in and press POWER.',
-        ...waiting ? [el('span', { class: 'wait' }, 'Waiting for your radio'), link('stop', 'Stop', halt, true)] : [button('start', 'Start', start)])));
-  }
+  const main = step === 'main', stopping = link('stop', 'Stop', halt, true);
+  if (shows()) $('view').innerHTML = front(doing !== 'waiting' ? [] : main ? ['power'] : ['volume', 'power']);
+  else $('view').innerHTML = main ? back(['comm', 'still']) : side(['head', 'still']);
+  $('panel').replaceChildren(doing === 'waiting' ? notice(sign('wait', POWER), ...WAIT[step].waiting, '', stopping)
+    : doing ? notice(sign('', PLUG), 'Do not disconnect anything', 'Leave the DC power and the USB cable connected until this unit is finished.', main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.', stopping)
+      : trouble ? notice(el('span', { class: 'num bad' }, '!'), 'Not finished', trouble, '', button('start', 'Try again', start))
+        : el('div', { class: 'cells' },
+          cell(1, 'now', 'Turn it off', 'Hold POWER until the radio turns off. If it stays on, disconnect the DC power cable for 5 seconds.'),
+          cell(2, 'now', 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
+          cell(3, 'now', 'Start the transfer', `Click Start before you turn on the radio.${main ? ' If the browser asks for a port, select the USB cable.' : ''}`, button('start', 'Start', start))));
   others(...doing ? [] : [
     link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true)]);
-  if (!doing) lcd.set({ unit: UNITS[step], line: 'Ready', big: '', meter: null, tiles: [], note: '' });
+  if (!doing && percent !== null) usual({ ...shown, line: 'Stopped', note: '' });
 }
+/** Is the front in sight? For the cable of a unit it is the back or the side. */
+const shows = () => !UNITS[step] || !!doing || percent !== null;
 
 function done() {
   const all = flashed.main && flashed.head, refit = goal === 'refit' && all;
@@ -150,8 +153,9 @@ function render(jump) {
   $('questions').hidden = step !== 'files', $('gallery').hidden = step !== 'files' || goal !== 'refit';
   $('log-box').hidden = !$('log').textContent;
   ({ files, main: unit, head: unit, done })[step]();
-  $('lcd').hidden = UNITS[step] && !doing;                    // only the front has a screen
-  if (jump || UNITS[step]) power(true);
+  $('stage').classList.toggle('busy', !!UNITS[step] && shows());
+  $('lcd').hidden = !shows(), $('lcd').setAttribute('aria-hidden', doing !== 'going');
+  power(shows());                                              // whatever one does on the page brings the screen back
   lcd.draw();
   tab(step === 'done' ? 'Done' : trouble ? 'Not finished' : '');
   if (jump) scrollTo({ top: 0 }), $('title').focus({ preventScroll: true });
@@ -159,10 +163,9 @@ function render(jump) {
   before = doing;
 }
 const tab = text => { document.title = text ? `${text} · G90 Refit` : NAME; };
-const go = where => { step = where, trouble = '', render(true); };
+const go = where => { step = where, trouble = '', percent = null, render(true); };
 const begin = () => go(chosen().main ? 'main' : 'head');
 const write = (id, text) => { if ($(id) && $(id).textContent !== text) $(id).textContent = text; };
-const say = text => write('now', text);
 const log = text => {
   const box = $('log');
   box.textContent = (box.textContent + text.replace(/\r\n?/g, '\n').replace(/[^\x20-\x7e\n]/g, '')).slice(-20_000);
@@ -238,7 +241,7 @@ async function start() {
   try {
     await connect();
     const file = await fileFor(unit);
-    trouble = '', stop = false;
+    trouble = '', percent = null, stop = false;
     awake = await navigator.wakeLock?.request('screen').catch(() => null);
     log(`${$('log').textContent ? '\n' : ''}--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
     const complete = await flash(port, unit, file, watch(unit, file), () => stop);
@@ -246,11 +249,12 @@ async function start() {
     go(unit === 'main' && chosen().head ? 'head' : 'done');
     if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
   } catch (error) {
-    const erased = doing === 'going';
+    const waited = doing === 'waiting';
     doing = '';
-    if (error.name !== 'NotFoundError') {                      // else no port was chosen
+    if (error instanceof Stopped && waited) log(`\n${error.message}\n`);                      // nothing has happened: back to the three steps
+    else if (error.name !== 'NotFoundError') {                 // else no port was chosen
       if (port?.error) await port.close(), port = null;
-      trouble = error instanceof Stopped ? erased ? 'You stopped the transfer, so this unit has no firmware now. To flash it again, disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.' : 'You stopped before the transfer started. Your radio is not changed.'
+      trouble = error instanceof Stopped ? 'You stopped the transfer, so this unit has no firmware now. To flash it again, disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.'
         : `${error.message}${error instanceof RadioError ? ' The bootloader still works, so you can try again as often as you need.' : ''}`;
       log(`\n${error.message}\n`);
     }
@@ -262,43 +266,43 @@ async function start() {
 
 /* POWER only asks the main unit to cut the supply. It cannot do that while the units do not hear each other, or without its firmware. */
 const STUCK = 'If it does not turn off, disconnect the DC power cable, wait 5 seconds, and connect it again.';
-const WAIT = {
-  main: { waiting: 'Press POWER.', running: `The radio is already on. Hold POWER until it turns off. Then press POWER again. ${STUCK}` },
-  head: { waiting: 'Hold the VOL knob in and press POWER. Release the knob when this page shows "Erasing".', missed: 'The radio started normally. Turn it off. Then hold the VOL knob in and press POWER again.',
-    running: `The radio is already on. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}` },
+const WAIT = {                                                 // what to do now, and more about it
+  main: { waiting: ['Press POWER on your radio', 'The transfer starts when the radio turns on.'],
+    running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then press POWER again. ${STUCK}`] },
+  head: { waiting: ['Hold the VOL knob in and press POWER', 'Release the knob when the screen on this page shows "Erasing".'],
+    missed: ['Turn your radio off and try again', 'It started normally. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again.'],
+    running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}`] },
 };
+const LINE = { waiting: 'Waiting', running: 'Radio is on', missed: 'Normal start' };
 
 function watch(unit, file) {
   let began = 0;
-  const all = Math.ceil(file.length / BLOCK), usb = ['USB', '#00ff00'];
-  const percent = n => { $('percent').innerHTML = `${n}<small>%</small>`, $('percent').setAttribute('aria-valuenow', n); };
-  const phase = (title, text) => write('doing', title), hold = 'Do not disconnect the power or the USB cable.';
+  const all = Math.ceil(file.length / BLOCK), USB = ['USB', '#00ff00'], TX = ['TX', '#ff4040'];
+  const far = (line, n, more) => {                             // the screen, for the eye and for the ear
+    const big = `${n}%`;
+    percent = n;
+    usual({ unit: UNITS[unit], line, big, meter: n / 100, tiles: [USB], note: '', ...more });
+    for (const [name, value] of Object.entries({ role: 'progressbar', 'aria-label': UNITS[unit], 'aria-valuenow': n, 'aria-valuetext': `${line}, ${big}` })) $('lcd').setAttribute(name, value);
+    tab(`${big} ${line.toLowerCase()}`);
+  };
   return {
     text: log,
     state(name, erased) {
       const wait = WAIT[unit][name];
       if (wait) {
         if (doing !== 'waiting') doing = 'waiting', render();
-        say(wait);
-        $('now').classList.toggle('bad', name !== 'waiting');
-        lcd.set({ unit: UNITS[unit], line: name === 'running' ? 'Turn it off' : name === 'missed' ? 'Hold VOL' : unit === 'head' ? 'Hold VOL + POWER' : 'Press POWER', big: '', meter: 0, tiles: [usb], note: '' });
+        write('todo', wait[0]), write('now', wait[1]);
+        usual({ unit: UNITS[unit], line: LINE[name], big: '', meter: 0, tiles: [USB], note: '' });
         return;
       }
       if (doing !== 'going') doing = 'going', render();
-      if (name === 'erasing') {
-        percent(erased), phase('Erasing the old firmware'), say(hold), tab(`Erasing the ${unit} unit`);
-        lcd.set({ unit: UNITS[unit], line: 'Erasing', big: `${erased}`, meter: 0, tiles: [usb], note: '' });
-      } else if (name === 'writing') {
-        began = performance.now();
-      } else if (name === 'finishing') {
-        percent(100), phase('Finishing'), say('Please wait.');
-        lcd.set({ line: 'Finishing', big: '100', meter: 1, note: '' });
-      }
+      if (name === 'erasing') far('Erasing', erased);
+      else if (name === 'writing') began = performance.now();
+      else if (name === 'finishing') far('Finishing', 100);
     },
     progress(sent) {
-      const left = Math.ceil((performance.now() - began) / sent * (all - sent) / 1000), n = Math.floor(100 * sent / all);
-      percent(n), phase(`Writing the ${unit} unit`), say(`${left ? `About ${left} s left. ` : ''}${hold}`), tab(`${n}% ${unit} unit`);
-      lcd.set({ line: 'Writing', big: `${n}`, meter: sent / all, tiles: [usb, ['TX', '#ff4040']], note: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+      const left = Math.ceil((performance.now() - began) / sent * (all - sent) / 1000);
+      far('Writing', Math.floor(100 * sent / all), { tiles: [USB, TX], note: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` });
     },
   };
 }
@@ -306,7 +310,7 @@ function watch(unit, file) {
 // ---- the radio on the page can be touched ----
 
 const KEYS = { VOL: '39 volume steps', FILTER: 'Width and center', PRE: 'Hold: all 48 kHz', CMP: 'Hold: peak filter', NB: 'Hold: notch filter', AGC: 'Hold: RF gain', VM: 'VFO or memory', FUNC: 'Hold: new menu', MW: 'Hold: filter mode',
-  'A/B': 'Hold: Break-In', DIAL: 'Hold: RIT', TUNE: 'Hold: match antenna', POW: 'Hold: SWR sweep', KEY: 'Hold: CW decoder', LOCK: 'After FUNC: zoom' };
+  'A/B': 'Hold: Break-In', 'MODE left': 'Hold: message 1', 'MODE right': 'Hold: message 2', 'BAND left': 'Hold: message 3', 'BAND right': 'Hold: message 4', DIAL: 'Hold: RIT', TUNE: 'Hold: match antenna', POW: 'Hold: SWR sweep', KEY: 'Hold: CW decoder', LOCK: 'After FUNC: zoom' };
 let shown = {}, later = 0;
 
 /** What its screen shows when nothing is going on. */
@@ -314,10 +318,18 @@ function usual(show) {
   shown = show, clearTimeout(later);
   lcd.set(show);
 }
-function power(on) { $('lcd').classList.toggle('off', !on); }
+function power(on) {
+  const { classList } = $('lcd');
+  if (on === classList.contains('off')) classList.toggle('off', !on), classList.toggle('on', on);             // on: as the picture of a television comes up
+}
 $('view').onclick = event => {
   const key = event.target.closest('[data-key]')?.dataset.key, off = $('lcd').classList.contains('off');
-  if (!key) return;
+  if (!key || doing === 'going') return;
+  if (doing) {                                                 // the page asks for POWER: that of the real one
+    clearTimeout(later), lcd.set({ ...shown, line: 'On the real radio' });
+    later = setTimeout(() => usual(shown), 2500);
+    return;
+  }
   power(key === 'POWER' ? off : true);
   if (key === 'POWER' || off) return usual(shown);             // as on the radio, the first key only brings the screen back
   clearTimeout(later);
@@ -328,7 +340,7 @@ $('view').onclick = event => {
 // ---- wiring ----
 
 const over = on => {
-  if (step === 'files') lcd.set(on ? { ...shown, line: 'Drop them here', big: '' } : shown);
+  if (step === 'files') power(true), lcd.set(on ? { ...shown, line: 'Drop them here', big: '' } : shown);
   for (const each of document.querySelectorAll('.cell:nth-child(-n+2)')) each.classList.toggle('over', on && step === 'files' && !!each.querySelector('#pick'));
 };
 $('choose').onchange = () => take([...$('choose').files]);

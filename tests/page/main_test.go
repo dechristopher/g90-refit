@@ -286,8 +286,8 @@ func (p tab) flash(unit firmware.Unit, script string) {
 	p.t.Helper()
 	ask[any](p, `(() => {
 		window.radio = null, document.body.dataset.said = '';
-		window.notes ??= new MutationObserver(() => { for (const e of document.querySelectorAll('#now, #doing')) document.body.dataset.said += e.textContent + '\n'; });
-		notes.observe(document.body, { subtree: true, childList: true, characterData: true });
+		window.notes ??= new MutationObserver(() => { for (const say of [...document.querySelectorAll('#todo, #now')].map(e => e.textContent).concat(document.querySelector('#lcd').getAttribute('aria-valuetext') ?? '')) document.body.dataset.said += say + '\n'; });
+		notes.observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-valuetext'] });
 	})()`)
 	p.click("#start")
 	p.radio(unit, script)
