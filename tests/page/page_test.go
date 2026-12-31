@@ -53,6 +53,30 @@ func TestWhatThePageBeginsWith(t *testing.T) {
 	p.shoot("files")
 }
 
+// The site is there before the first release. Then there is no Refit to flash, but the rest of the page works.
+func TestBeforeTheFirstRelease(t *testing.T) {
+	t.Parallel()
+	const none = "window.fetch = (real => (what, ...more) => what === 'firmware/refit.json' ? Promise.resolve(new Response('null')) : real(what, ...more))(window.fetch);"
+	p := visit(t, "", port+none, chromedp.EmulateViewport(usualWide, usualHigh, chromedp.EmulateScale(2)))
+	p.is("#todo", "Refit is not out yet")
+	p.is("#eyebrow", "Refit for OEM 1.81")
+	check.Equal(t, p.count("#go, #save, #files-note"), 0, "it offers something to flash, or reports an error")
+	p.shoot("early")
+	p.click("#goal-stock")
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.has("#panel", "Both files verified")
+	p.click("#goal-refit")
+	p.is("#todo", "Refit is not out yet")
+	p.click("#goal-stock")
+	p.click("#go")
+	p.is("#title", "Flash the main unit")
+
+	p = visit(t, "", phone+none, inPhone(390, 844))
+	p.is("#todo", "Refit is not out yet")
+	check.That(t, !strings.Contains(p.text("#panel"), "flash"), "a phone cannot flash: %s", p.text("#panel"))
+	p.shoot("early-phone")
+}
+
 // The buttons of the radio on the page tell what they do, and POWER is a switch.
 func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
 	t.Parallel()

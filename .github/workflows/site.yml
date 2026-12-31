@@ -49,27 +49,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Is there a release, and an account to put it on?
+      - name: Is there an account to put it on?
         id: ready
         run: |
-          release=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')
-          if [ -z "$release" ]; then
-            echo "::notice title=Not deployed::There is no release yet, so the page would have nothing to flash."
-          elif [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
             echo "::notice title=Not deployed::The environment \"site\" needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. See docs/releasing.md."
           else
             echo "deploy=yes" >> "$GITHUB_OUTPUT"
           fi
         env:
-          GH_TOKEN: ${{ github.token }}
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Get the latest release
         if: steps.ready.outputs.deploy == 'yes'
         run: |
+          mkdir -p web/firmware
+          release=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[].tagName')
+          if [ -z "$release" ]; then
+            echo null > web/firmware/refit.json # the page says that Refit is not out yet
+            exit
+          fi
           gh release download --repo "$GITHUB_REPOSITORY" --pattern 'G90_Refit_v*.json' --pattern SHA256SUMS --dir release
           (cd release && sha256sum --check --ignore-missing --strict SHA256SUMS)
-          mkdir -p web/firmware
           mv release/G90_Refit_v*.json web/firmware/refit.json
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,6 +78,22 @@ jobs:
         if: steps.ready.outputs.deploy == 'yes'
         with:
           node-version: 24
+      # With these two files, the next step also makes what one would flash. If Xiegu's site is down, ours can still change.
+      - name: Get V1.81 from Xiegu
+        if: steps.ready.outputs.deploy == 'yes'
+        continue-on-error: true
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 --output "$RUNNER_TEMP/stock.zip" 'https://xiegu.eu/?sdm_process_download=1&download_id=9700'
+          unzip -q -j "$RUNNER_TEMP/stock.zip" '*.xgf' -d "$RUNNER_TEMP/stock"
+          cd "$RUNNER_TEMP/stock"
+          echo '8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334  G90_DispUnit_Fw_V1.81.xgf' | sha256sum --check
+          echo 'deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac  G90_MainUnit_Fw_V1.81.xgf' | sha256sum --check
+          mkdir -p "$GITHUB_WORKSPACE/firmware/stock"
+          mv G90_*Unit_Fw_V1.81.xgf "$GITHUB_WORKSPACE/firmware/stock"
+      - name: Can this page flash the latest release?
+        if: steps.ready.outputs.deploy == 'yes'
+        run: npm test
+        working-directory: web
       - if: steps.ready.outputs.deploy == 'yes'
         run: npm ci
         working-directory: worker

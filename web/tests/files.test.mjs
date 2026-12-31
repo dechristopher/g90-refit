@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 import { dated, putTogether, sha256, STOCK, whatIs } from '../js/refit.js';
@@ -82,18 +81,4 @@ test('each unit knows the firmware of the other one', async () => {
   assert.equal(Object.values(STOCK).filter(([unit]) => unit === 'main').length, Object.values(STOCK).filter(([unit]) => unit === 'head').length + 1);
   const file = some(320, 1);
   assert.deepEqual(await whatIs(file), { sha: await sha256(file), unit: null, kind: 'unknown' });
-});
-
-// ---- with Xiegu's files, where they are at hand ----
-
-const here = name => new URL(`../../${name}`, import.meta.url), release = here('web/firmware/refit.json');
-test('with the real files', { skip: !existsSync(here('firmware/stock')) || !existsSync(release) }, async () => {
-  const refit = JSON.parse(readFileSync(release));
-  for (const [unit, about] of Object.entries(refit.units)) {
-    const stock = new Uint8Array(readFileSync(here(`firmware/stock/${about.stock.name}`)));
-    assert.deepEqual(await whatIs(stock, refit), { sha: about.stock.sha256, unit, kind: 'stock', version: '1.81' });
-    const made = await putTogether(refit, unit, stock);
-    assert.deepEqual(await whatIs(made, refit), { sha: about.refit.sha256, unit, kind: 'refit', version: refit.version });
-    assert.equal((await whatIs(Uint8Array.from([...made, ...made.subarray(0, 16)]), refit)).kind, 'based');
-  }
 });

@@ -13,13 +13,15 @@ const $ = id => document.getElementById(id);
 const XIEGU = 'https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25';
 const lcd = new Lcd($('lcd')), STEPS = ['files', 'main', 'head', 'done'], NAME = document.title, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let release = null, goal = 'refit', step = 'files', port = null, stop = false;
+let release = null, early = false, goal = 'refit', step = 'files', port = null, stop = false;
 let doing = '', before = '';                                   // with the radio: '' nothing, 'waiting' for it, 'going'; the same when the page was last drawn
 let percent = null;                                            // how much of the unit is written, also when it broke off there
 let said = '', trouble = '', fetched = false;                  // about the files; what went wrong with a unit; has Xiegu's page been opened
 const stock = {}, own = {}, flashed = {};                      // unit: { name, bytes }; what is to go in, if it is somebody's own; unit: true
 const chosen = () => goal === 'own' ? own : stock;
 const ready = () => goal === 'own' ? !!(own.main || own.head) : !!(stock.main && stock.head && (goal === 'stock' || release));
+
+// early: the site is there before the first release, so there is nothing of Refit to flash yet
 
 // ---- pieces of the page ----
 
@@ -89,7 +91,7 @@ function nudge() {
 
 function files() {
   const has = chosen(), count = Object.keys(UNITS).filter(unit => has[unit]).length, missing = Object.keys(UNITS).filter(unit => !has[unit]), all = ready();
-  const both = stock.main && stock.head, refit = goal === 'refit', mine = goal === 'own';
+  const both = stock.main && stock.head, refit = goal === 'refit', mine = goal === 'own', soon = refit && early;
   const note = said && el('p', { class: 'say bad', id: 'files-note', role: 'alert' }, said);
   const pick = text => el('span', { class: 'keep' }, link('pick', text, choose), '.');           // the period stays with it
   const source = out('Download V1.81', XIEGU);
@@ -108,11 +110,12 @@ function files() {
     ? cell(3, all ? 'now' : '', 'Flash your radio', `${mine ? 'You flash one unit at a time.' : 'You flash the main unit first, and then the head unit.'} You need the USB cable for G90 updates.`, act('go', 'Flash my G90', begin), wait || refit && link('save', 'Save files', saveFiles, true))
     : cell(3, all ? 'now' : '', refit ? 'Save the files' : 'Flash your radio', el('p', { class: 'say' }, `This browser cannot use the USB cable. Open this page in Chrome, Edge or Firefox on a computer. You can also ${refit ? 'save the files and flash them' : 'flash your files'} with g90updatefw.`), refit && act('save', 'Save both files', saveFiles), refit && wait);
   const elsewhere = away && !here;
-  $('panel').replaceChildren(elsewhere ? notice(sign('', LAPTOP), 'Continue on a computer', 'To flash your radio, open this page in Chrome, Edge or Firefox on a computer. This device cannot use the USB cable.', '', button('send', navigator.share ? 'Send the link' : 'Copy the link', send))
+  $('panel').replaceChildren(soon ? notice(sign('', CLOCK), 'Refit is not out yet', 'You will find the first release on this page.', elsewhere ? '' : 'You can already go back to stock 1.81 here, or flash your own files.', el('a', { class: 'cta', href: '#gallery', html: `See what it does ${ARROW}` }))
+    : elsewhere ? notice(sign('', LAPTOP), 'Continue on a computer', 'To flash your radio, open this page in Chrome, Edge or Firefox on a computer. This device cannot use the USB cable.', '', button('send', navigator.share ? 'Send the link' : 'Copy the link', send))
     : el('div', { class: 'cells' }, first, second, third));
-  others(refit && el('a', { href: '#gallery' }, 'See what\'s new'), elsewhere ? link('here', 'Save the files here', () => { here = true, render(); }, true) : null, ...elsewhere ? [] : Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
+  others(refit && !soon && el('a', { href: '#gallery' }, 'See what\'s new'), elsewhere && !soon ? link('here', 'Save the files here', () => { here = true, render(); }, true) : null, ...elsewhere ? [] : Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
   $('view').innerHTML = front([], true);
-  usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: all ? 'Ready' : count ? `${count} of 2 files` : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, note: '',
+  usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: soon ? 'Not out yet' : all ? 'Ready' : count ? `${count} of 2 files` : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, note: '',
     tiles: Object.keys(UNITS).map(unit => [unit.toUpperCase(), has[unit] ? '#00ff00' : '#6a6a70']) });
 }
 
@@ -121,7 +124,7 @@ function notice(sign, title, text, note, act) {
   return el('div', { class: 'notice' }, sign, el('div', {}, el('h2', { id: 'todo', role: 'status' }, title), el('p', { class: 'say', id: 'now', role: !!trouble && 'alert' }, text), note && el('p', {}, note)), el('div', { class: 'act' }, act));
 }
 const sign = (name, d) => el('span', { class: `num ${name}`, html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` });
-const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4', LAPTOP = 'M5 5.5h14v10h-14zM2.5 18.5h19';
+const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4', LAPTOP = 'M5 5.5h14v10h-14zM2.5 18.5h19', CLOCK = 'M12 7v5.5l3.5 2M12 3.5a8.5 8.5 0 1 0 .01 0';
 
 function unit() {
   const main = step === 'main', stopping = link('stop', 'Stop', halt, true);
@@ -387,7 +390,7 @@ render();
 try {
   const answer = await fetch('firmware/refit.json', { cache: 'no-cache', priority: 'low' });
   if (!answer.ok) throw new Error();
-  release = await answer.json();
+  release = await answer.json(), early = !release;             // null: site.yml has found no release
 } catch {
   said = 'The page could not load Refit. Reload the page to try again. You can still flash the stock firmware or your own files.';
 }

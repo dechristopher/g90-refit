@@ -33,9 +33,11 @@ After the check, both put today's date into the file, and the Version page of th
 
 The site is at [g90refit.com](https://g90refit.com/). It is a Cloudflare Worker without a script: Cloudflare serves the files of `web/`. `worker/wrangler.toml` has the settings, `web/_headers` has the headers, and `web/.assetsignore` names the files that stay out.
 
-`.github/workflows/site.yml` deploys it after each push to `master` that changes `web/` or `worker/`, and after each release. It runs `make check` first, and always takes the firmware from the latest release. Before the first release, it does not deploy anything. A pull request or another branch never deploys.
+`.github/workflows/site.yml` deploys it after each push to `master` that changes `web/` or `worker/`, and after each release. It runs `make check` first. A pull request or another branch never deploys.
 
-So a change to the guide is public as soon as it is on `master`. Keep the description of a new function on a branch until the release that has it.
+**The site and the firmware are separate.** Push a change to the site whenever you like. The firmware on it is always `G90_Refit_v*.json` from the latest release on GitHub, and only a new release changes that. Before the site goes out, the workflow makes both firmware files from that release with the new page, and stops if a byte is wrong. Before the first release, the page says that Refit is not out yet, and one can only flash the stock firmware and other files.
+
+`master` is what everybody sees, so its guide, pictures and maps describe the latest release. Work on the next version of the firmware on a branch, together with its documentation, and merge it when you release it. If you withdraw a release, open Actions, Site, Run workflow. The site then has the release before it.
 
 To try the site with Cloudflare, use Node.js 22.12 or newer:
 
