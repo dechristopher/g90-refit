@@ -2,6 +2,7 @@ package pictures
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
@@ -14,6 +15,7 @@ import (
 	"github.com/dechristopher/g90-refit/internal/browser"
 	"github.com/dechristopher/g90-refit/internal/check"
 	"github.com/dechristopher/g90-refit/internal/emu"
+	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 // If a picture cannot be drawn any more after a change of the firmware, that should not only be known when somebody makes a release.
@@ -163,6 +165,18 @@ func TestWhatHasChanged(t *testing.T) {
 	b.SetNRGBA(7, 9, color.NRGBA{1, 0, 0, 255})
 	b.SetNRGBA(20, 12, color.NRGBA{1, 0, 0, 255})
 	check.Equal(t, changed(a, b), image.Rect(7, 9, 21, 13))
+}
+
+// The page must not say that it has no release, or show the one before.
+func TestThePictureOfThePageHasThisVersion(t *testing.T) {
+	t.Parallel()
+	text, err := thisVersion(emu.Project().Root)
+	check.That(t, err == nil, "%v", err)
+	var r firmware.Release
+	check.That(t, json.Unmarshal(text, &r) == nil, "it cannot be read")
+	version, err := emu.Project().Version()
+	check.That(t, err == nil && r.Version == version, "it is %s and not %s: %v", r.Version, version, err)
+	check.That(t, r.Units.Main != nil && r.Units.Head != nil && len(r.Units.Main.Changes)+len(r.Units.Head.Changes) == 0, "the units are wrong")
 }
 
 // Films are in WebP files, which only a browser can write here. It must not change a pixel.

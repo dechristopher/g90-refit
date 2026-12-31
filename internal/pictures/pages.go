@@ -16,6 +16,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dechristopher/g90-refit/internal/browser"
+	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 // Composed is one of these: its name, its file, and what makes it. root: the folder of the project.
@@ -28,9 +29,34 @@ type Composed struct {
 var Pages = []Composed{{"zoom", "docs/images/zoom.gif", readmeFilm}, {"flasher", "docs/images/flasher.png", flasher}, {"banner", "docs/images/banner.png", banner},
 	{"share", "web/share.png", share}}
 
-// flasher is the page itself, with the release that is in web/firmware.
+// flasher is the page itself, as it is with a release of this version. The one in web/firmware is older, or there is none.
 func flasher(ctx context.Context, root string) ([]byte, error) {
-	return shot(ctx, root, "web/", "", 1240, 900, 1.5)
+	release, err := thisVersion(root)
+	if err != nil {
+		return nil, err
+	}
+	return shot(ctx, root, "web/", map[string]string{"web/firmware/refit.json": string(release)}, 1240, 900, 1.5)
+}
+
+// thisVersion is a release that changes nothing. The page only shows its number.
+func thisVersion(root string) ([]byte, error) {
+	p, err := firmware.Find(root)
+	if err != nil {
+		return nil, err
+	}
+	files := map[firmware.Unit]firmware.NamedFile{}
+	for _, unit := range []firmware.Unit{firmware.Main, firmware.Head} {
+		patches, err := p.Patches(unit)
+		if err != nil {
+			return nil, err
+		}
+		stock, err := p.Stock(patches)
+		if err != nil {
+			return nil, err
+		}
+		files[unit] = firmware.NamedFile{Name: stock.Name(), Data: stock.File}
+	}
+	return p.Pack(files, "picture")
 }
 
 // placed puts pictures of the radio on a page.
@@ -48,26 +74,28 @@ type picture struct {
 
 // banner is the head of the README.
 func banner(ctx context.Context, root string) ([]byte, error) {
-	return shot(ctx, root, "picture.html", `<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
+	return shot(ctx, root, "picture.html", page(`<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
 		body::before { height: 420px; mask-image: none; } body > img { position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }
 		div { position: absolute; left: 60px; top: 92px; text-align: left; }
 		.lead { margin: 30px 0 0; font-size: 24px; line-height: 1.45; } .eyebrow { margin-top: 28px; }</style>
 		<div><img src="/web/logo.svg" width="411" height="100"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.0 for OEM 1.81</p><p>by KF1BER</p></div>`+
-		placed([]picture{{"swr-bands", 560, 34, 312}, {"refit-main", 928, 34, 312}, {"cw-focus", 702, 92, 396}}), 1280, 420, 2)
+		placed([]picture{{"swr-bands", 560, 34, 312}, {"refit-main", 928, 34, 312}, {"cw-focus", 702, 92, 396}})), 1280, 420, 2)
 }
 
 // share is what a link to the flasher looks like when somebody posts it.
 func share(ctx context.Context, root string) ([]byte, error) {
-	return shot(ctx, root, "picture.html", `<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
+	return shot(ctx, root, "picture.html", page(`<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
 		body::before { height: 630px; mask-image: none; } body { overflow: hidden; text-align: center; } .logo { margin: 66px auto 0; } .lead { margin: 28px auto 0; font-size: 28px; }
 		body > img:not(.logo) { position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }</style>
 		<img class="logo" src="/web/logo.svg" width="452" height="110"><p class="lead">An open-source patch set for the Xiegu G90</p>`+
-		placed([]picture{{"swr-bands", 92, 330, 330}, {"refit-main", 778, 330, 330}, {"cw-focus", 386, 292, 428}}), 1200, 630, 1)
+		placed([]picture{{"swr-bands", 92, 330, 330}, {"refit-main", 778, 330, 330}, {"cw-focus", 386, 292, 428}})), 1200, 630, 1)
 }
 
-// shot is a picture of a page: one of ours, or this text. The radio is not there.
-func shot(ctx context.Context, root, path, html string, width, height int, scale float64) ([]byte, error) {
-	address, stop := browser.Serve(root, map[string]string{"picture.html": html})
+func page(html string) map[string]string { return map[string]string{"picture.html": html} }
+
+// shot is a picture of a page of the project. instead: files that it does not have, or that are different here. The radio is not there.
+func shot(ctx context.Context, root, path string, instead map[string]string, width, height int, scale float64) ([]byte, error) {
+	address, stop := browser.Serve(root, instead)
 	defer stop()
 	data, err := browser.Picture(ctx, width, height, scale, browser.OnEveryPage("Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [] } })"),
 		chromedp.Navigate(address+path), chromedp.Evaluate[chromedp.Void]("document.fonts.ready", chromedp.EvalAwaitPromise), chromedp.Sleep(900*time.Millisecond))

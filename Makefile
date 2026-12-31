@@ -41,9 +41,10 @@ sizes:
 	$(g90fw) sizes > build/sizes.md
 	mv build/sizes.md docs/sizes.md
 
+# One of the pictures is made from a film.
 pictures:
-	$(docs) pictures
 	$(docs) films
+	$(docs) pictures
 
 release:
 	$(g90fw) release
