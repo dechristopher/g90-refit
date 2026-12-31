@@ -456,7 +456,7 @@ func TestOnlyASCIICanBePacked(t *testing.T) {
 // Built twice it is the same, no name is there twice, and less than 700 bytes of Xiegu's part are others: README.md says so.
 func TestTheRealThing(t *testing.T) {
 	t.Parallel()
-	for unit, most := range map[Unit]int{Head: 450, Main: 250} {
+	for unit, most := range map[Unit]int{Head: 454, Main: 247} {
 		check.Each(t, unit, func(t *testing.T) {
 			patches, err := here().Patches(unit)
 			check.That(t, err == nil, "%v", err)

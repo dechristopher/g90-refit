@@ -192,7 +192,7 @@ RCLK Tune is the same as in the stock firmware.
 |---|---|
 | Battery | LiFePO4: amber below 12.0 V, red below 11.5 V. Li-ion 3S: 11.1 V and 10.8 V. Lead-acid: 12.2 V and 11.8 V. Off: no colors |
 | Low Batt Power | Off, or 1 to 20 W. The maximum power when the voltage is red |
-| De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. After you press FUNC, it turns itself off if you do not press another button in this time. Off is the same as the stock firmware |
+| De-FUNC | 5 s. You can set 3, 10 or 30 s, or Off. After you press FUNC, its light winks until you press another button. If you do not, FUNC turns itself off after this time. Off: FUNC stays on, as in the stock firmware |
 | Power On | CRT, Refit, Noise, Fade in, Stock |
 | Power Off | CRT, Band fade, Stock |
 | Power Beep | Off, Tune, Dit dit. Tune is the stock melody and the default. With Dit dit, the radio sends two dits when you turn it off, and no sound when you turn it on. The stock name is ON/OFF Beep |

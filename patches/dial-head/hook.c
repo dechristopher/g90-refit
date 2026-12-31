@@ -105,14 +105,32 @@ static void choose_func(int which, int n) { (void)which, LATEST->func_off = (uns
 static const char *func_name(int which, int n, char *room) { return (void)which, n ? format(room, "%d s", func_s[n]), room : "Off"; }
 const struct setting func_off = {0, TIMES - 1, func_now, choose_func, func_name, 0};
 
+/* Its light winks as long as it waits for a key: on for 1 s and off for a tenth, as a call on hold does on an old office telephone. It is steady while
+ * something is open that FUNC and a key have opened. A page has a loop of its own, so nothing winks there. The main loop may be busy with the scope for
+ * 30 ms, and one would see that in so short a time. So it only turns the light off, and the timer turns it on again. */
+#define LIGHT_ON (*(volatile unsigned *)0x40010c14 = 0x400)
+#define LIGHT_OFF (*(volatile unsigned *)0x40010c10 = 0x400)
+enum { LIT = 31, WINK = 34 };                                 /* of UNIT_OF_TIME */
+void after_the_keys(void) AT(0x08012c2d);
+
+static int func_waits(void) { return (unsigned short)(TICKS / UNIT_OF_TIME - FUNC_USED); }
+
+void func_light(void)                                         /* timer interrupt; replaces the call of what it ends with */
+{
+    if (FUNC && func_waits() % WINK < LIT)
+        LIGHT_ON;
+    after_the_keys();
+}
+
 static void func_goes_off(void)
 {
-    unsigned short now = (unsigned short)(TICKS / UNIT_OF_TIME);
-    int most = func_s[func_now(0)] * SECOND / UNIT_OF_TIME;
-    if (!FUNC || KEYS || DIAL_FUNCTION || !most)
-        FUNC_USED = now;
-    else if ((unsigned short)(now - FUNC_USED) >= most)
+    int most = func_s[func_now(0)] * SECOND / UNIT_OF_TIME, waits = func_waits();
+    if (!FUNC || KEYS || DIAL_FUNCTION)
+        FUNC_USED = (unsigned short)(TICKS / UNIT_OF_TIME);
+    else if (most && waits >= most)
         func_key(1);
+    else if (waits % WINK >= LIT)
+        LIGHT_OFF;
 }
 
 void dial_comes_back(void)                                    /* vfo-head, every pass of the main loop */

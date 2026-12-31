@@ -603,6 +603,125 @@ func TestWhatKeepsFUNCOn(t *testing.T) {
 	check.Equal(t, f.Byte(FuncIsOn), 0)
 }
 
+// winking is the light of FUNC, at the pin that it hangs on, and the clock: how long it has been on and off by turns.
+type winking struct {
+	*Focus
+	ms    float64 // since the last change
+	lit   bool
+	Times []float64 // on, off, on, and so on, from the first change
+}
+
+const (
+	lightOff = 0x40010C10 // and the word behind it is on
+	lightPin = 1 << 10
+	onePass  = 0x0800D2B8 // of the main loop
+)
+
+func newWinking(t *testing.T, v FocusView) *winking {
+	t.Helper()
+	l := &winking{Focus: usual(t, v)}
+	l.OnWrite(lightOff, lightOff+7, func(at, _, bits int) {
+		if on := at != lightOff; bits == lightPin && on != l.lit {
+			l.Times, l.lit, l.ms = append(l.Times, l.ms), on, 0
+		}
+	})
+	return l
+}
+
+// passes lets so many ms go by, with the timer twice in each of them, and the main loop only once in so many.
+func (l *winking) passes(ms, busy int) {
+	l.T.Helper()
+	for n := range 2 * ms {
+		l.Now++
+		l.Put(HalfMs, l.Now)
+		l.ms += 0.5
+		l.Call("func_light")
+		if n%(2*busy) == 0 {
+			l.Call(onePass)
+		}
+	}
+}
+
+func TestTheLightOfFUNCWinks(t *testing.T) {
+	// 1 s on, 0.1 s off, for as long as it waits for a key. The main loop can be busy with a picture for 30 ms, and the dark is no longer for that.
+	t.Parallel()
+	for choice, winks := range []int{12, 2, 4, 9, 27} { // none of them ends in the dark. Off: never, so they are those of 14 s
+		for _, busy := range []int{1, 30} {
+			check.Each(t, fmt.Sprint(choice, busy), func(t *testing.T) {
+				l := newWinking(t, FocusView{})
+				setFuncOff(l.Desk, choice)
+				l.passes(3000, busy)
+				check.Equal(t, len(l.Times), 0, "it winks without FUNC")
+				for range 2 {
+					l.Press(KeyFunc)
+					check.That(t, l.lit, "it is off")
+					l.Times = nil
+					l.passes([]int{14_000, 4000, 6000, 11_000, 31_000}[choice], busy)
+					if choice == 0 {
+						l.Press(KeyFunc)
+					}
+					check.That(t, !l.lit && l.Byte(FuncIsOn) == 0, "it is still on")
+					check.Equal(t, len(l.Times), 2*winks+1)
+					for i, ms := range l.Times[:2*winks] {
+						if i%2 == 0 {
+							check.Between(t, ms, 960, 1000+float64(busy))
+						} else {
+							check.Between(t, ms, 96-float64(busy), 96)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestTheLightOfFUNCIsSteadyWhileSomethingIsOpen(t *testing.T) {
+	t.Parallel()
+	for name, key := range map[string]int{"MIC GAIN": keyPOW, "VOX": KeyVolume, "SPAN": keyLock} {
+		check.Each(t, name, func(t *testing.T) {
+			l := newWinking(t, FocusView{})
+			l.Press(KeyFunc)
+			l.passes(1500, 20)
+			l.Press(key)
+			check.That(t, l.lit && l.Word(PopupOf) != 0, "nothing is open")
+			l.Times = nil
+			l.passes(5000, 20)
+			check.Equal(t, len(l.Times), 0, "it winks")
+			l.Put(PopupOf, 0) // it closes, and FUNC still waits for a key
+			l.passes(1040, 20)
+			check.Equal(t, len(l.Times), 1)
+			check.That(t, !l.lit, "it does not wink")
+		})
+	}
+}
+
+func TestBehindTheLightOfFUNCTheTimerGoesOnAsInStock(t *testing.T) {
+	t.Parallel()
+	l := newWinking(t, FocusView{})
+	times := 0
+	l.On(0x08012C2C, func() { times++ }) // it is called in the place of this one
+	l.passes(10, 5)
+	l.Press(KeyFunc)
+	l.passes(10, 5)
+	check.Equal(t, times, 40)
+}
+
+func TestAKeyBringsTheLightOfFUNCBack(t *testing.T) {
+	// Nobody sees an old wink when a page opens, which has a loop of its own: a key that goes down in the dark ends it.
+	t.Parallel()
+	l := newWinking(t, FocusView{})
+	l.Press(KeyFunc)
+	for l.passes(1, 1); l.lit; l.passes(1, 1) {
+		check.That(t, l.ms < 1100, "it does not wink")
+	}
+	l.Put(emu.Keys, KeyVM)
+	l.passes(2, 1)
+	check.That(t, l.lit, "it is dark")
+	l.Times = nil
+	l.passes(900, 1)
+	check.Equal(t, len(l.Times), 0)
+}
+
 func TestDeFUNCInTheMenu(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)

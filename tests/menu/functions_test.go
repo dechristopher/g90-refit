@@ -82,6 +82,34 @@ func TestTheOtherOneIsLeftAlone(t *testing.T) {
 	check.Equal(t, Changes(sentNow(d), before), map[int]byte{0x26: before[0x26] ^ 1})
 }
 
+func TestTheLightOfFUNCIsOnInItsListsAndOffBehindThem(t *testing.T) {
+	t.Parallel()
+	d := NewSaved(t)
+	d.Held(KeyFilter, exit) // it has its list without FUNC, too
+	check.Equal(t, d.Byte(FuncIsOn), 0)
+	open := map[string]func(d *Desk){"PRE": func(d *Desk) { funcAnd(d, KeyPre) }, "VM": func(d *Desk) { funcAnd(d, KeyVM) }}
+	for name, key := range map[string]int{"VOL": KeyVolume, "MW": KeyMW, "A/B": KeyAB, "PRE": KeyPre, "CMP": KeyCmp, "NB": KeyNB, "VM": KeyVM, "KNOB": KeyFilter} {
+		open["hold "+name] = func(d *Desk) { d.Press(KeyFunc); d.Hold(key) }
+	}
+	for name, how := range open {
+		check.Each(t, name, func(t *testing.T) {
+			d := NewSaved(t)
+			lit := false
+			d.OnWrite(0x40010C10, 0x40010C17, func(at, _, pins int) { // off, on
+				if pins == 1<<10 {
+					lit = at != 0x40010C10
+				}
+			})
+			for _, end := range []Act{exit, ok, Close} {
+				var there []any
+				d.MenuBy(func() { how(d) }, Do(func() { there = append(there, lit, d.Byte(FuncIsOn)) }), end)
+				check.Equal(t, there, []any{true, 1})
+				check.Equal(t, []any{lit, d.Byte(FuncIsOn)}, []any{false, 0})
+			}
+		})
+	}
+}
+
 func TestFUNCAndHoldingPREHasBothLists(t *testing.T) {
 	// NEXT goes from one to the other and takes nothing along that is only marked.
 	t.Parallel()

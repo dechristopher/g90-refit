@@ -38,6 +38,7 @@ void check(void) AT(0x08010d41);                              /* puts back what 
 #define TICKS (*(volatile unsigned *)0x200055d4)              /* 2000 a second */
 enum { SOON = 2000 };
 int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
+#define FUNC (*(const volatile unsigned char *)0x200071a9)
 void main_screen(void) AT(0x0800bcc1);
 
 enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050, LIGHT = 0xd0d0d0, AMBER = 0x46bcf6, BROWN = 0x0070c0 };
@@ -809,11 +810,12 @@ static void define(int which)
     if (choose_from_list(&lines[which < DEFINE_AFTER_FUNC ? KNOB + which - 1 : F_PRE + which - DEFINE_AFTER_FUNC], 0))
         keep_ours();
     clear_screen();
+    if (FUNC)
+        func_key(1);                                          /* it is used up. Its light was on until here */
 }
 
 int define_choice(int which)                                  /* FUNC, then a knob or button held */
 {
-    func_key(1);                                              /* it is used up */
     define(which);
     main_screen();
     return 0;

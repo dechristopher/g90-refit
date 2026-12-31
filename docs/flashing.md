@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.158.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.158.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.159.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.159.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -707,6 +707,16 @@ V1.158 (the head is enough if the main unit has V1.137). The usual screen unless
 394. Hold the filter knob until the list opens: "Filter knob" is its title. Hold MW after FUNC: "Hold MW".
 395. If there is no Favorite: the page says so in its middle. Do not delete yours for this.
 396. Daylight: hold PTT with low power. TX is white on dark red.
+
+V1.159 (the head is enough if the main unit has V1.137):
+
+397. Press FUNC and do nothing: its light winks, 1 s on and a moment off, and goes out after the time of De-FUNC. Is the wink easy to see, and is it not annoying?
+398. FUNC, POW: the light is steady as long as MIC GAIN is there. Do the same with FUNC and KEY, VOL, and LOCK. When the window closes, it winks again until De-FUNC.
+399. FUNC, A/B: A=B is done at once, and FUNC is still on, so its light winks.
+400. FUNC, hold VOL: the light is steady while the list is there, and off when you leave it. The same with FUNC and MODE in CW.
+401. FUNC, hold the filter knob, EXIT: FUNC is off.
+402. Set De-FUNC to Off: FUNC winks until you press it again. Then set it back.
+403. With a busy band on the scope, is the wink even?
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

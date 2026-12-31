@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| The light of FUNC winks while FUNC waits for a key, and is steady while something is open that it has opened (V1.159). The owner's idea | **emulated** only | `G90_DispUnit_v1.159.xgf`; the main unit only has the new number |
 | A last pass over all screens: the menu's names in the small windows, warnings in amber and red, the scale that does not count is dimmed, one editor for the messages and the callsign, and nine more details (V1.158). The owner chose all 13 from pictures | **radio**: "tested and looks good" | `G90_DispUnit_v1.158.xgf`; the main unit only has the new number |
 | With Notch Pitch on a knob, holding that knob turns the notch off (V1.157). The owner found that it could only be turned on there | **radio**: "is good" | `G90_DispUnit_v1.157.xgf`; the main unit only has the new number |
 | CW Focus, Split, Daylight, Low Power and Favorites for the buttons, Notch Pitch and Mic Gain for the knobs, and FUNC with PRE or VM as two more buttons. The hints know whether the filter knob is on its function (V1.156). The owner's wishes | **radio**: the hints are right, POW agrees with the small window, Low Power "persisted after shutdown", CW Focus and Daylight leave the screen complete, and the notch is "definitely" quicker to set with a knob. **emulated**: the rest | `G90_DispUnit_v1.156.xgf`; the main unit only has the new number |
@@ -309,7 +310,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
-| `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like. De-FUNC: how soon FUNC goes off |
+| `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like. De-FUNC: how soon FUNC goes off, and its light, which winks until then |
 | `license-head` | head | The frequency turns amber where a license may not transmit. The countries are in `countries.h` |
 | `version-main` | main | The main unit's version, in every frame, and the commit that it was built from |
 
@@ -1544,6 +1545,10 @@ the speed while sending. RIT, XIT and the notch keep their 15 s: they are set by
 **De-FUNC.** In stock FUNC stays on until it or the dial is pressed, also after A=B and all the others that are done at once, and the next key then does something else than one thinks. System menu, topic System: Off (stock), 3, 5, 10 or 30 s,
 5 s at first (V1.155, `dial-head`, the owner's idea). It counts from the last moment when a key was down. As long as the dial is for what a key has opened, FUNC stays on, because the same key then goes on to the next value, and is another one
 without FUNC. Tuning does not keep it on.
+Since V1.159 the light of FUNC winks while it waits for a key, 1 s on and 0.1 s off, like a call on hold on an old office telephone (the owner's idea). It is steady while a small window or a page is open that FUNC and a
+key have opened. The light is pin PB10 of the head, on when it is low. The main loop turns it off and the timer turns it on again, so the dark is no longer than 96 ms when a picture keeps the main loop busy for 30 ms.
+With De-FUNC off it winks for as long as FUNC is on. The lists for the knobs and buttons keep the light on, and FUNC goes off when they close. Before, the light went out when such a list opened, and after the one for the
+filter knob FUNC stayed on.
 
 **Country and License.** System menu, topic Transmit (`license-head`). The frequency is amber where the rules of the country do not let that license transmit with this mode, and red while transmitting there. It only shows; nothing is
 blocked. License Off is stock to the last pixel. Up to V1.152 there was only the USA.

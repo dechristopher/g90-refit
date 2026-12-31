@@ -1,10 +1,15 @@
 name = "dial-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. Needs define-head and saved-head before it and menu-head after it."
+about = "Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. Its light winks until then. Needs define-head and saved-head before it and menu-head after it."
 src = "hook.c"
 
 [[site]]                # define-head asks how many steps the dial is to go: nop; bx lr
 addr = "dial_speed"
 old = "00bf7047"
 b = "faster"
+
+[[site]]                # timer interrupt, every half ms: one of the calls at its end
+addr = 0x08009038
+old = "09f0f8fd"
+bl = "func_light"

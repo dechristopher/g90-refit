@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 84,461 bytes
+## Head unit: 39 patches, 84,579 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -40,7 +40,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `daylight-head` | 408 |  |  |  | A dark picture on a light screen, to read it in the sun. Needs saved-head before it, and power-head, which has the way to the screen, and menu-head after it. |
 | `dim-head` | 373 | 1 |  |  | The light goes down when nobody touches the radio for a while. Needs saved-head before it and menu-head after it. |
 | `power-head` | 4,381 | 12 | `beep_code` in keyer-head, `logo_begins` in boot-head | daylight-head | Moving pictures when switching on and off, and "dit dit" for the beep. Needs keyer-head, boot-head and daylight-head before it, menu-head after it, and power-main for the dits. |
-| `dial-head` | 798 |  | `dial_speed` in define-head |  | Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. Needs define-head and saved-head before it and menu-head after it. |
+| `dial-head` | 906 | 1 | `dial_speed` in define-head |  | Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. Its light winks until then. Needs define-head and saved-head before it and menu-head after it. |
 | `license-head` | 3,747 | 4 | `before_digits` in zoom-head, `behind_lines` in zoom-head, `row_made` in decoder-head | xit-head | The frequency turns amber where a license may not transmit in this mode, in ten countries and regions, and dashed lines show where that is. Needs zoom-head, xit-head and decoder-head before it and menu-head after it. |
 | `cwview-head` | 13,595 | 13 | `whose_text` in decoder-head | zoom-head, colour-head, define-head, notch-head, volume-head, voltage-head, license-head | CW Focus: a screen of its own for CW, with large decoded text, a tall waterfall, a tuning line, icons, and windows that open over the waterfall. Goes after license-head and the patches whose settings it shows, and before scroll-head and menu-head. |
 | `usual-head` | 1,272 | 14 | `usual_screen_passes` in cwview-head, `usual_screen_window` in cwview-head | colour-head, xit-head | Details of the usual screen: a sign while it transmits, larger values in the small windows, tidy numbers on the scope. Goes after cwview-head, which asks for them. |
@@ -51,7 +51,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `jack-head` | 862 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
 | `tuner-head` | 453 | 2 |  | define-head, cwview-head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head. |
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
-| `menu-head` | 21,817 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
+| `menu-head` | 21,827 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
 ## Main unit: 19 patches, 52,661 bytes
 
