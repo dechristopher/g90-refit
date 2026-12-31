@@ -82,17 +82,17 @@ func TestThePageOfAllTopics(t *testing.T) {
 
 // atFirst is every line with what stock starts with, and ours.
 var atFirst = map[string][]string{
-	"Receive": {"Auto", "Preamp", "50 %", "Off", "Stock", "---", "---", "---", "---"},
-	"Noise":   {"Off", "Off", "5", "0", "Off", "Off", "1000 Hz", "200 Hz", "On", "Off", "80 Hz"},
-	"CW": {"15 WPM", "Straight", "CAT", "A", "3.0", "5 ms", "10 s", "On", "200 ms", "53 ms", "800 Hz", "50 %", "Soft", "Off", "Off", "Thin",
-		"1"},
-	"Voice":    {"10", "Mic", "Off", "On", "Off", "0", "0", "0.0 s", "1"},
-	"Transmit": {"1 W", "3.0", "Open", "Off", "Off", "10 min", "USA", "Off"},
-	"Tuning":   {"0 Hz", "0 Hz", "Off", "Off", "15 s", "HAM"},
-	"Display":  {"48 kHz", "1", "Center", "Off", "Classic", "Stock", "Auto", "Off", "80 %", "Off"},
+	"Receive": {"Auto", "50 %", "Preamp", "Stock", "---", "---", "---", "---", "Off"},
+	"Noise":   {"Off", "Off", "Off", "1000 Hz", "200 Hz", "On", "Off", "80 Hz", "Off", "5", "0"},
+	"CW": {"15 WPM", "1", "800 Hz", "50 %", "Soft", "On", "200 ms", "53 ms", "Off", "Off", "Thin", "Auto", "Straight", "A", "3.0", "CAT", "5 ms",
+		"10 s"},
+	"Voice":    {"10", "Off", "On", "1", "Off", "0", "0.0 s", "0", "Mic", "8", "15"},
+	"Transmit": {"1 W", "Off", "Open", "3.0", "10 min", "USA", "Off"},
+	"Tuning":   {"0 Hz", "0 Hz", "Off", "Off", "15 s", "HAM", "Off"},
+	"Display":  {"48 kHz", "1", "Stock", "Classic", "Center", "Off", "Off", "80 %", "Off"},
 	"Buttons": {"Freq 100 kHz", "Freq 100 kHz", "Filter Mode", "Break-In", "Span Wide", "Peak Filter", "Notch", "Frequency", "PRE/ATT",
 		"SPLT"},
-	"System": {"LiFePO4", "Off", "CRT", "CRT", "Enable", "8", "15", "0 Hz", number},
+	"System": {"LiFePO4", "Off", "5 s", "CRT", "CRT", "Enable", "0 Hz", number},
 }
 
 func TestAllSettings(t *testing.T) {
@@ -205,13 +205,13 @@ func TestTheSmallKnobsChangeWhatIsMarked(t *testing.T) {
 			d := NewSaved(t)
 			by := func(clicks int) Act { return Turn(knob, clicks) }
 			seen := d.In("Speed", by(5), ByDial(1), by(1), ByDial(1), by(1), ByDial(-2), pressDial, by(2), ByDial(-1), by(-1), pressDial, ByDial(1))
-			AreLines(t, seen, speed("15"), speed("20"), Line("Key Type", "Straight"), Line("Key Type", "Paddle L"), Line("Side Jack", "CAT"),
-				Line("Side Jack", "Paddle"), speed("20"), speed("20"), speed("22"), speed("21"), speed("20"), speed("20"), Line("Key Type", "Paddle L"))
+			AreLines(t, seen, speed("15"), speed("20"), Line("CW Message", "1"), Line("CW Message", "2"), Line("CW Tone", "800 Hz"),
+				Line("CW Tone", "810 Hz"), speed("20"), speed("20"), speed("22"), speed("21"), speed("20"), speed("20"), Line("CW Message", "2"))
 			for n, p := range PagesOf(t, seen) {
 				check.Equal(t, p.Editing, n >= 7 && n < 11, n)
 			}
 			seen = d.In("Speed", TurnBoth(knob, 3, 1), ByDial(-1), pressDial, TurnBoth(knob, 1, 1)) // both in the same pass
-			AreLines(t, seen, speed("20"), Line("Key Type", "Paddle L"), speed("23"), speed("23"), speed("25"))
+			AreLines(t, seen, speed("20"), Line("CW Message", "2"), speed("23"), speed("23"), speed("25"))
 			check.Equal(t, PageOf(t, seen[1]).Lines[0], speed("23"))
 		})
 	}
@@ -263,13 +263,13 @@ func TestPrevAndNextGoToTheNextTopic(t *testing.T) {
 	t.Parallel()
 	for key, by := range map[int]int{KeyNext: 1, KeyPrev: -1, 0x88: 1, 0x48: -1} { // stock has two codes for each
 		check.Each(t, key, func(t *testing.T) {
-			for n, p := range PagesOf(t, NewSaved(t).In("Notch", Times(11, Key(key))...)) {
+			for n, p := range PagesOf(t, NewSaved(t).In("Notch Follow", Times(11, Key(key))...)) {
 				at := 0
 				switch {
 				case p.Tab == "Favorites":
 					at = -1
 				case n == 0:
-					at = slices.Index(linesOf("Noise"), "Notch") - 3 // it is in the middle
+					at = slices.Index(linesOf("Noise"), "Notch Follow") - 3 // it is in the middle
 				case p.Tab == "Noise": // where it was left
 					at = 2
 				}
@@ -419,13 +419,13 @@ const saveSettings = 0x0800FF44 // stock saves them when it is switched off
 func TestFavoritesSurviveAPowerCycle(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)
-	pinned(d, "Decoder", "License")
+	pinned(d, "Text Color", "License")
 	before := d.Read(OurSaved, 0x58)
 	d.Call(saveSettings)
 	d.Write(OurSaved, make([]byte, 0x58))
 	PowerOn(d.Head)
 	check.Equal(t, d.Read(OurSaved, 0x58), before)
-	check.Equal(t, namesOf(favorites(d)), []string{"Decoder", "License"})
+	check.Equal(t, namesOf(favorites(d)), []string{"Text Color", "License"})
 }
 
 func TestTheNewerSettingsSurviveAPowerCycle(t *testing.T) {
@@ -471,8 +471,8 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	t.Parallel()
 	names := slices.Clone(lineNames)
 	slices.Reverse(names)
-	names = names[11:] // all but the last eleven, because there is room for 78
-	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 89})
+	names = names[12:] // all but the last twelve, because there is room for 78
+	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 90})
 	d := NewSaved(t)
 	pinned(d, names...)
 	seen := d.In("Favorites", Times(len(names), ByDial(1))...)
@@ -485,7 +485,7 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	places := different(mostPinned)
 	check.Equal(t, len(places), mostPinned)
 	for _, n := range places {
-		check.That(t, n > 0 && n < 91 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
+		check.That(t, n > 0 && n < 92 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
 	}
 	pinned(d, "Version") // nothing happens, and nothing behind them changes
 	check.Equal(t, different(mostPinned), places)
@@ -502,7 +502,7 @@ func TestDamagedFavorites(t *testing.T) {
 		junk []byte
 		want []string
 	}{{filled(0xFF), []string{}}, {filled(0), []string{}}, {filled(0xFF, 0xEE, 1, 0xFF, 0, 2), []string{"Filter Mode", "Digital NR"}}, {filled(0x7F), []string{}},
-		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"Country"}}} {
+		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"De-FUNC"}}} {
 		check.Each(t, n, func(t *testing.T) {
 			d := NewSaved(t)
 			d.Write(Favorites, c.junk)

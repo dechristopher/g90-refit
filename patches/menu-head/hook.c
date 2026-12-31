@@ -153,7 +153,7 @@ static enum action key(unsigned *before)                      /* when it is let 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting country, filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
-    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast,
+    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast, func_off,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
@@ -195,7 +195,7 @@ static struct setting setting_of(const struct line *line)     /* stock's have no
 }
 
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
-_Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892c, "vfo-head has the memory after it");
+_Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892a, "dial-head has the memory after it");
 
 /* Favorites have room for 80 of them, and more than that cannot be pinned. */
 static int is_line(int n) { return n > NONE && n < LINES && n != WAS_JACK_TEST; }   /* anything else may be there after a firmware without favorites */
@@ -242,14 +242,18 @@ static void pin(int line)                                     /* behind the othe
 static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
 {
     char name[NAME_LETTERS];
-    for (int i = 0; line->held && i < 5; i++)
-        if (button_settings[i].now(i + 1) + 1 == (int)line->held) {
-            format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
-            return room;
-        }
+    unsigned mode = filter_mode.now(0), which = line->setting ? line->setting->which : 0;
+    for (int held = line->held; held; held = held == HELD_NOTCH_ON_OFF ? HELD_NOTCH : 0)       /* that opens its settings */
+        for (int i = 0; i < 5; i++)
+            if (button_settings[i].now(i + 1) + 1 == held) {
+                format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
+                return room;
+            }
     for (int i = 0; line->knob && i < 2; i++)
         if (knob_settings[i].now(i + 1) + 1 == (int)line->knob)
-            return part_of(TEXT("Knob: hold KNOB, turn it" "|Knob: hold VOL, turn it"), i, room);
+            return part_of(TEXT("Filter knob: hold, turn" "|VOL knob: hold, turn"), i, room);
+    if (line->says == WHY_NO_FILTER && which / 2 + 1 == mode)                 /* Simple has the first two, Edges the others */
+        return part_of(TEXT("Filter knob: turn it" "|Filter knob: press, turn"), which & 1, room);
     if (line->page == MESSAGE_PAGE)
         return part_of(HOLDS_FOR_A_MESSAGE, message_now(line->setting->which), room);
     return part_of(line->text, BUTTON, room);

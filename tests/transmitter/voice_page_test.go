@@ -209,8 +209,9 @@ func TestThePageOfAVoiceMessage(t *testing.T) {
 		p.wait(5)
 		does(keyRec, &state{IsRecording, 1, 0}, RecordIt) // once more
 		does(keyRec, &state{IsNotSaved, 50, 0}, StopIt)
-		p.Turn(emu.Dial, 3)
+		p.Turn(emu.Dial, 2)
 		p.Turn(emu.Filter, 2)
+		p.Turn(emu.Volume, 1) // it does not wait and change the volume later
 		p.wait(5)
 		p.says("NOT SAVED YET", "REPEAT AFTER 2.5s", "")
 		p.Turn(emu.Dial, 99)

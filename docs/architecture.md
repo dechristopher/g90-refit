@@ -208,7 +208,7 @@ A setting has three parts.
 | `struct more`, `OUR_BYTES` | `menu.h` | Bits that Xiegu's firmware leaves free in its own settings. Nearly all are in use |
 | `struct saved` | `saved.h` | 128 bytes, all used. `favorites` is longer than people need, so you can take a byte from its end. `country` came in this way |
 | `struct newer` | `saved.h` | 8 bytes, all used |
-| Another place in the RAM | `saved-head/hook.c` | The 32 bytes from `UNUSED` on are free in the flash. Add your place to `places[]`. The notch is saved this way |
+| Another place in the RAM | `saved-head/hook.c` | The 28 bytes from `UNUSED` on are free in the flash. Add your place to `places[]`. The notch is saved this way |
 
 The main loop looks at all these places. It saves what has not changed for a second, so your patch does not have to do anything. Do not put a value there that changes by itself: each change is written to the flash.
 

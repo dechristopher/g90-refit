@@ -15,8 +15,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 |---|---|---:|---|---|
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802462f` | 132,656 | Xiegu | The stock firmware V1.81, with about 400 bytes changed |
-| `0x08024630` | `0x0803789f` | 78,448 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x080378a0` | `0x0803c7ff` | 20,320 | free | Room for the image. The build tool refuses a larger one |
+| `0x08024630` | `0x08037aaf` | 78,976 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
+| `0x08037ab0` | `0x0803c7ff` | 19,792 | free | Room for the image. The build tool refuses a larger one |
 | `0x0803c800` | `0x0803d7ff` | 4,096 | free | Not used. Flashing the head erases these two pages |
 | `0x0803d800` | `0x0803dfff` | 2,048 | Xiegu | The callsign. Flashing the head erases it |
 | `0x0803e000` | `0x0803e38b` | 908 | Xiegu | The settings, the bands and the filters: 227 words. The page is written at power-off, and when the log is full |
@@ -54,7 +54,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x20008880` | `0x200088ff` | 128 | `saved-head` | Settings that are saved (`struct saved` in `saved.h`) |
 | `0x20008900` | `0x2000891b` | 28 | `notch-head` | The notch in use (`notch.h`) |
 | `0x2000891c` | `0x20008929` | 14 | `menu-head` | The place where the menu was left |
-| `0x2000892a` | `0x2000892b` | 2 | free |  |
+| `0x2000892a` | `0x2000892b` | 2 | `dial-head` | When FUNC was last used |
 | `0x2000892c` | `0x20008947` | 28 | `vfo-head` | What each VFO keeps until power-off |
 | `0x20008948` | `0x2000894f` | 8 | `saved-head` | More settings that are saved (`struct newer` in `saved.h`) |
 | `0x20008950` | `0x20008957` | 8 | `dim-head` | When something was last touched |
@@ -62,7 +62,7 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x20008968` | `0x200097c7` | 3,680 | `power-head` (at certain times) | The picture, while it moves at power-on and power-off |
 | `0x200097c8` | `0x200097ef` | 40 | `power-head` (at certain times) | The colors of that picture |
 | `0x200097f0` | `0x200097fb` | 12 | `cwview-head` | What it has drawn before |
-| `0x200097fc` | `0x200097ff` | 4 | free |  |
+| `0x200097fc` | `0x200097ff` | 4 | `saved-head` | The last settings that are saved (`struct latest` in `saved.h`) |
 | `0x20009800` | `0x20009813` | 20 | `filter-head` | The filter that was asked for |
 | `0x20009814` | `0x2000981b` | 8 | `filter-head` | The filter while it is edited (`filter.h`) |
 | `0x2000981c` | `0x2000981f` | 4 | free |  |

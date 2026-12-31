@@ -499,6 +499,93 @@ func TestTheEditorAgainstAModel(t *testing.T) {
 	check.That(t, len(text) > 40, "that was too easy: %q", text)
 }
 
+// keying is what the main unit tells the head while somebody keys. It puts a space before a letter when the key has rested.
+func keying(h *emu.Head) func(text string) []Edit {
+	word := 0
+	return func(text string) (out []Edit) {
+		for _, c := range []byte(text) {
+			word = ((word>>18)+1&31)<<18 | word&0xFFF<<6 | int(c-' ')
+			now := word
+			out = append(out, EditDo(func() { h.Put(FromMain+8, now<<4) }), EditDial(0), EditDial(0))
+		}
+		return out
+	}
+}
+
+func TestSpacesOnlyComeWhereAWordEnds(t *testing.T) {
+	t.Parallel()
+	const text = "CQ DE KF1BR K"
+	del, space, end := EditKey(KeyNB, 3), EditKey(KeyFilter, 3), EditKey(KeyVolume, 3)
+	for name, c := range map[string]struct {
+		before string
+		does   []any // a string is keyed
+		want   string
+	}{
+		"a missing letter":            {text, []any{EditKnob(-3), " E"}, "CQ DE KF1BER K"},
+		"two, slowly":                 {"CQ DE KFER K", []any{EditKnob(-4), " 1", " B"}, "CQ DE KF1BER K"},
+		"a wrong letter":              {"CQ DE KF1BIR K", []any{EditKnob(-3), del, " E"}, "CQ DE KF1BER K"},
+		"the first of a word":         {"CQ DE F1BER K", []any{EditKnob(-7), " K"}, "CQ DE KF1BER K"},
+		"the first of all":            {"Q DE KF1BER", []any{EditKnob(-99), " C"}, "CQ DE KF1BER"},
+		"the last of a word":          {"CQ DE KF1BE K", []any{EditKnob(-2), " R"}, "CQ DE KF1BER K"},
+		"the last of all, wrong":      {"CQ DE KF1BEE", []any{del, " R"}, "CQ DE KF1BER"},
+		"a word, after a space":       {"CQ KF1BER", []any{EditKnob(-7), space, " D", "E"}, "CQ DE KF1BER"},
+		"more words there":            {"CQ K", []any{EditKnob(-2), space, " D", "E", " K", "F"}, "CQ DE KF K"},
+		"a word at the end":           {"CQ", []any{" D", "E"}, "CQ DE"},
+		"the same after mending":      {text, []any{EditKnob(-3), " E", EditKnob(99), " K"}, "CQ DE KF1BER K K"},
+		"with a press of VOL instead": {text, []any{EditKnob(-3), " E", end, " K"}, "CQ DE KF1BER K K"},
+		"after mending with DEL":      {"CQ DE KF1BEER K", []any{EditKnob(-3), del, end, " K"}, "CQ DE KF1BER K K"},
+		"VOL at the end":              {"Q", []any{end, " C", end, " K"}, "CQ K"},
+		"behind a sign of the dial":   {"KF1BER", []any{EditDial(-9), EditKey(KeyDial, 3), " P"}, "KF1BER/P"},
+		"behind a space at the end":   {"CQ", []any{space, EditKnob(-1), EditKnob(1), " D", "E"}, "CQ DE"},
+		"without a pause":             {"CQ", []any{"D"}, "CQD"},
+		"into nothing":                {"", []any{" C", "Q", " D", "E"}, "CQ DE"},
+	} {
+		check.Each(t, name, func(t *testing.T) {
+			h := Blind(head(t))
+			keys := keying(h)
+			EditMessage(h, 1, edits(c.before, SaveText)...)
+			script := edits(EditDial(0))
+			for _, does := range c.does {
+				if s, ok := does.(string); ok {
+					script = append(script, keys(s)...)
+				} else {
+					script = append(script, does.(Edit))
+				}
+			}
+			h.Put(FromMain+8, 0)
+			EditMessage(h, 1, append(script, SaveText)...)
+			isSaved(h, 1, c.want, 0)
+		})
+	}
+}
+
+// It moves the caret like the filter knob, and the volume stays what it was, also if it is turned while the page closes.
+func TestTheVolumeKnobInTheEditor(t *testing.T) {
+	t.Parallel()
+	h := head(t)
+	h.Call(0x0800D2B8)
+	before := h.Read(Settings, 0x54)
+	del := EditKey(KeyNB, 3)
+	EditMessage(h, 1, edits("CQ DE KF", EditVolume(-3), del, EditVolume(9), del, EditVolume(5), SaveText)...)
+	isSaved(h, 1, "CQ D K", 0)
+	turned := false
+	EditMessage(h, 1, edits(EditVolume(-3), EditDo(func() { // and while QUIT is still down
+		goOn, ms := h.OnDelay, 0
+		h.OnDelay = func(n int) {
+			if goOn(n); ms == 1 {
+				turned = true
+				for _, knob := range []emu.Knob{emu.Volume, emu.Filter, emu.Dial} {
+					h.Turn(knob, 4)
+				}
+			}
+			ms++
+		}
+	}), QuitText)...)
+	check.That(t, turned, "nobody has turned the knobs")
+	h.Call(0x0800D2B8)
+	check.Equal(t, h.Read(Settings, 0x54), before)
+}
+
 func TestEveryCharacterInTheGridCanBeSent(t *testing.T) {
 	t.Parallel()
 	known := maps.Clone(Morse)

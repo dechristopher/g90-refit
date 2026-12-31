@@ -244,7 +244,7 @@ func TestFuncAndHoldOpensTheMenu(t *testing.T) {
 	check.Equal(t, d.Byte(FuncIsOn), 0)
 	check.That(t, d.Icon() == screen && !d.Phones(), "the usual screen is not back")
 	list := emu.Reader{Picture: picture, T: t}.Choices()
-	check.Equal(t, []string{list.Was, list.At}, []string{"PO Level", "Key Speed"})
+	check.Equal(t, []string{list.Was, list.At}, []string{"Power", "Speed"})
 	check.Equal(t, d.Bar().Color, BarWhite) // still the volume, and not stock's volume menu of FUNC + press
 	check.Equal(t, d.Word(PopupOf), 0)
 	d.Put(OnVolumeKnob, 0)

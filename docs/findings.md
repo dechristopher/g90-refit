@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| The volume knob moves the cursor in the CW editor, which adds no space where a word is mended. De-FUNC. Settings in a new order, and hints that name the knob (V1.155). The owner's wishes | **emulated** only | `G90_DispUnit_v1.155.xgf`; the main unit only has the new number |
 | Every setting is saved within a second or so, stock's too, and the emergency save does not erase anything any more. Notch and Peak Filter stay on after power-off (V1.154). The owner lost Key Type and Iambic Mode | **radio**: "is working nicely". **emulated**: the loss in V1.153, and the power gone after every number of words in V1.154 | `G90_DispUnit_v1.154.xgf`; the main unit only has the new number |
 | Country and License: ten countries and regions instead of the USA alone, and the radio asks once at the first start (V1.153) | **radio**: "looks good". **emulated**: every edge of every license and mode, against tables written out a second time | `G90_DispUnit_v1.153.xgf`; the main unit only has the new number |
 | Every setting survives when the DC cable is pulled (V1.152). Recenter did not, on the owner's radio | **emulated**: each line of the menu, with any length of the emergency save, or none | `G90_DispUnit_v1.152.xgf`; the main unit only has the new number |
@@ -234,7 +235,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x0800cc98`, `0x0800cef4` | the pages where a memory is chosen, to use it and to save it. They have their own loop and print into the main screen |
 | `0x08023788`, `0x08022e34`, `0x080210ac`, `0x080219dc` | fonts of 4 x 6, 6 x 8 and 8 x 14 pixels a character, and the digits of the frequency |
 | `0x08009054` | an interrupt that saves the settings and starts the head anew, without BYE; probably for a supply that fails |
-| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`, `usual-head` the one at `0x200098ba`, `saved-head` three at `0x200098bc` and eight at `0x20009898`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
+| `0x20008968` up | heap start as `keyer-head` sets it, 272 bytes after stock's; nothing seems to use the heap. Below it: 4 bytes of `stuck-head` (`0x20008854`, a gap that stock leaves), the settings that `saved-head` loads (`0x20008880`, 128 bytes), the notch (`0x20008900`), the place where the menu was left (`0x2000891c`), what `vfo-head` keeps until power-off (`0x2000892c`), more settings that `saved-head` loads (`0x20008948`, 8 bytes), `dim-head`'s clock (`0x20008950`, 8 bytes) and `cwview-head`'s tiles and flags (`0x20008958`, 16 bytes). `dial-head` has the last two bytes before `vfo-head`'s (`0x2000892a`), and `saved-head` four more at `0x200097fc`. Nothing is free there now. `0x20008864` is `power-head`'s, `0x20008866` to `0x20008873` `jack-head`'s. `tuner-head` has the byte at `0x200098b4`, `usual-head` the one at `0x200098ba`, `saved-head` three at `0x200098bc` and eight at `0x20009898`. `filter-head` has `0x20009800` to `0x2000981c`, `knob-head` `0x20009820`, `scroll-head` `0x200098a0`, `jack-head` `0x200098ac` (its message, 8 bytes), and `power-head` most of `0x20008968` to `0x2000b6e0` while a picture moves. While the page of the SWR sweep is open, its numbers are at `0x20009900` to `0x20009c00`. The stack, from `0x2000c000` down, then needs less than 1.9 KB of the 2.3 KB above that (**emulated**) |
 | `0x0801efa8` | CAT, as Icom's CI-V: the handlers of commands `0x00` to `0x26`, 0 where there is none. There are 21: 00 to 07, 0f, 10, 11, 14 to 16, 19, 1a, 1c, 1d, 21, 25, 26. Not 17, which sends CW text (**static**) |
 | `0x0801345c`, `0x080134ac`, `0x080134f8` | all that goes to the screen passes one of these: bytes and commands, one colour so many times, pixels from memory. They wait until it is sent, 1 us a pixel, so a full screen takes 20 ms. Pin PA3 tells data from commands. The screen cannot be read back |
 | `0x0800f914` | the link, every half ms: builds and sends the settings, a frame every 28 ms (8.3 ms on the line, then a pause of 40 ticks). It copies a good frame from the main unit to `0x20005678` (signal strength, then the spectrum at `0x200056a8`). `0x200075f4` is its state for receiving: 0 = start, 1 = wait for a frame |
@@ -288,7 +289,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
-| `vfo-head` | head | VFO A/B Split: exchanges the settings that each VFO has for itself when the VFO changes |
+| `vfo-head` | head | Separate VFOs: exchanges the settings that each VFO has for itself when the VFO changes |
 | `menu-head` | head | The system menu with its topics, texts and favorites (`topics.h`), the lists of choices, and the page of the SWR sweep (`sweep.h`). The settings themselves are described in the patches they belong to (`patches/menu.h`) |
 | `colour-head` | head | Palettes and contrast for the scope and the waterfall, what Daylight needs there, colours for the decoder's text |
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
@@ -305,12 +306,12 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `power-head` | head | Moving pictures when switching on and off, the choices for them and for "dit dit", and the fade to the main screen |
 | `power-main` | main | Sends "dit dit" when switching off, and cuts the supply together with the CRT picture |
 | `knob-head` | head | A knob with a worn or dirty contact no longer steps the wrong way |
-| `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like |
+| `dial-head` | head | Fast Dial: more steps a click when the dial is spun. Dial Returns: how soon it tunes again after POW and the like. De-FUNC: how soon FUNC goes off |
 | `license-head` | head | The frequency turns amber where a license may not transmit. The countries are in `countries.h` |
 | `version-main` | main | The main unit's version, in every frame, and the commit that it was built from |
 
 **Zoom.** Clockwise zooms in, about a fifth less with every step. The dial frequency stays in the middle at every span, unless VFO Scroll is Push or Page. One setting
-covers all bands and, unless "VFO A/B Split" says otherwise, both VFOs, and it survives power-off.
+covers all bands and, unless "Separate VFOs" says otherwise, both VFOs, and it survives power-off.
 
 **Grid.** Up to V1.106 there were 40 spans, and as stock has a line every 20 pixels, most lines were an odd number of Hz apart: 937.5 at 7.5 kHz.
 Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of ten apart, and a whole number of pixels.
@@ -331,7 +332,7 @@ Now there are 16 spans, and with each the lines are 1, 2 or 5 times a power of t
   also when "Span Wide" goes back to the last one: then it is 5 kHz.
 
 **VFO Scroll.** In the system menu, topic Display: what the scope and the waterfall do when the dial turns. Kept with the other settings, for each VFO
-if "VFO A/B Split" is Full.
+if "Separate VFOs" is Full.
 
 | Choice | The dial | Older rows of the waterfall |
 |---|---|---|
@@ -394,8 +395,8 @@ functions it often changes the same value. FUNC, then hold the volume knob: the 
 function from (see "System menu"). The choice is kept with the other menu settings. Until then it is
 "Freq 100 kHz".
 
-**User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, SQL Level, PO Level, Key Speed, FFT Span,
-RF Gain, RIT, XIT, Filter Width, Center, Low and High, CW Tone and CW Volume. Six of them are stock's. A press makes the filter knob set
+**User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, RIT, XIT, Filter Width, Center, Low and High,
+Squelch, Power, RF Gain, Span, Speed, CW Tone and CW Volume. Six of them are stock's, which has other names for some: SQL Level, PO Level, FFT Scale, Key Speed. A press makes the filter knob set
 the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its list.
 
 - With stock's functions the dial sets the same value for 30 s. With ours it goes on tuning, unless it was already setting that value.
@@ -403,7 +404,7 @@ the filter, until it is held for a second; then it sets its choice again. Held o
 - Filter Width and Center are those of the filter mode Simple, Filter Low and High those of Edges, and all four work in both. So width on one knob
   and center on the other, or low and high, needs no pressing. In stock filter mode the popup says "Stock" and nothing changes, because its two
   windows have none of these. AM and FM have only a width, which Filter High sets, too.
-- On the filter knob, popups go after 3 s, and FFT Span's now does too: stock's stayed until something else drew over it (**emulated**).
+- On the filter knob, popups go after 3 s, and Span's now does too: stock's stayed until something else drew over it (**emulated**).
   Stock gives a popup another 30 s when the dial turns; one that is not about the dial now keeps its 3 s.
   Stepping the frequency shows no popup there, as in stock.
 - The choice is a number in the menu settings. Stock's six kept theirs, and the list has an order of its own: what the receiver
@@ -455,7 +456,7 @@ without a turn.
 
 **One for each kind of mode** (V1.109): CW, SSB, data, and AM with FM. Each has all four settings of its own, so a notch for a whistle in SSB is not in the
 way in CW, and is there again after going back. When MODE is pressed with the settings open, the value in the popup is the one of the new mode.
-All bands share them, and both VFOs unless "VFO A/B Split" is Full.
+All bands share them, and both VFOs unless "Separate VFOs" is Full.
 
 In AM and FM it always stays at its pitch: a whistle there is the difference between two carriers, and tuning does not change it. When the
 carrier is tuned out of what can be heard the notch does nothing, and N PITCH says `---`; tuned back, it is there again.
@@ -600,8 +601,8 @@ centered on the CW tone: with a tone of 390 Hz and a filter from 90 to 540 Hz it
 XIT has a boxed X in the same place. With both on it is one line, `R-500 X+300`, or `RX+250` when they are equal. Stock uses the
 line for ALC while transmitting, so there is no label then.
 
-**VFO A/B Split.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC. Until V1.134 the
-setting was called "VFO A/B", and Off was "Shared". It has nothing to do with "Split", which transmits on the other VFO.
+**Separate VFOs.** System menu, topic Tuning (`vfo-head`): what each VFO keeps for itself. Stock has that for the frequency, the mode, PRE/ATT and the AGC. Until V1.134 the
+setting was called "VFO A/B", and Off was "Shared", and from then until V1.154 "VFO A/B Split". It has nothing to do with "Split", which transmits on the other VFO.
 
 | Choice | Each VFO has its own |
 |---|---|
@@ -805,7 +806,7 @@ all 37 rows in memory, and `decoder-head` copies the upper 31 to the screen. The
 **Colours.** "Palette" in the system menu, topic Display, has ten palettes: Classic, Contrast, Ocean, Fire, Viridis, Phosphor, Amber, Night,
 Gray and Pink. A palette sets the waterfall, the trace, the shade below it, and the level in dBm and the RIT and XIT label, which stock draws like
 the trace. The grid, the passband, the amber line and the light blue line are the same in all of them, and so is the rest of the screen.
-"Decoder" sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both show a
+"Text Color" in the topic CW (until V1.154 "Decoder", in Display) sets the decoder's text: Auto (that of the trace), Green, White, Yellow, Amber, Cyan, Pink or Red. Both show a
 sample below the lines, also in their lists. Classic with Auto is stock, to the pixel (**emulated**), and is what a radio has that never saved a choice.
 
 Each new palette is six colours, evenly spread over the 36 levels, and gets brighter all the way. So noise, at level 8, is dark, and a
@@ -861,7 +862,7 @@ because the main unit does not tell the head of it. How much power it saves has 
 frame is changed, not the setting). It ends when the voltage is white again, not at amber: a battery recovers a little when less is asked of it, and would go back and forth. As with the
 colours, only receiving counts, so it never changes during a transmission. A window says it once, and POW shows both numbers, as in 20>5W. With "Battery" Off there is no red, and no limit.
 
-**Power below 1 W** (V1.134). After 1 W come 0.5, 0.2 and 0.1 W: with POW, with "PO Level" on a knob, and in the menu under Transmit. There is no attenuator in it, so the
+**Power below 1 W** (V1.134). After 1 W come 0.5, 0.2 and 0.1 W: with POW, with "Power" on a knob, and in the menu under Transmit. There is no attenuator in it, so the
 receiver is as it was. And 1 W is a real one now: stock adds 0.5 W to every setting, and its formula for the sensor is off at the low end, so its 1 W was about 1.4 to 1.6 W. The ARRL measured
 1.4 W on theirs (QST, March 2020). The other settings are as before.
 
@@ -890,7 +891,7 @@ flashing, and then every pixel is as in V1.122 (**emulated**).
   Beyond 500 Hz, or 2.5 s after the last answer, it is empty.
 - Middle: the waterfall, with the scope's 160 columns in 129; of two that fall together the stronger one is seen. The bar above is the passband, and dots mark its edges.
   69 rows are about 6 s, 49 with large text 4 s, and 73 without the decoder 6 s.
-- Bottom: the decoded text, green or as "Decoder" says for what is received, amber for our own. "Decoder Style" (V1.148, the owner's idea) is Thin or Big. Thin is one line of 21 small letters that enter at the right,
+- Bottom: the decoded text, green or as "Text Color" says for what is received, amber for our own. "Decoder Style" (V1.148, the owner's idea) is Thin or Big. Thin is one line of 21 small letters that enter at the right,
   as on the usual screen, and the waterfall has 69 rows. Big is what there was until V1.147: two lines of 16 large letters, where a word that does not fit goes to the next line as a whole. A radio starts with Thin.
   The text is kept for both, so one can change over at any time and nothing is lost. The main unit only says of the last 7 characters whose they are, and stock clears our memory for every menu. So up to V1.147 older letters of
   our own were green after a menu. Now `0x200097f0` has whose the last 27 are, and the last four characters to find them again. A prosign that has moved out at the left in part is not shown any more, as on the usual screen.
@@ -1155,12 +1156,17 @@ Any touch of the paddle or key stops the message within 4 ms and leaves one dit 
 button stops it too, and does nothing else. So do changing mode, leaving the band, and losing the link to the head. Speed, dash
 ratio, sidetone, hang time and Break-In are the radio's own settings. With Break-In off you only hear the sidetone, as with the paddle.
 
-Editor: main dial = choose a character, press it = insert; filter knob = move the cursor, press it = insert a space; the keys
+Editor: main dial = choose a character, press it = insert; filter knob or volume knob = move the cursor. A press of the filter knob inserts a space, one of
+the volume knob goes to the end, and from there to the start (V1.155; before, the clicks of the volume knob changed the volume when the editor was closed). The keys
 under the screen are SAVE, -REP, DEL, REP+ and QUIT. REP sets the pause before the message repeats, 0.5 to 30 s, or no repeat. 75
 characters per message. While the editor is open the paddle or key writes too: it only makes sidetone, never transmits, and what
 is sent goes in at the cursor. It is stored as text, so it plays back at the speed that is set. With a straight key, set the speed
 roughly to your own first. `=` is BT, `+` AR, `(` KN and `>` SK. The texts travel to the main unit in the frames it gets anyway
 (`patches/keyer.h`).
+
+The main unit sends a space before a letter if the key has rested for 5 dits. Whoever goes back to mend a letter has rested, so until V1.154 a call that was mended slowly became `KF 1 BER`.
+Since V1.155 the head leaves the space out in front of another letter, at the beginning, behind a space, after a change by hand (DEL, a character from the dial, a space from the filter knob), and after the cursor has been moved to a place inside
+the text. After that the spaces come as before. At the end of the text a new word gets its space, also after the cursor has been moved there.
 
 **Stock filter.** Stock has two filters of one fixed width (2700 Hz in SSB, 500 Hz in CW) in a row. The knob moves one of them and a press selects the
 other. What is heard is where both overlap, as with the twin passband tuning of other radios (**emulated**).
@@ -1402,15 +1408,17 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Topic | Settings |
 |---|---|
 | Favorites | what you have pinned |
-| Receive | AGC, PRE/ATT, RF Gain, Squelch, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High |
-| Noise | Digital NR, Noise Blanker, NB Level, NB Width, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width |
-| CW | Speed, Key Type, Side Jack, Iambic Mode, Dah Ratio, Key Debounce, Stuck Key, Break-In, BK Delay, RX Delay, CW Tone, CW Volume, Sidetone, CW Decoder, CW Focus, Decoder Style, CW Message |
-| Voice | Mic Gain, Mic Input, Compressor, Clean TX, VOX, VOX Gain, Anti-VOX, VOX Delay, Voice Message |
-| Transmit | Power, SWR Limit, SWR Sweep, Tuner, Split, TX Limit, Country, License |
-| Tuning | RIT, XIT, VFO A/B Split, Fast Dial, Dial Returns, Band Stack |
-| Display | Span, Averaging, VFO Scroll, Recenter, Palette, Contrast and Decoder with a sample of the colours, Daylight, Backlight, Dim After |
+| Receive | AGC, RF Gain, PRE/ATT, Filter Mode, Filter Width, Filter Center, Filter Low, Filter High, Squelch |
+| Noise | Digital NR, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width, Noise Blanker, NB Level, NB Width |
+| CW | Speed, CW Message, CW Tone, CW Volume, Sidetone, Break-In, BK Delay, RX Delay, CW Focus, CW Decoder, Decoder Style, Text Color with a sample, Key Type, Iambic Mode, Dah Ratio, Side Jack, Key Debounce, Stuck Key |
+| Voice | Mic Gain, Compressor, Clean TX, Voice Message, VOX, VOX Gain, VOX Delay, Anti-VOX, Mic Input, AUX IN Volume, AUX OUT Volume |
+| Transmit | Power, Tuner, SWR Sweep, SWR Limit, TX Limit, Country, License |
+| Tuning | RIT, XIT, Split, Fast Dial, Dial Returns, Band Stack, Separate VFOs |
+| Display | Span, Averaging, Contrast and Palette with a sample of the colours, VFO Scroll, Recenter, Daylight, Backlight, Dim After |
 | Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
-| System | Battery, Low Batt Power, Power On, Power Off, ON/OFF Beep, AUX IN Volume, AUX OUT Volume, RCLK Tune, Version |
+| System | Battery, Low Batt Power, De-FUNC, Power On, Power Off, ON/OFF Beep, RCLK Tune, Version |
+
+- The order is new in V1.155. What is needed often comes first, what belongs to a setting comes right behind it, and what is set once comes last. Favorites are saved by numbers that have nothing to do with the order, so they stay.
 
 - After power-on it opens with the page of all topics. Any knob chooses one, OPEN or a press of the knob opens it. Later it opens where it was left,
   and each topic does, too.
@@ -1428,7 +1436,7 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
   opens their page.
 - Numbers and switches stop at their ends. Names go round.
 - Below the settings it says what the marked one is for, in green what the present choice does, and in amber which button does the same without
-  the menu. That last line follows the choices for the held buttons and the knobs. The texts are in `topics.h`, 26 letters a line and three lines at most.
+  the menu. That last line follows the choices for the held buttons and the knobs. Until V1.154 it said "Knob: hold VOL, turn it" for the volume knob, which one could take for the filter knob, as that is called KNOB in the menu. Now it begins with "Filter knob" or "VOL knob". Filter Width and Center in Simple, Low and High in Edges name the filter knob as well, which sets them without being held. The texts are in `topics.h`, 26 letters a line and three lines at most.
 - What a button sets, too, is the same value, with the same range (`stock.h` has the bits; the tests press what the help says and compare settings and
   main screen). AGC and PRE/ATT are those of the VFO in use, the notch those of the kind of mode. The one difference: a click to the right switches on
   and one to the left off, where stock's small windows change over with any click.
@@ -1485,6 +1493,10 @@ Medium or High (`dial-head`).
 Tuning: 3, 5, 10 or 15 s (stock, and what a radio starts with), since V1.139 (`dial-head`). While the radio transmits it is 3 s with every choice, so that the dial tunes when the over ends, and one can still turn the power or
 the speed while sending. RIT, XIT and the notch keep their 15 s: they are set by ear, with pauses.
 - How many clicks a turn of the real dial has is not known here, so the three strengths are a first guess.
+
+**De-FUNC.** In stock FUNC stays on until it or the dial is pressed, also after A=B and all the others that are done at once, and the next key then does something else than one thinks. System menu, topic System: Off (stock), 3, 5, 10 or 30 s,
+5 s at first (V1.155, `dial-head`, the owner's idea). It counts from the last moment when a key was down. As long as the dial is for what a key has opened, FUNC stays on, because the same key then goes on to the next value, and is another one
+without FUNC. Tuning does not keep it on.
 
 **Country and License.** System menu, topic Transmit (`license-head`). The frequency is amber where the rules of the country do not let that license transmit with this mode, and red while transmitting there. It only shows; nothing is
 blocked. License Off is stock to the last pixel. Up to V1.152 there was only the USA.

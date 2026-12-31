@@ -198,17 +198,18 @@ type Topic struct {
 
 // Topics are all of them.
 var Topics = []Topic{{"Favorites", nil},
-	{"Receive", []string{"AGC", "PRE/ATT", "RF Gain", "Squelch", "Filter Mode", "Filter Width", "Filter Center", "Filter Low", "Filter High"}},
-	{"Noise", []string{"Digital NR", "Noise Blanker", "NB Level", "NB Width", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow",
-		"Peak Filter", "Peak Width"}},
-	{"CW", []string{"Speed", "Key Type", "Side Jack", "Iambic Mode", "Dah Ratio", "Key Debounce", "Stuck Key", "Break-In", "BK Delay", "RX Delay", "CW Tone",
-		"CW Volume", "Sidetone", "CW Decoder", "CW Focus", "Decoder Style", "CW Message"}},
-	{"Voice", []string{"Mic Gain", "Mic Input", "Compressor", "Clean TX", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay", "Voice Message"}},
-	{"Transmit", []string{"Power", "SWR Limit", "SWR Sweep", "Tuner", "Split", "TX Limit", "Country", "License"}},
-	{"Tuning", []string{"RIT", "XIT", "VFO A/B Split", "Fast Dial", "Dial Returns", "Band Stack"}},
-	{"Display", []string{"Span", "Averaging", "VFO Scroll", "Recenter", "Palette", "Contrast", "Decoder", "Daylight", "Backlight", "Dim After"}},
+	{"Receive", []string{"AGC", "RF Gain", "PRE/ATT", "Filter Mode", "Filter Width", "Filter Center", "Filter Low", "Filter High", "Squelch"}},
+	{"Noise", []string{"Digital NR", "Auto Notch", "Notch", "Notch Pitch", "Notch Width", "Notch Follow", "Peak Filter", "Peak Width",
+		"Noise Blanker", "NB Level", "NB Width"}},
+	{"CW", []string{"Speed", "CW Message", "CW Tone", "CW Volume", "Sidetone", "Break-In", "BK Delay", "RX Delay", "CW Focus", "CW Decoder",
+		"Decoder Style", "Text Color", "Key Type", "Iambic Mode", "Dah Ratio", "Side Jack", "Key Debounce", "Stuck Key"}},
+	{"Voice", []string{"Mic Gain", "Compressor", "Clean TX", "Voice Message", "VOX", "VOX Gain", "VOX Delay", "Anti-VOX", "Mic Input", "AUX IN Volume",
+		"AUX OUT Volume"}},
+	{"Transmit", []string{"Power", "Tuner", "SWR Sweep", "SWR Limit", "TX Limit", "Country", "License"}},
+	{"Tuning", []string{"RIT", "XIT", "Split", "Fast Dial", "Dial Returns", "Band Stack", "Separate VFOs"}},
+	{"Display", []string{"Span", "Averaging", "Contrast", "Palette", "VFO Scroll", "Recenter", "Daylight", "Backlight", "Dim After"}},
 	{"Buttons", []string{"KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"}},
-	{"System", []string{"Battery", "Low Batt Power", "Power On", "Power Off", "ON/OFF Beep", "AUX IN Volume", "AUX OUT Volume", "RCLK Tune", "Version"}}}
+	{"System", []string{"Battery", "Low Batt Power", "De-FUNC", "Power On", "Power Off", "ON/OFF Beep", "RCLK Tune", "Version"}}}
 
 // FindLine says where a line of the menu is.
 func FindLine(name string) (topic, line int) {

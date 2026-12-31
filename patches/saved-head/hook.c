@@ -50,10 +50,12 @@ enum {                                                        /* the first one o
     FILTERS = OURS_TOO + sizeof(struct newer) / 4, SECOND = FILTERS + NCLASS,             /* four edges in units of 50 Hz; a bit for each */
     NOTCHES = SECOND + 1,                                     /* where they are */
     OTHER_NOTCHES = NOTCHES + 6, SWITCHES = OTHER_NOTCHES + 6,                            /* those of the other VFO; which ones are on */
-    UNUSED = SWITCHES + 1,                                    /* up to here, for settings still to come. All 1 */
+    OURS_AS_WELL = SWITCHES + 1,                              /* saved.h, too */
+    UNUSED = OURS_AS_WELL + sizeof(struct latest) / 4,        /* up to here, for settings still to come. All 1 */
     WORDS = 292, NUMBER = WORDS,
 };
-_Static_assert(sizeof(struct saved) % 4 == 0 && sizeof(struct newer) % 4 == 0 && FILTERS == 265 && UNUSED == 284, "they are in the flash");
+_Static_assert(sizeof(struct saved) % 4 == 0 && sizeof(struct newer) % 4 == 0 && FILTERS == 265 && OURS_AS_WELL == 284, "they are in the flash");
+_Static_assert(sizeof(struct latest) == 4, "filter-head has the memory after it");
 
 /* Bits of FLAGS that are no settings: TUNE is busy, and the radio is to be turned off. */
 enum { PASSING = 0x2000 | 0x8000 };
@@ -64,7 +66,8 @@ static volatile unsigned *place(int i)                        /* 0 = it is made 
 {
     static const struct { short from, end; unsigned at; } places[] = {
         {MENUS, SETTINGS, 0x20007fd8}, {SETTINGS, BANDS, 0x200057ec}, {BANDS, OURS, 0x200071dc}, {OURS, OURS_TOO, (unsigned)SAVED},
-        {OURS_TOO, FILTERS, (unsigned)NEWER}, {NOTCHES, OTHER_NOTCHES, (unsigned)NOTCH}, {OTHER_NOTCHES, SWITCHES, (unsigned)OTHERS_LOST}};
+        {OURS_TOO, FILTERS, (unsigned)NEWER}, {NOTCHES, OTHER_NOTCHES, (unsigned)NOTCH}, {OTHER_NOTCHES, SWITCHES, (unsigned)OTHERS_LOST},
+        {OURS_AS_WELL, UNUSED, (unsigned)LATEST}};
     for (unsigned n = 0; n < sizeof places / sizeof *places; n++)
         if (i >= places[n].from && i < places[n].end)
             return (volatile unsigned *)places[n].at + (i - places[n].from);
@@ -380,6 +383,7 @@ void load_ours(void **table, int *words)                      /* stock's first 9
 static void load_the_rest(void)                               /* stock has read everything out of its page */
 {
     RENEWED = 0;
+    put(OURS_AS_WELL, ~0u);
     if (log_counts()) {
         take(BANDS, OURS);
         take(FILTERS, NOTCHES);

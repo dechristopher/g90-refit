@@ -109,7 +109,7 @@ func TestEveryLineChangesItsOwnSettingAndNothingElse(t *testing.T) {
 		{"VFO Scroll", 2, becomes{More + 1: 4}, "Push"},
 		{"VFO Scroll", -1, becomes{More + 1: 6}, "Page"},
 		{"Palette", 9, becomes{0x20007FDB: 9}, "Pink"},
-		{"Decoder", -1, becomes{0x20007FDB: 7 << 4}, "Red"},
+		{"Text Color", -1, becomes{0x20007FDB: 7 << 4}, "Red"},
 		{"AUX IN Volume", 2, becomes{0x20008014: 10}, "10"},
 		{"AUX OUT Volume", -4, becomes{0x20008010: 11}, "11"},
 		{"ON/OFF Beep", -1, becomes{0x20008070: 0}, "Disable"},
@@ -228,7 +228,7 @@ func TestTheDialGoesThroughTheDigits(t *testing.T) {
 	d := NewSaved(t)
 	seen := d.In("RCLK Tune", ByKnob(-3), pressDial, ByDial(-2), pressDial, ByDial(-3), pressDial, ByDial(-1), ByKnob(-1), pressDial, ByDial(-1), ByKnob(1))
 	check.Equal(t, places(t, seen), []place{{"0 Hz", 0, false}, {"-3 Hz", 1, false}, {"-3 Hz", 1, true}, {"-5 Hz", 1, true}, {"-05 Hz", 1, true},
-		{"-35 Hz", 1, true}, {"-035 Hz", 1, true}, {"-135 Hz", 1, true}, {"-235 Hz", 1, true}, {"-235 Hz", 3, false}, {"15", none, false}, {"15", none, false}})
+		{"-35 Hz", 1, true}, {"-035 Hz", 1, true}, {"-135 Hz", 1, true}, {"-235 Hz", 1, true}, {"-235 Hz", 3, false}, {"Enable", none, false}, {"dit dit", none, false}})
 	seen = d.In("RIT", pressDial, ByDial(3), pressKnob, ByDial(2), pressVol, ByDial(1), pressDial) // every knob's press does it
 	check.Equal(t, places(t, seen), []place{{"00 Hz", 0, false}, {"00 Hz", 0, true}, {"30 Hz", 0, true}, {"030 Hz", 0, true}, {"230 Hz", 0, true},
 		{"230 Hz", 2, true}, {"231 Hz", 2, true}, {"231 Hz", 1, false}})
@@ -394,11 +394,14 @@ func TestAClickThatComesWithAKeyCountsFirst(t *testing.T) {
 func TestTheSamples(t *testing.T) {
 	// The page shows what the colors look like on its line, and only there.
 	t.Parallel()
-	seen := NewSaved(t).In("VFO Scroll", ByDial(2), ByKnob(3), ByDial(2), ByKnob(2), ByDial(-4))
-	plain, scope, fire, decoder, white, back := seen[0], seen[1], seen[2], seen[3], seen[4], seen[5]
-	check.That(t, slices.Equal(plain[82:], back[82:]), "something is left of a sample")
-	check.Equal(t, len(PageOf(t, plain).Help), 3)
-	for n, p := range seen[1:5] {
+	seen := slices.Concat(NewSaved(t).In("Averaging", ByDial(2), ByKnob(3), ByDial(-2)), NewSaved(t).In("CW Decoder", ByDial(2), ByKnob(2), ByDial(-2)))
+	scope, fire, decoder, white := seen[1], seen[2], seen[5], seen[6]
+	for _, n := range []int{0, 4} {
+		plain, back := seen[n], seen[n+3]
+		check.That(t, slices.Equal(plain[82:], back[82:]), "something is left of a sample")
+		check.Equal(t, len(PageOf(t, plain).Help), 3)
+	}
+	for n, p := range []*emu.Picture{scope, fire, decoder, white} {
 		check.That(t, !p.Blank(0, 98, emu.WIDTH, 110), "%d has no sample", n)
 		check.That(t, p.Blank(0, 92, emu.WIDTH, 98) && p.Blank(0, 110, emu.WIDTH, 112) && p.Blank(0, 98, 16, 110) && p.Blank(144, 98, emu.WIDTH, 110),
 			"there is something around the sample %d", n)

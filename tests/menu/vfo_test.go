@@ -577,12 +577,12 @@ func TestXITIsThatOfTheVFOThatSends(t *testing.T) {
 }
 
 func TestSplitInTheMenu(t *testing.T) {
-	// The XIT below it is the other VFO's at once, not when the menu closes.
+	// The XIT above it is the other VFO's at once, not when the menu closes.
 	t.Parallel()
 	d := having(t, ownBasic, -1)
 	setXIT(d, 100)
-	seen := d.In("Split", ByKnob(1), next, ByDial(-9), ByDial(1), ByKnob(4))
-	AreLines(t, []*emu.Picture{seen[1], seen[3], seen[4], seen[5]}, Line("Split", "On"), Line("RIT", "00 Hz"), Line("XIT", "00 Hz"), Line("XIT", "40 Hz"))
+	seen := d.In("Split", ByKnob(1), ByDial(-2), ByDial(1), ByKnob(4))
+	AreLines(t, seen[1:], Line("Split", "On"), Line("RIT", "00 Hz"), Line("XIT", "00 Hz"), Line("XIT", "40 Hz"))
 	check.Equal(t, d.XIT(), 40)
 	d.Set("Split", -1)
 	check.Equal(t, d.XIT(), 100)
@@ -622,6 +622,8 @@ func TestTheBandIsCheckedWithTheNewXIT(t *testing.T) {
 
 // ---- one frame has either the old or the new ----
 
+const funcUsed = 0x2000892A // when FUNC was last used, for De-FUNC
+
 func TestAnInterruptCannotComeInBetween(t *testing.T) {
 	// The frame for the main unit is built by one. From the new VFO on, all that changes is written with interrupts off, and not for long.
 	t.Parallel()
@@ -641,7 +643,7 @@ func TestAnInterruptCannotComeInBetween(t *testing.T) {
 			off, count := map[int]bool{}, 0
 			var open []int
 			writes := d.OnWrite(0x20000000, 0x20008FFF, func(at, _, _ int) {
-				if at >= d.Stack-0x1000 {
+				if at >= d.Stack-0x1000 || at == funcUsed { // this is only the main loop's
 					return
 				}
 				if d.Reg(emu.PRIMASK) == 0 {
@@ -684,11 +686,11 @@ func TestPassingOffInTheMenuLosesNothing(t *testing.T) {
 	d.Hold(KeyDial)
 	d.Tune(80)
 	d.Press(KeyAB)
-	check.Equal(t, Values(t, d.In("VFO A/B Split", ByKnob(-2), ByKnob(1), ByKnob(1))), []string{"Full", "Off", "Basic", "Full"})
+	check.Equal(t, Values(t, d.In("Separate VFOs", ByKnob(-2), ByKnob(1), ByKnob(1))), []string{"Full", "Off", "Basic", "Full"})
 	check.Equal(t, d.RIT(), 0)
 	d.Press(KeyAB)
 	check.Equal(t, d.RIT(), 80)
-	d.In("VFO A/B Split", ByKnob(-2), ByDial(1), ByDial(-1), ByKnob(2)) // but this was a decision
+	d.In("Separate VFOs", ByKnob(-2), ByDial(1), ByDial(-1), ByKnob(2)) // but this was a decision
 	d.Press(KeyAB)
 	check.Equal(t, d.RIT(), 80)
 }
@@ -704,14 +706,14 @@ func TestTheyStartOutTheSame(t *testing.T) {
 				}
 				putAny(d, r)
 				want := all(d)
-				d.Set("VFO A/B Split", 1)
+				d.Set("Separate VFOs", 1)
 				d.Press(KeyAB)
 				equalValues(t, all(d), want, "Basic")
 				for _, name := range []string{"NR", "notch, saved"} { // in Basic, so both have it when Full begins
 					want[name] = anyValue(t, name, r)
 					put(d, name, want[name])
 				}
-				d.Set("VFO A/B Split", 1)
+				d.Set("Separate VFOs", 1)
 				d.Press(KeyAB)
 				equalValues(t, all(d), want, "Full")
 				put(d, "NR", string([]byte{want["NR"][0] ^ 0x40}))
@@ -728,7 +730,7 @@ func TestBackToOffKeepsWhatIsInUse(t *testing.T) {
 	setRIT(d, 80)
 	d.Press(KeyAB)
 	setRIT(d, -20)
-	d.Set("VFO A/B Split", -2)
+	d.Set("Separate VFOs", -2)
 	check.Equal(t, d.RIT(), -20)
 	d.Press(KeyAB)
 	check.Equal(t, d.RIT(), -20)
@@ -736,9 +738,9 @@ func TestBackToOffKeepsWhatIsInUse(t *testing.T) {
 
 func TestTheLineOfTheSplitInTheMenu(t *testing.T) {
 	t.Parallel()
-	for n, p := range PagesOf(t, NewSaved(t).In("VFO A/B Split", ByKnob(1), ByKnob(1))) {
+	for n, p := range PagesOf(t, NewSaved(t).In("Separate VFOs", ByKnob(1), ByKnob(1))) {
 		check.Equal(t, p.Tab, "Tuning")
-		check.Equal(t, p.Lines[p.At], Line("VFO A/B Split", []string{"Off", "Basic", "Full"}[n]))
+		check.Equal(t, p.Lines[p.At], Line("Separate VFOs", []string{"Off", "Basic", "Full"}[n]))
 		check.Equal(t, Map(p.Help, func(l emu.HelpLine) string { return l.Text }), append([]string{"The A/B key switches:"}, [][]string{
 			{"frequency, mode, PRE/ATT,", "AGC. All else is shared"},
 			{"also volume, RIT, XIT,", "span, averaging, filters"},
@@ -946,7 +948,7 @@ func TestWhatAnOlderFirmwareLeaves(t *testing.T) {
 	before := all(d)
 	d.Press(KeyAB)
 	equalValues(t, all(d), before)
-	check.Equal(t, d.Value("VFO A/B Split"), "Off")
+	check.Equal(t, d.Value("Separate VFOs"), "Off")
 }
 
 func TestAFactoryResetIsForBoth(t *testing.T) {
@@ -965,7 +967,7 @@ func TestAFactoryResetIsForBoth(t *testing.T) {
 	check.Equal(t, []any{active(d), d.RIT(), a["NB"], a["averaging"], a["NB level and width"]}, []any{0, 0, "\x00", "\x10", "\x50"})
 	d.Press(KeyAB)
 	equalValues(t, all(d), a)
-	check.Equal(t, d.Value("VFO A/B Split"), "Full") // as all the settings of ours
+	check.Equal(t, d.Value("Separate VFOs"), "Full") // as all the settings of ours
 }
 
 func TestTheSecondSettingOfTheFilterKnobInEveryMode(t *testing.T) {

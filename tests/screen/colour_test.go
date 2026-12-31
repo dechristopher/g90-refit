@@ -374,7 +374,7 @@ func TestChoosingThemInTheSystemMenu(t *testing.T) {
 	want := []byte{5, 2, 3, Palettes - 1}
 	check.Equal(t, d.Read(Stored, 4), want)
 	check.Equal(t, d.Saved().Part(0, 1), want)
-	d.System(Acts(ByDial(2), Times(3, ByKnob(1)), Close)...)
+	d.In("Text Color", Times(3, ByKnob(1))...)
 	want[3] |= 3 << 4
 	check.Equal(t, d.Read(Stored, 4), want)
 	d.Put(Stored, 0)
@@ -384,7 +384,7 @@ func TestChoosingThemInTheSystemMenu(t *testing.T) {
 
 func TestAChoiceThatWasNeverSaved(t *testing.T) {
 	t.Parallel()
-	for line, want := range map[string][2]int{"Palette": {1, 1}, "Decoder": {2, 0x20}} {
+	for line, want := range map[string][2]int{"Palette": {1, 1}, "Text Color": {2, 0x20}} {
 		d := NewSaved(t)
 		d.PutByte(ColorsAt, 0xFF)
 		Save(d.Head)
@@ -405,7 +405,7 @@ func TestTheSamplesAreWhatTheScopeAndTheDecoderLookLike(t *testing.T) {
 			nearColor(t, p[n][100][16+level*128/37], color, 9, "level ", level) // the library rounds in its way
 		}
 	}
-	p = d.System(Acts(ByDial(2), Key(KeyDial), Times(TextColors, ByDial(1)), Key(KeyExit), Close)...)[1:]
+	p = d.In("Text Color", Acts(Key(KeyDial), Times(TextColors, ByDial(1)), Key(KeyExit))...)[1:]
 	for n := range TextColors {
 		d.LCD = p[n]
 		inks := inksIn(d.Head, 0, 78, emu.WIDTH, 90)

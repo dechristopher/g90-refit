@@ -23,8 +23,3 @@ b = "grid"
 addr = 0x08009654
 old = "676b002f"
 bl = "before_trace"
-
-[[site]]                # its name in the "User define" menu: "FFT Scale" -> "FFT Span"
-addr = 0x0801eef8
-old = "464654205363616c65000000"
-new = "464654205370616e00000000"

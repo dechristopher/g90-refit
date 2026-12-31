@@ -84,8 +84,40 @@ static void choose_returns(int which, int n) { (void)which, SAVED->other.returns
 static const char *returns_name(int which, int n, char *room) { return (void)which, format(room, "%d s", returns_s[n]), room; }
 const struct setting dial_returns = {0, STOCKS, returns_now, choose_returns, returns_name, 0};
 
+/* ---- "De-FUNC" ---- */
+
+/* In stock, FUNC stays on until it is pressed again, or the dial is, also after A=B and the others that are done at once. The next key then does something
+ * else than one thinks. So it goes off when no key has been pressed for a while. As long as the dial sets what a key has opened, it stays on: that key
+ * goes on to the next value, and is another one without FUNC. */
+#define FUNC (*(const volatile unsigned char *)0x200071a9)
+#define KEYS (*(const volatile unsigned *)0x200081f0)         /* that are down now */
+#define FUNC_USED (*(volatile unsigned short *)0x2000892a)    /* TICKS / UNIT_OF_TIME, when it was. keyer-head makes room here */
+int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
+enum { UNIT_OF_TIME = 64, USUAL = 2, TIMES = 5 };
+static const unsigned char func_s[TIMES] = {0, 3, 5, 10, 30};
+
+static int func_now(int which)
+{
+    unsigned n = LATEST->func_off;
+    return (void)which, n < TIMES ? (int)n : USUAL;
+}
+static void choose_func(int which, int n) { (void)which, LATEST->func_off = (unsigned)n & 7; }
+static const char *func_name(int which, int n, char *room) { return (void)which, n ? format(room, "%d s", func_s[n]), room : "Off"; }
+const struct setting func_off = {0, TIMES - 1, func_now, choose_func, func_name, 0};
+
+static void func_goes_off(void)
+{
+    unsigned short now = (unsigned short)(TICKS / UNIT_OF_TIME);
+    int most = func_s[func_now(0)] * SECOND / UNIT_OF_TIME;
+    if (!FUNC || KEYS || DIAL_FUNCTION || !most)
+        FUNC_USED = now;
+    else if ((unsigned short)(now - FUNC_USED) >= most)
+        func_key(1);
+}
+
 void dial_comes_back(void)                                    /* vfo-head, every pass of the main loop */
 {
+    func_goes_off();
     int function = DIAL_FUNCTION, most = returns_s[ON_AIR ? 0 : returns_now(0)] * SECOND;
     if (function && function != RIT && function != XIT && function != NOTCH_DIAL && DIAL_TIME > most)
         DIAL_TIME = most;

@@ -71,7 +71,7 @@ func wordsOf(t *testing.T) map[string][][]string {
 }
 
 // choices are how many each line has with a text of its own.
-var choices = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Decoder Style": 2, "VFO A/B Split": 3, "Fast Dial": 4,
+var choices = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Decoder Style": 2, "Separate VFOs": 3, "Fast Dial": 4,
 	"Band Stack": 2, "VFO Scroll": 4, "KNOB": 16, "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5,
 	"Power Off": 3, "ON/OFF Beep": 3, "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
 
@@ -113,7 +113,7 @@ func TestTheHelpOfEachLine(t *testing.T) {
 				if len(amber) == 0 || len(said) > 1 && slices.Equal(amber, said[1]) {
 					continue
 				}
-				check.That(t, slices.ContainsFunc([]string{"Button: hold ", "Knob: hold ", "Send it: hold "}, func(s string) bool { return strings.HasPrefix(amber[0], s) }),
+				check.That(t, slices.ContainsFunc([]string{"Button: hold ", "VOL knob: hold, turn", "Filter knob: ", "Send it: hold "}, func(s string) bool { return strings.HasPrefix(amber[0], s) }),
 					"in amber it says %q", amber)
 			}
 			if len(said) > 2 { // they are in the order of the source, from any one on
@@ -133,8 +133,8 @@ func TestWhatTheKnobsAndButtonsDoIsToldInTheRightOrder(t *testing.T) {
 	t.Parallel()
 	for name, words := range map[string]map[string]string{
 		"KNOB": {"Freq 100 kHz": "100 kHz", "Freq 10 kHz": "10 kHz", "Freq 1 kHz": "1 kHz", "RIT": "receiver", "XIT": "your signal", "Filter Width": "wide",
-			"Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest", "SQL Level": "silence", "PO Level": "power", "RF Gain": "sensitive",
-			"FFT Span": "scope", "Key Speed": "speed", "CW Tone": "pitch of", "CW Volume": "loudness"},
+			"Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest", "Squelch": "silence", "Power": "power", "RF Gain": "sensitive",
+			"Span": "scope", "Speed": "speed", "CW Tone": "pitch of", "CW Volume": "loudness"},
 		"MW": {"Break-In": "only practice", "Filter Mode": "filter", "Noise Blanker": "ticking", "Sideband": "USB", "Key Type": "paddle",
 			"RIT/XIT": "both to 0", "Span Wide": "scope", "Notch": "four settings", "Notch On/Off": "cuts out", "Peak Filter": "stands out",
 			"CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB"},
@@ -215,4 +215,8 @@ func TestTheHelpKnowsWhichButtonDoesItNow(t *testing.T) {
 	check.Equal(t, d.Value("A/B"), "Auto Notch")
 	told("Button: hold A/B", "Auto Notch")
 	told("Shortcut: FUNC, hold PRE", "PRE")
+	d.Set("MW", 7) // from Filter Mode on: this one turns the notch on and off, and the other lines are still where Notch leads to
+	check.Equal(t, d.Value("MW"), "Notch On/Off")
+	told("Button: hold MW", "Notch")
+	told("", "Notch Pitch", "Filter Mode")
 }

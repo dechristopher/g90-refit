@@ -1,4 +1,4 @@
-/* "VFO A/B Split" in the system menu, head unit V1.81: what VFO A and B have separately.
+/* "Separate VFOs" in the system menu, head unit V1.81: what VFO A and B have separately.
  *
  * In stock that is the frequency, the mode, preamp and attenuator, and the AGC. That is Off, and what a radio has that never saved it. With
  * Basic each VFO also has its own volume, RIT, XIT, span, AVE and filters, with Full its own notch, peak filter, Digital NR, Auto Notch,

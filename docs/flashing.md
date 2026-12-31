@@ -1,7 +1,7 @@
 # Checks on the radio
 
-Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). A build of your own goes in with "Flash files of your own" on the
-page (`make serve`, then http://localhost:8000), or with g90updatefw.
+Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). The page on this computer (`make serve`, then
+http://localhost:8000) has the version that `make build` made last. Any other build goes in with "Flash files of your own" there, or with g90updatefw.
 
 For radios whose serial number starts with V. The stock bootloader is never touched, which should always leave a way back.
 
@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.154.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.154.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.155.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.155.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -655,6 +655,18 @@ V1.154 (the head is enough if the main unit has V1.137):
 354. Turn Notch and Peak Filter on, turn the radio off and on: both are on, and the notch is at the same place on the scope.
 355. Does POWER turn the radio off as fast as before?
 356. In normal use: does anything stand still for a moment that did not before? That could be a second after you change something.
+
+V1.155 (the head is enough if the main unit has V1.137):
+
+357. CW, FUNC and MODE left for the editor. Turn the volume knob: the cursor moves through the text, as with the filter knob. A press goes to the end, another one to the start. QUIT: the volume is what it was.
+358. Key `CQ DE KF1BER K`. Go back behind the 1, DEL, wait a few seconds, and key a 1: no space comes with it. Then the same for a missing letter, without DEL.
+359. Go to the end, wait, and key another word: it has its space. Go behind DE, and key a word: is it easy enough to get the two spaces right there?
+360. FUNC, and do nothing: its light goes off after 5 s. FUNC, LOCK, and turn the dial for a while: FUNC stays on, and the second press of LOCK is still the averaging. 5 s after the dial tunes again, FUNC is off.
+361. FUNC, wait 4 s, and hold the dial: it is XIT, not RIT.
+362. System menu, System, De-FUNC: Off. FUNC stays on. Back to 5 s, turn the radio off and on: it is still 5 s.
+363. The settings have a new order. Are the Favorites the same as before? Is something not where you look for it first?
+364. Display, Span: what does the amber line say? Choose Span for the filter knob, then for the volume knob, then for none of them, and look again each time.
+365. Filter Mode on Simple, and look at Filter Width and Filter Center: the amber line names the filter knob, and it is right. The same with Edges, Filter Low and Filter High.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

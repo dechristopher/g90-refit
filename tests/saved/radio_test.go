@@ -49,6 +49,7 @@ type everything struct {
 	bands    string
 	ours     string
 	newer    string
+	latest   string
 	filters  [5][5]int // 1 = the second one, and the edges of both
 	notch    string
 	others   string
@@ -67,8 +68,8 @@ func settingsOf(h *emu.Head) everything {
 	read := func(at, size int) string { return string(h.Read(at, size)) }
 	stocks := append(h.Read(Settings, 0x48), h.Read(Settings+0x4C, 0x14)...)
 	stocks[0x26] &^= 2 // the permission to transmit is no setting: it follows from the frequency
-	return everything{read(Stored, StoredSize), string(stocks), read(bands, bandsSize), read(OurSaved, 0x80), read(Newer, 8), filtersOf(h), read(notchAt, 24),
-		read(otherNotches, 24), [3]int{h.Byte(notchAt + 24), h.Byte(peakAt), h.Word(otherNotches+24) >> 20 & 31}}
+	return everything{read(Stored, StoredSize), string(stocks), read(bands, bandsSize), read(OurSaved, 0x80), read(Newer, 8), read(Latest, 4), filtersOf(h),
+		read(notchAt, 24), read(otherNotches, 24), [3]int{h.Byte(notchAt + 24), h.Byte(peakAt), h.Word(otherNotches+24) >> 20 & 31}}
 }
 
 // but is the same without what stock keeps for this band.
@@ -77,7 +78,7 @@ func (e everything) butBands() everything { e.bands = ""; return e }
 // differs says in what, for a message.
 func (e everything) differs(want everything) (out []string) {
 	for name, pair := range map[string][2]string{"stock's words": {e.stock, want.stock}, "stock's settings": {e.settings, want.settings},
-		"bands": {e.bands, want.bands}, "ours": {e.ours, want.ours}, "the newer ones": {e.newer, want.newer}, "the notches": {e.notch, want.notch},
+		"bands": {e.bands, want.bands}, "ours": {e.ours, want.ours}, "the newer ones": {e.newer, want.newer}, "the latest ones": {e.latest, want.latest}, "the notches": {e.notch, want.notch},
 		"the other notches": {e.others, want.others}} {
 		if pair[0] != pair[1] {
 			out = append(out, name)
@@ -146,7 +147,8 @@ func started(t testing.TB, pages emu.Pages, patches ...string) flashed {
 	h := emu.NewHead(t, patches...)
 	r := flashed{h, h.Flash()}
 	h.PutPages(pages)
-	for at, size := range map[int]int{Settings: 0x60, bands: bandsSize, OurSaved: 0x80, Newer: 8, Stored: StoredSize, notchAt: 28, peakAt: 1, otherNotches: 28} {
+	for at, size := range map[int]int{Settings: 0x60, bands: bandsSize, OurSaved: 0x80, Newer: 8, Latest: 4, Stored: StoredSize, notchAt: 28, peakAt: 1,
+		otherNotches: 28} {
 		h.Write(at, make([]byte, size))
 	}
 	for n := range 5 {

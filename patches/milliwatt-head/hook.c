@@ -1,4 +1,4 @@
-/* The power below 1 W, head unit V1.81: 0.5, 0.2 and 0.1 W come after 1 W, with the POW button, "PO Level" on a knob and in the menu. Stock's byte
+/* The power below 1 W, head unit V1.81: 0.5, 0.2 and 0.1 W come after 1 W, with the POW button, "Power" on a knob and in the menu. Stock's byte
  * is 1 then, and which one it is stays in a byte of ours. CAT only knows stock's: with 1 W it is again what it was. */
 #include "../direct.h"
 #include "../menu.h"

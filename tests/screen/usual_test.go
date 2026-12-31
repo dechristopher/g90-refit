@@ -519,6 +519,115 @@ func TestDialReturnsInTheMenu(t *testing.T) {
 	}
 }
 
+// ---- De-FUNC ----
+
+const (
+	funcKey   = 0x0800B110 // stock's: 1 toggles it, 0 only shows its light
+	funcAfter = Latest     // the lowest three bits
+)
+
+// setFuncOff has it go off after this choice of 0, 3, 5, 10 and 30 s.
+func setFuncOff(d *Desk, choice int) { d.PutByte(funcAfter, d.Byte(funcAfter)&^7|choice) }
+
+// lightOfFunc counts how often stock's function turns the light on and off from now on.
+func lightOfFunc(f *Focus) (toggled *int) {
+	toggled = new(int)
+	f.On(funcKey, func() {
+		if f.Reg(emu.R0) == 1 {
+			*toggled++
+		}
+	})
+	return toggled
+}
+
+// quiet lets so many ms pass by the clock that FUNC goes by: with a frame twice a second, which takes a moment, too.
+func quiet(f *Focus, ms int) {
+	f.T.Helper()
+	for range ms / 500 {
+		f.Rest(415)
+		f.Frame()
+	}
+}
+
+func TestFUNCGoesOffByItself(t *testing.T) {
+	t.Parallel()
+	for choice, seconds := range []int{0, 3, 5, 10, 30, 5, 5, 5} { // what was never saved, or cannot be, is 5 s
+		check.Each(t, choice, func(t *testing.T) {
+			f := usual(t, FocusView{})
+			setFuncOff(f.Desk, choice)
+			for range 2 {
+				toggled := lightOfFunc(f)
+				f.Press(KeyFunc)
+				check.Equal(t, []int{f.Byte(FuncIsOn), *toggled}, []int{1, 1})
+				if seconds == 0 { // as in stock
+					quiet(f, 60_000)
+					check.Equal(t, f.Byte(FuncIsOn), 1)
+					f.Press(KeyFunc)
+					check.Equal(t, f.Byte(FuncIsOn), 0)
+					continue
+				}
+				quiet(f, 1000*seconds-500)
+				check.Equal(t, f.Byte(FuncIsOn), 1, "too early")
+				quiet(f, 1000)
+				check.Equal(t, []int{f.Byte(FuncIsOn), *toggled}, []int{0, 2}, "too late, or its light is still on")
+				quiet(f, 1000*seconds+1000)
+				check.Equal(t, []int{f.Byte(FuncIsOn), *toggled}, []int{0, 2}, "it comes back")
+				f.Press(KeyFunc) // and it is still a key as before
+				f.Press(KeyFunc)
+				check.Equal(t, f.Byte(FuncIsOn), 0)
+			}
+		})
+	}
+}
+
+func TestWhatKeepsFUNCOn(t *testing.T) {
+	// A key that is down, and whatever the dial is setting. Turning the dial to tune does not.
+	t.Parallel()
+	f := usual(t, FocusView{})
+	setFuncOff(f.Desk, 1)
+	f.Press(KeyFunc)
+	quiet(f, 2500)
+	f.Put(emu.Keys, KeyDial)
+	quiet(f, 1500) // for longer than FUNC has left. After FUNC it is XIT, without it RIT
+	f.Put(emu.Keys, 0)
+	f.Passes(3)
+	check.Equal(t, f.Word(PopupOf), 13)
+
+	f = usual(t, FocusView{})
+	setFuncOff(f.Desk, 1)
+	f.Press(KeyFunc)
+	f.Press(keyLock) // the span, and with the next press the averaging
+	check.Equal(t, []int{f.Word(PopupOf), f.Byte(FuncIsOn)}, []int{OnSpan, 1})
+	waits(f, 12, false)
+	check.Equal(t, f.Byte(FuncIsOn), 1)
+	f.Press(keyLock)
+	waits(f, 12, false)
+	check.Equal(t, []int{f.Word(PopupOf), f.Byte(FuncIsOn)}, []int{OnSpan, 1}, "it was only LOCK the second time") // else the window would be gone
+	waits(f, 4, false)
+	check.Equal(t, []int{f.Word(PopupOf), f.Byte(FuncIsOn)}, []int{0, 1}) // from here on it counts
+	quiet(f, 3000)
+	check.Equal(t, f.Byte(FuncIsOn), 0)
+
+	f = usual(t, FocusView{})
+	setFuncOff(f.Desk, 1)
+	f.Press(KeyFunc)
+	for range 4 {
+		quiet(f, 1000)
+		f.Tune(1)
+	}
+	check.Equal(t, f.Byte(FuncIsOn), 0)
+}
+
+func TestDeFUNCInTheMenu(t *testing.T) {
+	t.Parallel()
+	d := NewSaved(t)
+	check.Equal(t, Values(t, d.In("De-FUNC", ByKnob(-9), ByKnob(1), ByKnob(1), ByKnob(1), ByKnob(5))), []string{"5 s", "Off", "3 s", "5 s", "10 s", "30 s"})
+	d.Set("De-FUNC", -9)
+	d.PutByte(funcAfter, 0xFF)
+	PowerOn(d.Head)
+	check.Equal(t, d.Value("De-FUNC"), "Off")
+}
+
 // ---- the SWR as a number, above its bar ----
 
 const swrLeft, swrTop, swrRight, swrBottom = 114, 53, 159, 60

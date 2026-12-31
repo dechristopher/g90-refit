@@ -198,7 +198,7 @@ int page(int n)
     turned(0), turned(1), turned(2);
     for (;;) {
         unsigned keys = KEYS, key = keys & ~MICROPHONE_KEY, ptt = keys & MICROPHONE_KEY, act = key != last ? key : 0, reply = REPLY;
-        int dial = turned(2) + turned(1), at = (int)(reply >> VOICE_TENTHS & 255), level = 0, shown;
+        int dial = turned(2) + turned(1) + turned(0), at = (int)(reply >> VOICE_TENTHS & 255), level = 0, shown;
         last = key;
         delay_ms(1);
         sure -= sure > 0;

@@ -9,7 +9,7 @@ addr = "less_code"
 old = "00207047"
 b = "less_for_the_main_unit"
 
-[[site]]                # POW and "PO Level": bl clamp, (number, steps, 1, 20)
+[[site]]                # POW and "Power" on a knob: bl clamp, (number, steps, 1, 20)
 addr = 0x0800b546
 old = "06f02bf9"
 bl = "next_power"

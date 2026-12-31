@@ -417,7 +417,7 @@ func (r Reader) Page() Page {
 		}
 	}
 	rows := 3
-	if page.At >= 0 && slices.Contains([]string{"Palette", "Contrast", "Decoder"}, page.Lines[page.At].Name) { // they have a sample
+	if page.At >= 0 && slices.Contains([]string{"Palette", "Contrast", "Text Color"}, page.Lines[page.At].Name) { // they have a sample
 		rows = 1
 	}
 	page.Keys, page.Help = r.Keys(), r.Help(rows)
@@ -500,7 +500,7 @@ func (r Reader) line(page *Page, y int) {
 var (
 	// largeLists have so many choices in the large font
 	largeLists = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Sidetone": 3, "License": 5, "Fast Dial": 4, "Contrast": 3, "VFO Scroll": 4,
-		"VFO A/B Split": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3, "AGC": 4,
+		"Separate VFOs": 3, "Mic Up/Dn": 3, "Mic F1": 5, "Mic F2": 5, "Battery": 4, "Power On": 5, "Power Off": 3, "ON/OFF Beep": 3, "AGC": 4,
 		"PRE/ATT": 3, "Key Type": 3, "Side Jack": 3}
 	silent = []string{"License", "Mic Up/Dn", "Contrast"} // what their choices mean needs no more words
 )
@@ -536,7 +536,7 @@ func (r Reader) Choices() List {
 	pitch, height, down, font := 15, 14, 0, Large
 	if rows == 0 {
 		rows, columns = 7, []column{{0, 81, 2, 13}, {82, 160, 83, 12}}
-		if n, sample := map[string]int{"Palette": 5, "Decoder": 4}[list.Title]; sample {
+		if n, sample := map[string]int{"Palette": 5, "Text Color": 4}[list.Title]; sample {
 			rows = n
 		}
 		pitch, height, down, font = 13, 12, 2, Small

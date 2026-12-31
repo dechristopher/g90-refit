@@ -219,7 +219,7 @@ func TestTheMenuDoesWhatTheKnobDoes(t *testing.T) {
 				d.SetMode(0, CW)
 				d.Set("Filter Mode", 1)
 				d.Set("VOL", 3+n)
-				check.Equal(t, d.Told(name, emu.Amber), "Knob: hold VOL, turn it")
+				check.Equal(t, d.Told(name, emu.Amber), "VOL knob: hold, turn")
 			}
 			state := func() string { return string(sentNow(a)) + allFilters(a) }
 			before, moved := state(), 0
@@ -245,10 +245,46 @@ func TestTheFilterKnobComesFirst(t *testing.T) {
 	d := NewSaved(t)
 	d.Set("KNOB", 6+3)
 	d.Set("VOL", 6+3)
-	check.Equal(t, d.Told("Squelch", emu.Amber), "Knob: hold KNOB, turn it")
+	check.Equal(t, d.Told("Squelch", emu.Amber), "Filter knob: hold, turn")
 	d.Set("KNOB", 1)
-	check.Equal(t, d.Told("Squelch", emu.Amber), "Knob: hold VOL, turn it")
-	check.Equal(t, d.Told("Power", emu.Amber), "Knob: hold KNOB, turn it")
+	check.Equal(t, d.Told("Squelch", emu.Amber), "VOL knob: hold, turn")
+	check.Equal(t, d.Told("Power", emu.Amber), "Filter knob: hold, turn")
+}
+
+func TestAKnobIsOnlyNamedWhereItIsBound(t *testing.T) {
+	// Whatever the two knobs have been given, the lines of the other functions do not name them, also after the radio has been off.
+	t.Parallel()
+	every := slices.Concat(functions...)
+	for n, name := range every {
+		check.Each(t, name, func(t *testing.T) {
+			d, other := NewSaved(t), every[(n+5)%len(every)]
+			d.Set("Filter Mode", 1) // in Stock the lines of the filter have something else to say
+			d.Set("KNOB", n)
+			d.Set("VOL", (n+5)%len(every))
+			check.Equal(t, []string{d.Value("KNOB"), d.Value("VOL")}, []string{name, other})
+			for again := range 2 {
+				for _, line := range onAKnob {
+					hint := d.Told(line, emu.Amber)
+					check.Equal(t, []bool{hint == "Filter knob: hold, turn", hint == "VOL knob: hold, turn"}, []bool{line == name, line == other}, line, again)
+				}
+				PowerOn(d.Head)
+			}
+		})
+	}
+}
+
+func TestTheFilterKnobIsNamedForWhatItSetsByItself(t *testing.T) {
+	// Without any function of a user define, as the Filter Mode has it.
+	t.Parallel()
+	turn, press := "Filter knob: turn it", "Filter knob: press, turn"
+	for mode, want := range [][4]string{{}, {turn, press}, {"", "", turn, press}} {
+		d := NewSaved(t)
+		d.Set("Filter Mode", mode)
+		for n, name := range []string{"Filter Width", "Filter Center", "Filter Low", "Filter High"} {
+			check.Equal(t, d.Told(name, emu.Amber), want[n], mode, name)
+			check.Equal(t, len(Told(d.Page(name), emu.Green)) > 0, mode == 0, mode, name) // in Stock it says why there is nothing to set
+		}
+	}
 }
 
 func TestSquelch(t *testing.T) {
@@ -269,8 +305,8 @@ func TestEachVFOHasItsOwnAGCAndPreamp(t *testing.T) {
 		d.PutByte(Settings+0x10*vfo+8, 2)
 		d.PutByte(Settings+0x10*vfo+10, 1)
 		before := sentNow(d)
-		AreLines(t, d.In("AGC", ByKnob(1), ByDial(1), ByKnob(1)),
-			Line("AGC", "Slow"), Line("AGC", "Fast"), Line("PRE/ATT", "Attenuator"), Line("PRE/ATT", "Off"))
+		AreLines(t, d.In("AGC", ByKnob(1), ByDial(1), ByDial(1), ByKnob(1)),
+			Line("AGC", "Slow"), Line("AGC", "Fast"), Line("RF Gain", "50 %"), Line("PRE/ATT", "Attenuator"), Line("PRE/ATT", "Off"))
 		check.Equal(t, Changes(sentNow(d), before), map[int]byte{16*vfo + 8: 0, 16*vfo + 10: 2})
 	}
 }
@@ -392,7 +428,7 @@ func TestTheFourLinesOfAFilter(t *testing.T) {
 					picture := d.In("Filter "+act.name, ByKnob(act.clicks), ByDial(10))[1]
 					now = passbandOf(d)
 					low, high := now[0], now[1]
-					lines := filterLines(t, d.In("Filter Low")[0])
+					lines := filterLines(t, d.In("Filter Center")[0])
 					check.Equal(t, lines, map[string]string{"Mode": kindName, "Width": strconv.Itoa(high - low), "Low": strconv.Itoa(low + tone),
 						"High": strconv.Itoa(high + tone), "Center": strconv.Itoa((low+high-(high-low)%100)/2 + tone)})
 					shown := filterLines(t, picture)
@@ -457,7 +493,7 @@ func TestAMAndFMOnlyHaveAWidth(t *testing.T) {
 	for mode, width := range map[int]int{AM: 6000, FM: 9000} {
 		check.Each(t, mode, func(t *testing.T) {
 			d := withMode(t, mode, Simple)
-			check.Equal(t, filterLines(t, d.In("Filter Low")[0]),
+			check.Equal(t, filterLines(t, d.In("Filter Center")[0]),
 				map[string]string{"Mode": "Simple", "Width": strconv.Itoa(width), "Center": "---", "Low": "---", "High": "---"})
 			seen := Values(t, d.In("Filter Width", ByKnob(1), ByKnob(-1), ByKnob(-2), ByKnob(1), ByKnob(-999), ByKnob(1)))
 			check.Equal(t, seen, Map([]int{width, width, width - 100, width - 200, width - 100, 100, 200}, strconv.Itoa)) // the same on both sides

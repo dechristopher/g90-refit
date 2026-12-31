@@ -35,6 +35,13 @@ struct newer {
 };
 #define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */
 
+/* And once more somewhere else. 29 bits are left. */
+struct latest {
+    unsigned func_off : 3;                                    /* dial-head: in func_s[], 7 = never saved */
+    unsigned : 29;
+};
+#define LATEST ((volatile struct latest *)0x200097fc)         /* unused, after cwview-head's. Not cleared at start-up, saved-head does that */
+
 /* saved-head: how they get into the flash. What changes one outside of the menu needs none of these, as the main loop looks at all of them. */
 void keep_ours(void);                                         /* now, if anything is new */
 void keep_in_time(void);                                      /* with every pass of the main loop: what has not changed for a while */

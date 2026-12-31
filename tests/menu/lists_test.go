@@ -15,7 +15,7 @@ import (
 
 var (
 	functions = [][]string{{"Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"},
-		{"Filter Low", "Filter High", "SQL Level", "PO Level", "RF Gain", "FFT Span", "Key Speed"}, {"CW Tone", "CW Volume"}}
+		{"Filter Low", "Filter High", "Squelch", "Power", "RF Gain", "Span", "Speed"}, {"CW Tone", "CW Volume"}}
 	switches = [][]string{{"Break-In", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide"},
 		{"Notch", "Notch On/Off", "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"}}
 )
@@ -89,7 +89,7 @@ func TestTheListOfAUserDefine(t *testing.T) {
 
 // lists are all lines that open one, with how many choices.
 var lists = func() map[string]int {
-	out := map[string]int{"Palette": 10, "Contrast": 3, "Decoder": 8, "Mic Up/Dn": 3, "License": 5}
+	out := map[string]int{"Palette": 10, "Contrast": 3, "Text Color": 8, "Mic Up/Dn": 3, "License": 5}
 	for name, count := range choices {
 		if count > 2 {
 			out[name] = count
@@ -196,7 +196,7 @@ func TestAnyKnobMovesInAList(t *testing.T) {
 			volume := d.Word(Settings + AtVolume)
 			seen := d.Menu(KeyVolume, by(1), by(1), by(1), by(7), by(-4), by(-20), exit)
 			check.Equal(t, Map(seen, func(p *emu.Picture) string { return ListOf(t, p).At }),
-				[]string{"Freq 10 kHz", "Freq 1 kHz", "RIT", "PO Level", "Filter Center", "Freq 1 kHz"})
+				[]string{"Freq 10 kHz", "Freq 1 kHz", "RIT", "Power", "Filter Center", "Freq 1 kHz"})
 			d.Passes(5)
 			check.Equal(t, d.Word(Settings+AtVolume), volume) // none of the clicks is left over for the volume
 		})
@@ -211,7 +211,7 @@ func TestTheSampleInAListFollowsAndComesBack(t *testing.T) {
 	check.That(t, !slices.Equal(first[90:102], fire[90:102]), "the sample does not follow")
 	equalPictures(t, again, page)
 	check.That(t, first.Blank(0, 102, emu.WIDTH, 112) && first.Blank(0, 85, emu.WIDTH, 90), "something is around the sample")
-	seen = NewSaved(t).In("Decoder", pressDial, ByKnob(3), exit)
+	seen = NewSaved(t).In("Text Color", pressDial, ByKnob(3), exit)
 	for n, ink := range []uint16{emu.Green, 0x07FF} {
 		text := sampleText(t, seen[n+1], 80)
 		check.Equal(t, text.Text, "CQ CQ DE")

@@ -367,12 +367,13 @@ type Edit struct {
 	ms     int
 }
 
-// EditDial turns the dial, EditKnob the filter knob, EditKey holds a key for so many ms, and EditDo is something outside of the radio, right before
-// what comes next.
-func EditDial(clicks int) Edit { return Edit{knob: emu.Dial, clicks: clicks} }
-func EditKnob(clicks int) Edit { return Edit{knob: emu.Filter, clicks: clicks} }
-func EditKey(key, ms int) Edit { return Edit{key: key, ms: ms} }
-func EditDo(f func()) Edit     { return Edit{before: f} }
+// EditDial turns the dial, EditKnob the filter knob, EditVolume the other one, EditKey holds a key for so many ms, and EditDo is something outside of
+// the radio, right before what comes next.
+func EditDial(clicks int) Edit   { return Edit{knob: emu.Dial, clicks: clicks} }
+func EditKnob(clicks int) Edit   { return Edit{knob: emu.Filter, clicks: clicks} }
+func EditVolume(clicks int) Edit { return Edit{knob: emu.Volume, clicks: clicks} }
+func EditKey(key, ms int) Edit   { return Edit{key: key, ms: ms} }
+func EditDo(f func()) Edit       { return Edit{before: f} }
 
 // What ends it.
 var (

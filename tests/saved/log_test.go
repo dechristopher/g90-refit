@@ -25,6 +25,7 @@ func (r flashed) set(seed int, few bool) everything {
 	if !few {
 		r.h.Write(bands, someOf(x, bandsSize))
 		r.h.Write(Newer, someOf(x, 8))
+		r.h.Write(Latest, someOf(x, 4))
 		r.h.Write(Stored+24, someOf(x, 16))
 		r.h.Write(notchAt, someOf(x, 24))
 		r.h.PutByte(peakAt, seed&1)

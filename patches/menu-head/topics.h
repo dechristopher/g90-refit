@@ -18,7 +18,7 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, COUNTRY, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, COUNTRY, DE_FUNC, LINES
 };
 
 enum part { NAME, PURPOSE, BUTTON, FIRST_CHOICE };
@@ -79,7 +79,7 @@ static const struct line {
     [BLANKER_LEVEL] = {TEXT("NB Level" "|Higher removes more ticks.\nToo high distorts voices." "|Button: NB 2 times"), STOCKS(NB_LEVEL)},
     [BLANKER_WIDTH] = {TEXT("NB Width" "|Higher for longer ticks.\nToo high distorts voices." "|Button: NB 3 times"), STOCKS(NB_WIDTH)},
     [AUTO_NOTCH] = {TEXT("Auto Notch" "|Finds steady whistles and\nremoves them. SSB only."), OURS(automatic_notch), .held = HELD_AUTO_NOTCH},
-    [NOTCH] = {TEXT("Notch" "|Cuts out one whistle or\nstation that you choose."), OURS(notch_settings[0]), .held = HELD_NOTCH},
+    [NOTCH] = {TEXT("Notch" "|Cuts out one whistle or\nstation that you choose."), OURS(notch_settings[0]), .held = HELD_NOTCH_ON_OFF},
     [NOTCH_PITCH] = {TEXT("Notch Pitch" "|Turn on Notch, then change\nthis until it is gone."), OURS(notch_settings[1]), .held = HELD_NOTCH,
                      .digits = 2,
                     .first = 1, .zeros = 1},
@@ -147,7 +147,7 @@ static const struct line {
     [FAST_DIAL] = {TEXT("Fast Dial" "|Spin the dial quickly and\neach click tunes further." "|" "|Every click the same" "|Up to 4 times as far"
                         "|Up to 8 times as far" "|Up to 16 times as far"), OURS(fast_dial), .says = EACH_CHOICE},
     [DIAL_RETURNS] = {TEXT("Dial Returns" "|How long POW, KEY and such\nkeep the dial. 3 s on air.\nRIT, XIT and notch: 15 s."), OURS(dial_returns)},
-    [VFO_A_B] = {TEXT("VFO A/B Split" "|The A/B key switches:" "|" "|frequency, mode, PRE/ATT,\nAGC. All else is shared"
+    [VFO_A_B] = {TEXT("Separate VFOs" "|The A/B key switches:" "|" "|frequency, mode, PRE/ATT,\nAGC. All else is shared"
                       "|also volume, RIT, XIT,\nspan, averaging, filters" "|all of Basic, plus notch,\npeak, noise, step, scroll"), OURS(vfo_a_b),
                 .says = EACH_CHOICE},
     [BAND_STACK] = {TEXT("Band Stack" "|Where the BAND keys stop:" "|" "|on the ham bands" "|also in between, where you\nhave listened before"),
@@ -155,7 +155,7 @@ static const struct line {
 
     [SPAN] = {TEXT("Span" "|How much of the band the\nscope shows." "|Button: FUNC, LOCK"), OURS(span), .knob = TURN_SPAN},
     [AVERAGING] = {TEXT("Averaging" "|Higher: a calmer scope and\na slower waterfall." "|Button: FUNC, LOCK 2 times"), STOCKS(AVE)},
-    [BACKLIGHT] = {TEXT("Backlight" "|The brightest step of the\nLOCK key, which dims the\nscreen. Less saves power."), STOCKS(LIGHT_LEVEL),
+    [BACKLIGHT] = {TEXT("Backlight" "|How bright the screen is.\nPress LOCK to dim it. Less\nsaves power."), STOCKS(LIGHT_LEVEL),
                   .digits = 2, .first = 2},
     [VFO_SCROLL] = {TEXT("VFO Scroll" "|When you turn the dial," "|" "|stations move and leave\nslanted trails below"
                          "|stations move, and their\ntrails below are straight" "|the scope stands still,\nthen slides at its edge"
@@ -165,7 +165,7 @@ static const struct line {
     [DIM_AFTER] = {TEXT("Dim After" "|If you touch nothing for\nthis long, the screen dims\nto save power."), OURS(dim_after)},
     [PALETTE] = {TEXT("Palette" "|Scope and waterfall colors"), OURS(scope_colours)},
     [CONTRAST] = {TEXT("Contrast" "|Makes weak signals clearer"), OURS(contrast)},
-    [DECODER] = {TEXT("Decoder" "|Color of the decoded CW"), OURS(text_colour)},
+    [DECODER] = {TEXT("Text Color" "|Color of the decoded CW"), OURS(text_colour)},
 
     [KNOB] = {TEXT("KNOB" "|Hold the filter knob, then\nturn it. Press: filter."), OURS(knob_settings[0]), .says = WHAT_A_KNOB_DOES},
     [VOL] = {TEXT("VOL" "|Hold the volume knob, then\nturn it. Press: volume."), OURS(knob_settings[1]), .says = WHAT_A_KNOB_DOES},
@@ -180,15 +180,16 @@ static const struct line {
     [MIC_F1] = {TEXT("Mic F1" "|F1 on the hand mic:"), STOCKS(F1), .says = WHAT_F1_AND_F2_DO},
     [MIC_F2] = {TEXT("Mic F2" "|F2 on the hand mic:"), STOCKS(F2), .says = WHAT_F1_AND_F2_DO},
 
-    [POWER_ON] = {TEXT("Power On" "|What you see when you\nswitch it on." "|" "|A line opens to the logo" "|The logo is put together"
+    [POWER_ON] = {TEXT("Power On" "|What you see when you\nturn it on." "|" "|A line opens to the logo" "|The logo is put together"
                        "|The logo out of static" "|The light comes up slowly" "|The logo"), OURS(power_on), .says = EACH_CHOICE},
-    [POWER_OFF] = {TEXT("Power Off" "|What you see when you\nswitch it off." "|" "|Like an old TV" "|The stations fade away" "|BYE"), OURS(power_off),
+    [POWER_OFF] = {TEXT("Power Off" "|What you see when you\nturn it off." "|" "|Like an old TV" "|The stations fade away" "|BYE"), OURS(power_off),
                   .says = EACH_CHOICE},
-    [BEEP] = {TEXT("ON/OFF Beep" "|What you hear when you\nswitch it on or off." "|" "|Nothing" "|A tune" "|Off: two dits. On: nothing"),
+    [BEEP] = {TEXT("ON/OFF Beep" "|What you hear when you\nturn it on or off." "|" "|Nothing" "|A tune" "|Off: two dits. On: nothing"),
              OURS(on_off_beep), .says = EACH_CHOICE},
     [BATTERY] = {TEXT("Battery" "|The voltage changes color\nwhen yours is running low:" "|" "|amber 12.0 V, red 11.5 V" "|amber 11.1 V, red 10.8 V"
                       "|amber 12.2 V, red 11.8 V" "|it stays white"), OURS(battery_type), .says = EACH_CHOICE},
     [LOW_POWER] = {TEXT("Low Batt Power" "|The most it sends when the\nvoltage has turned red."), OURS(low_power), .says = WHY_NO_LIMIT},
+    [DE_FUNC] = {TEXT("De-FUNC" "|If you press no key, FUNC\nturns itself off after\nthis time."), OURS(func_off)},
     [AUX_IN] = {TEXT("AUX IN Volume" "|For digital modes: sound\nfrom the computer that you\ntransmit. Socket: ACC"), STOCKS(AUX_IN_LEVEL)},
     [AUX_OUT] = {TEXT("AUX OUT Volume" "|For digital modes: what\nthe computer hears from\nthe radio. Socket: ACC"), STOCKS(AUX_OUT_LEVEL)},
     [CLOCK] = {TEXT("RCLK Tune" "|Corrects the radio's clock\nif every station is off by\na few Hz. Normally 0."), STOCKS(RCLK), .digits = 3,
@@ -198,25 +199,25 @@ static const struct line {
 };
 
 #define TOPIC(name, help, ...) {TEXT(name "|" help), (const unsigned char[]){__VA_ARGS__, NONE}}
+/* In each topic what is needed often comes first, and what belongs to a setting comes right behind it. */
 static const struct topic {
     const char *text;                                         /* its NAME and PURPOSE */
     const unsigned char *lines;                               /* NONE is behind the last one */
 } topics[] = {
     {TEXT("Favorites" "|Settings you use most. To\nadd one, go to it in its\ntopic and press PIN."), 0},
-    TOPIC("Receive", "How loud and how wide you\nhear a station.", AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_MODE, FILTER_WIDTH, FILTER_CENTER,
-          FILTER_LOW, FILTER_HIGH),
-    TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, AUTO_NOTCH, NOTCH,
-          NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW, PEAK_FILTER, PEAK_WIDTH),
-    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, KEY_TYPE, SIDE_JACK, IAMBIC, DAH_RATIO,
-          KEY_DEBOUNCE, STUCK_KEY, BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_TONE, CW_VOLUME, SIDETONE, CW_DECODER, CW_VIEW, CW_TEXT, CW_MESSAGE),
-    TOPIC("Voice", "Microphone, compressor,\nVOX and recorded messages.", MIC_GAIN, MIC_INPUT, COMPRESSOR, CLEAN_TX, VOX, VOX_GAIN, ANTI_VOX,
-          VOX_DELAY, VOICE_MESSAGE),
-    TOPIC("Transmit", "Power, antenna, split, and\nwhere you may send.", POWER, SWR_LIMIT, SWR_SWEEP, TUNER, SPLIT, TIME_LIMIT, COUNTRY, LICENSE),
-    TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, and the BAND keys.", RIT, XIT, VFO_A_B, FAST_DIAL, DIAL_RETURNS, BAND_STACK),
-    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, VFO_SCROLL, RECENTER, PALETTE, CONTRAST, DECODER, DAYLIGHT,
-          BACKLIGHT, DIM_AFTER),
+    TOPIC("Receive", "How loud and how wide you\nhear a station.", AGC, RF_GAIN, PREAMP, FILTER_MODE, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW,
+          FILTER_HIGH, SQUELCH),
+    TOPIC("Noise", "Against hiss, whistles and\nstations close to yours.", DIGITAL_NR, AUTO_NOTCH, NOTCH, NOTCH_PITCH, NOTCH_WIDTH, NOTCH_FOLLOW,
+          PEAK_FILTER, PEAK_WIDTH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH),
+    TOPIC("CW", "Morse code: your key, how\nit sounds, the decoder and\nmessages.", SPEED, CW_MESSAGE, CW_TONE, CW_VOLUME, SIDETONE,
+          BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_VIEW, CW_DECODER, CW_TEXT, DECODER, KEY_TYPE, IAMBIC, DAH_RATIO, SIDE_JACK, KEY_DEBOUNCE, STUCK_KEY),
+    TOPIC("Voice", "Microphone, VOX, recorded\nmessages, and sound from a\ncomputer.", MIC_GAIN, COMPRESSOR, CLEAN_TX, VOICE_MESSAGE, VOX,
+          VOX_GAIN, VOX_DELAY, ANTI_VOX, MIC_INPUT, AUX_IN, AUX_OUT),
+    TOPIC("Transmit", "Power, antenna, and where\nyou may send.", POWER, TUNER, SWR_SWEEP, SWR_LIMIT, TIME_LIMIT, COUNTRY, LICENSE),
+    TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, split, and the BAND\nkeys.", RIT, XIT, SPLIT, FAST_DIAL, DIAL_RETURNS, BAND_STACK, VFO_A_B),
+    TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, CONTRAST, PALETTE, VFO_SCROLL, RECENTER, DAYLIGHT, BACKLIGHT,
+          DIM_AFTER),
     TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
-    TOPIC("System", "Battery, power on and off,\ncomputer sound, version.", BATTERY, LOW_POWER, POWER_ON, POWER_OFF, BEEP, AUX_IN, AUX_OUT, CLOCK,
-          FIRMWARE),
+    TOPIC("System", "Battery, FUNC, turning on\nand off, version.", BATTERY, LOW_POWER, DE_FUNC, POWER_ON, POWER_OFF, BEEP, CLOCK, FIRMWARE),
 };
 enum { FAVORITES, TOPICS = sizeof topics / sizeof *topics };

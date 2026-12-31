@@ -289,12 +289,20 @@ static int insert(struct message *m, int caret, char c)       /* returns the new
     return caret + 1;
 }
 
-static int insert_keyed(struct message *m, int caret, unsigned heard, unsigned new)
+/* The main unit puts a space before a letter if the key has rested for that long. That is right for one word after the other, but whoever has gone
+ * back to mend something has rested, too. So there is none right before a letter or inside a word, and what is keyed first after a change by hand
+ * goes just where that was. At the end of the text a new word begins, unless something was deleted or added there. */
+enum hand { AT_THE_KEY, MOVED, CHANGED };                     /* what one did last */
+static int insert_keyed(struct message *m, int caret, unsigned heard, unsigned new, enum hand *hand)
 {
     for (unsigned i = new < 3 ? new : 3; i-- > 0;) {
         char c = (char)(' ' + (heard >> 6 * i & 63));
-        if (c != ' ' || (caret && m->text[caret - 1] != ' ')) /* the first word needs no space before it */
-            caret = insert(m, caret, c);
+        int at_end = caret == m->length;
+        if (c == ' ' && (!caret || m->text[caret - 1] == ' ' || (!at_end && m->text[caret] != ' ') || *hand == CHANGED || (*hand == MOVED && !at_end)))
+            continue;
+        caret = insert(m, caret, c);
+        if (c != ' ')
+            *hand = AT_THE_KEY;
     }
     return caret;
 }
@@ -318,6 +326,7 @@ int leave_page(void)
 {
     while (KEYS)                                              /* or the release would switch between VFO and memory */
         delay_ms(1);
+    turned(0), turned(1), turned(2);                          /* or they would change the volume and the frequency now */
     clear_screen();
     if (FUNC) {                                               /* or it was opened in the system menu, which draws itself */
         func_key(1);
@@ -344,6 +353,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
     struct store s;
     struct message *m = &s.message[n - 1];
     int cell = 0, caret, held = 0, saving = 0;
+    enum hand hand = AT_THE_KEY;
     unsigned last = KEYS, heard = REPLY;                      /* that may still be about a station, see station.h */
     ASKING = 0;
     load(&s);
@@ -372,7 +382,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
 
     for (;;) {
         unsigned key = KEYS, act = 0, now = REPLY, keyed = ((now >> COUNT_AT) - (heard >> COUNT_AT)) & 31;
-        int dial = turned(2), knob = turned(1), length = m->length;
+        int dial = turned(2), knob = turned(1) + turned(0), length = m->length;
         delay_ms(1);
         if (is_reply(heard) || is_reply(now))
             keyed = 0;
@@ -391,6 +401,12 @@ int edit_message(int n)                                       /* FUNC, then MODE
         }
         caret += knob;
         caret = caret < 0 ? 0 : caret > length ? length : caret;
+        if (act == 0x104)                                     /* volume knob: to the end, and from there to the beginning */
+            caret = caret < length ? length : 0;
+        if (knob || act == 0x104)
+            hand = MOVED;
+        if (act == 0x101 || act == 0x11)
+            hand = CHANGED;
         if (act == 0x101 || act == 0x102)                     /* dial: the chosen character; filter knob: a space */
             caret = insert(m, caret, act == 0x101 ? grid[cell] : ' ');
         if (act == 0x11 && caret > 0) {
@@ -400,7 +416,7 @@ int edit_message(int n)                                       /* FUNC, then MODE
             m->text[--m->length] = 0;
         }
         if (keyed)
-            caret = insert_keyed(m, caret, now >> HEARD, keyed);
+            caret = insert_keyed(m, caret, now >> HEARD, keyed, &hand);
         if (act == 0x12 && m->pause > 0)
             m->pause--;
         if (act == 0x24 && m->pause < 60)

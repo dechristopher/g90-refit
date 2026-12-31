@@ -121,10 +121,10 @@ static int span(int delta)                                    /* stock's popup w
 
 const struct function functions[LAST_FUNCTION + 1] = {
     {"Freq 100 kHz", by_100k, "100 kHz"},
-    {"SQL Level", (int (*)(int))0x0800b2a5, 0},
-    {"PO Level", (int (*)(int))0x0800b519, 0},
-    {"Key Speed", (int (*)(int))0x0800aaf1, 0},
-    {(const char *)0x0801eef8, span, 0},                      /* FFT Span; zoom-head has changed the name */
+    {"Squelch", (int (*)(int))0x0800b2a5, 0},
+    {"Power", (int (*)(int))0x0800b519, 0},
+    {"Speed", (int (*)(int))0x0800aaf1, 0},
+    {"Span", span, 0},
     {"RF Gain", (int (*)(int))0x0800b209, 0},
     {"Freq 10 kHz", by_10k, "10 kHz"},
     {"Freq 1 kHz", by_1k, "1 kHz"},

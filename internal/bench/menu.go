@@ -19,6 +19,7 @@ const (
 	OurSaved   = 0x20008880
 	Favorites  = OurSaved + 8 // 78 bytes
 	Newer      = 0x20008948   // 8 bytes
+	Latest     = 0x200097FC   // 4 bytes
 	More       = Settings + 0x59
 	MainNumber = 0x2000567E // the version of the main unit, in every frame from it
 )
@@ -224,12 +225,12 @@ func (d *Desk) Told(line string, ink uint16) string {
 }
 
 // Kept is what a menu can change.
-type Kept struct{ Stock, Settings, Ours, Newer []byte }
+type Kept struct{ Stock, Settings, Ours, Newer, Latest []byte }
 
 // Kept has all of it, and looks whether stock's words are in the flash.
 func (d *Desk) Kept() Kept {
 	d.T.Helper()
-	k := Kept{d.Read(Stored, StoredSize), d.Read(Settings, 0x60), d.Read(OurSaved, 0x80), d.Read(Newer, 8)}
+	k := Kept{d.Read(Stored, StoredSize), d.Read(Settings, 0x60), d.Read(OurSaved, 0x80), d.Read(Newer, 8), d.Read(Latest, 4)}
 	check.Equal(d.T, d.Saved().Part(0, StoredSize/4), k.Stock, "what is in the flash")
 	return k
 }
@@ -240,7 +241,8 @@ func (k Kept) Since(before Kept) map[int]byte {
 	for _, part := range []struct {
 		at       int
 		old, new []byte
-	}{{Stored, before.Stock, k.Stock}, {Settings, before.Settings, k.Settings}, {OurSaved, before.Ours, k.Ours}, {Newer, before.Newer, k.Newer}} {
+	}{{Stored, before.Stock, k.Stock}, {Settings, before.Settings, k.Settings}, {OurSaved, before.Ours, k.Ours}, {Newer, before.Newer, k.Newer},
+		{Latest, before.Latest, k.Latest}} {
 		for n, b := range part.new {
 			if b != part.old[n] {
 				out[part.at+n] = b
