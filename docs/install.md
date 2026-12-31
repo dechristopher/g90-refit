@@ -92,7 +92,7 @@ First, get the two patched files. You can click "Save files" on the page. Withou
 
     go run ./cmd/g90fw apply G90_Refit_v2.0.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
 
-Both ways give you `G90_MainUnit_v2.0.xgf` and `G90_DispUnit_v2.0.xgf`. These files contain Xiegu's firmware, so please do not share them.
+Both ways give you `G90_MainUnit_v2.0.xgf` and `G90_DispUnit_v2.0.xgf`. These files contain Xiegu's firmware, so please do not share them. The Version page of the radio will show the day on which you made the files as the date of the last flash.
 
 [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) by Dale Farnsworth runs on Linux, macOS and Windows. The steps at the radio are the same as above. Flash one unit at a time:
 

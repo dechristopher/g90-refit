@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 84,577 bytes
+## Head unit: 39 patches, 84,906 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -51,9 +51,9 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `jack-head` | 862 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
 | `tuner-head` | 453 | 2 |  | define-head, cwview-head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head. |
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
-| `menu-head` | 21,933 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
+| `menu-head` | 22,262 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 19 patches, 52,661 bytes
+## Main unit: 19 patches, 52,745 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -75,4 +75,4 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `power-main` | 462 | 3 |  |  | When switching off: "dit dit" at the CW tone and the speed of the keyer, and the cut together with the picture, if power-head asks for them. |
 | `meter-main` | 992 | 2 |  |  | The SWR on the screen is right: the sensors' diodes are taken into account. |
 | `tuner-main` | 12,448 | 2 | `other_picture` in zoom-main | meter-main | The antenna tuner searches in a fraction of a second, and aims at the middle of what its sensors take for a match. Works without tuner-head. And it measures the SWR over a whole band if the head asks. |
-| `version-main` | 49 | 3 |  |  | The main unit calls itself by the version in version.h, and says that it comes from V1.81. |
+| `version-main` | 133 | 4 |  |  | The main unit calls itself by the version in version.h, and says that it comes from V1.81 and when it was flashed. |

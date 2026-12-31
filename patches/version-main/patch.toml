@@ -1,7 +1,7 @@
 name = "version-main"
 unit = "main"
 base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
-about = "The main unit calls itself by the version in version.h, and says that it comes from V1.81."
+about = "The main unit calls itself by the version in version.h, and says that it comes from V1.81 and when it was flashed."
 src = "hook.c"
 
 [[site]]                # frame to the head: orr r3,r3,#0x1800000 and orr r3,r3,#0x10000
@@ -18,3 +18,8 @@ bl = "serial_version"
 addr = 0x0800b7a4
 old = "507c0108"
 word = "version_text"
+
+[[site]]                # start-up: snprintf() with it
+addr = 0x0800b480
+old = "08f04aff"
+bl = "about_this_unit"

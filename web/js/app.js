@@ -5,7 +5,7 @@ import { back, front, side } from './drawings.js';
 import { gallery } from './gallery.js';
 import { Lcd } from './lcd.js';
 import { canFlash, Port } from './port.js';
-import { putTogether, UNITS, whatIs } from './refit.js';
+import { dated, putTogether, UNITS, whatIs } from './refit.js';
 import { keep, kept } from './store.js';
 import { firmwareIn } from './zip.js';
 
@@ -199,7 +199,8 @@ async function take(list) {
   }
 }
 
-const fileFor = async unit => goal === 'refit' ? await putTogether(release, unit, stock[unit].bytes) : chosen()[unit].bytes;
+/** With today in it, which the Version page of the radio shows. Xiegu's files have no place for that and stay as they are. */
+const fileFor = async unit => dated(release, goal === 'refit' ? await putTogether(release, unit, stock[unit].bytes) : chosen()[unit].bytes, new Date());
 
 async function saveFiles() {
   try {

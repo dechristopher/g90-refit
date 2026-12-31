@@ -90,7 +90,7 @@ func TestTheWordIsWrittenAsItsLettersCome(t *testing.T) {
 	link := NewSlowLink(t, word+", from V1.81")
 	page := link.Open()[0]
 	check.Equal(t, AboutOf(t, page).Main, Refit(VersionName(), word))
-	check.That(t, link.Ms < 2200 && !link.AskedFor(), "it took %d ms", link.Ms)
+	check.That(t, link.Ms < 2400 && !link.AskedFor(), "it took %d ms", link.Ms)
 	const y = MainRow + BuiltRow
 	var seen []int
 	blinks := map[bool]bool{}
@@ -130,9 +130,56 @@ func TestItAsksForNoMoreThanThatAndOnlyOnce(t *testing.T) {
 		}
 	}
 	slices.Sort(asked)
-	check.Equal(t, asked, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9})
-	check.That(t, link.Ms < 2200, "it took %d ms", link.Ms)
+	check.Equal(t, asked, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 29, 30, 31}) // the last three are the day on which it was flashed
+	check.That(t, link.Ms < 2400, "it took %d ms", link.Ms)
 	check.Equal(t, link.Head.Byte(Asked), 0) // the menu is closed: it asks again next time
+}
+
+func TestTheDayOnWhichItWasFlashed(t *testing.T) {
+	// Of the head or the main unit: the later one.
+	t.Parallel()
+	never := [3]int{}
+	for n, c := range []struct {
+		head, main [3]int
+		shown      string
+	}{{never, never, ""}, {[3]int{26, 12, 31}, never, "31 Dec 2026"}, {never, [3]int{26, 12, 31}, "31 Dec 2026"}, {[3]int{26, 12, 31}, [3]int{27, 1, 2}, "2 Jan 2027"},
+		{[3]int{27, 1, 2}, [3]int{26, 12, 31}, "2 Jan 2027"}, {[3]int{27, 3, 1}, [3]int{27, 2, 28}, "1 Mar 2027"}, {[3]int{27, 2, 28}, [3]int{27, 3, 1}, "1 Mar 2027"},
+		{[3]int{27, 5, 8}, [3]int{27, 5, 7}, "8 May 2027"}, {[3]int{27, 5, 7}, [3]int{27, 5, 8}, "8 May 2027"}} {
+		check.Each(t, n, func(t *testing.T) {
+			link := NewLinkFlashed(t, c.head, c.main)
+			seen := link.Open(emu.Press(KeyDial), emu.TakePicture, emu.Press(KeyExit)) // twice: the second time it does not ask again
+			for _, p := range seen {
+				check.Equal(t, AboutOf(t, p).Flashed, c.shown)
+			}
+			check.Equal(t, AboutOf(t, seen[0]).Main, Refit(VersionName(), "local"))
+			check.That(t, link.Ms < 2400, "it took %d ms", link.Ms)
+		})
+	}
+	for month := range 12 { // and with stock in the main unit it is the head's
+		h := emu.NewHead(t, emu.HeadPatches()...)
+		h.Put(FromMain+4, 0x181<<16)
+		FlashOn(h.Machine, [3]int{50, month + 1, 2*month + 1})
+		check.Equal(t, AboutOf(t, VersionPage(h)).Flashed, fmt.Sprintf("%d %s 2050", 2*month+1, "JanFebMarAprMayJunJulAugSepOctNovDec"[3*month:3*month+3]))
+	}
+}
+
+func TestTheDayComesBeforeTheWord(t *testing.T) {
+	// The head's is there at once, and the main unit's before the first letter: nothing changes any more while somebody reads.
+	t.Parallel()
+	link := NewLinkFlashed(t, [3]int{26, 11, 30}, [3]int{26, 12, 31})
+	last := AboutOf(t, link.Open()[0])
+	check.Equal(t, last.Flashed, "31 Dec 2026")
+	var days []string
+	for _, p := range link.Pictures[:len(link.Pictures)-1] {
+		day := DayOf(t, p)
+		if len(days) == 0 || days[len(days)-1] != day {
+			days = append(days, day)
+		}
+		if day != "31 Dec 2026" {
+			check.That(t, p.Blank(WhoseX+6, MainRow+BuiltRow, WhoseX+7, MainRow+BuiltRow+7), "there is a letter before the day")
+		}
+	}
+	check.Equal(t, days, []string{"30 Nov 2026", "31 Dec 2026"})
 }
 
 func TestAMainUnitThatDoesNotAnswer(t *testing.T) {
@@ -142,7 +189,10 @@ func TestAMainUnitThatDoesNotAnswer(t *testing.T) {
 		check.Each(t, after, func(t *testing.T) {
 			link := NewSlowLink(t, "local 3fa9c1, from V1.81")
 			link.SilentAfter = after
-			main := AboutOf(t, link.Open()[0]).Main
+			FlashOn(link.Head.Machine, [3]int{26, 12, 31})
+			page := AboutOf(t, link.Open()[0])
+			main := page.Main
+			check.Equal(t, page.Flashed, "31 Dec 2026") // the head's
 			check.That(t, main.Built == "no answer" && main.Ink == emu.Gray, "it says %v", main)
 			check.That(t, link.Ms < after+1300 && !link.AskedFor(), "it took %d ms", link.Ms)
 			check.Equal(t, link.Head.Byte(Asked), 0)

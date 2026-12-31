@@ -86,6 +86,17 @@ func release(t testing.TB) string {
 	return string(text)
 }
 
+// today is what the page makes of the file of a unit: it has the day in it.
+func today(t testing.TB, unit firmware.Unit) []byte {
+	t.Helper()
+	var r firmware.Release
+	err := json.Unmarshal([]byte(release(t)), &r)
+	check.That(t, err == nil, "%v", err)
+	dated := r.Flashed.On(files[unit].Data, time.Now())
+	check.That(t, string(dated) != string(files[unit].Data), "there is no day in it")
+	return dated
+}
+
 // stock is the path of a file of Xiegu's.
 func stock(unit, version string) string {
 	return filepath.Join(emu.Project().Root, "firmware", "stock", fmt.Sprintf("G90_%sUnit_Fw_V%s.xgf", unit, version))

@@ -27,6 +27,26 @@ export const STOCK = {
   'b2c521f6358ed3f54f8d775fee53e867dbff74ef0431ea5680640f2cfe4b07b9': ['head', '1.04'],
 };
 
+/** What a block of 16 bytes looks like, as a text that a Map can find. */
+const looks = (bytes, at) => String.fromCharCode(...bytes.subarray(at, at + 16));
+
+/**
+ * The file with this day in it, for the Version page of the radio, or as it was built without one. The year, the month and the day have a block each,
+ * and a release brings along what these look like: first with no day, then for each year, month and day. A file without them stays as it is.
+ */
+export function dated(release, file, day) {
+  const { from, years, months, days } = release?.flashed ?? {}, made = file.slice();
+  if (!from) return made;
+  let now = day ? [day.getFullYear() - from + 1, day.getMonth() + 1, day.getDate()] : [0, 0, 0];
+  if (now[0] < 1 || now[0] >= years.length) now = [0, 0, 0];
+  const known = new Map([years, months, days].flatMap((list, n) => list.map(block => [atob(block), fromBase64(list[now[n]])])));
+  for (let at = 0; at + 16 <= made.length; at += 16) {
+    const block = known.get(looks(made, at));
+    if (block) made.set(block, at);
+  }
+  return made;
+}
+
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
@@ -42,12 +62,13 @@ export async function whatIs(bytes, release) {
     return { sha, unit, kind: 'stock', version };
   }
   const unit = Object.keys(BEGINS).find(name => BEGINS[name] === hex(bytes.subarray(0, 16))) ?? null;
-  if (release && Object.values(release.units).some(about => about.refit.sha256 === sha)) return { sha, unit, kind: 'refit', version: release.version };
+  const built = release ? await sha256(dated(release, bytes)) : '';      // it may have the day on which somebody has saved it
+  if (release && Object.values(release.units).some(about => about.refit.sha256 === built)) return { sha, unit, kind: 'refit', version: release.version };
   if (!unit || bytes.length % 16) return { sha, unit: null, kind: 'unknown' };
   return { sha, unit, kind: 'based' };
 }
 
-/** The file to flash. Throws if the stock file is another one, or if the result is not exactly what the release promises. */
+/** The file to flash, but for the day. Throws if the stock file is another one, or if the result is not exactly what the release promises. */
 export async function putTogether(release, unit, stock) {
   const about = release.units[unit];
   if (await sha256(stock) !== about.stock.sha256) throw new Error('This is not the stock V1.81 for the ' + UNITS[unit].toLowerCase() + '.');

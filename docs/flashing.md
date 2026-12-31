@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.160.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.160.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.162.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.162.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -732,6 +732,12 @@ V1.160 (the head is enough if the main unit has V1.137):
 413. FUNC winks for 50 ms now, half as long as in V1.159. Can you still see it at a glance? With a busy band on the scope: is it even? Hold VOL after FUNC, or open another page: the light is steady there.
 414. Hold POW for the SWR page, All bands, SWEEP, EXIT: the usual screen is as before, with black between its parts. Do the same after a sweep of one band.
 415. System menu, System, FUNC Wink is On, below De-FUNC. Off: the light is steady after FUNC, and De-FUNC still turns it off. It is still Off after you turn the radio off and on.
+
+V1.162 (both units, from the page of the flasher):
+
+416. System menu, System, Version: the header says FLASHED and today's date, as in 31 Dec 2026. Is the small word easy to read? The region is at the bottom right.
+417. Open the page again after you turn the radio off and on: the same day. The word of the main unit still comes, about half a second later than before.
+418. Another day, flash only one of the units: the header has the new day.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

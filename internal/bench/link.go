@@ -1,6 +1,7 @@
 package bench
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -33,12 +34,29 @@ func NewLink(t testing.TB, head, main []string) *Link {
 	t.Helper()
 	l := &Link{emu.NewHead(t, head...), emu.New(t, main...)}
 	l.Main.Returns(0, 0x08012504)
-	l.Main.SetReg(emu.R4, 0x08017C58)
-	l.Main.SetReg(emu.SP, l.Main.Stack)
-	l.Main.RunCode(0x0800B470, 0x0800B492) // start-up: the text and the number for the serial port
+	l.start()
 	l.Head.OnDelay = func(int) { l.Exchange() }
 	l.Head.Put(0x2000813C, 0)
 	return l
+}
+
+// start is the part of the main unit's start-up that makes the text and the number for the serial port.
+func (l *Link) start() {
+	l.Main.SetReg(emu.R4, 0x08017C58)
+	l.Main.SetReg(emu.SP, l.Main.Stack)
+	l.Main.RunCode(0x0800B46C, 0x0800B492)
+}
+
+// FlashOn has a unit flashed on this day: year since 2000, month, day. All 0: nobody knows when.
+func FlashOn(m *emu.Machine, day [3]int) {
+	m.T.Helper()
+	const from, size = 0x08004000, 0x3C000
+	image := m.Read(from, size)
+	for n, mark := range []string{"flashed (year) ", "flashed (month)", "flashed (day)  "} {
+		at := bytes.Index(image, []byte(mark))
+		check.That(m.T, at > 0 && at%16 == 1, "there is no place for the day: %d", at)
+		m.Write(from+at-1, []byte{byte(day[n])})
+	}
 }
 
 // Exchange is a frame from each to the other.
@@ -88,6 +106,16 @@ func NewSlowLink(t testing.TB, built string) *SlowLink {
 	return l
 }
 
+// NewLinkFlashed has units that were flashed on these days.
+func NewLinkFlashed(t testing.TB, head, main [3]int) *SlowLink {
+	t.Helper()
+	l := NewSlowLink(t, "")
+	FlashOn(l.Head.Machine, head)
+	FlashOn(l.Main, main)
+	l.start()
+	return l
+}
+
 func (l *SlowLink) wait(ms int) {
 	for range ms {
 		l.Ms++
@@ -125,6 +153,8 @@ const (
 	Gold     = 0x45DE // in the bits of the screen
 	DarkGray = 0x528A
 	WhoseX   = 52
+	FlashedX = 63
+	DayX     = 97
 	HeadRow  = 20
 	MainRow  = 59
 	BuiltRow = 23 // below its unit
@@ -147,8 +177,21 @@ func StockUnit(number string) UnitInfo { return UnitInfo{Number: number, Whose: 
 
 // About is the page.
 type About struct {
+	Flashed    string // as 31 Dec 2026, or nothing
 	Head, Main UnitInfo
 	Region     string
+}
+
+// DayOf is the day of the last flash in the header.
+func DayOf(t testing.TB, p *emu.Picture) string {
+	t.Helper()
+	r, words := emu.Reader{Picture: p, T: t}, []string{}
+	for _, part := range [][2]int{{DayX, 2}, {DayX + 15, 3}, {DayX + 36, 4}} {
+		text := r.Text(part[0], 6, part[1], emu.Small)
+		check.That(t, slices.Equal(text.Inks, []uint16{Gold}) && p.Blank(part[0]-3, 6, part[0], 14), "the day is %v", text)
+		words = append(words, strings.TrimSpace(text.Text))
+	}
+	return strings.Join(words, " ")
 }
 
 // AboutOf reads it. All else has to be as it always is.
@@ -158,8 +201,15 @@ func AboutOf(t testing.TB, p *emu.Picture) (a About) {
 	title := r.Text(3, 0, 7, emu.Large)
 	check.That(t, title.Text == "Version" && slices.Equal(title.Inks, []uint16{emu.White}), "the title is %v", title)
 	check.That(t, p.Blank(0, 14, emu.WIDTH, 16) && p.All(0, 16, emu.WIDTH, 17, p[16][0]), "the line below the title is not there")
-	if !p.Blank(157-60, 6, 157, 14) {
-		words := strings.Fields(r.Text(61, 6, 16, emu.Small).Text)
+	check.That(t, p.Blank(60, 0, FlashedX, 16) && p.Blank(FlashedX, 0, emu.WIDTH, 6) && p.Blank(157, 0, emu.WIDTH, 16), "something is around the day")
+	if !p.Blank(FlashedX, 6, 157, 14) {
+		word := r.Text(FlashedX, 8, 7, emu.Tiny)
+		check.That(t, word.Text == "FLASHED" && slices.Equal(word.Inks, []uint16{emu.Gray}), "before the day it says %v", word)
+		a.Flashed = DayOf(t, p)
+	}
+	if !p.Blank(157-60, 100, 157, 108) {
+		words := strings.Fields(r.Text(79, 100, 13, emu.Small).Text)
+		check.Equal(t, words[:len(words)-1], []string{"region"})
 		a.Region = words[len(words)-1]
 	}
 	for _, unit := range []struct {
@@ -177,7 +227,7 @@ func AboutOf(t testing.TB, p *emu.Picture) (a About) {
 		ink, _ := built.Ink()
 		*unit.info = UnitInfo{strings.TrimSpace(number.Text), strings.TrimSpace(r.Text(WhoseX, y+12, 9, emu.Small).Text), strings.TrimSpace(built.Text), ink}
 	}
-	check.Equal(t, r.Text(3, 100, 16, emu.Small).Text, "from stock V1.81")
+	check.Equal(t, r.Text(3, 100, 10, emu.Small).Text, "from V1.81")
 	check.Equal(t, r.Text(86, 112, 4, emu.Large).Text, "EXIT")
 	check.That(t, p.Blank(0, 108, emu.WIDTH, 112) && p.Blank(0, 112, 86, emu.HEIGHT), "something is around EXIT")
 	check.That(t, p.Blank(0, 17, 3, 112) && p.Blank(157, 17, emu.WIDTH, 112), "something is at the edges")

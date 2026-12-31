@@ -28,6 +28,7 @@ type Release struct {
 	Stock   string       `json:"stock"`
 	Source  string       `json:"source"`
 	Units   ReleaseUnits `json:"units"`
+	Flashed *Flashed     `json:"flashed,omitempty"` // not in those up to V1.160
 }
 
 // ReleaseUnits always come in this order.
@@ -102,7 +103,11 @@ func (p Project) Pack(files map[Unit]NamedFile, source string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	release := Release{Format: 1, Name: "G90 Refit", Version: version, Stock: "1.81", Source: source}
+	days, err := p.flashed()
+	if err != nil {
+		return nil, err
+	}
+	release := Release{Format: 1, Name: "G90 Refit", Version: version, Stock: "1.81", Source: source, Flashed: days}
 	for unit, file := range files {
 		patches, err := p.Patches(unit)
 		if err != nil {
@@ -123,7 +128,7 @@ func (p Project) Pack(files map[Unit]NamedFile, source string) ([]byte, error) {
 	return append(text, '\n'), err
 }
 
-// Apply makes the file to flash out of a release and one of the stock files that it is for.
+// Apply makes the file to flash out of a release and one of the stock files that it is for. Flashed.On puts the day in.
 func (r Release) Apply(stock []byte) (Unit, NamedFile, error) {
 	var wanted []string
 	for unit, about := range r.Units.all() {
@@ -305,7 +310,7 @@ func (p Project) MakeRelease() (string, error) {
 	return folder, nil
 }
 
-// Check says whether building the commit of this file again gives the same file, and what there is to say about it.
+// Check says whether building the commit of this file again gives the same file, and what there is to say about it. The day in it does not count.
 func (p Project) Check(xgf []byte) (bool, string, error) {
 	image, err := p.Decrypt(xgf)
 	if err != nil {
@@ -326,7 +331,11 @@ func (p Project) Check(xgf []byte) (bool, string, error) {
 	if err != nil {
 		return false, "", err
 	}
-	if !bytes.Equal(again.Data, xgf) {
+	built, err := p.Encrypt(asBuilt(image))
+	if err != nil {
+		return false, "", err
+	}
+	if !bytes.Equal(again.Data, built) {
 		return false, "NOT what comes out of commit " + source + " (or by another compiler? See RELEASE.txt)", nil
 	}
 	return true, "the same as commit " + source, nil

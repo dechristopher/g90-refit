@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dechristopher/g90-refit/internal/check"
 )
@@ -110,6 +111,8 @@ func TestAReleaseHasTheHashOfItsCommit(t *testing.T) {
 	check.That(t, err == nil && now == "9.99", "it is %s, %v", now, err)
 	same, said, err := p.Check(files[xgf[Head]])
 	check.That(t, same && err == nil, "%s, %v", said, err)
+	same, said, err = p.Check(r.Flashed.On(files[xgf[Main]], on(2026, 12, 31))) // somebody has flashed it
+	check.That(t, same && err == nil, "%s, %v", said, err)
 	image, err := p.Decrypt(files[xgf[Head]])
 	check.That(t, err == nil, "%v", err)
 	image[len(image)-20] ^= 1
@@ -203,7 +206,7 @@ func TestTheCommandThatNeedsNoKey(t *testing.T) {
 	check.That(t, err == nil, "%v\n%s", err, output)
 	for unit, file := range files {
 		made, err := os.ReadFile(filepath.Join(dir, file.Name))
-		check.That(t, err == nil && bytes.Equal(made, file.Data), "%s: %v", unit, err)
+		check.That(t, err == nil && bytes.Equal(made, daysOf(t).On(file.Data, time.Now())) && !bytes.Equal(made, file.Data), "%s: %v", unit, err)
 		check.That(t, strings.Contains(output, "for the "+string(unit)+" unit"), "it says %s", output)
 	}
 	output, err = run("apply", "refit.json", "refit.json")

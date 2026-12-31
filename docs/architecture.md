@@ -242,7 +242,7 @@ In the head, the linker also saves room:
 - **Equal parts.** Before it adds a table, a text or a function, it looks if the same bytes are in the image already. Therefore 18 patches can use the helpers in `draw.h`, and each helper is only there once.
 - **Packed texts.** Texts in `TEXT()` have one byte for pairs of letters that are often next to each other. The menu unpacks them.
 
-The same sources always give the same bytes. Never put a date, a path or a random number into the image. The only exception is the label of a local build, which `-id` can set. This is why everyone can [check a release](releasing.md#checking-a-release).
+The same sources always give the same bytes. Never put a date, a path or a random number into the image. (The day on which the radio is flashed comes later: the flasher puts it into the finished file, see `patches/flashed.h`.) The only exception is the label of a local build, which `-id` can set. This is why everyone can [check a release](releasing.md#checking-a-release).
 
 ## The tests
 

@@ -13,15 +13,17 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 const usage = `G90 Refit, an open-source patch set for the Xiegu G90. This tool builds it, and makes and applies its releases.
 
-  g90fw apply   [-into DIR] REFIT.json STOCK.xgf...   makes the files to flash out of a release and Xiegu's own V1.81. Needs no key
+  g90fw apply   [-into DIR] REFIT.json STOCK.xgf...   makes the files to flash out of a release and Xiegu's own V1.81, with today
+                                                      as the day that the Version page shows. Needs no key
 
-  g90fw info    FILE.xgf...                           the unit, and for one of ours the version and the commit
+  g90fw info    FILE.xgf...                           the unit, and for one of ours the commit, and the day if it has one
   g90fw decrypt IN.xgf OUT.bin
   g90fw encrypt IN.bin OUT.xgf
   g90fw build   [-o OUT.xgf] [-id 3fa9c1] main | head | PATCH...
@@ -114,6 +116,9 @@ func info(p firmware.Project, files []string) error {
 		source := firmware.SourceOf(image)
 		if source == "" {
 			source = "not in it"
+		}
+		if day := firmware.FlashedOn(image); day != "" {
+			source += ", flashed " + day
 		}
 		fmt.Printf("%s\n  %s unit, %d bytes, ends at %#x, source %s\n  sha256 %s\n", filepath.Base(path), unit, len(xgf), firmware.Base+len(image), source,
 			firmware.Sum(xgf))
@@ -323,6 +328,7 @@ func apply(_ firmware.Project, files []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
+		file.Data = r.Flashed.On(file.Data, time.Now())
 		all = append(all, made{unit, file})
 	}
 	for _, m := range all {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import { putTogether, sha256, STOCK, whatIs } from '../js/refit.js';
+import { dated, putTogether, sha256, STOCK, whatIs } from '../js/refit.js';
 import { firmwareIn, isZip } from '../js/zip.js';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -29,6 +29,23 @@ test('any other stock file, and a damaged release, are refused', async () => {
   await assert.rejects(putTogether(release, 'main', stock.with(700, stock[700] ^ 1)), /not the stock V1.81 for the main unit/);
   release.units.main.changes[1][0] += 16;
   await assert.rejects(putTogether(release, 'main', stock), /patched file is not correct/);
+});
+
+test('the day gets into a file, and out again', async () => {
+  const { stock, release } = example(), lists = [33, 13, 32].map((many, n) => Array.from({ length: many }, (_, i) => new Uint8Array(createHash('md5').update(`${n} ${i}`).digest())));
+  const [years, months, days] = lists.map(list => list.map(block => Buffer.from(block).toString('base64')));
+  release.flashed = { from: 2026, years, months, days };
+  const file = new Uint8Array(1648);
+  file.set(stock), lists.forEach(([none], n) => file.set(none, [1600, 48, 640][n]));
+  const has = made => [[1600, 0], [48, 1], [640, 2]].map(([at, n]) => lists[n].findIndex(block => sha(block) === sha(made.subarray(at, at + 16))));
+  const some31 = dated(release, file, new Date(2026, 11, 31, 23, 59)), next = dated(release, some31, new Date(2027, 0, 1));
+  assert.deepEqual([has(file), has(some31), has(next)], [[0, 0, 0], [1, 12, 31], [2, 1, 1]]);
+  for (const no of [new Date(2025, 11, 31), new Date(2058, 0, 1), undefined]) assert.deepEqual(dated(release, next, no), file);
+  assert.deepEqual(dated(release, stock, new Date(2026, 11, 31)), stock);
+  assert.deepEqual(dated({ units: {} }, file, new Date(2026, 11, 31)), file);       // a release from before
+  assert.deepEqual(dated(null, file, new Date(2026, 11, 31)), file);
+  release.units.main.refit = { size: 1648, sha256: sha(file) };
+  assert.equal((await whatIs(some31, release)).kind, 'refit');
 });
 
 /** As a zip program writes it. */

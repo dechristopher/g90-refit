@@ -197,7 +197,7 @@ RCLK Tune is the same as in the stock firmware.
 | Power On | CRT, Refit, Noise, Fade in, Stock |
 | Power Off | CRT, Band fade, Stock |
 | Power Beep | Off, Tune, Dit dit. Tune is the stock melody and the default. With Dit dit, the radio sends two dits when you turn it off, and no sound when you turn it on. The stock name is ON/OFF Beep |
-| Version | Shows the version of both units and the source that they were built from |
+| Version | Shows the date of the last flash, the version of both units, and the source that they were built from |
 
 ## CW Focus
 

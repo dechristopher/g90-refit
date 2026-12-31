@@ -7,6 +7,8 @@ A release does not contain complete firmware files. It is one file, `G90_Refit_v
 Refit does not change is therefore the same in both files, and the release leaves it out. The flasher or `g90fw apply` combines the release with the user's stock files. Both check the input and the result with SHA-256. They do not
 need the key.
 
+After the check, both put today's date into the file, and the Version page of the radio shows it. The release contains the encrypted blocks for all dates until 2057 for this. `g90fw info` shows the date in a file, and `g90fw check` ignores it.
+
 ## Steps
 
 1. Change `VERSION` in `patches/version.h`.

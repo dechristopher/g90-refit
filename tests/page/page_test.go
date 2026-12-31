@@ -130,7 +130,7 @@ func zipped(t testing.TB, paths ...string) string {
 	return path
 }
 
-// The files that it saves are those that these sources make.
+// The files that it saves are those that these sources make, with the day in them.
 func TestSavingTheFiles(t *testing.T) {
 	t.Parallel()
 	p := open(t, usualWide, usualHigh)
@@ -148,7 +148,7 @@ func TestSavingTheFiles(t *testing.T) {
 			}
 			pause(50)
 		}
-		check.That(t, slices.Equal(have, file.Data), "%s: %d bytes, not the %d of the file", unit, len(have), len(file.Data))
+		check.That(t, slices.Equal(have, today(t, unit)), "%s: %d bytes, not the %d of the file", unit, len(have), len(file.Data))
 	}
 }
 
@@ -172,14 +172,14 @@ func TestFlashingBothUnits(t *testing.T) {
 	p.wait("/^Writing/.test(document.querySelector('#doing')?.textContent) && /^[5-7][0-9]%$/.test(document.querySelector('#percent').textContent)")
 	p.shoot("writing")
 	p.is("#title", "Flash the head unit")
-	p.received(files[firmware.Main].Data)
+	p.received(today(t, firmware.Main))
 	p.shoot("head")
 
 	p.flash(firmware.Head, "r.switchOn(15000); r.switchOff(60000); r.switchOn(90000, { held: true }); r.faults[50] = { noise: true }")
 	p.said("started normally")
 	p.shoot("head-missed")
 	p.is("#title", "That's it. 73!")
-	p.received(files[firmware.Head].Data)
+	p.received(today(t, firmware.Head))
 	const guide = ".cell a.cta"
 	check.Equal(t, strings.TrimSpace(p.text(guide)), "Open the guide")
 	p.point(guide)
