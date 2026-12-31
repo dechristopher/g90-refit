@@ -332,6 +332,7 @@ var keptShort struct {
 // NewBoothWith is one that has saved Short as its first message.
 func NewBoothWith(t testing.TB, v RadioView) *Booth {
 	t.Helper()
+	check.NeedsStock(t)
 	keptShort.Do(func() {
 		b := NewBooth(t, RadioView{})
 		b.Keep(Short(), 0)

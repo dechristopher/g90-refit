@@ -6,12 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	needs "github.com/dechristopher/g90-refit/internal/check" // check is a command here
 	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 // Xiegu's files take the place of new ones, under their names, in a folder that looks like the project. The page here keeps its own.
 func TestThePageHasWhatWasBuiltLast(t *testing.T) {
 	t.Parallel()
+	needs.NeedsStock(t)
 	real, err := firmware.Find(".")
 	if err != nil {
 		t.Fatal(err)

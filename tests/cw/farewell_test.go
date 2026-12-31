@@ -69,6 +69,7 @@ var said = func() func(t testing.TB, v farewellView) *farewell {
 	all := map[farewellView]*entry{}
 	return func(t testing.TB, v farewellView) *farewell {
 		t.Helper()
+		check.NeedsStock(t)
 		lock.Lock()
 		e := all[v]
 		if e == nil {

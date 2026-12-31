@@ -56,6 +56,7 @@ type workshop struct {
 
 func newWorkshop(t *testing.T) *workshop {
 	t.Helper()
+	check.NeedsStock(t)
 	t.Parallel()
 	return &workshop{t: t, unit: Head, dir: t.TempDir()}
 }
@@ -453,10 +454,12 @@ func TestOnlyASCIICanBePacked(t *testing.T) {
 
 // ---- all of it ----
 
-// Built twice it is the same, no name is there twice, and less than 700 bytes of Xiegu's part are others: README.md says so.
+// Built twice it is the same, no name is there twice, and fewer than 750 bytes of Xiegu's part are others: the site and docs/architecture.md say so.
+// Each compiler puts the new code at other addresses, so the number is not the same for all of them.
 func TestTheRealThing(t *testing.T) {
 	t.Parallel()
-	for unit, most := range map[Unit]int{Head: 459, Main: 250} {
+	check.NeedsStock(t)
+	for unit, most := range map[Unit]int{Head: 480, Main: 269} {
 		check.Each(t, unit, func(t *testing.T) {
 			patches, err := here().Patches(unit)
 			check.That(t, err == nil, "%v", err)
@@ -478,13 +481,14 @@ func TestTheRealThing(t *testing.T) {
 					changed++
 				}
 			}
-			check.Between(t, changed, 1, most-1, "bytes of Xiegu's part")
+			check.Between(t, changed, 1, most, "bytes of Xiegu's part")
 		})
 	}
 }
 
 func TestAFunctionIsNotReplacedTwice(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	patches, err := here().Patches(Head)
 	check.That(t, err == nil, "%v", err)
 	n := slices.IndexFunc(patches, func(p Patch) bool { return p.Name == "button-head" })

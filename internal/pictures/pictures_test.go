@@ -195,6 +195,7 @@ func TestWhatHasChanged(t *testing.T) {
 // The page must not say that it has no release, or show the one before.
 func TestThePictureOfThePageHasThisVersion(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	text, err := thisVersion(emu.Project().Root)
 	check.That(t, err == nil, "%v", err)
 	var r firmware.Release

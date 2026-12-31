@@ -20,15 +20,16 @@ import (
 )
 
 const usage = `go run ./cmd/docs maps               docs/memory.md, docs/patches.md, the maps and diagrams in docs/images, and what web/ has of docs/ and patches/
+go run ./cmd/docs guide              web/guide.html and web/install.html, from docs/guide.md and docs/install.md. "maps" does this, too
 go run ./cmd/docs pictures [NAME...] docs/images: the screens of the radio, the film of the README, the banner and the page of the flasher
 go run ./cmd/docs films [NAME...]    web/films, web/screens and web/measured.json: what the page of the flasher shows
 go run ./cmd/docs logo               patches/boot-head/logo.h: the logo on the start-up screen, from logo.svg
 
-They need what a build needs. The films, the banner and the page also need a browser: Chromium, Chrome, or the one that $G90_BROWSER names.
+They need what a build needs, but the guide and the logo do not. The films, the banner and the page also need a browser: Chromium, Chrome, or the one that $G90_BROWSER names.
 `
 
 func main() {
-	commands := map[string]func(firmware.Project, []string) error{"maps": makeMaps, "pictures": makePictures, "films": makeFilms, "logo": makeLogo}
+	commands := map[string]func(firmware.Project, []string) error{"maps": makeMaps, "guide": makeGuide, "pictures": makePictures, "films": makeFilms, "logo": makeLogo}
 	if len(os.Args) < 2 || commands[os.Args[1]] == nil {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -60,19 +61,8 @@ func makeMaps(p firmware.Project, _ []string) error {
 			}
 		}
 	}
-	return makeSite(p, d)
-}
-
-// makeSite writes what the site of the flasher has from docs/ and from patches/.
-func makeSite(p firmware.Project, d *docs.Docs) error {
-	pages, err := d.Site()
-	if err != nil {
+	if err := makeGuide(p, nil); err != nil {
 		return err
-	}
-	for _, name := range slices.Sorted(maps.Keys(pages)) {
-		if err := write(p, "web/"+name, []byte(pages[name])); err != nil {
-			return err
-		}
 	}
 	changed, err := d.Changed()
 	if err != nil {
@@ -83,6 +73,20 @@ func makeSite(p firmware.Project, d *docs.Docs) error {
 		return err
 	}
 	return write(p, "web/changed.json", append(text, '\n'))
+}
+
+// makeGuide writes the pages of the site that are made of docs/.
+func makeGuide(p firmware.Project, _ []string) error {
+	pages, err := docs.Site(p)
+	if err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(pages)) {
+		if err := write(p, "web/"+name, []byte(pages[name])); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func makeLogo(p firmware.Project, _ []string) error {

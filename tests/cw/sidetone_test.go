@@ -197,6 +197,7 @@ var (
 // keyedAs has four elements, made only once for all tests.
 func keyedAs(t testing.TB, v keyedView) noises {
 	t.Helper()
+	check.NeedsStock(t)
 	keyedLock.Lock()
 	get := allKeyed[v]
 	if get == nil {

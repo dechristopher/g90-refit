@@ -9,37 +9,50 @@ import (
 	"testing"
 
 	"github.com/dechristopher/g90-refit/internal/check"
+	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
-func fileOf(t testing.TB, d *Docs, name string) string {
+func project(t testing.TB) firmware.Project {
 	t.Helper()
-	text, err := os.ReadFile(filepath.Join(d.Project.Root, "web", name))
+	p, err := firmware.Find(".")
+	check.That(t, err == nil, "%v", err)
+	return p
+}
+
+// fileOf is a file of the site.
+func fileOf(t testing.TB, name string) string {
+	t.Helper()
+	text, err := os.ReadFile(filepath.Join(project(t).Root, "web", name))
 	check.That(t, err == nil, "%v", err)
 	return string(text)
 }
 
-// The site has copies of docs/ and of what the patches say.
-func TestTheSiteIsUpToDate(t *testing.T) {
+// The site has copies of docs/...
+func TestTheGuideOfTheSiteIsUpToDate(t *testing.T) {
 	t.Parallel()
-	d := read(t)
-	pages, err := d.Site()
+	pages, err := Site(project(t))
 	check.That(t, err == nil, "%v", err)
 	for name, want := range pages {
-		check.That(t, fileOf(t, d, name) == want, "%s is another one: %s makes it again", name, Command)
+		check.That(t, fileOf(t, name) == want, "%s is another one: go run ./cmd/docs guide makes it again", name)
 	}
+}
+
+// ...and of what the patches say.
+func TestTheMapOfTheSiteIsUpToDate(t *testing.T) {
+	t.Parallel()
+	d := read(t)
 	changed, err := d.Changed()
 	check.That(t, err == nil, "%v", err)
 	want, _ := json.Marshal(changed)
-	check.That(t, fileOf(t, d, "changed.json") == string(want)+"\n", "changed.json is another one: %s makes it again", Command)
+	check.That(t, fileOf(t, "changed.json") == string(want)+"\n", "changed.json is another one: %s makes it again", Command)
 }
 
 // Nothing on the site comes from another address, and the browser makes sure of that.
 func TestTheSiteNeedsNobodyElse(t *testing.T) {
 	t.Parallel()
-	d := read(t)
 	from := regexp.MustCompile(`(?:src|srcset)="(?:https?:)?//[^"]*"|url\(["']?(?:https?:)?//[^)]*\)|@import[^;]*|from '(?:https?:)?//[^']*'|(?:fetch|import)\(['"` + "`" + `](?:https?:)?//[^)]*\)|<link (?:[^>]* )?href="(?:https?:)?//[^"]*"`)
 	seen := 0
-	err := filepath.WalkDir(filepath.Join(d.Project.Root, "web"), func(path string, e os.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join(project(t).Root, "web"), func(path string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() || strings.Contains(path, "/tests/") {
 			return err
 		}
@@ -61,20 +74,19 @@ func TestTheSiteNeedsNobodyElse(t *testing.T) {
 // Each link inside the site leads to a page, a file or a chapter that is there.
 func TestTheLinksOfTheSite(t *testing.T) {
 	t.Parallel()
-	d := read(t)
 	links, ids := regexp.MustCompile(` (?:href|src)="([^"]*)"`), regexp.MustCompile(` id="([^"]*)"`)
 	has := map[string]map[string]bool{}
 	pages := []string{"index.html", "guide.html", "install.html"}
 	for _, page := range pages {
 		has[page] = map[string]bool{"": true, "top": true}
-		for _, id := range ids.FindAllStringSubmatch(fileOf(t, d, page), -1) {
+		for _, id := range ids.FindAllStringSubmatch(fileOf(t, page), -1) {
 			check.That(t, !has[page][id[1]] || id[1] == "", "%s has two %s", page, id[1])
 			has[page][id[1]] = true
 		}
 	}
 	for _, page := range pages {
 		count := 0
-		for _, link := range links.FindAllStringSubmatch(fileOf(t, d, page), -1) {
+		for _, link := range links.FindAllStringSubmatch(fileOf(t, page), -1) {
 			if strings.HasPrefix(link[1], "https://") {
 				check.That(t, !strings.HasSuffix(link[1], "guide.md") && !strings.HasSuffix(link[1], "install.md"), "%s leads away to %s", page, link[1])
 				continue
@@ -87,7 +99,7 @@ func TestTheLinksOfTheSite(t *testing.T) {
 				name = "index.html"
 			}
 			if has[name] == nil {
-				_, err := os.Stat(filepath.Join(d.Project.Root, "web", name))
+				_, err := os.Stat(filepath.Join(project(t).Root, "web", name))
 				check.That(t, err == nil && id == "", "%s: %v", page, err)
 			} else {
 				check.That(t, has[name][id], "%s: there is no %s", page, link[1])
@@ -96,6 +108,26 @@ func TestTheLinksOfTheSite(t *testing.T) {
 		}
 		check.That(t, count > 10, "%s has %d links", page, count)
 	}
+}
+
+// A link to a form for an issue names its file. If the file is not there, GitHub shows an empty issue and says nothing.
+func TestTheFormsForIssuesAreThere(t *testing.T) {
+	t.Parallel()
+	form, count := regexp.MustCompile(`issues/new\?template=([a-z.]+)`), 0
+	for _, pattern := range []string{"*.md", "docs/*.md", "web/*.html", "web/js/*.js"} {
+		files, _ := filepath.Glob(filepath.Join(project(t).Root, filepath.FromSlash(pattern)))
+		check.That(t, len(files) > 0, "there is no %s", pattern)
+		for _, file := range files {
+			text, err := os.ReadFile(file)
+			check.That(t, err == nil, "%v", err)
+			for _, found := range form.FindAllStringSubmatch(string(text), -1) {
+				_, err := os.Stat(filepath.Join(project(t).Root, ".github", "ISSUE_TEMPLATE", found[1]))
+				check.That(t, err == nil, "%s: %v", file, err)
+				count++
+			}
+		}
+	}
+	check.That(t, count >= 3, "%d links", count)
 }
 
 func TestATableOnAPhoneSaysWhatEachCellIs(t *testing.T) {

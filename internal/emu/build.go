@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/dechristopher/g90-refit/internal/check"
 	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
@@ -54,6 +55,7 @@ var (
 // Build applies patches, or gives the stock image for just the name of a unit.
 func Build(t testing.TB, names ...string) *Built {
 	t.Helper()
+	check.NeedsStock(t)
 	key := strings.Join(names, " ")
 	lock.Lock()
 	one, ok := builds[key]

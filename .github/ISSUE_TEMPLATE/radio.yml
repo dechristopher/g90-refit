@@ -1,0 +1,43 @@
+name: Refit on my radio
+description: Tell us how it works for you, also if all is well. Until now, we know only one radio
+labels: [radio report]
+body:
+  - type: input
+    id: serial
+    attributes:
+      label: The first letters of the radio's serial number
+      description: Please do not write the whole number.
+      placeholder: "V2"
+    validations:
+      required: true
+  - type: dropdown
+    id: back
+    attributes:
+      label: The DC socket on the back
+      description: There are two versions of the G90. The newer one also has vents in the back.
+      options:
+        - Powerpole (newer)
+        - White plug (older)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Hold FUNC and go to System, Version. What does it show for the main unit and the head unit?
+      placeholder: "2.0 on both, 8e0147c"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: What did you flash it with?
+      placeholder: "The flasher page, Chrome on a Mac"
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: The modes, the bands and the functions. What works well, and what does not? docs/flashing.md has a short check for almost every function.
+    validations:
+      required: true

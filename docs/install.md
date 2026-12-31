@@ -22,7 +22,7 @@ If your radio isn't on V1.81 yet, flash the stock V1.81 first, with "Go back to 
 
 Take a few photos of your settings. On the test radio, everything survived except the callsign on the start-up screen, but Xiegu recommends a factory reset with every update.
 
-Refit runs on a G90 with a serial number that starts with V. We haven't heard from anyone with a different one yet, so if that's you, please [tell us how it went](https://github.com/dechristopher/g90-refit/issues).
+Refit runs on a G90 with a serial number that starts with V. We haven't heard from anyone with a different one yet, so if that's you, please [tell us how it went](https://github.com/dechristopher/g90-refit/issues/new?template=radio.yml).
 
 ## Install from the browser
 
@@ -84,7 +84,7 @@ You can always do this, even after a transfer that failed. The bootloader is wha
 | COMM LOST stays on after both units are done | Turn the radio off, wait 15 seconds, unplug the USB cable, and turn it on again. If it still says so, flash the main unit again |
 | The radio acts up | Do a factory reset: with the radio off, hold FUNC, press POWER, and press PRE to confirm. Your messages, and most of the settings that only Refit has, should survive it |
 
-Still stuck? Under "Messages from the radio", the flasher page has everything that the bootloader said. Copy that into an [issue](https://github.com/dechristopher/g90-refit/issues), and we'll have a look.
+Still stuck? Under "Messages from the radio", the flasher page has everything that the bootloader said. Copy that into [this form](https://github.com/dechristopher/g90-refit/issues/new?template=flashing.yml), and we'll have a look.
 
 ## Use another program
 

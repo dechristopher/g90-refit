@@ -7,6 +7,9 @@ RUN apt-get update \
  && git config --system --add safe.directory /refit \
  && mkdir -m 777 /home/refit
 
+# Docker does not let the browser make a sandbox of its own, and here it only opens our own pages.
+RUN echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox"' > /etc/chromium.d/refit
+
 ENV G90_CC=clang-19 HOME=/home/refit GOCACHE=/home/refit/go-build GOMODCACHE=/home/refit/go-mod
 WORKDIR /refit
 CMD ["make"]

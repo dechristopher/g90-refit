@@ -5,12 +5,15 @@ PACKAGES ?= 3
 AT_ONCE  ?= 6
 g90fw    := go run ./cmd/g90fw
 docs     := go run ./cmd/docs
-only      = $(if $(filter command line,$(origin T)),./tests/$(T),./...)
+only      = $(if $(filter command line,$(origin T)),./tests/$(T),$(if $(PART),$(part),./...))
+# PART=2/3 is each third package, beginning with the second: GitHub runs all parts at the same time.
+part      = $(shell go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | awk 'NF && ++n % $(lastword $(subst /, ,$(PART))) == $(firstword $(subst /, ,$(PART))) % $(lastword $(subst /, ,$(PART)))')
 
 help:
 	@echo "make build           both units into build/ and onto the page of the flasher, to try them"
 	@echo "make test            all tests"
 	@echo "make test T=menu     only those in tests/menu"
+	@echo "make check           what can be tested without Xiegu's firmware and the key. GitHub does the same"
 	@echo "make serve           the page of the flasher on this computer. R=FILE.json: with this release"
 	@echo "make docs            the maps of the memory, the table of the patches, and the guide on the site"
 	@echo "make sizes           docs/sizes.md, from the versions in build/"
@@ -31,6 +34,12 @@ build:
 test:
 	go vet $(only)
 	go test -p $(PACKAGES) -parallel $(AT_ONCE) -timeout 30m $(only)
+
+check:
+	@test -z "$$(gofmt -l cmd internal tests)" || { gofmt -d cmd internal tests; echo "This puts it right: gofmt -w cmd internal tests"; exit 1; }
+	go mod tidy -diff
+	go vet ./...
+	G90_WITHOUT_STOCK=1 go test -p $(PACKAGES) -parallel $(AT_ONCE) -timeout 10m ./...
 
 serve:
 	$(g90fw) serve $(R)
@@ -56,4 +65,4 @@ container:
 	docker build -t g90-refit - < Dockerfile
 	docker run --rm --init --memory 4g -u "$$(id -u):$$(id -g)" -v "$(CURDIR)":/refit:ro -v "$(CURDIR)/build":/refit/build -v "$(CURDIR)/web/firmware":/refit/web/firmware -v g90-refit:/home/refit g90-refit make $(DO)
 
-.PHONY: help build test serve docs sizes pictures release container
+.PHONY: help build test check serve docs sizes pictures release container

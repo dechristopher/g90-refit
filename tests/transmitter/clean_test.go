@@ -33,6 +33,7 @@ var levels sync.Map
 // levelsOf are the last eight of 16 dits, without what the power control does to them.
 func levelsOf(t *testing.T, patches Patches, v speed) [][]float64 {
 	t.Helper()
+	check.NeedsStock(t)
 	get, _ := levels.LoadOrStore(keyedBy{patches, v}, sync.OnceValue(func() (out [][]float64) {
 		r := Receiver(t, RadioView{Patches: patches, Mode: CW, Freq: 14_025_000})
 		r.Config[AtQSK] = byte(v.qsk)

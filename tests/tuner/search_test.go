@@ -105,6 +105,7 @@ func TestTheAntennasOfTheLog(t *testing.T) {
 
 func TestItIsFasterAndBetterThanStock(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	type result struct {
 		ms, swr float64
 		moves   int
@@ -238,6 +239,7 @@ func TestThePowerGoesAwayMeanwhile(t *testing.T) {
 // the better one of both already.
 func TestStocksSearchHasAGoIfOursIsNotGoodEnough(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	tried := make([]bool, 24)
 	t.Run("antennas", func(t *testing.T) {
 		for n, a := range someAntennas(24, 33, 0.6, 0.85) {

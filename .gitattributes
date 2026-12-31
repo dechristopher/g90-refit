@@ -1,0 +1,17 @@
+# The same line ends on every computer: the tests compare files byte for byte
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.webp binary
+*.woff2 binary
+*.xgf binary
+
+# Made by "make docs", "make sizes" and "make pictures". GitHub folds them up in a pull request
+/docs/memory.md linguist-generated
+/docs/patches.md linguist-generated
+/docs/sizes.md linguist-generated
+/docs/images/*.svg linguist-generated
+/web/changed.json linguist-generated
+/web/measured.json linguist-generated
+/web/guide.html linguist-generated
+/web/install.html linguist-generated

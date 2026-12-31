@@ -35,3 +35,12 @@ After the check, both put today's date into the file, and the Version page of th
 give different code from the same source. `RELEASE.txt` shows which version was used. To check a published release, make the two firmware files with `apply` first.
 
 The repository does not contain these files, because a commit cannot contain a file with its own hash.
+
+## The repository on GitHub
+
+This is only necessary once, after the first push:
+
+1. **Settings, Secrets and variables, Actions:** add the key of the update files as `G90_KEY`, or type `gh secret set G90_KEY < .g90key`. Then `.github/workflows/tests.yml` runs all tests after each push, in three jobs at the same time, with the V1.81 files from Xiegu's website. Without the secret, it runs `make check` only. GitHub does not give the secret to a pull request from a fork. Look at the code of others before you push it to a branch here, because there it can read the key.
+2. **Settings, Advanced Security:** turn on "Private vulnerability reporting". `.github/SECURITY.md` sends people there.
+3. **Issues, Labels:** add `flashing`, `radio report` and `license limits`. The forms in `.github/ISSUE_TEMPLATE/` use them. GitHub leaves out a label that does not exist.
+4. **Settings, Rules, Rulesets:** for the default branch, block deletions and force pushes, and require the check "Without firmware" for a pull request.

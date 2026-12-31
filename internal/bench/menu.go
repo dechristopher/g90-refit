@@ -56,6 +56,7 @@ var (
 // NewSaved is a head with stock's settings, saved, in the USA.
 func NewSaved(t testing.TB) *Desk {
 	t.Helper()
+	check.NeedsStock(t)
 	savedOnce.Do(func() {
 		d := NewDesk(t)
 		d.Write(emu.WordsPage, slices.Repeat([]byte{0xFF}, StoredSize))

@@ -74,6 +74,7 @@ var (
 
 func release(t testing.TB) string {
 	t.Helper()
+	check.NeedsStock(t)
 	p := emu.Project()
 	once.Do(func() {
 		for unit, patches := range map[firmware.Unit][]string{firmware.Head: emu.HeadPatches(), firmware.Main: emu.MainPatches()} {
@@ -103,6 +104,11 @@ func stock(unit, version string) string {
 	return filepath.Join(emu.Project().Root, "firmware", "stock", fmt.Sprintf("G90_%sUnit_Fw_V%s.xgf", unit, version))
 }
 
+func there(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 type tab struct {
 	t   testing.TB
 	ctx context.Context
@@ -120,6 +126,7 @@ func open(t testing.TB, wide, high int) tab {
 // visit is for any page of the site, in any window. script: what is there before the page.
 func visit(t testing.TB, path, script string, window chromedp.Action[chromedp.Void]) tab {
 	t.Helper()
+	check.NeedsStock(t)
 	all, err := started()
 	if errors.Is(err, browser.ErrNone) {
 		t.Skip(err)

@@ -1,0 +1,59 @@
+name: I cannot flash my radio
+description: The page does not take the files, there is no port, the transfer stopped, or the radio does not start
+labels: [flashing]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Your radio is not lost. Its bootloader is still there, and Refit never writes to it. Please try [Troubleshooting](https://github.com/dechristopher/g90-refit/blob/HEAD/docs/install.md#troubleshooting) first.
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where does it stop?
+      options:
+        - The page does not accept the firmware files
+        - The browser shows no port
+        - Nothing happens after I press POWER
+        - The transfer starts and then stops
+        - The transfer is complete, but the radio does not start
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: unit
+    attributes:
+      label: Which unit?
+      options:
+        - Main unit
+        - Head unit
+        - Both
+        - I am not there yet
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer and browser
+      description: If you use another program than the flasher page, please name it.
+      placeholder: "Windows 11, Chrome 150"
+    validations:
+      required: true
+  - type: input
+    id: serial
+    attributes:
+      label: The first letters of the radio's serial number
+      description: Please do not write the whole number.
+      placeholder: "V2"
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages from the radio
+      description: The page has them below the radio, under "Messages from the radio". Copy all of them.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: What do you see?
+      description: What does the page say, and what is on the radio's screen? Which cable do you use? Photos help.
+    validations:
+      required: true

@@ -1,0 +1,58 @@
+name: Something does not work
+description: A function of Refit does something wrong, or stopped working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the radio transmits when it must not, disconnect the DC power first.
+        For a problem with the installation, please use "I cannot flash my radio" instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Hold FUNC and go to System, Version. What does it show for the main unit and the head unit?
+      placeholder: "2.0 on both, 8e0147c"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did the radio do? A photo of the screen helps. You can drop it here.
+      placeholder: |
+        1. I held ...
+        2. I expected ...
+        3. The radio ...
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Mode and frequency
+      placeholder: "CW, 14.025 MHz"
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings that are different from the defaults
+      description: Those that could have to do with it are enough. What is connected can matter, too, for example a key, a microphone, an amplifier or a computer.
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Each time
+        - Sometimes
+        - Once
+    validations:
+      required: true
+  - type: dropdown
+    id: stock
+    attributes:
+      label: Does the stock firmware do it, too?
+      options:
+        - I do not know
+        - "No"
+        - "Yes"
+    validations:
+      required: true

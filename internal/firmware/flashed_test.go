@@ -27,6 +27,7 @@ func daysOf(t testing.TB) *Flashed {
 
 func TestADayGetsIntoAFileWithoutTheKey(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	f, files := daysOf(t), ours(t)
 	for unit, file := range files {
 		day := func(xgf []byte) string {

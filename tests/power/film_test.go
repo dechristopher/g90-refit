@@ -309,6 +309,7 @@ func newOnce[V comparable, R any](makes func(t testing.TB, v V) *R) func(t testi
 	all := map[V]*entry{}
 	return func(t testing.TB, v V) *R {
 		t.Helper()
+		check.NeedsStock(t)
 		lock.Lock()
 		e := all[v]
 		if e == nil {

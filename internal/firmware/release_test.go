@@ -58,6 +58,7 @@ func repository(t testing.TB, instead map[string]string) Project {
 
 func TestAReleaseHasTheHashOfItsCommit(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	p := repository(t, nil)
 	version, err := p.Version()
 	check.That(t, err == nil, "%v", err)
@@ -163,6 +164,7 @@ func ours(t testing.TB) map[Unit]NamedFile {
 // Only blocks of 16 bytes that are not in the stock file at that place, nor anywhere else in it.
 func TestAReleaseHasNothingOfTheStockFirmware(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	files := ours(t)
 	text, err := here().Pack(files, "local 123abc")
 	check.That(t, err == nil, "%v", err)
@@ -189,6 +191,7 @@ func TestAReleaseHasNothingOfTheStockFirmware(t *testing.T) {
 // From another folder, and without the key, as somebody has it who has only downloaded the tool.
 func TestTheCommandThatNeedsNoKey(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	dir, files := t.TempDir(), ours(t)
 	tool := filepath.Join(dir, "g90fw")
 	said, err := exec.Command("go", "build", "-o", tool, "github.com/dechristopher/g90-refit/cmd/g90fw").CombinedOutput()

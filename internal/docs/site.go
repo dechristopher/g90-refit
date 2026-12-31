@@ -13,6 +13,8 @@ import (
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	gmhtml "github.com/yuin/goldmark/renderer/html"
+
+	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 // The guide and the instructions are pages of the flasher's site, too, so that nobody needs another one to read them.
@@ -39,15 +41,15 @@ var (
 	alone    = regexp.MustCompile(`(?s)<p>\s*(<img class="screen right"[^>]*>)\s*</p>`)
 )
 
-// Site makes these pages, by name.
-func (d *Docs) Site() (map[string]string, error) {
+// Site makes these pages, by name. It needs nothing of Xiegu's.
+func Site(p firmware.Project) (map[string]string, error) {
 	out := map[string]string{}
-	for _, p := range site {
-		text, err := os.ReadFile(filepath.Join(d.Project.Root, "docs", p.name+".md"))
+	for _, page := range site {
+		text, err := os.ReadFile(filepath.Join(p.Root, "docs", page.name+".md"))
 		if err != nil {
 			return nil, err
 		}
-		if out[p.name+".html"], err = sitePage(p.name, text); err != nil {
+		if out[page.name+".html"], err = sitePage(page.name, text); err != nil {
 			return nil, err
 		}
 	}
@@ -155,7 +157,7 @@ const sitePageIs = `<!doctype html>
 </article>
 </main>
 <footer>
-  <nav class="ways" aria-label="Site and project"><a href="./">Flasher</a><a href="guide.html">Guide</a><a href="install.html">Installing and going back</a><a href="https://github.com/dechristopher/g90-refit/releases">Releases</a><a href="https://github.com/dechristopher/g90-refit/issues">Report a problem</a></nav>
+  <nav class="ways" aria-label="Site and project"><a href="./">Flasher</a><a href="guide.html">Guide</a><a href="install.html">Installing and going back</a><a href="https://github.com/dechristopher/g90-refit/releases">Releases</a><a href="https://github.com/dechristopher/g90-refit/issues/new/choose">Report a problem</a></nav>
   <p class="sign">73 de KF1BER</p>
   <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
 </footer>

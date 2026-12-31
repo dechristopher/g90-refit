@@ -28,6 +28,7 @@ var here = sync.OnceValues(func() (*Docs, error) {
 
 func read(t testing.TB) *Docs {
 	t.Helper()
+	check.NeedsStock(t)
 	d, err := here()
 	check.That(t, err == nil, "%v", err)
 	return d

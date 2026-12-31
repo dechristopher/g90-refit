@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dechristopher/g90-refit/internal/check"
 )
 
 const loop = 0x08001000 // where the bootloader is in a radio. Here that is empty
@@ -52,6 +54,7 @@ func limits(t *testing.T, memory int, time time.Duration) {
 
 // It fails, and says why, long before the computer has no memory left.
 func TestATestCannotFillTheMemory(t *testing.T) {
+	check.NeedsStock(t)
 	limits(t, Memory()+100, time.Minute)
 	var pictures []*Picture
 	why := failure(t, func(t testing.TB) { endless(t, func(h *Head) { pictures = append(pictures, h.Look()) }) })
@@ -65,6 +68,7 @@ func TestATestCannotFillTheMemory(t *testing.T) {
 
 // Also when it is an interrupt that keeps it busy, over and over.
 func TestATestCannotRunForever(t *testing.T) {
+	check.NeedsStock(t)
 	limits(t, mostMemory, time.Second)
 	for _, nested := range []bool{false, true} {
 		why := failure(t, func(t testing.TB) {
@@ -81,6 +85,7 @@ func TestATestCannotRunForever(t *testing.T) {
 }
 
 func TestAFailureInAHookEndsTheTest(t *testing.T) {
+	check.NeedsStock(t)
 	why := failure(t, func(t testing.TB) { endless(t, func(h *Head) { h.T.Fatal("so it is") }) })
 	if why != "so it is" {
 		t.Errorf("it says %q", why)

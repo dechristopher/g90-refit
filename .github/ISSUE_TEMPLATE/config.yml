@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: How do I…?
+    url: https://github.com/dechristopher/g90-refit/blob/HEAD/docs/guide.md
+    about: The guide has all functions and settings.
+  - name: The transfer stopped, or the radio does not start
+    url: https://github.com/dechristopher/g90-refit/blob/HEAD/docs/install.md#troubleshooting
+    about: The bootloader is still there, so you can flash the radio again. Look here first.

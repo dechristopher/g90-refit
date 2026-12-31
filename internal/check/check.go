@@ -5,10 +5,23 @@ import (
 	"cmp"
 	"fmt"
 	"math"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+// WithoutStock is set by "make check", which is for a computer that has neither Xiegu's firmware nor the key.
+const WithoutStock = "G90_WITHOUT_STOCK"
+
+// NeedsStock begins what needs Xiegu's firmware. With "make check", the test is skipped. In all other cases it fails if there is none, so that nobody
+// believes that it has passed.
+func NeedsStock(t testing.TB) {
+	if os.Getenv(WithoutStock) != "" {
+		t.Helper()
+		t.Skip("this needs Xiegu's firmware")
+	}
+}
 
 // That is for anything that has to be true.
 func That(t testing.TB, ok bool, format string, args ...any) {

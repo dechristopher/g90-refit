@@ -17,6 +17,7 @@ var fileNames = map[Unit]string{Head: "DispUnit", Main: "MainUnit"}
 
 func TestTheFileIsNamedAfterTheVersion(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	version, err := here().Version()
 	check.That(t, err == nil, "%v", err)
 	for unit, name := range fileNames {
@@ -54,6 +55,7 @@ func elsewhere(t testing.TB) Project {
 // Versions in their order, not that of the names, and nothing that is not a version.
 func TestTheReportOfTheSizes(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	p := elsewhere(t)
 	must(os.Mkdir(p.path("build"), 0o755))
 	for name, size := range map[string]int{"DispUnit_v1.100": 140_000, "DispUnit_v1.99": 139_984, "DispUnit_v10.0": 150_000, "MainUnit_v1.99": 200_000,
@@ -75,6 +77,7 @@ func TestTheReportOfTheSizes(t *testing.T) {
 
 func TestAnImageEndsBeforeWhatTheRadioSaves(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	for unit, end := range map[Unit]int{Head: 0x0803C800, Main: 0x08080000} {
 		check.Equal(t, unit.Limit(), end)
 		full := append(bytes.Clone(stock(unit)), make([]byte, end-Base-len(stock(unit)))...)
@@ -88,6 +91,7 @@ func TestAnImageEndsBeforeWhatTheRadioSaves(t *testing.T) {
 // These are all of the checks before a patch gets anywhere: the right file, the right key, the right unit.
 func TestAWrongFileIsRefused(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	refuses := func(why string, err error) {
 		t.Helper()
 		check.That(t, err != nil && strings.Contains(err.Error(), why), "it should say %q, and says %v", why, err)
@@ -130,6 +134,7 @@ func TestAKeyHasToBeOne(t *testing.T) {
 
 func TestAFileAndItsImage(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	for unit := range fileNames {
 		again, err := here().Encrypt(stock(unit))
 		check.That(t, err == nil && bytes.Equal(again, stocks[unit]().File), "%s: it is another file: %v", unit, err)
@@ -170,6 +175,7 @@ func packedRelease(t testing.TB) (files map[Unit]NamedFile, text []byte) {
 
 func TestAReleaseMakesTheSameFilesAgain(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	files, text := packedRelease(t)
 	var r Release
 	check.That(t, json.Unmarshal(text, &r) == nil, "it cannot be read")
@@ -193,6 +199,7 @@ func TestAReleaseMakesTheSameFilesAgain(t *testing.T) {
 
 func TestADamagedReleaseIsNoticed(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	_, text := packedRelease(t)
 	damaged := func(why string, change func(u *ReleaseUnit)) {
 		t.Helper()
@@ -210,6 +217,7 @@ func TestADamagedReleaseIsNoticed(t *testing.T) {
 
 func TestWhatAFileWasBuiltFrom(t *testing.T) {
 	t.Parallel()
+	check.NeedsStock(t)
 	for text, want := range map[string]string{"4b1a381, from V1.81\x00": "4b1a381", "local 7d6e22, from V1.81\x00": "local 7d6e22", "local, from V1.81\x00": "local",
 		"xyz, from V1.81\x00": "", "4b1a381, from V1.81": ""} {
 		check.Equal(t, SourceOf([]byte("..\x00"+text+"..")), want, "%q", text)

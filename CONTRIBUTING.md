@@ -15,7 +15,7 @@ Thank you for your interest in Refit. You can help even if you have never writte
 
 ## Help without code
 
-- **Tell us how Refit works on your radio.** We know only one radio, and its serial number starts with V. [Open an issue](https://github.com/dechristopher/g90-refit/issues) with your serial number (the first letters are enough) and the text on your Version page.
+- **Tell us how Refit works on your radio.** We know only one radio, and its serial number starts with V. [Fill in this form](https://github.com/dechristopher/g90-refit/issues/new?template=radio.yml) with your serial number (the first letters are enough) and the text on your Version page.
 - **Check something that has only run in the emulator.** The status table in [findings.md](docs/findings.md) shows what nobody has tried on a radio yet. [flashing.md](docs/flashing.md) has a short check for almost every function.
 - **Check the rules of your country.** The tables are in [countries.h](patches/license-head/countries.h). If a band or a license is wrong, send us a link to the official text.
 - **Report a problem.** Tell us what you did, what you expected, and what happened. Also tell us the mode, the band and the settings that are different from the defaults. A photo of the screen helps.
@@ -38,15 +38,24 @@ The tests need two more things:
 - [Unicorn](https://www.unicorn-engine.org) 2.1.1 or newer, the emulator for the processor, and `pkg-config`: `brew install unicorn pkgconf` on a Mac, or `apt install libunicorn-dev pkg-config` on Debian and Ubuntu.
 - For the page of the flasher: Chrome or Chromium, and Node.js. Without them, the tests of the page are skipped. If the browser is in an unusual place, write its path in `$G90_BROWSER`.
 
+### Without Xiegu's files and the key
+
+    make check
+
+This looks at the format, compiles every patch, and runs the tests that do not need the firmware. These are the ones of the site's texts and links, of the build tool, and of code that also runs on your computer, for example the CW decoder and the speech limiter. It skips all others, because they run the firmware in the emulator. With `make container DO=check`, you only need Docker.
+
+After a change in `docs/guide.md` or `docs/install.md`, `go run ./cmd/docs guide` makes the pages of the site again.
+
 ### Or use a container
 
 With [Docker](https://www.docker.com), you do not need any of these tools on your computer. You still need Xiegu's two files and the key.
 
     make container
+    make container DO=check
     make container DO=test
     make container DO='test T=menu'
 
-The first line builds both units into `build/` and updates the flasher on your computer. The others run all tests, or only those in `tests/menu`. The first time, Docker downloads the tools, and the image needs 2 GB on your disk. The tests use up to 4 GB of memory.
+The first line builds both units into `build/` and updates the flasher on your computer. The others run the tests that need no firmware, all tests, or only those in `tests/menu`. The first time, Docker downloads the tools, and the image needs 2 GB on your disk. The tests use up to 4 GB of memory.
 
 The container can read your copy of the project, but it can only write to `build/` and `web/firmware/`. For `make docs`, `make sizes`, `make pictures` and `make release` you need the tools on your computer.
 
@@ -152,6 +161,8 @@ Texts are in simple English: short sentences, one word for one thing, and no adv
 ## Send a pull request
 
 Use one pull request for one thing. If you plan something large, open an issue first, so that you do not work for nothing.
+
+GitHub runs `make check` for your pull request. The tests in the emulator need the key, and GitHub does not give it to a pull request from another account. The maintainer runs these tests before your change gets in.
 
 Your description should answer these questions:
 

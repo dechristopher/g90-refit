@@ -1,0 +1,26 @@
+name: A band or a license is wrong
+description: Correct the license limits of a country, or ask for a new country
+labels: [license limits]
+body:
+  - type: input
+    id: country
+    attributes:
+      label: Country and license class
+      placeholder: "Germany, class E"
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong, and what is right?
+      description: The band, the first and the last frequency, and the mode if it matters. For a new country, please list all bands between 1.8 and 30 MHz for each license.
+      placeholder: "The radio shows 7.100 to 7.200 MHz in amber, but class E may use it since ..."
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Link to the official text
+      description: The law, or the document of your regulator. A table from another website is not enough, because we enter each band from the official text.
+    validations:
+      required: true
