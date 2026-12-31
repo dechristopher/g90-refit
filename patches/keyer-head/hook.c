@@ -440,21 +440,24 @@ int edit_message(int n)                                       /* FUNC, then MODE
 
 /* ---- keys ---- */
 
-/* MW, A/B, PRE, CMP and NB, in this order from 1. Holding one: button-head puts a branch to its own here. Pressing one: notch-head and
- * then button-head have a look first, and return 1 if it was for them. Stock does nothing when they are held, or has a handler that does
- * nothing. */
+/* MW, A/B, PRE, CMP, NB and VM, in this order from 1. Holding one of the first five: button-head puts a branch to its own here. Pressing one:
+ * notch-head and then button-head have a look first, and return 1 if it was for them. Stock does nothing when the five are held, or has a
+ * handler that does nothing. */
 int button_held(int which) { return (void)which, 0; }
 __attribute__((weak)) int press_used(int which) { return (void)which, 0; }
 __attribute__((weak)) int press_used_too(int which) { return (void)which, 0; }
+__attribute__((weak)) int after_func_pressed(int which) { return (void)which, 0; }            /* button-head, too: PRE = 0, VM = 1 */
+__attribute__((weak)) int is_to_be_changed(void) { return 0; }                                /* and this: 1 = it has shown the list for FUNC and VM */
+int vm_held(int argument) { return is_to_be_changed() ? 0 : ((int (*)(int))0x0800bfb5)(argument); }     /* stock: the callsign */
 int button_pressed(int which)
 {
     static const struct { int argument; int (*handler)(int); } stock[] = {
         {0, (int (*)(int))0x0800cef5}, {1, (int (*)(int))0x0800a9f9}, {1, (int (*)(int))0x0800a805}, {1, (int (*)(int))0x0800a89d},
-        {0, (int (*)(int))0x0800b73d}};
+        {0, (int (*)(int))0x0800b73d}, {1, (int (*)(int))0x0800aca9}};
     return press_used(which) || press_used_too(which) ? 0 : stock[which - 1].handler(stock[which - 1].argument);
 }
 
-/* Our entries, then the stock table of the main loop, which goes through all of it and calls every entry that fits. So the five that
+/* Our entries, then the stock table of the main loop, which goes through all of it and calls every entry that fits. So the six that
  * button_pressed() calls are not in stock[]. The first entry is special: stock's code has its key and handler as constants, and only
  * looks at it for a press. It has to be the one of PRE, as in stock, and patch.toml puts our handler there, too.
  *
@@ -462,15 +465,16 @@ int button_pressed(int which)
  * volume-head. Without that patch it only redraws the volume. */
 struct event { unsigned keys; int argument; unsigned handler; };
 struct own_event { unsigned keys; int argument; int (*handler)(int); };
-const struct { struct own_event own[18]; struct event stock[36], end; } events = {{
+const struct { struct own_event own[22]; struct event stock[34], end; } events = {{
     {0x14, 3, button_pressed}, {0x44, 1, button_pressed}, {0x42, 2, button_pressed}, {0x12, 4, button_pressed}, {0x11, 5, button_pressed},
     {0x40000018, 1, send_message}, {0x40000028, 2, send_message}, {0x40000048, 3, send_message}, {0x40000088, 4, send_message},
     {0x80000018, 1, edit_message}, {0x80000028, 2, edit_message}, {0x80000048, 3, edit_message}, {0x80000088, 4, edit_message},
     {0x40000044, 1, button_held}, {0x40000042, 2, button_held}, {0x40000014, 3, button_held}, {0x40000012, 4, button_held},
-    {0x40000011, 5, button_held}}, {
+    {0x40000011, 5, button_held}, {0x22, 6, button_pressed}, {0x40000022, 0, vm_held}, {0x80000014, 0, after_func_pressed},
+    {0x80000022, 1, after_func_pressed}}, {
     {0x80000012, 0, 0x0800b0d1}, {0x40000012, 0, 0x0800ae71},
     {0x80000011, 0, 0x0800b091}, {0x40000011, 0, 0x0800a9b5}, {0x24, 1, 0x0800a8e5},
-    {0x80000024, 1, 0x0800a855}, {0x40000024, 0, 0x0800b209}, {0x22, 1, 0x0800aca9}, {0x40000022, 0, 0x0800bfb5},
+    {0x80000024, 1, 0x0800a855}, {0x40000024, 0, 0x0800b209},
     {0x21, 1, 0x0800b111}, {0x40000021, 1, 0x0800bfa5}, {0x80000044, 0, 0x0800cc99},
     {0x80000042, 0, 0x0800aa35}, {0x41, 1, 0x0800a929}, {0x40000041, 0, 0x0800cb51},
     {0x84, 0, 0x0800b519}, {0x80000084, 0, 0x0800b419}, {0x40000084, 0, 0x0800bf95}, {0x82, 0, 0x0800ba6d},

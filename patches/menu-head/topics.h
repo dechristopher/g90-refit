@@ -18,26 +18,27 @@ enum setting_number {
     AGC, PREAMP, RF_GAIN, SQUELCH, FILTER_WIDTH, FILTER_CENTER, FILTER_LOW, FILTER_HIGH, BLANKER, BLANKER_LEVEL, BLANKER_WIDTH, SPEED, KEY_TYPE,
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
-    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, COUNTRY, DE_FUNC, LINES
+    DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, COUNTRY, DE_FUNC, BUTTON_POWER, F_PRE, F_VM, LINES
 };
 
 enum part { NAME, PURPOSE, BUTTON, FIRST_CHOICE };
 
 /* Who knows what the green line says. The first ones have something for each choice, so the list of the choices can show it, too. The others only
  * say what cannot be known beforehand, or nothing. */
-enum speaker { NOBODY, EACH_CHOICE, WHAT_A_BUTTON_DOES, WHAT_A_KNOB_DOES, WHAT_F1_AND_F2_DO, NEARLY_QSK, WHY_NO_FILTER, WHY_NO_LIMIT, THE_MESSAGE };
+enum speaker { NOBODY, EACH_CHOICE, WHAT_A_BUTTON_DOES, WHAT_A_KNOB_DOES, WHAT_F1_AND_F2_DO, WHAT_FUNC_DOES, NEARLY_QSK, WHY_NO_FILTER, WHY_NO_LIMIT, THE_MESSAGE };
 
 static const char *const shared[] = {                         /* from WHAT_A_BUTTON_DOES on, for several settings. In the order of define.h */
     TEXT("send CW, or only practice" "|next way to set the filter" "|removes ticking noise" "|LSB or USB, CW or CWR" "|straight key or paddle"
          "|both to 0, then back" "|scope shows all, and back" "|opens its four settings" "|cuts out one whistle" "|one CW station stands out"
-         "|tunes to the CW you hear" "|less hiss behind signals" "|removes whistles in SSB"),
+         "|tunes to the CW you hear" "|less hiss behind signals" "|removes whistles in SSB" "|the screen made for CW" "|send on the other VFO"
+         "|dark on a light screen" "|to low power, and back" "|opens your favorites"),
     TEXT("tunes 100 kHz a click" "|tunes 10 kHz a click" "|tunes 1 kHz a click" "|moves only your receiver" "|moves only your signal"
-         "|how wide the filter is" "|where the filter sits" "|the lowest pitch you hear" "|the highest pitch you hear" "|silence below this signal"
+         "|how wide the filter is" "|where the filter sits" "|the lowest pitch you hear" "|the highest pitch you hear" "|the pitch the notch cuts" "|silence below this signal"
          "|how much power you send" "|how sensitive it receives" "|how much the scope shows" "|speed of the CW keyer" "|pitch of the CW you hear"
-         "|loudness of your keying"),
+         "|loudness of your keying" "|how loud your mic is"),
     TEXT("preamp, attenuator or none" "|send on the other VFO" "|removes ticking noise" "|makes your voice stronger" "|how fast volume adapts"),
 };
-_Static_assert(HELD_END == 14 && TURN_END == 17, "each of them has its words in shared[]");
+_Static_assert(HELD_END == 19 && TURN_END == 19, "each of them has its words in shared[]");
 #define HOLDS_FOR_A_MESSAGE TEXT("Send it: hold MODE left" "|Send it: hold MODE right" "|Send it: hold BAND left" "|Send it: hold BAND right")
 
 /* What a press of a knob does, if it is something special */
@@ -48,7 +49,7 @@ static const struct line {
     const struct setting *setting;                            /* one of ours, or 0: */
     unsigned stocks : 6;                                      /* one of fields[] in stock.h, from 1 on */
     unsigned says : 4, page : 2;                              /* enum speaker, enum opens */
-    unsigned held : 4, knob : 5;                              /* its number as something that a held button or knob can do, see define.h */
+    unsigned held : 5, knob : 5;                              /* its number as something that a held button or knob can do, see define.h */
     unsigned digits : 2, first : 2, zeros : 1;                /* of a number: how many a press goes through, the one to begin with, those behind */
     unsigned group : 1;                                       /* others beside it can change with it */
 } lines[LINES] = {
@@ -81,8 +82,7 @@ static const struct line {
     [AUTO_NOTCH] = {TEXT("Auto Notch" "|Finds steady whistles and\nremoves them. SSB only."), OURS(automatic_notch), .held = HELD_AUTO_NOTCH},
     [NOTCH] = {TEXT("Notch" "|Cuts out one whistle or\nstation that you choose."), OURS(notch_settings[0]), .held = HELD_NOTCH_ON_OFF},
     [NOTCH_PITCH] = {TEXT("Notch Pitch" "|Turn on Notch, then change\nthis until it is gone."), OURS(notch_settings[1]), .held = HELD_NOTCH,
-                     .digits = 2,
-                    .first = 1, .zeros = 1},
+                     .knob = TURN_NOTCH, .digits = 2, .first = 1, .zeros = 1},
     [NOTCH_WIDTH] = {TEXT("Notch Width" "|100 or 200 for a whistle,\n500 or more for a station."), OURS(notch_settings[2]), .held = HELD_NOTCH},
     [NOTCH_FOLLOW] = {TEXT("Notch Follow" "|When you turn the dial," "|" "|it stays at one pitch" "|it moves with the whistle"),
                       OURS(notch_settings[3]),
@@ -108,7 +108,7 @@ static const struct line {
     [CW_VOLUME] = {TEXT("CW Volume" "|How loud you hear your\nown keying. Usual: 50 %" "|Button: FUNC, KEY"), OURS(cw_volume),
                    .knob = TURN_CW_VOLUME},
     [CW_DECODER] = {TEXT("CW Decoder" "|Shows CW as text, what you\nhear and what you send." "|Button: hold KEY"), STOCKS(DECODER_ON)},
-    [CW_VIEW] = {TEXT("CW Focus" "|A screen made for CW: tall\nwaterfall, text and icons.\nOther modes look as usual."), OURS(cw_view)},
+    [CW_VIEW] = {TEXT("CW Focus" "|For CW only: a tall\nwaterfall, text and icons."), OURS(cw_view), .held = HELD_CW_FOCUS},
     [CW_TEXT] = {TEXT("Decoder Style" "|Decoded text in CW Focus:" "|" "|one thin line that moves" "|two lines of large letters"), OURS(cw_text),
                 .says = EACH_CHOICE},
     [CW_MESSAGE] = {TEXT("CW Message" "|Press to write or change:"), OURS(messages[IN_CW]), .says = THE_MESSAGE, .page = MESSAGE_PAGE},
@@ -117,7 +117,8 @@ static const struct line {
     [SIDETONE] = {TEXT("Sidetone" "|How your own keying sounds\nto you. Not on the air." "|" "|Smooth, without clicks" "|Smooth and fuller"
                        "|Xiegu's, a bit harsher"), OURS(sidetone_sound), .says = EACH_CHOICE},
 
-    [MIC_GAIN] = {TEXT("Mic Gain" "|How strongly the mic picks\nyou up. Too high distorts." "|Button: FUNC, POW"), STOCKS(MIC_LEVEL)},
+    [MIC_GAIN] = {TEXT("Mic Gain" "|How strongly the mic picks\nyou up. Too high distorts." "|Button: FUNC, POW"), STOCKS(MIC_LEVEL),
+                .knob = TURN_MIC_GAIN},
     [MIC_INPUT] = {TEXT("Mic Input" "|What you transmit:" "|Button: FUNC, POW 2 times" "|the microphone" "|sound from the ACC socket"),
                   STOCKS(LINE_IN), .says = EACH_CHOICE},
     [COMPRESSOR] = {TEXT("Compressor" "|Makes your voice carry\nbetter when you are weak." "|Button: CMP"), STOCKS(CMP_ON)},
@@ -131,9 +132,11 @@ static const struct line {
     [CLEAN_TX] = {TEXT("Clean TX" "|Keeps loud words from\nspreading onto stations\nnext to you."), OURS(clean_tx)},
 
     [POWER] = {TEXT("Power" "|20 W need 13.8 V or more.\nAM sends a quarter of it." "|Button: POW"), OURS(sent_power), .knob = TURN_POWER},
+    [BUTTON_POWER] = {TEXT("Low Power" "|A button takes you to this\npower, and back again." "|Choose one in Buttons"), OURS(button_power),
+                      .held = HELD_LOW_POWER},
     [SWR_LIMIT] = {TEXT("SWR Limit" "|It warns you above this:\nthe antenna does not match" "|Button: POW 2 times"), STOCKS(SWR_THR)},
     [SWR_SWEEP] = {TEXT("SWR Sweep" "|Shows at which frequencies\nyour antenna is good." "|Button: hold POW"), OURS(sweep_line), .page = SWEEP_PAGE},
-    [SPLIT] = {TEXT("Split" "|Receive on this VFO, send\non the other one." "|Button: FUNC, AGC"), STOCKS(SPLIT_ON), .group = 1},
+    [SPLIT] = {TEXT("Split" "|Receive on this VFO, send\non the other one." "|Button: FUNC, AGC"), STOCKS(SPLIT_ON), .held = HELD_SPLIT, .group = 1},
     [TUNER] = {TEXT("Tuner" "|Matches your antenna. Hold\nTUNE to find the match." "|Button: TUNE"), STOCKS(TUNER_ON)},
     [TIME_LIMIT] = {TEXT("TX Limit" "|The longest you can talk\nor send data in one go. It\nstops a mic that is stuck."), OURS(time_limit)},
     [COUNTRY] = {TEXT("Country" "|Whose bands and licenses\ncount. If yours is not\nthere, take its region."), OURS(country)},
@@ -161,13 +164,13 @@ static const struct line {
                          "|stations move, and their\ntrails below are straight" "|the scope stands still,\nthen slides at its edge"
                          "|the scope stands still,\nthen jumps at its edge"), OURS(vfo_scroll), .says = EACH_CHOICE},
     [RECENTER] = {TEXT("Recenter" "|For Push and Page: if you\nstop tuning for this long,\nthe view glides back."), OURS(recenter)},
-    [DAYLIGHT] = {TEXT("Daylight" "|Dark on a light screen, to\nread it in bright sun."), OURS(daylight)},
+    [DAYLIGHT] = {TEXT("Daylight" "|Dark on a light screen, to\nread it in bright sun."), OURS(daylight), .held = HELD_DAYLIGHT},
     [DIM_AFTER] = {TEXT("Dim After" "|If you touch nothing for\nthis long, the screen dims\nto save power."), OURS(dim_after)},
     [PALETTE] = {TEXT("Palette" "|Scope and waterfall colors"), OURS(scope_colours)},
     [CONTRAST] = {TEXT("Contrast" "|Makes weak signals clearer"), OURS(contrast)},
     [DECODER] = {TEXT("Text Color" "|Color of the decoded CW"), OURS(text_colour)},
 
-    [KNOB] = {TEXT("KNOB" "|Hold the filter knob, then\nturn it. Press: filter."), OURS(knob_settings[0]), .says = WHAT_A_KNOB_DOES},
+    [KNOB] = {TEXT("KNOB" "|What the filter knob does.\nPress: filter. Hold: back."), OURS(knob_settings[0]), .says = WHAT_A_KNOB_DOES},
     [VOL] = {TEXT("VOL" "|Hold the volume knob, then\nturn it. Press: volume."), OURS(knob_settings[1]), .says = WHAT_A_KNOB_DOES},
 #define HOLD(which, name) \
     {TEXT(name "|Hold " name " for a second:" "|Shortcut: FUNC, hold " name), OURS(button_settings[which]), .says = WHAT_A_BUTTON_DOES}
@@ -176,6 +179,8 @@ static const struct line {
     [PRE] = HOLD(2, "PRE"),
     [CMP] = HOLD(3, "CMP"),
     [NB] = HOLD(4, "NB"),
+    [F_PRE] = {TEXT("F+PRE" "|FUNC, then press PRE:" "|FUNC, hold PRE, then NEXT"), OURS(after_func[0]), .says = WHAT_FUNC_DOES},
+    [F_VM] = {TEXT("F+VM" "|FUNC, then press VM:" "|Shortcut: FUNC, hold VM"), OURS(after_func[1]), .says = WHAT_FUNC_DOES},
     [MIC_UP_DOWN] = {TEXT("Mic Up/Dn" "|What UP and DOWN on the\nhand mic change."), STOCKS(UP_DOWN)},
     [MIC_F1] = {TEXT("Mic F1" "|F1 on the hand mic:"), STOCKS(F1), .says = WHAT_F1_AND_F2_DO},
     [MIC_F2] = {TEXT("Mic F2" "|F2 on the hand mic:"), STOCKS(F2), .says = WHAT_F1_AND_F2_DO},
@@ -213,11 +218,12 @@ static const struct topic {
           BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_VIEW, CW_DECODER, CW_TEXT, DECODER, KEY_TYPE, IAMBIC, DAH_RATIO, SIDE_JACK, KEY_DEBOUNCE, STUCK_KEY),
     TOPIC("Voice", "Microphone, VOX, recorded\nmessages, and sound from a\ncomputer.", MIC_GAIN, COMPRESSOR, CLEAN_TX, VOICE_MESSAGE, VOX,
           VOX_GAIN, VOX_DELAY, ANTI_VOX, MIC_INPUT, AUX_IN, AUX_OUT),
-    TOPIC("Transmit", "Power, antenna, and where\nyou may send.", POWER, TUNER, SWR_SWEEP, SWR_LIMIT, TIME_LIMIT, COUNTRY, LICENSE),
+    TOPIC("Transmit", "Power, antenna, and where\nyou may send.", POWER, BUTTON_POWER, TUNER, SWR_SWEEP, SWR_LIMIT, TIME_LIMIT, COUNTRY, LICENSE),
     TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, split, and the BAND\nkeys.", RIT, XIT, SPLIT, FAST_DIAL, DIAL_RETURNS, BAND_STACK, VFO_A_B),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, CONTRAST, PALETTE, VFO_SCROLL, RECENTER, DAYLIGHT, BACKLIGHT,
           DIM_AFTER),
-    TOPIC("Buttons", "Choose what the knobs and\nbuttons do when you hold\nthem.", KNOB, VOL, MW, AB, PRE, CMP, NB, MIC_UP_DOWN, MIC_F1, MIC_F2),
+    TOPIC("Buttons", "Your own functions for the\nknobs, held buttons, hand\nmic, and FUNC + PRE or VM.", KNOB, VOL, MW, AB, PRE, CMP, NB,
+          F_PRE, F_VM, MIC_UP_DOWN, MIC_F1, MIC_F2),
     TOPIC("System", "Battery, FUNC, turning on\nand off, version.", BATTERY, LOW_POWER, DE_FUNC, POWER_ON, POWER_OFF, BEEP, CLOCK, FIRMWARE),
 };
 enum { FAVORITES, TOPICS = sizeof topics / sizeof *topics };

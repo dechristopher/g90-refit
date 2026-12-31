@@ -19,8 +19,8 @@ const (
 
 var (
 	oldLook = emu.HeadPatches("usual-head") // the usual screen as stock draws it: for comparing
-	without = emu.HeadPatches("usual-head", "define-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head",
-		"tuner-head", "cwview-head", "scroll-head", "vfo-head", "menu-head")
+	without = emu.HeadPatches("usual-head", "define-head", "notch-head", "peak-head", "autotune-head", "noise-head", "dial-head", "volume-head", "button-head",
+		"milliwatt-head", "tuner-head", "cwview-head", "scroll-head", "vfo-head", "menu-head")
 )
 
 // function puts one on the volume knob.

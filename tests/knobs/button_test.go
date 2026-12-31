@@ -18,14 +18,15 @@ const (
 	modeAt   = Settings + AtMode
 	zoomAt   = Settings + 0x58
 	lastZoom = Settings + 0x5F
+	wattsAt  = Settings + 0x2C
 )
 
 var (
 	// showing are the functions that show something for 3 s; the notch has tests of its own
-	showing   = with(all(DoNotchOnOff, DoAutoTune), all(DoBreakIn, DoSpan)...)
+	showing   = with(all(DoNotchOnOff, DoAutoTune), with(all(DoBreakIn, DoSpan), DoSplit, DoLowPower)...)
 	modeNames = []string{"LSB", "L-D", "USB", "U-D", "CW", "CWR", "NFM", "AM"}
 	names     = []string{"Break-In", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide", "Notch", "Notch On/Off",
-		"Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"}
+		"Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch", "CW Focus", "Split", "Daylight", "Low Power", "Favorites"}
 )
 
 // lsb is a mode for a view: 0 would be CW there.
@@ -62,11 +63,14 @@ func TestEachOneChangesItsOwnSettingAndSaysSo(t *testing.T) {
 		DoFilterMode: {{"FILTER", "Edges", change{0x5C: 2}}, {"FILTER", "Stock", change{0x5C: 0}}, {"FILTER", "Simple", change{}}},
 		DoSideband:   {{"MODE", "CWR", change{9: 5}}, {"MODE", "CW", change{}}},
 		DoKeyType:    {{"KEY", "AUTO-L", change{0x3D: 1}}, {"KEY", "AUTO-R", change{0x3D: 2}}, {"KEY", "MAN", change{}}},
+		DoSplit:      {{"SPLIT", "ON", change{0x24: 2}}, {"SPLIT", "OFF", change{}}},
+		DoLowPower:   {{"POWER", "1 W", change{0x2C: 1}}, {"POWER", "10 W", change{}}},
 	}
 	eachButton(t, func(t *testing.T, key int) {
 		for n, states := range steps {
 			d := NewButton(t, key, n, simple)
 			d.PutByte(typeAt, d.Byte(typeAt)&^3)
+			d.PutByte(wattsAt, 10)
 			d.Passes(2)
 			before := d.Config()
 			for _, s := range slices.Concat(states, states) {
@@ -374,9 +378,10 @@ func TestTheFilterModeIsTheOneOfTheMenu(t *testing.T) {
 func TestWhatTheButtonsStartWith(t *testing.T) {
 	// 0 is what older versions left there, 15 what a radio has that never saved any.
 	t.Parallel()
-	for _, stored := range []int{0, 14, 15} {
+	for _, stored := range []int{0, 15} {
 		check.Each(t, stored, func(t *testing.T) {
-			d := NewButtons(t, simple, slices.Repeat([]int{stored}, 5)...)
+			d := NewButtons(t, simple)
+			d.PutByte(OnVolumeKnob, OnSpeed|stored<<4, stored|stored<<4, stored|stored<<4)
 			before := d.Config()
 			d.Hold(KeyMW)
 			changed(d, before, change{0x5C: 2}) // filter mode
@@ -398,14 +403,16 @@ func TestAShortPressIsStillStocks(t *testing.T) {
 	eachButton(t, func(t *testing.T, key int) {
 		name := ButtonNames[slices.Index(HeldButtons, key)]
 		want := []string{name, "FUNC " + name}
-		if key == KeyPre { // stock has nothing for FUNC and PRE
+		if key == KeyPre { // stock has nothing for FUNC and PRE. later_test.go has what we have
 			want = want[:1]
 		}
 		for _, n := range with(showing, DoNotch) {
 			d := NewButton(t, key, n, simple)
 			d.Press(key)
-			d.Press(KeyFunc)
-			d.Press(key)
+			if len(want) > 1 {
+				d.Press(KeyFunc)
+				d.Press(key)
+			}
 			check.Equal(t, d.Stock, want, n)
 		}
 	})
@@ -497,9 +504,9 @@ func TestRITOnTheDialIsOverButStaysOn(t *testing.T) {
 
 func TestNothingHappensWhileTheKeysAreLocked(t *testing.T) {
 	t.Parallel()
-	const ours = 0x20008868 // the notch, and what is with it
+	const ours, notch = 0x20008868, 0x20008900
 	eachButton(t, func(t *testing.T, key int) {
-		for _, n := range []int{DoNotch, DoNotchOnOff, DoBreakIn, DoFilterMode, DoSpan, DoPeak, DoAutoTune} {
+		for _, n := range []int{DoNotch, DoNotchOnOff, DoBreakIn, DoFilterMode, DoSpan, DoPeak, DoAutoTune, DoCWFocus, DoSplit, DoDaylight, DoLowPower} {
 			d := NewButton(t, key, n, simple)
 			d.Put(flagsAt, d.Word(flagsAt)|1)
 			d.Passes(3)
@@ -508,6 +515,8 @@ func TestNothingHappensWhileTheKeysAreLocked(t *testing.T) {
 			check.Equal(t, d.Config(), before)
 			check.Equal(t, len(d.Stock), 0)
 			check.Equal(t, d.Read(ours, 0x40), append(make([]byte, 0x18), slices.Repeat([]byte{0xFF}, 0x28)...))
+			check.Equal(t, d.Read(notch, 0x1C), make([]byte, 0x1C))
+			check.Equal(t, d.Read(Newer, 8), slices.Repeat([]byte{0xFF}, 8)) // Daylight and CW Focus are there
 		}
 	})
 }
@@ -545,8 +554,15 @@ func TestChoosing(t *testing.T) {
 				Save(d.Head)
 				seen := emu.Reader{Picture: d.Choose(key, 1, KeyExit), T: t}.Choices()
 				check.Equal(t, seen.Title, fmt.Sprintf("User define %d: %s", which+3, ButtonNames[which]))
-				check.Equal(t, slices.Concat(seen.Names...), names)
-				check.Equal(t, []string{seen.Was, seen.At}, []string{names[n-1], names[n%ButtonFunctions]})
+				shown, was := names[:14], names[n-1] // two of the three columns, and more only if it has to be
+				if n >= 14 && n < ButtonFunctions {
+					shown = names[7:]
+				}
+				if !slices.Contains(shown, was) {
+					was = ""
+				}
+				check.Equal(t, slices.Concat(seen.Names...), shown)
+				check.Equal(t, []string{seen.Was, seen.At}, []string{was, names[n%ButtonFunctions]})
 			})
 		}
 	}

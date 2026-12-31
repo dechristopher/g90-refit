@@ -1,7 +1,7 @@
 name = "milliwatt-head"
 unit = "head"
 base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
-about = "The power goes down to 0.5, 0.2 and 0.1 W. clean-main does it. Needs keyer-head and voltage-head before it."
+about = "The power goes down to 0.5, 0.2 and 0.1 W. clean-main does it. And the power that the button function Low Power goes to. Needs keyer-head, define-head and voltage-head before it."
 src = "hook.c"
 
 [[site]]                # keyer-head asks what to put into that byte of the frame

@@ -22,8 +22,10 @@ int tune(int) AT(0x08008b31);                                 /* change in Hz */
 int stock_span(int) AT(0x0800ad95);
 int stock_cw(int) AT(0x0800b615);
 #define CW_PAGE (*(unsigned char *)0x20006d1e)                /* what stock_cw sets: 0 = volume, 1 = tone */
+int stock_microphone(int) AT(0x0800b419);
+#define MICROPHONE_PAGE (*(unsigned char *)0x20006d2a)        /* 0 = its gain, 1 = microphone or line */
 
-enum { TUNING = 0, RIT = 3, CW = 9, XIT = 13 };               /* DIAL_FUNCTION */
+enum { TUNING = 0, RIT = 3, MICROPHONE = 5, CW = 9, XIT = 13, NOTCH_DIAL };    /* DIAL_FUNCTION */
 int offset_knob(int delta, int which);                        /* xit-head */
 void show_cw_volume(void);                                    /* cwvolume-head */
 
@@ -119,6 +121,22 @@ static int span(int delta)                                    /* stock's popup w
     return shown(b, TUNING);
 }
 
+static int mic_gain(int delta)
+{
+    struct before b = before();
+    MICROPHONE_PAGE = 0;
+    stock_microphone(delta);
+    return shown(b, MICROPHONE);
+}
+
+__attribute__((weak)) int pitch_of_notch(int delta) { return (void)delta, 0; }                /* notch-head puts a branch here */
+static int notch_pitch(int delta)
+{
+    struct before b = before();
+    pitch_of_notch(delta);
+    return shown(b, NOTCH_DIAL);
+}
+
 const struct function functions[LAST_FUNCTION + 1] = {
     {"Freq 100 kHz", by_100k, "100 kHz"},
     {"Squelch", (int (*)(int))0x0800b2a5, 0},
@@ -136,12 +154,14 @@ const struct function functions[LAST_FUNCTION + 1] = {
     {"CW Volume", cw_volume, 0},
     {"Filter Low", low_edge, 0},
     {"Filter High", high_edge, 0},
+    {"Notch Pitch", notch_pitch, 0},
+    {"Mic Gain", mic_gain, 0},
 };
 
 /* ---- the menu ---- */
 
 /* The saved numbers stay what they were, so the menu has its own order: the frequency steps together, then the receiver, then the rest. */
-static const unsigned char order[LAST_FUNCTION + 1] = {0, 6, 7, 8, 9, 10, 11, 14, 15, 1, 2, 5, 4, 3, 12, 13};
+static const unsigned char order[LAST_FUNCTION + 1] = {0, 6, 7, 8, 9, 10, 11, 14, 15, 16, 1, 2, 5, 4, 3, 12, 13, 17};
 
 static int function_now(int define)
 {
@@ -153,20 +173,22 @@ static int function_now(int define)
 }
 static void choose_function(int define, int n)
 {
-    unsigned to = order[n], other = FILTER_KNOB > 31 ? 0 : FILTER_KNOB & 16;
+    unsigned to = order[n], word = FILTER_KNOB > 31 ? 0 : FILTER_KNOB, bit = 1u << (define - 1), near = LATEST->near_knobs;
+    LATEST->near_knobs = to < NEAR_FUNCTIONS ? near | bit : near & ~bit;
     if (define == 1) {
-        FILTER_KNOB = other | to;
+        FILTER_KNOB = (word & 16) | (to & 15);
     } else {
-        FILTER_KNOB = filter_knob_choice() | (to == 15 ? 16 : 0);
-        save_choice(2, to == 15 ? 14 : to);
+        FILTER_KNOB = (word & 15) | (to == 15 ? 16 : 0);
+        save_choice(2, to == 15 ? 14 : to & 15);
     }
 }
 
-/* Main loop, the filter knob has turned: replaces "ldr r3,[r3,#0x14]; cmp r3,#5", and above the last one stock does nothing. r2 is the
- * number of steps. */
+/* Main loop, the filter knob has turned: replaces "ldr r3,[r3,#0x14]; cmp r3,#5", and above the last one stock does nothing. r0 is the
+ * number of steps, and r2 is 0. */
+unsigned on_the_filter_knob(void) { return FILTER_KNOB > 31 ? LAST_FUNCTION + 1 : filter_knob_choice(); }
 __attribute__((naked)) void filter_knob_function(void)
 {
-    __asm__("ldr r3, [r3, #0x14]\n cmp r3, #31\n it ls\n andls r3, r3, #15\n cmp r3, #15\n bx lr");
+    __asm__("push {r0, r1, r2, lr}\n bl on_the_filter_knob\n mov r3, r0\n pop {r0, r1, r2, lr}\n cmp r3, %0\n bx lr" : : "i"(LAST_FUNCTION));
 }
 static const char *function_name(int define, int n, char *room) { return (void)define, (void)room, functions[order[n]].name; }
 const struct setting knob_settings[2] = {{1, LAST_FUNCTION, function_now, choose_function, function_name, 0},

@@ -72,7 +72,7 @@ func wordsOf(t *testing.T) map[string][][]string {
 
 // choices are how many each line has with a text of its own.
 var choices = map[string]int{"Filter Mode": 3, "Digital NR": 4, "Notch Follow": 2, "Sidetone": 3, "Decoder Style": 2, "Separate VFOs": 3, "Fast Dial": 4,
-	"Band Stack": 2, "VFO Scroll": 4, "KNOB": 16, "VOL": 16, "MW": 13, "A/B": 13, "PRE": 13, "CMP": 13, "NB": 13, "Mic F1": 5, "Mic F2": 5, "Power On": 5,
+	"Band Stack": 2, "VFO Scroll": 4, "KNOB": 18, "VOL": 18, "MW": 18, "A/B": 18, "PRE": 18, "CMP": 18, "NB": 18, "F+PRE": 19, "F+VM": 19, "Mic F1": 5, "Mic F2": 5, "Power On": 5,
 	"Power Off": 3, "ON/OFF Beep": 3, "Battery": 4, "AGC": 4, "PRE/ATT": 3, "Key Type": 3, "Side Jack": 3, "Iambic Mode": 2, "Break-In": 2, "Mic Input": 2}
 
 func TestTheHelpOfEachLine(t *testing.T) {
@@ -134,10 +134,11 @@ func TestWhatTheKnobsAndButtonsDoIsToldInTheRightOrder(t *testing.T) {
 	for name, words := range map[string]map[string]string{
 		"KNOB": {"Freq 100 kHz": "100 kHz", "Freq 10 kHz": "10 kHz", "Freq 1 kHz": "1 kHz", "RIT": "receiver", "XIT": "your signal", "Filter Width": "wide",
 			"Filter Center": "sits", "Filter Low": "lowest", "Filter High": "highest", "Squelch": "silence", "Power": "power", "RF Gain": "sensitive",
-			"Span": "scope", "Speed": "speed", "CW Tone": "pitch of", "CW Volume": "loudness"},
+			"Span": "scope", "Speed": "speed", "CW Tone": "pitch of", "CW Volume": "loudness", "Notch Pitch": "notch", "Mic Gain": "mic"},
 		"MW": {"Break-In": "only practice", "Filter Mode": "filter", "Noise Blanker": "ticking", "Sideband": "USB", "Key Type": "paddle",
 			"RIT/XIT": "both to 0", "Span Wide": "scope", "Notch": "four settings", "Notch On/Off": "cuts out", "Peak Filter": "stands out",
-			"CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB"},
+			"CW Auto Tune": "tunes to", "Digital NR": "hiss", "Auto Notch": "whistles in SSB", "CW Focus": "made for CW", "Split": "other VFO",
+			"Daylight": "light screen", "Low Power": "low power", "Favorites": "favorites"},
 		"Mic F1": {"PRE/ATT": "preamp", "SPLT": "other VFO", "NB": "ticking", "COMP": "voice", "AGC": "volume"},
 	} {
 		check.Each(t, name, func(t *testing.T) {
@@ -211,7 +212,7 @@ func TestTheHelpKnowsWhichButtonDoesItNow(t *testing.T) {
 	d.Set("NB", -3)
 	check.Equal(t, d.Value("NB"), "Key Type")
 	told("", "Notch")
-	d.Set("A/B", -1)
+	d.Set("A/B", -6)
 	check.Equal(t, d.Value("A/B"), "Auto Notch")
 	told("Button: hold A/B", "Auto Notch")
 	told("Shortcut: FUNC, hold PRE", "PRE")

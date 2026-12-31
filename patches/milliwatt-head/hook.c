@@ -2,6 +2,7 @@
  * is 1 then, and which one it is stays in a byte of ours. CAT only knows stock's: with 1 W it is again what it was. */
 #include "../direct.h"
 #include "../menu.h"
+#include "../define.h"
 #include "../milliwatt.h"
 #include "../saved.h"
 
@@ -38,6 +39,30 @@ static const char *power_name(int which, int n, char *room)
     return room;
 }
 const struct setting sent_power = {0, LAST, power_choice, choose_power, power_name, 0};
+
+/* ---- "Low Power" ---- */
+
+static int low_now(int which)
+{
+    int n = LATEST->low_power;
+    return (void)which, n > LAST ? ONE_WATT : n;
+}
+static void choose_low(int which, int n) { (void)which, LATEST->low_power = (unsigned)n & 31; }
+const struct setting button_power = {0, LAST, low_now, choose_low, power_name, 0};
+
+/* A button goes to that power, and back to what it was before. Whatever has been set by hand in the meantime is the usual power next time. Without
+ * one it stays low: more power than the user has ever chosen would be a surprise for the antenna. */
+int low_and_back(void)
+{
+    char room[16];
+    int now = power_choice(0), low = low_now(0), usual = LATEST->usual_power;
+    if (low < ONE_WATT && !main_unit_knows_less())
+        low = ONE_WATT;                                       /* or that would be taken for the usual one next time */
+    if (now != low)
+        LATEST->usual_power = (unsigned)now & 31;
+    choose_power(0, now != low ? low : usual <= LAST ? usual : low);
+    return brief_popup("POWER", power_name(0, power_choice(0), room));
+}
 
 unsigned less_for_the_main_unit(void) { return (unsigned)less_than_1_w(); }                    /* timer interrupt */
 

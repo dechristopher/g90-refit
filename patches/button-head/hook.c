@@ -1,5 +1,8 @@
 /* User define 3 to 7, head unit V1.81: what holding the MW, A/B, PRE, CMP and NB buttons does. Stock does nothing then. They switch or do
- * something, and the result is shown for 3 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it. */
+ * something, and the result is shown for 3 s, or open the settings of the notch filter. FUNC, then hold: the menu to choose it.
+ *
+ * FUNC, then a press of PRE or VM, which is nothing in stock either, can do the same things. As long as none is chosen, that opens the menu to choose
+ * it. Later FUNC and holding VM does, and for PRE the menu of FUNC and holding PRE has both. */
 #include "../direct.h"
 #include "../define.h"
 #include "../menu.h"
@@ -24,6 +27,7 @@ enum { ZOOM_5_KHZ = 10, FFT_SPAN = 4 };                       /* in span_hz[], i
 #define DRAW_NB 0x20u
 void draw_what_changed(void) AT(0x0800c171);                  /* the screen update of the main loop */
 #define FUNC (*(volatile unsigned char *)0x200071a9)          /* FUNC has been pressed */
+int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC */
 
 extern const struct setting filter_mode;                      /* filter-head */
 void mode_chosen(int);                                        /* the filter mode has changed */
@@ -109,33 +113,81 @@ static const struct { const char *name; int (*press)(void); } switches[HELD_END]
     [HELD_SIDEBAND] = {"Sideband", sideband}, [HELD_KEY_TYPE] = {"Key Type", key_type}, [HELD_OFFSETS] = {"RIT/XIT", offsets},
     [HELD_SPAN_WIDE] = {"Span Wide", span_wide}, [HELD_NOTCH] = {"Notch", 0}, [HELD_NOTCH_ON_OFF] = {"Notch On/Off", notch},
     [HELD_PEAK] = {"Peak Filter", peak_on_off}, [HELD_AUTO_TUNE] = {"CW Auto Tune", auto_tune}, [HELD_DIGITAL_NR] = {"Digital NR", noise_on_off},
-    [HELD_AUTO_NOTCH] = {"Auto Notch", auto_notch}};
+    [HELD_AUTO_NOTCH] = {"Auto Notch", auto_notch}, [HELD_CW_FOCUS] = {"CW Focus", 0}, [HELD_SPLIT] = {"Split", 0}, [HELD_DAYLIGHT] = {"Daylight", 0},
+    [HELD_LOW_POWER] = {"Low Power", 0}, [HELD_FAVORITES] = {"Favorites", 0}};
 
-/* Saved as 1 to 13. Anything else, such as the 0 of an older version or the 15 of a radio that never saved it, is what the button starts
- * with. User define 3 to 7 are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
+/* Saved as in define.h. The 0 of an older version, or the 15 of a radio that never saved it, is what the button starts with. User define 3 to 7
+ * are the buttons 1 to 5: MW, A/B, PRE, CMP and NB. */
 static int chosen(int which)
 {
     static const unsigned char first[] = {HELD_FILTER_MODE, HELD_BREAK_IN, HELD_SPAN_WIDE, HELD_PEAK, HELD_NOTCH};
     unsigned n = saved_choice(which + 2);
+    if (n > NEAR_BUTTONS)
+        n = 0;
+    else if (n && !(LATEST->near_buttons >> (which - 1) & 1))
+        n += NEAR_BUTTONS;
     return n && n < HELD_END ? (int)n : first[which - 1];
 }
 
 static int now(int which) { return chosen(which) - 1; }
-static void choose(int which, int n) { save_choice(which + 2, (unsigned)n + 1); }
+static void choose(int which, int n)
+{
+    unsigned near = LATEST->near_buttons, bit = 1u << (which - 1);
+    LATEST->near_buttons = ++n <= NEAR_BUTTONS ? near | bit : near & ~bit;
+    save_choice(which + 2, (unsigned)(n <= NEAR_BUTTONS ? n : n - NEAR_BUTTONS));
+}
 static const char *name(int which, int n, char *room) { return (void)which, (void)room, switches[n + 1].name; }
 #define BUTTON(which) {which, HELD_END - 2, now, choose, name, 0}
 const struct setting button_settings[5] = {BUTTON(1), BUTTON(2), BUTTON(3), BUTTON(4), BUTTON(5)};
 
 int button_press(int which)                                   /* a short press: 1 = it was for us */
 {
-    int does = chosen(which);
+    int does = which > 5 ? 0 : chosen(which);                 /* VM has none */
     return does == HELD_PEAK ? peak_width() : does == HELD_DIGITAL_NR && noise_amount();
 }
 
-int button(int which)                                         /* held for a second */
+__attribute__((weak)) int do_later_one(int does) { return (void)does, 0; }                    /* menu-head puts a branch here */
+static int act(int does, int which)
 {
-    if (FUNC)
-        return define_menu(which + 2);
-    int (*press)(void) = switches[chosen(which)].press;
+    if (does >= HELD_CW_FOCUS)
+        return do_later_one(does);
+    int (*press)(void) = switches[does].press;
     return press ? press() : notch_open(which);               /* its settings listen to this button from now on */
+}
+
+int button(int which) { return FUNC ? define_menu(which + 2) : act(chosen(which), which); }    /* held for a second */
+
+/* ---- FUNC, then PRE or VM ---- */
+
+static int after_now(int which)
+{
+    unsigned n = which ? LATEST->after_vm : LATEST->after_pre;
+    return n < HELD_END ? (int)n : 0;
+}
+static void choose_after(int which, int n)
+{
+    if (which)
+        LATEST->after_vm = (unsigned)n & 31;
+    else
+        LATEST->after_pre = (unsigned)n & 31;
+}
+static const char *after_name(int which, int n, char *room) { return (void)which, (void)room, n ? switches[n].name : "Not set"; }
+#define AFTER_FUNC(which) {which, HELD_END - 1, after_now, choose_after, after_name, 0}
+const struct setting after_func[2] = {AFTER_FUNC(0), AFTER_FUNC(1)};
+
+int func_and_button(int which)                                /* pressed */
+{
+    int does = after_now(which);
+    if (!does)
+        return define_menu(DEFINE_AFTER_FUNC + which);
+    func_key(1);                                              /* it is used up */
+    return act(does, which ? 6 : 3);
+}
+
+int func_and_vm_held(void)
+{
+    if (!FUNC)
+        return 0;
+    define_menu(DEFINE_AFTER_FUNC + 1);
+    return 1;
 }

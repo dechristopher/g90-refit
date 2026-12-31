@@ -55,11 +55,21 @@ A short press does the same as before. To use the second function, hold the cont
 | FUNC, and then hold the dial | Sets XIT, which moves only your transmit frequency | |
 | POW | Opens the [SWR sweep](#swr-sweep) | |
 
-You can put these functions on the two knobs: Freq 100 kHz, Freq 10 kHz, Freq 1 kHz, RIT, XIT, Filter Width, Filter Center, Filter Low, Filter High, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume.
+Two more functions need only short presses. They are not set at first:
 
-You can put these functions on the five buttons: Filter Mode, Break-In, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch.
+| Press | First function | To change the function |
+|---|---|---|
+| FUNC, and then PRE | Opens a list. Select a function, and the two buttons do it from then on | Press FUNC, hold PRE, and press NEXT |
+| FUNC, and then VM | The same | Press FUNC, and then hold VM |
 
+You can put these functions on the two knobs: Freq 100 kHz, Freq 10 kHz, Freq 1 kHz, RIT, XIT, Filter Width, Filter Center, Filter Low, Filter High, Notch Pitch, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume, Mic Gain.
+
+You can put these functions on the five buttons, and on FUNC with PRE or VM: Break-In, Filter Mode, Noise Blanker, Sideband, Key Type, RIT/XIT, Span Wide, Notch, Notch On/Off, Peak Filter, CW Auto Tune, Digital NR, Auto Notch, CW Focus, Split, Daylight, Low Power, Favorites.
+
+- Notch Pitch turns the notch filter on when you turn the knob.
 - RIT/XIT sets both offsets to 0. Hold the button again to restore them.
+- Low Power sets the power to 1 W. Hold the button again to go back to your usual power. You can set a different low power in the topic Transmit.
+- Favorites opens your page of [favorite settings](#the-menu).
 - CW Auto Tune tunes to the CW station that you hear, until it is at your CW tone. If RIT is on, only RIT changes, and your transmit frequency stays the same.
 
 ## The menu
@@ -136,6 +146,7 @@ Tuner and SWR Limit are the same as in the stock firmware.
 | Setting | Values and function |
 |---|---|
 | Power | 1 to 20 W, and also 0.5, 0.2 and 0.1 W. TUNE always transmits 5 W, and the SWR sweep always transmits 2 W |
+| Low Power | 1 W. You can set 0.1 to 20 W. The power that the button function Low Power changes to |
 | SWR Sweep | Opens the [SWR sweep](#swr-sweep) |
 | TX Limit | 10 min. You can set 1 to 30 min, or Off. This is the longest time for one voice or data transmission. The radio counts down the last 10 seconds. For CW, use Stuck Key |
 | Country | USA, Canada, UK, Germany, Australia, New Zealand, Japan, or one of the three IARU regions. If your country is not in the list, select its region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific |

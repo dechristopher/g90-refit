@@ -19,7 +19,7 @@ const (
 	OurSaved   = 0x20008880
 	Favorites  = OurSaved + 8 // 78 bytes
 	Newer      = 0x20008948   // 8 bytes
-	Latest     = 0x200097FC   // 4 bytes
+	Latest     = 0x200097FC   // 4 bytes, see define.go
 	More       = Settings + 0x59
 	MainNumber = 0x2000567E // the version of the main unit, in every frame from it
 )

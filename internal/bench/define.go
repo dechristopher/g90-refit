@@ -10,24 +10,26 @@ import (
 
 // What the filter knob and the volume knob can do besides their own work, as it is saved.
 const (
-	On100kHz   = 0
-	OnPower    = 2
-	OnSpeed    = 3
-	OnSpan     = 4
-	On10kHz    = 6
-	On1kHz     = 7
-	OnRIT      = 8
-	OnXIT      = 9
-	OnWidth    = 10
-	OnCenter   = 11
-	OnTone     = 12
-	OnCWVolume = 13
-	OnLow      = 14
-	OnHigh     = 15
-	Functions  = 16
+	On100kHz     = 0
+	OnPower      = 2
+	OnSpeed      = 3
+	OnSpan       = 4
+	On10kHz      = 6
+	On1kHz       = 7
+	OnRIT        = 8
+	OnXIT        = 9
+	OnWidth      = 10
+	OnCenter     = 11
+	OnTone       = 12
+	OnCWVolume   = 13
+	OnLow        = 14
+	OnHigh       = 15
+	OnNotchPitch = 16
+	OnMicGain    = 17
+	Functions    = 18
 )
 
-// What holding a button can do.
+// What holding a button can do, or FUNC and then PRE or VM.
 const (
 	DoBreakIn = 1 + iota
 	DoFilterMode
@@ -42,7 +44,12 @@ const (
 	DoAutoTune
 	DoNR
 	DoAutoNotch
-	ButtonFunctions = DoAutoNotch
+	DoCWFocus
+	DoSplit
+	DoDaylight
+	DoLowPower
+	DoFavorites
+	ButtonFunctions = DoFavorites
 )
 
 // FilterKind is the filter mode.
@@ -90,6 +97,7 @@ func NewTwo(t testing.TB, v TwoView) *Two {
 	words := SavedAs(v.Filter, v.Volume)
 	d.Put(OnFilterKnob, words[0])
 	d.Put(OnVolumeKnob, words[1])
+	d.Put(Latest, -1&^(7<<nearKnobs)|words[2]<<nearKnobs|4<<nearKnobs)
 	d.PutByte(FilterActive, 0)
 	d.Passes(1)
 	return d
@@ -98,17 +106,39 @@ func NewTwo(t testing.TB, v TwoView) *Two {
 // FilterActive says whether the filter knob was pressed, so it sets the filter.
 const FilterActive = 0x200071A8
 
-// SavedAs is what is saved for the two knobs: stock's word, and the first of ours. The volume knob has half a byte, in which 15 is a new radio. Its
-// last two functions are both 14 there, and bit 4 of stock's word tells them apart.
-func SavedAs(onFilter, onVolume int) [2]int {
-	if onVolume == OnHigh {
-		return [2]int{onFilter | 16, OnLow}
+// Where the bits are in the word Latest that say whether a button or a knob has one of the first functions, 1, or a later one, 0. Behind them is
+// what FUNC and PRE, and FUNC and VM do, and then the low power and the one from before.
+const (
+	nearButtons = 3
+	nearKnobs   = 8
+	AfterPre    = 10
+	AfterVM     = 15
+	LowPower    = 20
+	UsualPower  = 25
+	NotSaved    = 31 // in each of the last four
+)
+
+// SavedAs is what is saved for the two knobs: stock's word, the first of ours, and a bit for each that is 0 from the 17th function on, which are 0,
+// 1, ... again. The volume knob has half a byte, in which 15 is a new radio. So its 15th and 16th function are both 14 there, and bit 4 of stock's
+// word tells them apart.
+func SavedAs(onFilter, onVolume int) [3]int {
+	out := [3]int{onFilter, onVolume, 3}
+	for n := range 2 {
+		if out[n] > OnHigh {
+			out[n] -= OnHigh + 1
+			out[2] &^= 1 << n
+		}
 	}
-	return [2]int{onFilter, onVolume}
+	if onVolume == OnHigh {
+		return [3]int{out[0] | 16, OnLow, out[2]}
+	}
+	return out
 }
 
-// Saved are both words.
-func (d *Two) Saved() [2]int { return [2]int{d.Word(OnFilterKnob), d.Word(OnVolumeKnob)} }
+// Saved are the three of them.
+func (d *Two) Saved() [3]int {
+	return [3]int{d.Word(OnFilterKnob), d.Word(OnVolumeKnob), d.Uint(Latest) >> nearKnobs & 3}
+}
 
 // Filter turns that knob.
 func (d *Two) Filter(clicks int) { d.T.Helper(); d.Head.Turn(emu.Filter, clicks); d.Passes(2) }
@@ -164,7 +194,15 @@ func NewButtons(t testing.TB, v TwoView, on ...int) *Buttons {
 	v.Filter, v.Volume = or(v.Filter, OnSpeed), or(v.Volume, OnSpeed)
 	d := &Buttons{Two: NewTwo(t, v)}
 	on = append(slices.Clone(on), make([]int, 5-len(on))...)
-	d.PutByte(OnVolumeKnob, v.Volume|on[2]<<4, on[0]|on[3]<<4, on[1]|on[4]<<4)
+	near := d.Uint(Latest)
+	for n := range on {
+		if on[n] > perButton {
+			on[n] -= perButton
+			near &^= 1 << (nearButtons + n)
+		}
+	}
+	d.Put(Latest, near)
+	d.PutByte(OnVolumeKnob, d.Byte(OnVolumeKnob)|on[2]<<4, on[0]|on[3]<<4, on[1]|on[4]<<4)
 	note := func(name string) func() { return func() { d.Stock = append(d.Stock, name) } }
 	for at, name := range map[int]string{0x0800CEF4: "MW", 0x0800CC98: "FUNC MW"} { // they wait for keys
 		d.Stub(at, func([4]int) int { note(name)(); return 0 })
@@ -184,10 +222,24 @@ func NewButton(t testing.TB, key, function int, v TwoView) *Buttons {
 	return NewButtons(t, v, on...)
 }
 
+// perButton is how many functions fit into half a byte beside 0 and 15. The later ones begin with 1 again, with a bit in Latest that is 0.
+const perButton = 14
+
 // OnButtons is what is saved for the five of them, and for the volume knob.
 func OnButtons(h *emu.Head) ([]int, int) {
-	b := h.Read(OnVolumeKnob, 3)
-	return []int{int(b[1] & 15), int(b[2] & 15), int(b[0] >> 4), int(b[1] >> 4), int(b[2] >> 4)}, int(b[0] & 15)
+	b, near := h.Read(OnVolumeKnob, 3), h.Uint(Latest)>>nearButtons
+	on := []int{int(b[1] & 15), int(b[2] & 15), int(b[0] >> 4), int(b[1] >> 4), int(b[2] >> 4)}
+	for n := range on {
+		if near>>n&1 == 0 {
+			on[n] += perButton
+		}
+	}
+	return on, int(b[0] & 15)
+}
+
+// AfterFunc has these on FUNC and PRE, and on FUNC and VM.
+func AfterFunc(h *emu.Head, pre, vm int) {
+	h.Put(Latest, h.Uint(Latest)&^(NotSaved<<AfterPre|NotSaved<<AfterVM)|pre<<AfterPre|vm<<AfterVM)
 }
 
 // Screen is all of it, with a flat spectrum.

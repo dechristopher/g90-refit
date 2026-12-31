@@ -88,8 +88,8 @@ var (
 		"Break-In", "BK Delay", "CW Tone", "CW Volume", "CW Decoder", "Mic Gain", "Mic Input", "Compressor", "VOX", "VOX Gain", "Anti-VOX", "VOX Delay",
 		"Power", "SWR Limit", "Tuner", "Split", "RIT", "XIT", "Span", "Averaging"}
 	// the functions of a knob from the fourth on, as User Define 1 and 2 have them
-	onAKnob = []string{"RIT", "XIT", "Filter Width", "Filter Center", "Filter Low", "Filter High", "Squelch", "Power", "RF Gain", "Span", "Speed",
-		"CW Tone", "CW Volume"}
+	onAKnob = []string{"RIT", "XIT", "Filter Width", "Filter Center", "Filter Low", "Filter High", "Notch Pitch", "Squelch", "Power", "RF Gain", "Span",
+		"Speed", "CW Tone", "CW Volume", "Mic Gain"}
 )
 
 // byHertz is the way to a line, by single hertz: with RIT and XIT the menu starts with the tens.
@@ -219,9 +219,12 @@ func TestTheMenuDoesWhatTheKnobDoes(t *testing.T) {
 				d.SetMode(0, CW)
 				d.Set("Filter Mode", 1)
 				d.Set("VOL", 3+n)
+				if name == "Notch Pitch" { // it is the knob that turns the notch on
+					d.Set("Notch", 1)
+				}
 				check.Equal(t, d.Told(name, emu.Amber), "VOL knob: hold, turn")
 			}
-			state := func() string { return string(sentNow(a)) + allFilters(a) }
+			state := func() string { return string(sentNow(a)) + allFilters(a) + string(a.Read(OurSaved, 8)) } // the notch is not in the others
 			before, moved := state(), 0
 			for _, clicks := range []int{3, -1, 2, -5, 1} {
 				a.Hold(KeyVolume)
@@ -243,12 +246,16 @@ func TestTheMenuDoesWhatTheKnobDoes(t *testing.T) {
 func TestTheFilterKnobComesFirst(t *testing.T) {
 	t.Parallel()
 	d := NewSaved(t)
-	d.Set("KNOB", 6+3)
-	d.Set("VOL", 6+3)
-	check.Equal(t, d.Told("Squelch", emu.Amber), "Filter knob: hold, turn")
+	d.Set("KNOB", 7+3)
+	d.Set("VOL", 7+3)
+	check.Equal(t, d.Told("Squelch", emu.Amber), "Filter knob: turn it")
 	d.Set("KNOB", 1)
 	check.Equal(t, d.Told("Squelch", emu.Amber), "VOL knob: hold, turn")
+	check.Equal(t, d.Told("Power", emu.Amber), "Filter knob: turn it")
+	d.Press(KeyFilter) // now it is for the filter
 	check.Equal(t, d.Told("Power", emu.Amber), "Filter knob: hold, turn")
+	d.Hold(KeyFilter)
+	check.Equal(t, d.Told("Power", emu.Amber), "Filter knob: turn it")
 }
 
 func TestAKnobIsOnlyNamedWhereItIsBound(t *testing.T) {
@@ -265,7 +272,7 @@ func TestAKnobIsOnlyNamedWhereItIsBound(t *testing.T) {
 			for again := range 2 {
 				for _, line := range onAKnob {
 					hint := d.Told(line, emu.Amber)
-					check.Equal(t, []bool{hint == "Filter knob: hold, turn", hint == "VOL knob: hold, turn"}, []bool{line == name, line == other}, line, again)
+					check.Equal(t, []bool{hint == "Filter knob: turn it", hint == "VOL knob: hold, turn"}, []bool{line == name, line == other}, line, again)
 				}
 				PowerOn(d.Head)
 			}
@@ -273,18 +280,91 @@ func TestAKnobIsOnlyNamedWhereItIsBound(t *testing.T) {
 	}
 }
 
+var filterLineNames = []string{"Filter Width", "Filter Center", "Filter Low", "Filter High"}
+
 func TestTheFilterKnobIsNamedForWhatItSetsByItself(t *testing.T) {
-	// Without any function of a user define, as the Filter Mode has it.
+	// Without any function of a user define, as the Filter Mode has it. The first press only makes it the filter's, and each one after it goes to
+	// the other of its two. Holding it takes it away from the filter.
 	t.Parallel()
-	turn, press := "Filter knob: turn it", "Filter knob: press, turn"
-	for mode, want := range [][4]string{{}, {turn, press}, {"", "", turn, press}} {
+	const turn, press, twice = "Filter knob: turn it", "Filter knob: press, turn", "Filter knob: press 2 times"
+	for mode := range 3 {
 		d := NewSaved(t)
 		d.Set("Filter Mode", mode)
-		for n, name := range []string{"Filter Width", "Filter Center", "Filter Low", "Filter High"} {
-			check.Equal(t, d.Told(name, emu.Amber), want[n], mode, name)
-			check.Equal(t, len(Told(d.Page(name), emu.Green)) > 0, mode == 0, mode, name) // in Stock it says why there is nothing to set
+		for n, step := range []struct {
+			do   func()
+			want [2]string
+		}{{func() {}, [2]string{press, twice}}, {func() { d.Press(KeyFilter) }, [2]string{turn, press}}, {func() { d.Press(KeyFilter) }, [2]string{press, turn}},
+			{func() { d.Hold(KeyFilter) }, [2]string{twice, press}}, {func() { d.Press(KeyFilter) }, [2]string{press, turn}}} {
+			step.do()
+			for i, name := range filterLineNames {
+				want := ""
+				if mode > 0 && i/2 == mode-1 {
+					want = step.want[i%2]
+				}
+				check.Equal(t, d.Told(name, emu.Amber), want, mode, n, name)
+				check.Equal(t, len(Told(d.Page(name), emu.Green)) > 0, mode == 0, mode, name) // in Stock it says why there is nothing to set
+			}
 		}
 	}
+}
+
+func TestTheHintIsTheShortestWay(t *testing.T) {
+	// The volume knob has the width, too. That is nearer than pressing the filter knob, but not while a turn of that one is enough.
+	t.Parallel()
+	d := NewSaved(t)
+	d.Set("Filter Mode", 1)
+	d.Set("VOL", 5)
+	check.Equal(t, d.Value("VOL"), "Filter Width")
+	for _, want := range []string{"VOL knob: hold, turn", "Filter knob: turn it", "VOL knob: hold, turn"} {
+		check.Equal(t, d.Told("Filter Width", emu.Amber), want)
+		d.Press(KeyFilter)
+	}
+}
+
+func TestTheFilterKnobDoesWhatItsHintSays(t *testing.T) {
+	// Whatever state it is in: doing that changes this setting and no other.
+	t.Parallel()
+	todo := map[string]func(*Desk){"turn it": func(*Desk) {}, "press, turn": func(d *Desk) { d.Press(KeyFilter) },
+		"press 2 times": func(d *Desk) { d.Press(KeyFilter); d.Press(KeyFilter) }, "hold, turn": func(d *Desk) { d.Hold(KeyFilter) }}
+	seen := map[string]bool{}
+	for _, name := range append(slices.Clone(filterLineNames), "Squelch") {
+		for first, before := range []func(*Desk){func(*Desk) {}, func(d *Desk) { d.Press(KeyFilter) }, func(d *Desk) { d.Press(KeyFilter); d.Press(KeyFilter) },
+			func(d *Desk) { d.Press(KeyFilter); d.Press(KeyFilter); d.Hold(KeyFilter) }} {
+			d := NewSaved(t)
+			d.SetMode(0, CW)
+			d.Set("Filter Mode", 1)
+			if name == "Filter Low" || name == "Filter High" {
+				d.Set("Filter Mode", 1)
+			}
+			d.Set("KNOB", 7+3) // Squelch
+			before(d)
+			values := func() (out []string) {
+				for _, line := range append(slices.Clone(filterLineNames), "Squelch") {
+					out = append(out, d.Value(line))
+				}
+				return out
+			}
+			at, was := slices.Index(append(slices.Clone(filterLineNames), "Squelch"), name), values()
+			hint, ok := strings.CutPrefix(d.Told(name, emu.Amber), "Filter knob: ")
+			check.That(t, ok && todo[hint] != nil, "%s has the hint %q", name, hint)
+			seen[hint] = true
+			todo[hint](d)
+			d.Turn(emu.Filter, 2)
+			d.Passes(2)
+			now := values()
+			var others []string // that belong to it: a width moves both ends, and a low end moves the width and the center
+			for n, line := range append(slices.Clone(filterLineNames), "Squelch") {
+				if now[n] != was[n] {
+					others = append(others, line)
+				}
+			}
+			check.That(t, now[at] != was[at], "%s, %d: %q has only changed %v", name, first, hint, others)
+			want := map[string][]string{"Filter Width": {"Filter Width", "Filter Low", "Filter High"}, "Filter Center": {"Filter Center", "Filter Low", "Filter High"},
+				"Filter Low": {"Filter Width", "Filter Center", "Filter Low"}, "Filter High": {"Filter Width", "Filter Center", "Filter High"}, "Squelch": {"Squelch"}}[name]
+			check.Equal(t, others, want, name, first)
+		}
+	}
+	check.Equal(t, len(seen), len(todo))
 }
 
 func TestSquelch(t *testing.T) {

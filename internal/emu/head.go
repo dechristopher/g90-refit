@@ -205,10 +205,10 @@ var Topics = []Topic{{"Favorites", nil},
 		"Decoder Style", "Text Color", "Key Type", "Iambic Mode", "Dah Ratio", "Side Jack", "Key Debounce", "Stuck Key"}},
 	{"Voice", []string{"Mic Gain", "Compressor", "Clean TX", "Voice Message", "VOX", "VOX Gain", "VOX Delay", "Anti-VOX", "Mic Input", "AUX IN Volume",
 		"AUX OUT Volume"}},
-	{"Transmit", []string{"Power", "Tuner", "SWR Sweep", "SWR Limit", "TX Limit", "Country", "License"}},
+	{"Transmit", []string{"Power", "Low Power", "Tuner", "SWR Sweep", "SWR Limit", "TX Limit", "Country", "License"}},
 	{"Tuning", []string{"RIT", "XIT", "Split", "Fast Dial", "Dial Returns", "Band Stack", "Separate VFOs"}},
 	{"Display", []string{"Span", "Averaging", "Contrast", "Palette", "VFO Scroll", "Recenter", "Daylight", "Backlight", "Dim After"}},
-	{"Buttons", []string{"KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "Mic Up/Dn", "Mic F1", "Mic F2"}},
+	{"Buttons", []string{"KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "F+PRE", "F+VM", "Mic Up/Dn", "Mic F1", "Mic F2"}},
 	{"System", []string{"Battery", "Low Batt Power", "De-FUNC", "Power On", "Power Off", "ON/OFF Beep", "RCLK Tune", "Version"}}}
 
 // FindLine says where a line of the menu is.

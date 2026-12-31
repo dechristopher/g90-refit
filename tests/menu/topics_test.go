@@ -87,10 +87,10 @@ var atFirst = map[string][]string{
 	"CW": {"15 WPM", "1", "800 Hz", "50 %", "Soft", "On", "200 ms", "53 ms", "Off", "Off", "Thin", "Auto", "Straight", "A", "3.0", "CAT", "5 ms",
 		"10 s"},
 	"Voice":    {"10", "Off", "On", "1", "Off", "0", "0.0 s", "0", "Mic", "8", "15"},
-	"Transmit": {"1 W", "Off", "Open", "3.0", "10 min", "USA", "Off"},
+	"Transmit": {"1 W", "1 W", "Off", "Open", "3.0", "10 min", "USA", "Off"},
 	"Tuning":   {"0 Hz", "0 Hz", "Off", "Off", "15 s", "HAM", "Off"},
 	"Display":  {"48 kHz", "1", "Stock", "Classic", "Center", "Off", "Off", "80 %", "Off"},
-	"Buttons": {"Freq 100 kHz", "Freq 100 kHz", "Filter Mode", "Break-In", "Span Wide", "Peak Filter", "Notch", "Frequency", "PRE/ATT",
+	"Buttons": {"Freq 100 kHz", "Freq 100 kHz", "Filter Mode", "Break-In", "Span Wide", "Peak Filter", "Notch", "Not set", "Not set", "Frequency", "PRE/ATT",
 		"SPLT"},
 	"System": {"LiFePO4", "Off", "5 s", "CRT", "CRT", "Enable", "0 Hz", number},
 }
@@ -471,8 +471,8 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	t.Parallel()
 	names := slices.Clone(lineNames)
 	slices.Reverse(names)
-	names = names[12:] // all but the last twelve, because there is room for 78
-	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 90})
+	names = names[15:] // all but the last fifteen, because there is room for 78
+	check.Equal(t, []int{len(names), len(lineNames)}, []int{mostPinned, 93})
 	d := NewSaved(t)
 	pinned(d, names...)
 	seen := d.In("Favorites", Times(len(names), ByDial(1))...)
@@ -485,7 +485,7 @@ func TestAllOfThemCanBePinned(t *testing.T) {
 	places := different(mostPinned)
 	check.Equal(t, len(places), mostPinned)
 	for _, n := range places {
-		check.That(t, n > 0 && n < 92 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
+		check.That(t, n > 0 && n < 95 && n != versionPlace && n != noLongerUsed, "%d is pinned", n)
 	}
 	pinned(d, "Version") // nothing happens, and nothing behind them changes
 	check.Equal(t, different(mostPinned), places)
@@ -502,7 +502,7 @@ func TestDamagedFavorites(t *testing.T) {
 		junk []byte
 		want []string
 	}{{filled(0xFF), []string{}}, {filled(0), []string{}}, {filled(0xFF, 0xEE, 1, 0xFF, 0, 2), []string{"Filter Mode", "Digital NR"}}, {filled(0x7F), []string{}},
-		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"De-FUNC"}}} {
+		{filled(0xFF, count+2, count+1, noLongerUsed, 0), []string{"F+VM"}}} {
 		check.Each(t, n, func(t *testing.T) {
 			d := NewSaved(t)
 			d.Write(Favorites, c.junk)

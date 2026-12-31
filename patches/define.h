@@ -1,11 +1,15 @@
-/* User define 1 to 7: what the filter knob and the volume knob set, and what holding MW, A/B, PRE, CMP and NB does. menu-head has the
- * menu for them. The descriptions are in define-head and button-head. */
+/* User define 1 to 7: what the filter knob and the volume knob set, and what holding MW, A/B, PRE, CMP and NB does. And two without a number:
+ * FUNC, then PRE or VM. menu-head has the menu for them. The descriptions are in define-head and button-head. */
 #include "menu.h"
-extern const struct setting knob_settings[2], button_settings[5];
+#include "saved.h"
+extern const struct setting knob_settings[2], button_settings[5], after_func[2];
 
-/* What a button can do when it is held. Saved by these numbers: new ones go last. button-head has the names. */
+/* What a button can do. Saved by these numbers: new ones go last. button-head has the names, and menu-head carries out those from HELD_CW_FOCUS
+ * on. */
 enum held { HELD_BREAK_IN = 1, HELD_FILTER_MODE, HELD_NOISE_BLANKER, HELD_SIDEBAND, HELD_KEY_TYPE, HELD_OFFSETS, HELD_SPAN_WIDE, HELD_NOTCH,
-            HELD_NOTCH_ON_OFF, HELD_PEAK, HELD_AUTO_TUNE, HELD_DIGITAL_NR, HELD_AUTO_NOTCH, HELD_END };
+            HELD_NOTCH_ON_OFF, HELD_PEAK, HELD_AUTO_TUNE, HELD_DIGITAL_NR, HELD_AUTO_NOTCH, HELD_CW_FOCUS, HELD_SPLIT, HELD_DAYLIGHT, HELD_LOW_POWER,
+            HELD_FAVORITES, HELD_END };
+enum { DEFINE_AFTER_FUNC = 8 };                               /* and 9. They have no number for the user */
 int define_menu(int define);                                  /* FUNC, then a knob or button held: choose its function. Draws the main screen */
 
 /* What the two knobs can set. The table is in define-head and starts with stock's six, so that a saved choice stays what it was. Stock
@@ -15,10 +19,10 @@ struct function {
     int (*set)(int);                                          /* number of steps; 0 only shows the value */
     const char *step;                                         /* for a function without a popup: what one step is */
 };
-enum { LAST_FUNCTION = 15 };
+enum { LAST_FUNCTION = 17 };
 /* The same in the order of the menu, from 1. */
-enum knob { TURN_100_KHZ = 1, TURN_10_KHZ, TURN_1_KHZ, TURN_RIT, TURN_XIT, TURN_WIDTH, TURN_CENTER, TURN_LOW, TURN_HIGH, TURN_SQUELCH, TURN_POWER,
-            TURN_RF_GAIN, TURN_SPAN, TURN_SPEED, TURN_TONE, TURN_CW_VOLUME, TURN_END };
+enum knob { TURN_100_KHZ = 1, TURN_10_KHZ, TURN_1_KHZ, TURN_RIT, TURN_XIT, TURN_WIDTH, TURN_CENTER, TURN_LOW, TURN_HIGH, TURN_NOTCH,
+            TURN_SQUELCH, TURN_POWER, TURN_RF_GAIN, TURN_SPAN, TURN_SPEED, TURN_TONE, TURN_CW_VOLUME, TURN_MIC_GAIN, TURN_END };
 extern const struct function functions[LAST_FUNCTION + 1];
 int brief_popup(const char *title, const char *text);         /* for 3 s, and the dial goes on tuning; returns 0 */
 
@@ -35,12 +39,25 @@ static inline void save_choice(int define, unsigned n)
     *byte = (unsigned char)(define > 4 ? (*byte & 15) | n << 4 : (*byte & 0xf0) | n);
 }
 
-/* The function of the filter knob is in a word of stock's own. User define 2, the volume knob, has 16 functions as well, but only half a
- * byte, in which 15 is a new radio. So its last two are both 14 there, and bit 4 of the filter knob's word says which one it is. */
+/* 14 functions of a button fit in there, and there are more. From the 15th on they are 1, 2 and so on again, and a bit of struct latest is 0. */
+enum { NEAR_BUTTONS = 14 };
+
+/* The function of the filter knob is in a word of stock's own. User define 2, the volume knob, has its first 16 functions as well, but only half a
+ * byte, in which 15 is a new radio. So the last two of them are both 14 there, and bit 4 of the filter knob's word says which one it is. For both
+ * knobs the 17th and later ones are 0, 1 and so on again, with a 0 in struct latest. */
 #define FILTER_KNOB (*(unsigned *)0x20007fec)
-static inline unsigned filter_knob_choice(void) { return FILTER_KNOB > 31 ? 0 : FILTER_KNOB & 15; }
+enum { NEAR_FUNCTIONS = 16 };
+static inline int is_near(int knob) { return LATEST->near_knobs >> knob & 1; }                 /* 0 = the filter knob, 1 = the volume knob */
+static inline unsigned a_function(unsigned n) { return n > LAST_FUNCTION ? 0 : n; }
+static inline unsigned filter_knob_choice(void)
+{
+    unsigned n = FILTER_KNOB > 31 ? 0 : FILTER_KNOB & 15;
+    return a_function(is_near(0) ? n : n + NEAR_FUNCTIONS);
+}
 static inline unsigned volume_knob_choice(void)
 {
     unsigned n = saved_choice(2);
+    if (!is_near(1))
+        return a_function(n + NEAR_FUNCTIONS);
     return n == 15 ? 0 : n == 14 ? n + (FILTER_KNOB >> 4 & 1) : n;
 }

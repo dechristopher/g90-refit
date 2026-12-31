@@ -183,9 +183,7 @@ func (d *Desk) way(name string) (way []step) {
 // reads them there. The last act has to close it. It returns the screen after each of the others.
 func (d *Desk) Menu(key int, acts ...Act) []*emu.Picture {
 	d.T.Helper()
-	d.begin(acts)
-	d.Press(KeyFunc)
-	return d.end(key)
+	return d.MenuBy(func() { d.Press(KeyFunc); d.Hold(key) }, acts...)
 }
 
 // System does it in the system menu, which FUNC opens alone.
@@ -194,8 +192,16 @@ func (d *Desk) System(acts ...Act) []*emu.Picture { d.T.Helper(); return d.Held(
 // Held does it in the menu that a key opens alone.
 func (d *Desk) Held(key int, acts ...Act) []*emu.Picture {
 	d.T.Helper()
+	return d.MenuBy(func() { d.Hold(key) }, acts...)
+}
+
+// MenuBy does it in the menu that opens when somebody does this.
+func (d *Desk) MenuBy(open func(), acts ...Act) []*emu.Picture {
+	d.T.Helper()
 	d.begin(acts)
-	return d.end(key)
+	open()
+	check.That(d.T, d.polls > 0 && !d.open, "the menu did not open")
+	return d.Pictures
 }
 
 func (d *Desk) begin(acts []Act) {
@@ -211,13 +217,6 @@ func (d *Desk) begin(acts []Act) {
 		d.On(usualPage, d.closed) // the main screen again
 	}
 	d.acts, d.Pictures, d.polls, d.next = acts, nil, 0, nil
-}
-
-func (d *Desk) end(key int) []*emu.Picture {
-	d.T.Helper()
-	d.Hold(key)
-	check.That(d.T, d.polls > 0 && !d.open, "the menu did not open")
-	return d.Pictures
 }
 
 func (d *Desk) opened() {

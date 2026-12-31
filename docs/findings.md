@@ -52,6 +52,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **emulated**: the page flashes both units of a simulated bootloader. It has not met a real one yet | no new firmware |
+| CW Focus, Split, Daylight, Low Power and Favorites for the buttons, Notch Pitch and Mic Gain for the knobs, and FUNC with PRE or VM as two more buttons. The hints know whether the filter knob is on its function (V1.156). The owner's wishes | **emulated** only | `G90_DispUnit_v1.156.xgf`; the main unit only has the new number |
 | The volume knob moves the cursor in the CW editor, which adds no space where a word is mended. De-FUNC. Settings in a new order, and hints that name the knob (V1.155). The owner's wishes | **emulated** only | `G90_DispUnit_v1.155.xgf`; the main unit only has the new number |
 | Every setting is saved within a second or so, stock's too, and the emergency save does not erase anything any more. Notch and Peak Filter stay on after power-off (V1.154). The owner lost Key Type and Iambic Mode | **radio**: "is working nicely". **emulated**: the loss in V1.153, and the power gone after every number of words in V1.154 | `G90_DispUnit_v1.154.xgf`; the main unit only has the new number |
 | Country and License: ten countries and regions instead of the USA alone, and the radio asks once at the first start (V1.153) | **radio**: "looks good". **emulated**: every edge of every license and mode, against tables written out a second time | `G90_DispUnit_v1.153.xgf`; the main unit only has the new number |
@@ -276,10 +277,10 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it and a slightly lower spectrum |
 | `volume-main` | main | Volume down to -29 dB |
-| `define-head` | head | Ten more functions for "User define", on either knob |
+| `define-head` | head | Twelve more functions for "User define", on either knob |
 | `volume-head` | head | 39 even volume steps, a solid bar, and user define 2 on the volume knob |
 | `saved-head` | head | Saves every setting within a second or so, and nothing is erased when the power fails. Room for more settings of ours, and a copy of the callsign for the time after flashing |
-| `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch or do something, or for the notch's settings |
+| `button-head` | head | User define 3 to 7: hold MW, A/B, PRE, CMP or NB to switch or do something, or for the notch's settings. FUNC, then PRE or VM does the same |
 | `notch-main` | main | Notch filter in the audio, ahead of the AGC and the CW decoder |
 | `notch-head` | head | Its settings on the dial, for each kind of mode, and its place on the scope |
 | `noise-main` | main | Noise reduction, behind the AGC, and an automatic notch for whistles in SSB, ahead of it |
@@ -396,7 +397,7 @@ function from (see "System menu"). The choice is kept with the other menu settin
 "Freq 100 kHz".
 
 **User define.** Both knobs share one list (`define-head`): Freq 100 kHz, 10 kHz and 1 kHz, RIT, XIT, Filter Width, Center, Low and High,
-Squelch, Power, RF Gain, Span, Speed, CW Tone and CW Volume. Six of them are stock's, which has other names for some: SQL Level, PO Level, FFT Scale, Key Speed. A press makes the filter knob set
+Notch Pitch, Squelch, Power, RF Gain, Span, Speed, CW Tone, CW Volume and Mic Gain. Six of them are stock's, which has other names for some: SQL Level, PO Level, FFT Scale, Key Speed. A press makes the filter knob set
 the filter, until it is held for a second; then it sets its choice again. Held once more, it opens its list.
 
 - With stock's functions the dial sets the same value for 30 s. With ours it goes on tuning, unless it was already setting that value.
@@ -404,6 +405,8 @@ the filter, until it is held for a second; then it sets its choice again. Held o
 - Filter Width and Center are those of the filter mode Simple, Filter Low and High those of Edges, and all four work in both. So width on one knob
   and center on the other, or low and high, needs no pressing. In stock filter mode the popup says "Stock" and nothing changes, because its two
   windows have none of these. AM and FM have only a width, which Filter High sets, too.
+- Notch Pitch (V1.156) goes by 10 Hz, as in the settings of the notch, and turns the notch on with the first click. Only to look at it, by holding the volume knob, does not.
+- Mic Gain (V1.156) is stock's window for FUNC and POW, always its first page, so it never switches to the line input.
 - On the filter knob, popups go after 3 s, and Span's now does too: stock's stayed until something else drew over it (**emulated**).
   Stock gives a popup another 30 s when the dial turns; one that is not about the dial now keeps its 3 s.
   Stepping the frequency shows no popup there, as in stock.
@@ -413,6 +416,8 @@ the filter, until it is held for a second; then it sets its choice again. Held o
 - The volume knob's number has half a byte, and the 15 in it is a radio that never saved one. So there both Filter Low and Filter High are 14, and a bit
   of the filter knob's word says which (`patches/define.h`). A head with V1.94 or older makes Freq 100 kHz of what it does not know: of Filter Low
   and High on either knob, and with Filter High on the volume knob also of the filter knob's choice.
+- From the 17th function on the numbers start at 0 again on both knobs, and a bit of `struct latest` (`patches/saved.h`) is 0 instead of 1. An older head does the function with the
+  lower number then: Freq 100 kHz for Notch Pitch, and Squelch for Mic Gain.
 - V1.83 and V1.84 forgot the filter knob's choice at power-on if it was one of our eight: stock's check at start-up put it back to Freq
   100k. The volume knob's was kept. The test had only read the settings again; it now runs stock's start-up.
 
@@ -432,6 +437,20 @@ goes on tuning. FUNC, then hold: a list to choose from (`button-head`). A short 
 | Notch On/Off | The notch filter, without its settings |
 | Peak Filter (CMP starts with it) | The peak filter on and off; a short press then sets its width, see below |
 | CW Auto Tune | Nothing: it tunes to the station that is heard, see below |
+| Digital NR | On and off; a short press then sets its strength, see below |
+| Auto Notch | On and off |
+| CW Focus, Daylight | On and off, as in the menu. The whole screen is drawn anew |
+| Split | On and off, as FUNC and AGC do |
+| Low Power | To the power of the line "Low Power" in Transmit, 1 W at first, and back to what it was |
+| Favorites | Nothing: it opens that page of the menu |
+
+The last five are new in V1.156. "Low Power" keeps the usual power in the flash, so it also comes back after a night without a supply. Whatever is set by hand in between is the usual power from then on.
+If there is no other power than the low one yet, it stays there: a button of that name must not send more than anybody has asked for.
+
+**FUNC, then PRE or VM** (V1.156). A press of the two does nothing in stock but leave FUNC on (**emulated**). Now each can do the same things as a held button. Nothing is chosen at first, and then the press opens
+the list, with "Not set" at its top. Once something is chosen, it happens at once, and FUNC is off again. To choose something else: FUNC, then hold VM. FUNC, then hold PRE is the list for holding PRE, as
+before, and NEXT goes from there to the one for FUNC and PRE, and back. Holding VM without FUNC is still the callsign editor. In the menu they are F+PRE and F+VM in the topic Buttons. The other buttons already
+have something behind FUNC in stock.
 
 The two offsets to come back to are forgotten at power-off, so an old one cannot turn up the next day. The span is kept. Apart
 from the notch, the peak filter and CW Auto Tune nothing changes for the main unit: all of these are settings that it gets anyway.
@@ -1412,10 +1431,10 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
 | Noise | Digital NR, Auto Notch, Notch, Notch Pitch, Notch Width, Notch Follow, Peak Filter, Peak Width, Noise Blanker, NB Level, NB Width |
 | CW | Speed, CW Message, CW Tone, CW Volume, Sidetone, Break-In, BK Delay, RX Delay, CW Focus, CW Decoder, Decoder Style, Text Color with a sample, Key Type, Iambic Mode, Dah Ratio, Side Jack, Key Debounce, Stuck Key |
 | Voice | Mic Gain, Compressor, Clean TX, Voice Message, VOX, VOX Gain, VOX Delay, Anti-VOX, Mic Input, AUX IN Volume, AUX OUT Volume |
-| Transmit | Power, Tuner, SWR Sweep, SWR Limit, TX Limit, Country, License |
+| Transmit | Power, Low Power, Tuner, SWR Sweep, SWR Limit, TX Limit, Country, License |
 | Tuning | RIT, XIT, Split, Fast Dial, Dial Returns, Band Stack, Separate VFOs |
 | Display | Span, Averaging, Contrast and Palette with a sample of the colours, VFO Scroll, Recenter, Daylight, Backlight, Dim After |
-| Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
+| Buttons | KNOB, VOL, MW, A/B, PRE, CMP, NB: User define 1 to 7. F+PRE, F+VM: FUNC, then that button. Mic Up/Dn, Mic F1, Mic F2: the keys of the hand microphone |
 | System | Battery, Low Batt Power, De-FUNC, Power On, Power Off, ON/OFF Beep, RCLK Tune, Version |
 
 - The order is new in V1.155. What is needed often comes first, what belongs to a setting comes right behind it, and what is set once comes last. Favorites are saved by numbers that have nothing to do with the order, so they stay.
@@ -1436,7 +1455,8 @@ or 10 minutes, 10 by default and never off, Yaesu's FT-450 to 1 to 20 minutes or
   opens their page.
 - Numbers and switches stop at their ends. Names go round.
 - Below the settings it says what the marked one is for, in green what the present choice does, and in amber which button does the same without
-  the menu. That last line follows the choices for the held buttons and the knobs. Until V1.154 it said "Knob: hold VOL, turn it" for the volume knob, which one could take for the filter knob, as that is called KNOB in the menu. Now it begins with "Filter knob" or "VOL knob". Filter Width and Center in Simple, Low and High in Edges name the filter knob as well, which sets them without being held. The texts are in `topics.h`, 26 letters a line and three lines at most.
+  the menu. That last line follows the choices for the held buttons and the knobs. Until V1.154 it said "Knob: hold VOL, turn it" for the volume knob, which one could take for the filter knob, as that is called KNOB in the menu. Now it begins with "Filter knob" or "VOL knob". Filter Width and Center in Simple, Low and High in Edges name the filter knob as well, which sets them without being held. Since V1.156 the line also looks at what the filter knob is doing: "turn it" if that is enough, "press, turn" or "press 2 times" if it is
+  for the filter and has to be told so, and "hold, turn" only while it is on the filter and has to leave it. V1.155 always said "hold, turn", which one read as holding it while turning. The texts are in `topics.h`, 26 letters a line and three lines at most.
 - What a button sets, too, is the same value, with the same range (`stock.h` has the bits; the tests press what the help says and compare settings and
   main screen). AGC and PRE/ATT are those of the VFO in use, the notch those of the kind of mode. The one difference: a click to the right switches on
   and one to the left off, where stock's small windows change over with any click.
@@ -1470,10 +1490,9 @@ moves the bar, OK or a press of any knob takes the marked one, and EXIT leaves i
 column, in large letters, with a line or two on what the marked one does. Colours, Sidetone and Digital NR can be seen or heard before OK.
 
 14 choices fit on the screen. With more, the columns move on by one when the bar leaves them, so the column it comes from stays in sight, and the
-line below the title is a scroll bar. The list for the two knobs has 16; made-up ones are tested up to 99. A new choice only needs a line in
-its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `button-head`. Up to 13 letters. But the choices are saved in half a
-byte each. That is enough for 14 on a button, and the volume knob's 16 already take a trick (see "User define"). More than that needs another
-place to save them.
+line below the title is a scroll bar. The lists have 18 and 19; made-up ones are tested up to 99. A new choice only needs a line in
+its table, `functions[]` and `order[]` in `define-head` or `switches[]` in `button-head`. Up to 13 letters. The choices are saved in half a
+byte each. That is enough for 14 on a button and 16 on a knob, and since V1.156 a bit for each in `struct latest` says that it is one of the later ones. So there is room for 28 and 32.
 
 **Fast Dial.** Stock's dial is strictly linear: 30 clicks are 30 steps, however fast. System menu, topic Tuning: Off (stock, and what a radio starts with), Low,
 Medium or High (`dial-head`).

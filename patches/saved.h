@@ -35,10 +35,13 @@ struct newer {
 };
 #define NEWER ((volatile struct newer *)0x20008948)           /* keyer-head makes room here; dim-head's and cwview-head's follow */
 
-/* And once more somewhere else. 29 bits are left. */
+/* And once more somewhere else. All 1 = never saved. 2 bits are left. */
 struct latest {
-    unsigned func_off : 3;                                    /* dial-head: in func_s[], 7 = never saved */
-    unsigned : 29;
+    unsigned func_off : 3;                                    /* dial-head: in func_s[] */
+    unsigned near_buttons : 5, near_knobs : 2;                /* define.h: 0 = what the button or the knob does is one of the later functions */
+    unsigned after_pre : 5, after_vm : 5;                     /* button-head: FUNC, then PRE or VM. 0 = not set, too */
+    unsigned low_power : 5, usual_power : 5;                  /* milliwatt-head: what "Low Power" goes to, and back to */
+    unsigned : 2;
 };
 #define LATEST ((volatile struct latest *)0x200097fc)         /* unused, after cwview-head's. Not cleared at start-up, saved-head does that */
 

@@ -13,8 +13,8 @@ import (
 
 // order is that of the functions in the menus.
 var (
-	order    = []int{0, 6, 7, 8, 9, 10, 11, 14, 15, 1, 2, 5, 4, 3, 12, 13}
-	newOnes  = all(On10kHz, OnHigh)
+	order    = []int{0, 6, 7, 8, 9, 10, 11, 14, 15, 16, 1, 2, 5, 4, 3, 12, 13, 17}
+	newOnes  = all(On10kHz, OnMicGain)
 	bothOnes = []which{"filter", "volume"}
 )
 
@@ -209,6 +209,60 @@ func TestCWToneAndVolume(t *testing.T) {
 		w.turn(d, 31)
 		is([3]int{tone, 15, 0})
 		check.Equal(t, others(), before)
+	})
+}
+
+func TestNotchPitch(t *testing.T) {
+	// By 10 Hz, as the dial does it in the settings of the notch. What one turns has to be heard, so the first click turns the notch on, but only to
+	// look at it does not.
+	t.Parallel()
+	const state, on = 0x20008900, 0x18 // where it is, on the air and in the audio; and whether it is on, for each group of modes
+	forEach(t, []int{USB, LSB, CW, CWR, AM}, func(t *testing.T, w which, mode int) {
+		v := TwoView{Mode: lsb(mode)}
+		d := w.ready(t, OnNotchPitch, v)
+		v.Filter, v.Volume = OnSpeed, OnSpeed
+		byDial := NewButtons(t, v, DoNotch, DoNotchOnOff)
+		notch := func(d *Two) string { return string(d.Read(state, on+1)) }
+		start := notch(d)
+		check.Equal(t, start[on], byte(0)) // the volume knob has shown it already
+		byDial.Hold(KeyAB)
+		byDial.Hold(KeyMW)
+		byDial.Press(KeyMW)
+		for n, clicks := range []int{3, -5, 1, -400, 2, 900, -1} {
+			w.turn(d, clicks)
+			byDial.Tune(clicks)
+			check.Equal(t, notch(d), notch(byDial.Two), n)
+			check.That(t, notch(d)[on] != 0, "it is off")
+			check.Equal(t, d.Read(OurSaved, 8), byDial.Read(OurSaved, 8), n)
+			check.That(t, notch(d) != start, "nothing has changed")
+			check.That(t, d.Icon() == byDial.Icon(), "%d: the windows differ", n)
+			start = notch(d)
+		}
+	})
+}
+
+func TestMicGain(t *testing.T) {
+	// That of stock, also if FUNC and POW were left at the input.
+	t.Parallel()
+	const gainAt, inputAt, micPage, micKey = Settings + 0x31, Settings + 0x25, 0x20006D2A, 0x0800B418
+	onBoth(t, func(t *testing.T, w which) {
+		for _, page := range []int{0, 1} {
+			d, stock := w.ready(t, OnMicGain, simple), NewTwo(t, TwoView{Filter: OnSpeed, Volume: OnSpeed})
+			stock.Call(micKey, 0)
+			d.PutByte(micPage, page)
+			before := d.Config()
+			for _, clicks := range []int{3, -1, 50, -2, -50, 1} {
+				w.turn(d, clicks)
+				stock.Tune(clicks)
+				check.Equal(t, d.Byte(gainAt), stock.Byte(gainAt), clicks)
+				check.That(t, d.Icon() == stock.Icon(), "the windows differ after %d", clicks)
+			}
+			check.Equal(t, d.Byte(gainAt), 1)
+			for at := range Changes(d.Config(), before) {
+				check.Equal(t, Settings+at, gainAt)
+			}
+			check.Equal(t, d.Byte(inputAt), stock.Byte(inputAt))
+		}
 	})
 }
 
@@ -461,7 +515,7 @@ func TestSomethingElseOnTheDialIsOver(t *testing.T) {
 	check.That(t, d.Freq() != freq, "the dial does not tune")
 }
 
-var withPopup = []int{OnSpan, OnRIT, OnXIT, OnWidth, OnCenter, OnLow, OnHigh, OnTone, OnCWVolume}
+var withPopup = []int{OnSpan, OnRIT, OnXIT, OnWidth, OnCenter, OnLow, OnHigh, OnTone, OnCWVolume, OnNotchPitch, OnMicGain}
 
 func TestThePopupOfTheFilterKnobIsGoneAfterThreeSeconds(t *testing.T) {
 	t.Parallel()
@@ -583,19 +637,19 @@ func TestBothMenusOfferAllAndKeepTheChoice(t *testing.T) {
 						return emu.Reader{Picture: d.Choose(key, clicks, end), T: t}.Choices()
 					}
 					Save(d.Head)
-					seen, shown := choices(at-slices.Index(order, OnSpeed), KeyOK), order[7:] // two of the three columns
-					if at < 14 {
-						shown = order[:14]
+					seen := choices(at-slices.Index(order, OnSpeed), KeyOK)
+					shown, was := order[7:], names[OnSpeed] // the last two of the three columns: Speed is in the third one
+					if at < 7 {
+						shown, was = order[:14], ""
 					}
-					check.Equal(t, []string{seen.Was, seen.At}, []string{names[OnSpeed], names[n]})
+					check.Equal(t, []string{seen.Was, seen.At}, []string{was, names[n]})
 					check.Equal(t, slices.Concat(seen.Names...), Map(shown, func(i int) string { return names[i] }))
 					check.Equal(t, d.Saved(), want)
 					PowerOn(d.Head)
 					check.Equal(t, d.Saved(), want, "after power-on")
 					d = NewTwo(t, both(n))
 					Save(d.Head)
-					seen = choices(1, KeyExit)
-					was := names[n]
+					seen, was = choices(1, KeyExit), names[n]
 					if at == Functions-1 { // on another page than the first one
 						was = ""
 					}
@@ -612,7 +666,9 @@ func TestNonsenseIsNotRun(t *testing.T) {
 	t.Parallel()
 	for _, choice := range []int{32, 0xEE, 0x7FFFFFF0, -1} {
 		check.Each(t, choice, func(t *testing.T) {
-			d := NewTwo(t, TwoView{Filter: choice, Volume: -1})
+			d := NewTwo(t, simple)
+			d.Put(OnFilterKnob, choice)
+			d.Put(OnVolumeKnob, -1)
 			before := d.Config()
 			d.Filter(2)
 			check.Equal(t, d.Config(), before)
@@ -688,9 +744,10 @@ func TestFrequencyStepsAreNamedInKHz(t *testing.T) {
 func TestStartUpKeepsWhatTheFilterKnobCanDo(t *testing.T) {
 	t.Parallel()
 	for _, c := range [][2]int{{0, 0}, {5, 5}, {13, 13}, {15, 15}, {31, 31}, {32, 0}, {99, 0}, {-1, 0}} {
-		d := NewTwo(t, TwoView{Filter: c[0], Volume: On1kHz})
+		d := NewTwo(t, TwoView{Volume: On1kHz})
+		d.Put(OnFilterKnob, c[0])
 		Save(d.Head)
 		PowerOn(d.Head)
-		check.Equal(t, d.Saved(), [2]int{c[1], On1kHz}, c[0])
+		check.Equal(t, d.Saved(), [3]int{c[1], On1kHz, 3}, c[0])
 	}
 }

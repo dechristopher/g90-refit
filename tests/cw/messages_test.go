@@ -287,15 +287,15 @@ func TestTheKeyTable(t *testing.T) {
 		}
 		return out
 	}
-	const isHeld = 0x40000000
+	const isHeld, afterFunc = 0x40000000, -0x80000000 // words are signed here
 	at := h.Address("events") &^ 1
-	stock, mine, pressed, held := table(0x08020204, 41), table(at, 55), h.Address("button_pressed"), h.Address("button_held")
+	stock, mine, pressed, held := table(0x08020204, 41), table(at, 57), h.Address("button_pressed"), h.Address("button_held")
 	buttons := map[int]int{KeyMW: 1, KeyAB: 2, KeyPre: 3, KeyCmp: 4, KeyNB: 5}
 	check.Equal(t, mine[0], entry{KeyPre, 3, pressed}) // a special one
 	check.Equal(t, []int{stock[0].key, h.Word(0x0800DAF4)}, []int{KeyPre, pressed})
 	both := map[int]bool{} // for these stock's handlers do nothing
 	seen := map[int]bool{}
-	for n, e := range mine[:54] {
+	for n, e := range mine[:56] {
 		switch {
 		case n < 5:
 			check.Equal(t, e, entry{e.key, buttons[e.key], pressed})
@@ -307,15 +307,18 @@ func TestTheKeyTable(t *testing.T) {
 		}
 		seen[e.key] = true
 	}
+	check.Equal(t, mine[18:22], []entry{{KeyVM, 6, pressed}, {isHeld | KeyVM, 0, h.Address("vm_held")},
+		{afterFunc | KeyPre, 0, h.Address("after_func_pressed")}, {afterFunc | KeyVM, 1, h.Address("after_func_pressed")}})
 	var rest []entry
 	for _, e := range stock[:40] {
-		if buttons[e.key] == 0 {
+		check.That(t, e.key != afterFunc|KeyPre && e.key != afterFunc|KeyVM, "stock has something there")
+		if buttons[e.key] == 0 && e.key&^isHeld != KeyVM {
 			rest = append(rest, e)
 		}
 	}
-	check.Equal(t, mine[18:53], rest)
-	check.Equal(t, mine[53], entry{isHeld | KeyVolume, 0, 0x0800A8C1}) // the volume knob held: its stock key handler, but with 0
-	check.Equal(t, []entry{mine[54], stock[40]}, make([]entry, 2))
+	check.Equal(t, mine[22:55], rest)
+	check.Equal(t, mine[55], entry{isHeld | KeyVolume, 0, 0x0800A8C1}) // the volume knob held: its stock key handler, but with 0
+	check.Equal(t, []entry{mine[56], stock[40]}, make([]entry, 2))
 	check.Equal(t, both, map[int]bool{KeyCmp: true, KeyNB: true})
 	for _, nothing := range []int{0x0800AE70, 0x0800A9B4} {
 		check.Equal(t, h.Read(nothing, 4), []byte{0x00, 0x20, 0x70, 0x47})

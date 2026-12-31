@@ -6,7 +6,8 @@
  * level up. Below the settings it says what the marked one is for. Changes count at once and stay. PIN puts a setting on the page Favorites, too.
  * topics.h has all settings and texts.
  *
- * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. */
+ * FUNC, then a knob or button held, or the filter knob held a second time: the list for that one, User define 1 to 7. FUNC, then PRE or VM: what
+ * that does, once it is chosen. */
 #pragma clang attribute push(__attribute__((noinline, minsize)), apply_to = function)   /* small, not fast: it waits for somebody's hands */
 #include "../direct.h"
 #include "../draw.h"
@@ -40,7 +41,7 @@ int func_key(int) AT(0x0800b111);                             /* 1 = toggle FUNC
 void main_screen(void) AT(0x0800bcc1);
 
 enum { WHITE = 0xffffff, BLACK = 0, GREEN = 0x00ff00, GRAY = 0x909090, DARK = 0x505050, LIGHT = 0xd0d0d0, AMBER = 0x46bcf6, BROWN = 0x0070c0 };
-enum { KEY_ROW = 112, HELP_LETTERS = 26 };                    /* what the keys below the screen do; a line of small letters */
+enum { KEY_ROW = 112, NEXT_X = 126, HELP_LETTERS = 26 };                    /* what the keys below the screen do; a line of small letters */
 
 static void show_sample(const struct setting *s, int y)
 {
@@ -72,7 +73,7 @@ static void name_keys(int turning, const char *left, const char *right)
     box(0, KEY_ROW, 159, 127, BLACK);
     if (turning) {
         write_large("PREV", 2, KEY_ROW, WHITE);
-        write_large("NEXT", 126, KEY_ROW, WHITE);
+        write_large("NEXT", NEXT_X, KEY_ROW, WHITE);
     }
     write_large(left, 60 - 4 * length(left), KEY_ROW, WHITE);        /* where stock has SAVE and EXIT */
     write_large(right, 102 - 4 * length(right), KEY_ROW, WHITE);
@@ -153,10 +154,11 @@ static enum action key(unsigned *before)                      /* when it is let 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting country, filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
-    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast, func_off,
+    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast, func_off, button_power,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
+struct filter *filter_for(int mode) AT(0x08008c05);
 
 static struct place {                                         /* what the menu shows. 0 after power-on; keyer-head makes room here */
     unsigned char topic, inside, line[10];                    /* inside: 0 = the page of all topics. Each topic opens where it was left */
@@ -242,18 +244,29 @@ static void pin(int line)                                     /* behind the othe
 static const char *button_for(const struct line *line, char *room)            /* the buttons can be given other things to do */
 {
     char name[NAME_LETTERS];
-    unsigned mode = filter_mode.now(0), which = line->setting ? line->setting->which : 0;
-    for (int held = line->held; held; held = held == HELD_NOTCH_ON_OFF ? HELD_NOTCH : 0)       /* that opens its settings */
+    int which = line->setting ? line->setting->which : 0, for_filter = EDITING->on == EDITING_ON, knob = -1;
+    enum { TURN, PRESS_IT, PRESS_TWICE, HOLD, HOLD_VOL };
+    for (int i = 1; line->knob && i >= 0; i--)
+        if (knob_settings[i].now(i + 1) + 1 == (int)line->knob)
+            knob = i ? HOLD_VOL : for_filter ? HOLD : TURN;
+    if (line->says == WHY_NO_FILTER && which / 2 + 1 == filter_mode.now(0)) {                  /* Simple has the first two, Edges the others */
+        int presses = !for_filter + ((which & 1) != filter_for(MODE)->second);
+        if (knob < 0 || !presses)
+            knob = presses;
+    }
+    if (knob >= 0)
+        return part_of(TEXT("Filter knob: turn it" "|Filter knob: press, turn" "|Filter knob: press 2 times" "|Filter knob: hold, turn"
+                            "|VOL knob: hold, turn"), knob, room);
+    for (int held = line->held; held; held = held == HELD_NOTCH_ON_OFF ? HELD_NOTCH : 0) {     /* that opens its settings */
         for (int i = 0; i < 5; i++)
             if (button_settings[i].now(i + 1) + 1 == held) {
                 format(room, "Button: hold %s", part_of(lines[MW + i].text, NAME, name));
                 return room;
             }
-    for (int i = 0; line->knob && i < 2; i++)
-        if (knob_settings[i].now(i + 1) + 1 == (int)line->knob)
-            return part_of(TEXT("Filter knob: hold, turn" "|VOL knob: hold, turn"), i, room);
-    if (line->says == WHY_NO_FILTER && which / 2 + 1 == mode)                 /* Simple has the first two, Edges the others */
-        return part_of(TEXT("Filter knob: turn it" "|Filter knob: press, turn"), which & 1, room);
+        for (int i = 0; i < 2; i++)
+            if (after_func[i].now(i) == held)
+                return part_of(TEXT("Button: FUNC, PRE" "|Button: FUNC, VM"), i, room);
+    }
     if (line->page == MESSAGE_PAGE)
         return part_of(HOLDS_FOR_A_MESSAGE, message_now(line->setting->which), room);
     return part_of(line->text, BUTTON, room);
@@ -262,7 +275,15 @@ static const char *button_for(const struct line *line, char *room)            /*
 static int each_has_words(const struct line *line) { return line->says && line->says < NEARLY_QSK; }
 static const char *what_it_does(const struct line *line, int n, char *room)   /* choice n of such a setting */
 {
-    return line->says == EACH_CHOICE ? part_of(line->text, FIRST_CHOICE + n, room) : part_of(shared[line->says - WHAT_A_BUTTON_DOES], n, room);
+    int says = line->says;
+    if (says == EACH_CHOICE)
+        return part_of(line->text, FIRST_CHOICE + n, room);
+    if (says == WHAT_FUNC_DOES) {                             /* the same as a button that is held, behind "Not set" */
+        if (!n--)
+            return "opens the list to choose";
+        says = WHAT_A_BUTTON_DOES;
+    }
+    return part_of(shared[says - WHAT_A_BUTTON_DOES], n, room);
 }
 static const char *news(const struct line *line, char *room)  /* what nobody could know beforehand. 0 = nothing */
 {
@@ -350,7 +371,11 @@ static void draw_list(const struct list *l)
     describe(l);
 }
 
-static int choose_from_list(const struct line *line, const char *why)         /* why: words below it, or 0. Returns 0 if it stays what it was */
+/* PRE has two lists, for holding it and for FUNC and PRE, and NEXT goes from one to the other. */
+static const struct line *beside(const struct line *line) { return line == &lines[PRE] ? &lines[F_PRE] : line == &lines[F_PRE] ? &lines[PRE] : 0; }
+
+enum { AS_IT_WAS, CHOSEN, THE_OTHER_LIST };
+static int one_list(const struct line *line, const char *why)                 /* why: words below it, or 0 */
 {
     struct setting s = setting_of(line);
     struct list l = {line, &s, s.now(s.which), 0, 0, 1, 1, 0};
@@ -368,9 +393,13 @@ static int choose_from_list(const struct line *line, const char *why)         /*
     part_of(line->text, NAME, name);
     if (defines >= 0 && defines <= NB - KNOB)                 /* as on stock's: User define 1 has no number */
         n = format(title, defines ? "User define %d: " : "User define: ", defines + 1);
-    format(title + n, "%s", name);
+    else if (line->says == WHAT_FUNC_DOES)
+        n = format(title, "FUNC, then ");
+    format(title + n, "%s", line->says == WHAT_FUNC_DOES ? name + 2 : name);  /* without F+ */
     write_large(title, 3, 0, WHITE);
     name_keys(0, "OK", "EXIT");
+    if (beside(line))
+        write_large("NEXT", NEXT_X, KEY_ROW, WHITE);
     help_text(why, WHY, GREEN);
     for (int drawn = -1;;) {
         int column = l.at / l.rows, left = l.left;
@@ -396,8 +425,18 @@ static int choose_from_list(const struct line *line, const char *why)         /*
         if ((done || (l.at != drawn && s.sample)) && to != s.now(s.which))
             s.choose(s.which, to);                            /* one with a sample already when it is marked, to hear or see it */
         if (done)
-            return !back;
+            return back ? AS_IT_WAS : CHOSEN;
+        if (action == NEXT && beside(line))
+            return THE_OTHER_LIST;
     }
+}
+
+static int choose_from_list(const struct line *line, const char *why)         /* returns 0 if it stays what it was */
+{
+    int result;
+    while ((result = one_list(line, why)) == THE_OTHER_LIST)
+        line = beside(line);
+    return result;
 }
 
 /* ---- the system menu ---- */
@@ -751,7 +790,7 @@ void first_start(void)                                        /* power-head, eve
 
 static void define(int which)
 {
-    if (choose_from_list(&lines[KNOB + which - 1], 0))
+    if (choose_from_list(&lines[which < DEFINE_AFTER_FUNC ? KNOB + which - 1 : F_PRE + which - DEFINE_AFTER_FUNC], 0))
         keep_ours();
     clear_screen();
 }
@@ -765,4 +804,40 @@ int define_choice(int which)                                  /* FUNC, then a kn
 }
 
 void define_knob(void) { define(1); }                         /* the filter knob held a second time: replaces stock's menu; its caller draws, too */
+
+/* ---- what a button does, if it needs the patches behind button-head ---- */
+
+int stock_split(int) AT(0x0800a855);                          /* 1 = the other way */
+void draw_what_changed(void) AT(0x0800c171);
+int low_and_back(void);                                       /* milliwatt-head */
+
+static int flip(const struct setting *s, const char *title)   /* what changes the whole screen */
+{
+    int on = !s->now(s->which);
+    s->choose(s->which, on);
+    clear_screen();
+    main_screen();
+    draw_what_changed();                                      /* now, because the filter icon would come over the popup */
+    return brief_popup(title, on ? "ON" : "OFF");
+}
+
+int later_one(int does)
+{
+    if (does == HELD_CW_FOCUS)
+        return flip(&cw_view, "CW FOCUS");
+    if (does == HELD_DAYLIGHT)
+        return flip(&daylight, "DAYLIGHT");
+    if (does == HELD_LOW_POWER)
+        return low_and_back();
+    if (does == HELD_SPLIT) {
+        stock_split(1);
+        draw_what_changed();
+        return brief_popup("SPLIT", field_now(SPLIT_ON) ? "ON" : "OFF");
+    }
+    PLACE->topic = FAVORITES;
+    PLACE->inside = 1;
+    system_menu();
+    main_screen();
+    return 0;
+}
 #pragma clang attribute pop

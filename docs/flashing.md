@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.155.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.155.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v1.156.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v1.156.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -667,6 +667,23 @@ V1.155 (the head is enough if the main unit has V1.137):
 363. The settings have a new order. Are the Favorites the same as before? Is something not where you look for it first?
 364. Display, Span: what does the amber line say? Choose Span for the filter knob, then for the volume knob, then for none of them, and look again each time.
 365. Filter Mode on Simple, and look at Filter Width and Filter Center: the amber line names the filter knob, and it is right. The same with Edges, Filter Low and Filter High.
+
+V1.156 (the head is enough if the main unit has V1.137):
+
+366. Choose Squelch for the filter knob, and look at Squelch in the menu: "Filter knob: turn it". Leave the menu and turn it. Then press the knob, so that it sets the filter, and look again: "Filter knob: hold, turn".
+367. Filter Mode on Simple: do what the amber line of Filter Width says, and then that of Filter Center. Is it right each time, also after you have pressed the knob a few times?
+368. FUNC, PRE: a list opens, with "Not set" at the top. Choose Low Power. FUNC, PRE again: it does it at once, and the light of FUNC goes out.
+369. FUNC, hold PRE: the list for holding PRE. NEXT: the one for FUNC and PRE, and back. EXIT.
+370. FUNC, VM: choose CW Focus. FUNC, VM again: on and off. FUNC, hold VM: the list, to choose something else. Hold VM alone: the callsign.
+371. A short press of VM still goes to the memories and back, and PRE is still the preamp.
+372. Low Power on a button, with your usual power set: 1 W and back. The small window and POW say the same. On the air with 1 W, on a clear frequency: does the meter agree?
+373. Low Power is on: turn the radio off, disconnect DC, and turn it on again. The button still goes back to your usual power.
+374. Daylight on a button, and CW Focus on another one, in CW and in USB: is the screen complete each time, and does the window say ON or OFF?
+375. Split on a button: the same as FUNC and AGC. Turn it off again before you transmit.
+376. Favorites on a button: your page opens. FUNC closes it.
+377. Notch Pitch on a knob, with a whistle or a carrier: turn it. The notch is on with the first click, and the mark moves on the scope. Is it easier to find the whistle than with the NB button?
+378. Mic Gain on a knob: the number is that of FUNC and POW.
+379. Turn the radio off and on: the functions of 368 to 378 are where you have put them.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

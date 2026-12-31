@@ -122,6 +122,7 @@ static void follow_or_not(void)                               /* it stays where 
     save(m, FIXED, ~saved(m) & FIXED);
 }
 
+int notch_on_off(void);
 int notch_knob(int delta)                                         /* 0 only shows the value */
 {
     int hz, m = mode(SETTINGS), w = width(m), low, high;
@@ -158,6 +159,14 @@ int notch_knob(int delta)                                         /* 0 only show
         popup(POPUP_CTX, "N FOLLOW", say_on(!(saved(m) & FIXED)));
     }
     return 0;
+}
+
+int notch_pitch(int delta)                                    /* define-head, a knob: what one turns should be heard, so that turns it on */
+{
+    NOTCH->page = PITCH;
+    if (delta && !is_on(mode(SETTINGS)))
+        notch_on_off();
+    return notch_knob(delta);
 }
 
 void notch_mode(void)                                         /* before every picture: the value belongs to the mode it is in now */

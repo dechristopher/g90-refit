@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	. "github.com/dechristopher/g90-refit/internal/bench"
@@ -15,9 +16,10 @@ import (
 
 var (
 	functions = [][]string{{"Freq 100 kHz", "Freq 10 kHz", "Freq 1 kHz", "RIT", "XIT", "Filter Width", "Filter Center"},
-		{"Filter Low", "Filter High", "Squelch", "Power", "RF Gain", "Span", "Speed"}, {"CW Tone", "CW Volume"}}
+		{"Filter Low", "Filter High", "Notch Pitch", "Squelch", "Power", "RF Gain", "Span"}, {"Speed", "CW Tone", "CW Volume", "Mic Gain"}}
 	switches = [][]string{{"Break-In", "Filter Mode", "Noise Blanker", "Sideband", "Key Type", "RIT/XIT", "Span Wide"},
-		{"Notch", "Notch On/Off", "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch"}}
+		{"Notch", "Notch On/Off", "Peak Filter", "CW Auto Tune", "Digital NR", "Auto Notch", "CW Focus"},
+		{"Split", "Daylight", "Low Power", "Favorites"}}
 )
 
 // define is a line with the function of a knob or a button.
@@ -42,6 +44,14 @@ func menuOf(d *Desk, key int, acts ...Act) []*emu.Picture {
 	return d.Menu(key, acts...)
 }
 
+// keysOf is what a list has below it. PRE has two of them, and NEXT goes to the other one.
+func keysOf(line string) string {
+	if strings.HasSuffix(line, "PRE") {
+		return "- OK EXIT NEXT"
+	}
+	return "- OK EXIT -"
+}
+
 func round(n, count int) int { return (n%count + count) % count }
 
 func TestTheListOfAUserDefine(t *testing.T) {
@@ -59,7 +69,7 @@ func TestTheListOfAUserDefine(t *testing.T) {
 				if n == count {
 					at = every[round(start-2, count)]
 				}
-				check.Equal(t, []string{list.At, list.Title, list.Keys}, []string{at, def.title, "- OK EXIT -"})
+				check.Equal(t, []string{list.At, list.Title, list.Keys}, []string{at, def.title, keysOf(name)})
 				left := 0 // it goes back only when it has to
 				if len(def.names) > 2 && slices.Contains(def.names[2], at) || slices.Equal(list.Names[0], def.names[1]) {
 					left = 1
@@ -109,6 +119,8 @@ func TestAPressListsWhatTheDialGoesThrough(t *testing.T) {
 			title := name
 			if def, ok := defines[name]; ok {
 				title = def.title
+			} else if button, ok := strings.CutPrefix(name, "F+"); ok {
+				title = "FUNC, then " + button
 			}
 			offered := map[string]bool{}
 			var first emu.List
@@ -118,7 +130,7 @@ func TestAPressListsWhatTheDialGoesThrough(t *testing.T) {
 					first = list
 					check.Equal(t, []string{list.Title, list.Was}, []string{title, values[0]})
 				}
-				check.Equal(t, []string{list.At, list.Keys}, []string{append(values, values[1])[n], "- OK EXIT -"})
+				check.Equal(t, []string{list.At, list.Keys}, []string{append(values, values[1])[n], keysOf(name)})
 				check.That(t, list.Was == values[0] || list.Was == "" && count > 14, "%q is green", list.Was)
 				check.That(t, count > 14 || slices.EqualFunc(list.Names, first.Names, slices.Equal[[]string]), "the names move")
 				for _, choice := range slices.Concat(list.Names...) {
@@ -196,7 +208,7 @@ func TestAnyKnobMovesInAList(t *testing.T) {
 			volume := d.Word(Settings + AtVolume)
 			seen := d.Menu(KeyVolume, by(1), by(1), by(1), by(7), by(-4), by(-20), exit)
 			check.Equal(t, Map(seen, func(p *emu.Picture) string { return ListOf(t, p).At }),
-				[]string{"Freq 10 kHz", "Freq 1 kHz", "RIT", "Power", "Filter Center", "Freq 1 kHz"})
+				[]string{"Freq 10 kHz", "Freq 1 kHz", "RIT", "Squelch", "Filter Center", "XIT"})
 			d.Passes(5)
 			check.Equal(t, d.Word(Settings+AtVolume), volume) // none of the clicks is left over for the volume
 		})
