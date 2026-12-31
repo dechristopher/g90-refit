@@ -92,6 +92,21 @@ func TestTheSiteOnCloudflare(t *testing.T) {
 	}
 }
 
+// A page that is shared, the README and the Worker all have the address of the site.
+func TestTheAddressOfTheSite(t *testing.T) {
+	t.Parallel()
+	host := strings.Trim(strings.TrimPrefix(flasherAt, "https:"), "/")
+	for name, want := range map[string]string{
+		"README.md": `href="` + flasherAt + `"`, "docs/install.md": "(" + flasherAt + ")", "web/index.html": `property="og:url" content="` + flasherAt + `"`,
+		"worker/wrangler.toml": `pattern = "` + host + `/*"`, ".github/workflows/site.yml": "url: " + flasherAt,
+	} {
+		text, err := os.ReadFile(filepath.Join(project(t).Root, filepath.FromSlash(name)))
+		check.That(t, err == nil && strings.Contains(string(text), want), "%s has no %s: %v", name, want, err)
+		check.That(t, !strings.Contains(string(text), "github.io"), "%s has an old address", name)
+	}
+	check.That(t, strings.Contains(fileOf(t, "index.html"), `property="og:image" content="`+flasherAt+`share.png"`), "the picture for links is somewhere else")
+}
+
 // Each link inside the site leads to a page, a file or a chapter that is there.
 func TestTheLinksOfTheSite(t *testing.T) {
 	t.Parallel()

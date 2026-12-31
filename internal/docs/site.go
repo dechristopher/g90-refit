@@ -20,7 +20,7 @@ import (
 // The guide and the instructions are pages of the flasher's site, too, so that nobody needs another one to read them.
 
 const (
-	flasherAt = "https://dechristopher.github.io/g90-refit/"
+	flasherAt = "https://g90refit.com/"
 	sourcesAt = "https://github.com/dechristopher/g90-refit/blob/HEAD/docs/"
 )
 

@@ -26,7 +26,7 @@ Refit runs on a G90 with a serial number that starts with V. We haven't heard fr
 
 ## Install from the browser
 
-1. Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop both of Xiegu's files on the page.
+1. Open the [flasher](https://g90refit.com/) and drop both of Xiegu's files on the page.
 2. Look for the check mark on each file. It means that the page has checked it against the original V1.81. The files never leave your computer.
 3. Click "Flash my G90" and follow the steps on the page. Here they are, too, in case you want to read ahead.
 

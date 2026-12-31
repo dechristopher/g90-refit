@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.0 for OEM 1.81, by KF1BER"></p>
 
 <p align="center">
-  <a href="https://dechristopher.github.io/g90-refit/"><b>Install it from your browser</b></a> ·
+  <a href="https://g90refit.com/"><b>Install it from your browser</b></a> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="docs/install.md">Installing and going back</a> ·
   <a href="https://github.com/dechristopher/g90-refit/releases">Releases</a>
@@ -104,12 +104,12 @@ The [guide](docs/guide.md) lists all settings and shows where to find them.
 
 ## Install Refit
 
-<p align="center"><a href="https://dechristopher.github.io/g90-refit/"><img src="docs/images/flasher.png" width="760" alt="The flasher: a web page with a G90 on it and three steps"></a></p>
+<p align="center"><a href="https://g90refit.com/"><img src="docs/images/flasher.png" width="760" alt="The flasher: a web page with a G90 on it and three steps"></a></p>
 
 You need the USB cable for G90 updates and a computer with a recent version of Chrome, Edge or Firefox.
 
 1. Download firmware V1.81 [from Xiegu](https://xiegu.eu/sdm_downloads/xiegu-g90-firmware-v1-81-25-08-25). Refit is a patch, so it needs the original. You need both files: one for the main unit and one for the head unit.
-2. Open the [flasher](https://dechristopher.github.io/g90-refit/) and drop both files on the page. Your browser checks the files and applies the patch. They stay on your computer.
+2. Open the [flasher](https://g90refit.com/) and drop both files on the page. Your browser checks the files and applies the patch. They stay on your computer.
 3. Follow the steps on the page. Flash the main unit first, and then the head unit.
 
 You can go back to the stock firmware at any time with the same page. The flasher never writes to the bootloader of the radio, so if a transfer stops, you can start it again. [Installing and going back](docs/install.md) also

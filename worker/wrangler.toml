@@ -18,6 +18,5 @@ workers_dev = true
 # The site. Only GitHub puts it there, from master: .github/workflows/site.yml
 [env.production]
 name = "g90-refit"
-# Until the site has a domain, it is at g90-refit.ACCOUNT.workers.dev. The domain has to be in the same Cloudflare account. Then this takes the place of workers_dev:
-# routes = [{ pattern = "DOMAIN", custom_domain = true }]
-workers_dev = true
+# A route needs a proxied DNS record, and leaves it as it is. "custom_domain" would replace that record, and GitHub cannot ask first.
+routes = [{ pattern = "g90refit.com/*", zone_name = "g90refit.com" }]

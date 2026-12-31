@@ -1,4 +1,4 @@
-# Puts web/ on Cloudflare, with the files of the latest release in it: worker/wrangler.toml. It does that after a push to master that changes the site, and
+# Puts web/ on Cloudflare, at g90refit.com, with the files of the latest release in it: worker/wrangler.toml. It does that after a push to master that changes the site, and
 # when a release comes out. Never from another branch or a pull request: the secrets are in the environment "site", and only master may use that.
 name: Site
 on:
@@ -41,7 +41,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    environment: site
+    environment:
+      name: site
+      url: https://g90refit.com/
     concurrency: site
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
