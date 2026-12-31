@@ -16,3 +16,7 @@ todo.txt
 research.md
 
 .idea/
+
+# wrangler, which puts the site on Cloudflare
+/worker/node_modules/
+.wrangler/

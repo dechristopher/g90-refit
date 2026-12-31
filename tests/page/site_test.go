@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,10 +39,16 @@ func (p tab) to(which string) {
 // through goes down the whole page, so that all of it has been in sight.
 func (p tab) through() {
 	p.t.Helper()
-	ask[any](p, `(async () => {
-		for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * .7) { scrollTo({ top: y, behavior: 'instant' }); await new Promise(ok => setTimeout(ok, 60)); }
-		return 0;
-	})()`)
+	ask[any](p, "import(new URL('js/show.js', location)).then(() => 0)")
+	for y, tall := 0.0, 1.0; y < tall; {
+		at := ask[[2]float64](p, fmt.Sprintf(`(async () => {
+			scrollTo({ top: %f, behavior: 'instant' });
+			await new Promise(ok => setTimeout(ok, 60));
+			for (let n = 0; n < 5; n++) await new Promise(requestAnimationFrame); // on a busy computer 60 ms can be over before the page has seen where it is
+			return [innerHeight * .7, document.documentElement.scrollHeight];
+		})()`, y))
+		y, tall = y+at[0], at[1]
+	}
 }
 
 func measured(t testing.TB) (m pictures.Measured) {
@@ -78,15 +85,37 @@ func TestStockAndRefitInOnePicture(t *testing.T) {
 func TestTheFirstDits(t *testing.T) {
 	t.Parallel()
 	p := open(t, usualWide, 1000)
+	ask[any](p, `(() => { // on a busy computer it is over before one can look, so this writes down how far each line was
+		window.lines = { stock: [], refit: [] };
+		new MutationObserver(all => { for (const { target } of all) window.lines[target.parentNode.id?.slice(5)]?.push(+target.getAttribute('width')); })
+			.observe(document.querySelector('#dits .plot'), { subtree: true, attributes: true, attributeFilter: ['width'] });
+	})(), 0`)
+	began := func(kind string, times int) {
+		t.Helper()
+		p.wait(fmt.Sprintf("window.lines.%s.filter(at => at === 0).length >= %d", kind, times))
+	}
 	p.to("#dits")
 	p.wait("document.querySelectorAll('#dits .peaks text').length === 16")
 	peaks := ask[[]string](p, "[...document.querySelectorAll('#dits .peaks text')].map(t => t.textContent)")
 	check.Equal(t, peaks[:3], []string{"1.7", "6.2", "11.6"})
 	check.Equal(t, peaks[8], "19.0")
+	began("stock", 1)
+	// The first frame may come late.
+	ask[any](p, `(real => document.querySelector('[data-play=stock]').addEventListener('click', () => {
+		window.requestAnimationFrame = draw => { window.requestAnimationFrame = real; return setTimeout(() => real(draw), 1200); };
+	}, { capture: true, once: true }))(window.requestAnimationFrame), 0`)
 	p.click("[data-play=stock]")
-	p.wait("document.querySelector('#clip-stock rect').getAttribute('width') < 400")
+	began("stock", 2)
 	p.shoot("dits")
-	p.wait("document.querySelector('#clip-stock rect').getAttribute('width') > 900")
+	p.wait("window.lines.stock.at(-1) > 900 && window.lines.refit.at(-1) > 900")
+	last := ask[[]float64](p, "window.lines.stock.slice(window.lines.stock.lastIndexOf(0))")
+	check.That(t, slices.IsSorted(last), "the first drawing goes on beside the new one: %.0f", last)
+
+	// A computer without sound still shows it.
+	ask[any](p, "AudioContext.prototype.resume = () => new Promise(() => {}), 0")
+	p.click("[data-play=refit]")
+	began("refit", 2)
+	p.wait("window.lines.refit.at(-1) > 900")
 }
 
 func TestTheSpectrumOfAVoice(t *testing.T) {

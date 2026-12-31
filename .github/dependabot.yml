@@ -11,6 +11,11 @@ updates:
     schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }
     commit-message: { prefix: Dependencies }
+  # wrangler, which puts the site on Cloudflare
+  - package-ecosystem: npm
+    directory: /worker
+    schedule: { interval: monthly }
+    commit-message: { prefix: Dependencies }
   # The image that "make container" begins with
   - package-ecosystem: docker
     directory: /

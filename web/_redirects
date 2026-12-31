@@ -1,0 +1,4 @@
+# Cloudflare leaves the names of the pages as they are (html_handling in worker/wrangler.toml), and so it has to know which one is the first.
+/ /index.html 200
+/guide /guide.html 301
+/install /install.html 301

@@ -27,7 +27,27 @@ After the check, both put today's date into the file, and the Version page of th
 
 6. Test the release with the flasher. Run `make serve R=build/release-v2.0-8e0147c/G90_Refit_v2.0.json` and open http://localhost:8000. Flash both units. The Version page must show the hash for both.
 7. Tag the commit with the hash from the name of the folder: `git tag -s v2.0 8e0147c -m "G90 Refit 2.0"`. Push the tag.
-8. Make a GitHub release for the tag, with the JSON file, `SHA256SUMS` and `RELEASE.txt`. This starts `.github/workflows/flasher.yml`, which publishes the flasher with this release on GitHub Pages.
+8. Make a GitHub release for the tag, with the JSON file, `SHA256SUMS` and `RELEASE.txt`. This starts `.github/workflows/site.yml`, which puts the site on Cloudflare with this release in it.
+
+## The site
+
+The site is a Cloudflare Worker without a script: Cloudflare serves the files of `web/`. `worker/wrangler.toml` has the settings, `web/_headers` has the headers, and `web/.assetsignore` names the files that stay out.
+
+`.github/workflows/site.yml` deploys it after each push to `master` that changes `web/` or `worker/`, and after each release. It runs `make check` first, and always takes the firmware from the latest release. Before the first release, it does not deploy anything. A pull request or another branch never deploys.
+
+So a change to the guide is public as soon as it is on `master`. Keep the description of a new function on a branch until the release that has it.
+
+To try the site with Cloudflare, use Node.js 22.12 or newer:
+
+```
+cd worker
+npm ci
+npm run dev                 # on your computer, with Cloudflare's headers and addresses
+npx wrangler login          # once, for the next line
+npm run preview             # at dev-g90-refit.ACCOUNT.workers.dev, which is public, but not for search engines
+```
+
+Both take the files as they are on your computer, with the firmware that `make build` made last. For the page alone, `make serve` is enough.
 
 ## Checking a release
 
@@ -40,7 +60,9 @@ The repository does not contain these files, because a commit cannot contain a f
 
 This is only necessary once, after the first push:
 
-1. **Settings, Secrets and variables, Actions:** add the key of the update files as `G90_KEY`, or type `gh secret set G90_KEY < .g90key`. Then `.github/workflows/tests.yml` runs all tests after each push, in three jobs at the same time, with the V1.81 files from Xiegu's website. Without the secret, it runs `make check` only. GitHub does not give the secret to a pull request from a fork. Look at the code of others before you push it to a branch here, because there it can read the key.
-2. **Settings, Advanced Security:** turn on "Private vulnerability reporting". `.github/SECURITY.md` sends people there.
-3. **Issues, Labels:** add `flashing`, `radio report` and `license limits`. The forms in `.github/ISSUE_TEMPLATE/` use them. GitHub leaves out a label that does not exist.
-4. **Settings, Rules, Rulesets:** for the default branch, block deletions and force pushes, and require the check "Without firmware" for a pull request.
+1. **Cloudflare, API tokens:** make a token from the template "Edit Cloudflare Workers". Limit it to the account of the site and to the zone of its domain.
+2. **Settings, Environments:** make the environment `site`. Under "Deployment branches and tags", choose "Selected branches and tags" and add the branch `master`. Then add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to this environment, and not to the repository. GitHub only gives them to a job that runs from `master`, even if somebody changes the workflow on another branch.
+3. **Settings, Secrets and variables, Actions:** add the key of the update files as `G90_KEY`, or type `gh secret set G90_KEY < .g90key`. Then `.github/workflows/tests.yml` runs all tests after each push, in three jobs at the same time, with the V1.81 files from Xiegu's website. Without the secret, it runs `make check` only. GitHub does not give the secret to a pull request from a fork. Look at the code of others before you push it to a branch here, because there it can read the key.
+4. **Settings, Advanced Security:** turn on "Private vulnerability reporting". `.github/SECURITY.md` sends people there.
+5. **Issues, Labels:** add `flashing`, `radio report` and `license limits`. The forms in `.github/ISSUE_TEMPLATE/` use them. GitHub leaves out a label that does not exist.
+6. **Settings, Rules, Rulesets:** for the default branch, block deletions and force pushes, and require the check "Without firmware" for a pull request.

@@ -68,7 +68,28 @@ func TestTheSiteNeedsNobodyElse(t *testing.T) {
 		}
 		return nil
 	})
-	check.That(t, err == nil && seen == 3, "%d pages: %v", seen, err)
+	check.That(t, err == nil && seen == 4, "%d pages: %v", seen, err)
+}
+
+// These files are for Cloudflare. Without "serial", the page finds no cable, and only on the real site.
+func TestTheSiteOnCloudflare(t *testing.T) {
+	t.Parallel()
+	check.That(t, strings.Contains(fileOf(t, "_headers"), "\n  Permissions-Policy: serial=(self), "), "the page may not use the cable")
+	for _, name := range []string{"/tests/", "/package.json"} {
+		check.That(t, strings.Contains(fileOf(t, ".assetsignore"), "\n"+name+"\n"), "%s would be on the site", name)
+	}
+	first := strings.Count(fileOf(t, "_redirects"), "\n/ /index.html 200\n")
+	check.Equal(t, first, 1, "without this, there is nothing at the address of the site")
+	// Cloudflare sends this page for every address that does not exist, however deep it is.
+	for _, link := range regexp.MustCompile(` (?:href|src)="([^"]*)"`).FindAllStringSubmatch(fileOf(t, "404.html"), -1) {
+		if strings.HasPrefix(link[1], "https://") {
+			continue
+		}
+		name, ok := strings.CutPrefix(link[1], "/")
+		check.That(t, ok, "%s only works at the top", link[1])
+		_, err := os.Stat(filepath.Join(project(t).Root, "web", name))
+		check.That(t, err == nil, "%v", err)
+	}
 }
 
 // Each link inside the site leads to a page, a file or a chapter that is there.

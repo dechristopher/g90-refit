@@ -1,0 +1,18 @@
+# What Cloudflare sends with each file. The rest of the policy is in the pages, so that it is the same on your computer.
+# serial has to stay allowed: it is the USB cable to the radio.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  Permissions-Policy: serial=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# The browser asks each time if a file is still the same, because an old script must not meet a new page. Only the fonts can wait for a week.
+/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+# Search engines only get the real address.
+https://:worker.:account.workers.dev/*
+  X-Robots-Tag: noindex

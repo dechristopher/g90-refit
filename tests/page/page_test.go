@@ -59,9 +59,21 @@ func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
 	p := open(t, usualWide, usualHigh)
 	check.Equal(t, ask[string](p, fmt.Sprintf(cursor, "FUNC")), "pointer")
 	p.point(`[data-key="FUNC"]`)
-	p.click(`[data-key="FUNC"]`)
-	p.shoot("key")
-	p.click(`[data-key="POWER"]`)
+	const light = "getComputedStyle(document.querySelector('.lamp.func'))"
+	const lit, out = light + ".fill === 'rgb(255, 159, 26)'", light + ".animationName === 'none' && " + light + ".fill === 'rgb(58, 42, 16)'"
+	check.That(t, ask[bool](p, out), "FUNC has light before anybody presses it")
+	for _, end := range []string{"FUNC", "PRE", "", "POWER"} { // what turns it off. "": it goes off by itself, with what the screen says about FUNC
+		p.click(`[data-key="FUNC"]`)
+		p.wait(lit)
+		check.Equal(t, ask[string](p, light+".animationName"), "wink")
+		if end == "" {
+			p.shoot("key")
+		} else {
+			p.click(fmt.Sprintf(`[data-key="%s"]`, end))
+			check.That(t, ask[bool](p, out), "%s does not turn off the light of FUNC", end)
+		}
+		p.wait(out)
+	}
 	check.That(t, ask[bool](p, isDark), "POWER does not switch the screen off")
 	p.shoot("off")
 	check.That(t, !ask[bool](p, comesUp), "it comes up while it goes off")
@@ -70,7 +82,8 @@ func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
 	p.shoot("on")
 	p.click("#goal-stock")
 	p.is("#title", "Go back to stock")
-	p.click(`[data-key="FUNC"]`) // it tells nothing about Refit there
+	p.click(`[data-key="FUNC"]`) // it tells nothing about Refit there, and stock's light does not wink
+	check.That(t, ask[bool](p, lit) && ask[string](p, light+".animationName") == "none", "on stock, the light of FUNC is not steady")
 
 	for _, button := range []string{"#go", "#goal-own", "#goal-refit"} { // #go: there are no files yet, so it only shows what is missing
 		p.click(`[data-key="POWER"]`)

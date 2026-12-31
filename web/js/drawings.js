@@ -57,7 +57,7 @@ export function front(hot = [], live = false) {
     ${label(272.5, 43.5, 'G90', 'class="name"')}${label(490, 43.5, 'HF TRANSCEIVER', 'class="end kind"')}
     ${box(266.5, 52.5, 242.5, 199.5, 13, 'class="glass"')}
     ${lower}${upper}
-    <path class="print" d="M557.6 79.5v5"/>${ring(557.6, 97.5, 10, 'class="lamp"')}${ring(672.8, 97.5, 10, 'class="lamp"')}
+    <path class="print" d="M557.6 79.5v5"/>${ring(557.6, 97.5, 10, 'class="lamp func"')}${ring(672.8, 97.5, 10, 'class="lamp"')}
     ${box(547.6, 112.5, 20, 15.5, 3, 'class="print"')}${label(560.5, 124.5, 'F', 'class="f"')}<path class="ink" d="M672.8 112.5l8.5 15.5h-17z"/>
     ${right}${label(716, 288, 'SDR', 'class="sdr"')}
     ${key('DIAL', `${ring(615.2, 205, 76, 'class="key"')}${ring(615.2, 205, 57, 'class="well"')}${times(14, i => ring(...at(615.2, 205, 48, 360 / 14 * i), 2.6, 'class="dimple"'))}${ring(615.2, 205, 38, 'class="hollow"')}<path class="ribs" d="M${at(615.2, 205, 76, -12).join(' ')}L${at(615.2, 205, 69, -12).join(' ')}"/>`)}`, live ? ' class="live"' : '');

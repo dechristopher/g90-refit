@@ -1,0 +1,4 @@
+# In this folder, but not on the site
+/tests/
+/package.json
+.DS_Store

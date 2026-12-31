@@ -1,0 +1,10 @@
+{
+  "name": "g90-refit-worker",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --env development",
+    "preview": "wrangler deploy --env development"
+  },
+  "devDependencies": { "wrangler": "4.172.1" },
+  "overrides": { "ws": "8.23.4" }
+}

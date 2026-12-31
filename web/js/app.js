@@ -326,10 +326,16 @@ const KEYS = { VOL: '39 volume steps', FILTER: 'Width and center', PRE: 'Hold: a
   'A/B': 'Hold: Break-In', 'MODE left': 'Hold: message 1', 'MODE right': 'Hold: message 2', 'BAND left': 'Hold: message 3', 'BAND right': 'Hold: message 4', DIAL: 'Hold: RIT', TUNE: 'Hold: match antenna', POW: 'Hold: SWR sweep', KEY: 'Hold: CW decoder', LOCK: 'After FUNC: zoom' };
 let shown = {}, later = 0;
 
+/** On its screen. func: the light of FUNC, "steady" or "winks", which is on for as long as the screen shows this. */
+function says(show, func) {
+  if (func) $('stage').dataset.func = func;
+  else delete $('stage').dataset.func;
+  lcd.set(show);
+}
 /** What its screen shows when nothing is going on. */
 function usual(show) {
   shown = show, clearTimeout(later);
-  lcd.set(show);
+  says(show);
 }
 function power(on) {
   const { classList } = $('lcd');
@@ -339,21 +345,22 @@ $('view').onclick = event => {
   const key = event.target.closest('[data-key]')?.dataset.key, off = $('lcd').classList.contains('off');
   if (!key || doing === 'going') return;
   if (doing) {                                                 // the page asks for POWER: that of the real one
-    clearTimeout(later), lcd.set({ ...shown, line: 'On the real radio' });
+    clearTimeout(later), says({ ...shown, line: 'On the real radio' });
     later = setTimeout(() => usual(shown), 2500);
     return;
   }
   power(key === 'POWER' ? off : true);
   if (key === 'POWER' || off) return usual(shown);             // as on the radio, the first key only brings the screen back
+  if (key === 'FUNC' && $('stage').dataset.func) return usual(shown);                       // a second time turns it off
   clearTimeout(later);
-  lcd.set({ ...shown, unit: key === 'DIAL' ? 'Main dial' : key === 'FILTER' ? 'Filter knob' : key, line: goal === 'refit' ? KEYS[key] : '', big: '' });          // what it does is Refit's
+  says({ ...shown, unit: key === 'DIAL' ? 'Main dial' : key === 'FILTER' ? 'Filter knob' : key, line: goal === 'refit' ? KEYS[key] : '', big: '' }, key === 'FUNC' && (goal === 'refit' ? 'winks' : 'steady'));          // what it does is Refit's
   later = setTimeout(() => usual(shown), 3500);
 };
 
 // ---- wiring ----
 
 const over = on => {
-  if (step === 'files') power(true), lcd.set(on ? { ...shown, line: 'Drop them here', big: '' } : shown);
+  if (step === 'files') power(true), says(on ? { ...shown, line: 'Drop them here', big: '' } : shown);
   for (const each of document.querySelectorAll('.cell:nth-child(-n+2)')) each.classList.toggle('over', on && step === 'files' && !!each.querySelector('#pick'));
 };
 $('choose').onchange = () => take([...$('choose').files]);

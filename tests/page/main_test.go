@@ -215,10 +215,19 @@ func (p tab) wait(js string) {
 	p.t.Helper()
 	_, err := chromedp.Run(p.ctx, chromedp.Poll[any](js, chromedp.WithPollingInterval(20*time.Millisecond), chromedp.WithPollingTimeout(time.Minute)))
 	if err != nil {
+		draws := ask[string](p, drawing)
 		p.shoot("wrong")
-		check.That(p.t, false, "never true: %s (%v). The page says: %s", js, err, ask[string](p, "document.querySelector('main').innerText.slice(0, 900)"))
+		check.That(p.t, false, "never true: %s (%v). The tab draws %s. The page says: %s", js, err, draws, ask[string](p, "document.querySelector('main').innerText.slice(0, 900)"))
 	}
 }
+
+// drawing tells a mistake of the page from a browser that has no time for this tab: without frames, nothing on the page moves.
+const drawing = `new Promise(ok => {
+	const began = performance.now(), took = () => Math.round(performance.now() - began) + ' ms';
+	let n = 0;
+	const frame = () => { if (++n > 10) ok('ten times in ' + took()); else requestAnimationFrame(frame); };
+	frame(), setTimeout(() => ok(n - 1 + ' times in ' + took()), 3000);
+})`
 
 func quoted(text string) string {
 	out, _ := json.Marshal(text)

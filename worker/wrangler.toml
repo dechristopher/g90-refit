@@ -1,0 +1,23 @@
+# The site as a Cloudflare Worker. It has no script: Cloudflare serves the files of web/ as they are, and web/_headers and web/_redirects say the rest.
+# Requests for files are free, and there is no limit for them. docs/releasing.md explains how the site gets there.
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+send_metrics = false
+
+[assets]
+directory = "../web"             # without what web/.assetsignore names
+html_handling = "none"           # guide.html has the same address as on your computer
+not_found_handling = "404-page"  # web/404.html
+
+# To try something with Cloudflare before it is public: npm run preview. It takes the files as they are on your computer.
+[env.development]
+name = "dev-g90-refit"
+workers_dev = true
+
+# The site. Only GitHub puts it there, from master: .github/workflows/site.yml
+[env.production]
+name = "g90-refit"
+# Until the site has a domain, it is at g90-refit.ACCOUNT.workers.dev. The domain has to be in the same Cloudflare account. Then this takes the place of workers_dev:
+# routes = [{ pattern = "DOMAIN", custom_domain = true }]
+workers_dev = true

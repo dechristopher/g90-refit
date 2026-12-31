@@ -12,10 +12,11 @@ const text = (x, y, words, more = '') => `<text x="${x}" y="${y}" ${more}>${word
 function soon(what, begin, margin = '300px') {
   new IntersectionObserver((seen, me) => { if (seen.some(one => one.isIntersecting)) me.disconnect(), begin(what); }, { rootMargin: margin }).observe(what);
 }
-/** each(part) gets 0 to 1 in so many ms, with a soft end. */
+/** each(part) gets 0 to 1 in so many ms. The first frame is the beginning, however late it comes. */
 function run(ms, each) {
   if (calm) return each(1);
-  const began = performance.now(), step = now => { const part = Math.min(1, Math.max(0, now - began) / ms); each(part); if (part < 1) requestAnimationFrame(step); };
+  let began;
+  const step = now => { const part = Math.min(1, (now - (began ??= now)) / ms); each(part); if (part < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 const soft = part => 1 - (1 - part) ** 3;
@@ -97,7 +98,7 @@ function parts(list) {
 /** The first eight dits, as an oscilloscope shows them, and as one hears them. */
 async function dits(card) {
   const plot = $('.plot', card), { dits: { step, stock, refit } } = await read('measured.json'), most = 21.5, rows = { stock, refit };
-  const size = watts => Math.sqrt(watts / most), all = Math.max(stock.length, refit.length), far = { stock: 1, refit: 1 };
+  const size = watts => Math.sqrt(watts / most), all = Math.max(stock.length, refit.length), far = { stock: 1, refit: 1 }, last = {};
   let wide = 0, playing = null;
   const clip = kind => $(`#clip-${kind} rect`, plot)?.setAttribute('width', far[kind] * wide);
   drawn(plot, w => {
@@ -118,11 +119,15 @@ async function dits(card) {
     }).join('')}</svg>`;
     clip('stock'), clip('refit');
   });
-  const draw = (kinds, ms) => run(ms, part => { for (const kind of kinds) far[kind] = part, clip(kind); });
+  const draw = (kinds, ms) => {
+    const me = {};
+    for (const kind of kinds) last[kind] = me;                 // the one before stops where it is
+    run(ms, part => { for (const kind of kinds) if (last[kind] === me) far[kind] = part, clip(kind); });
+  };
   soon(plot, () => draw(['stock', 'refit'], 2 * step * all), '-80px');
   for (const button of card.querySelectorAll('[data-play]')) button.onclick = async () => {
     const kind = button.dataset.play, audio = playing ??= new AudioContext();
-    await audio.resume();
+    await Promise.race([audio.resume(), new Promise(ok => setTimeout(ok, 500))]);          // a computer without sound still shows it
     const tone = audio.createOscillator(), key = audio.createGain(), now = audio.currentTime + .05, long = rows[kind].length * step / 1000;
     tone.frequency.value = 600, key.gain.value = 0;
     key.gain.setValueCurveAtTime(Float32Array.from(rows[kind], v => .22 * size(v)), now, long);

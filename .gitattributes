@@ -6,7 +6,7 @@
 *.woff2 binary
 *.xgf binary
 
-# Made by "make docs", "make sizes" and "make pictures". GitHub folds them up in a pull request
+# Made by "make docs", "make sizes", "make pictures" and npm. GitHub folds them up in a pull request
 /docs/memory.md linguist-generated
 /docs/patches.md linguist-generated
 /docs/sizes.md linguist-generated
@@ -15,3 +15,4 @@
 /web/measured.json linguist-generated
 /web/guide.html linguist-generated
 /web/install.html linguist-generated
+/worker/package-lock.json linguist-generated

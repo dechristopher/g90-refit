@@ -71,6 +71,7 @@ The container has its own version of clang, so its files are not the same, byte 
 | `tests/` | The tests, one folder for each part of the radio |
 | `internal/emu/`, `internal/bench/` | The emulator that runs the firmware, and the radios for the tests |
 | `web/` | The site: the page that flashes the radio, and the guide. It has no build step and no libraries, and it loads nothing from other addresses |
+| `worker/` | Puts the site on Cloudflare. [releasing.md](docs/releasing.md#the-site) explains it |
 | [docs/architecture.md](docs/architecture.md) | How the patches, the build tool and the memory work together. **Read this before you write code** |
 | [docs/memory.md](docs/memory.md) | Maps of the memory, and who has which part of it |
 | [docs/patches.md](docs/patches.md) | All patches with their size, their sites and what they need |
