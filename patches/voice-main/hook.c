@@ -20,8 +20,10 @@
 #define REQUESTS (*(volatile unsigned *)0x2000bca4)           /* who wants to transmit: bits 1 and 2 as in touched(), 4 the keyer, 5 VOX */
 #define REPLY (*(volatile unsigned *)0x2000d7f8)              /* third word of the frame to the head */
 #define BY_ITSELF (1u << 30)                                  /* in there: transmitting, and not because of the microphone's key */
+#define HAS_BEGUN (*(const volatile unsigned *)0x2000bcac)    /* 1 from the pass that switches over to transmit to the one that switches back */
 #define BY_VOX 0x20u
 #define BY_ANYONE 0x3eu
+#define BY_OTHERS 0x7cu                                       /* than the microphone's key */
 #define VOX_HEARS (*(volatile unsigned char *)0x20002f88)
 #define VOX_LEFT (*(volatile int *)0x20002f8c)                /* until it lets go */
 #define VOX_LEVEL (*(volatile float *)0x20002f94)
@@ -488,8 +490,12 @@ unsigned request(void)                                        /* every pass, whe
     if (v->magic == MAGIC && (v->does == SENDING || v->live))
         all |= OURS;
     REQUESTS = all;
-    if (v->magic == MAGIC && v->live && MICROPHONE_KEY)       /* or the head would never tell us that it has been let go */
-        REPLY &= ~BY_ITSELF;
+    /* Stock sets this bit when it begins to transmit, and clears it when it ends. But the head only tells us that the microphone's key has been let go
+     * while the bit is not set. So with that key and VOX or the paddle at the same moment, each unit waited for the other, and the transmitter stayed
+     * on. And if anything else has set it, the head says that we transmit until we really have. */
+    unsigned itself = HAS_BEGUN && all & BY_OTHERS && !MICROPHONE_KEY ? BY_ITSELF : 0;
+    if ((REPLY & BY_ITSELF) != itself)
+        REPLY ^= BY_ITSELF;
     __asm__ volatile("cpsie i");
     return all;
 }

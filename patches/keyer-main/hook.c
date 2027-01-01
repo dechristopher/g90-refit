@@ -23,7 +23,8 @@
 
 #define FRAME ((volatile unsigned char *)0x2000d968)          /* last good frame from the head */
 #define WORD(off) (*(volatile unsigned *)(FRAME + (off)))
-#define REPLY (*(volatile unsigned *)0x2000d7f8)              /* stock only uses bit 30 */
+#define REPLY (*(volatile unsigned *)0x2000d7f8)              /* stock only uses bit 30, see voice-main */
+#define OURS 0xfffffffu
 #define FRAME_ON_ITS_WAY (*(volatile unsigned *)0x2000d74c == 1)              /* to the head, REPLY in it */
 #define LINK_LOST (*(volatile unsigned char *)0x2000d752)     /* no good frame from the head for 0.6 s */
 #define SWITCHED (*(volatile unsigned char *)0x20005ae8)      /* 1 when the main loop has switched over to transmit, 0 when it is back */
@@ -498,6 +499,7 @@ void keyer(struct keyer *k)                                   /* every ms, just 
     k->mode = backs_mode;
     k->paddle = backs_paddle;
     state = spoken ? spoken : p->number | (p->running ? RUNNING : 0) | (FRAME[EXTRA_BYTE] & ASK && !recording ? about_text() : p->ear.heard << HEARD);
-    if ((REPLY & 0xfffffff) != state)
-        REPLY = (REPLY & ~0xfffffffu) | state;
+    state &= OURS;                                            /* the bits above say that we transmit, and what is stuck */
+    if ((REPLY & OURS) != state)
+        REPLY = (REPLY & ~OURS) | state;
 }

@@ -133,6 +133,7 @@ void turn(void)                                               /* every pass of t
         prepare(d);
         s->tone = 0;
         SEARCH->mode = 0;                                     /* so that it begins */
+        SEARCH->answer = 0;                                   /* the timer may ask before it has */
     }
     if (tone != s->tone || d->noise != d->noise) {            /* the second is true for a NaN only */
         RECEIVER = SHUT;

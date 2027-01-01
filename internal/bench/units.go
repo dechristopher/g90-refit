@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/dechristopher/g90-refit/internal/emu"
+	"github.com/dechristopher/g90-refit/internal/firmware"
 )
 
 // Radios is all of both units, with the link between them. The pages of the head wait in short delays; there the time goes on.
@@ -19,11 +20,15 @@ type Radios struct {
 	waits bool
 }
 
-// NewRadios are on 14.225 MHz in USB, if the view says nothing else, and have no messages.
+// NewRadios are on 14.225 MHz in USB, if the view says nothing else, and have no messages. With Stock both units are.
 func NewRadios(t testing.TB, v RadioView) *Radios {
 	t.Helper()
 	v.Mode, v.Freq = or(v.Mode, USB), or(v.Freq, 14_225_000)
-	r := &Radios{Head: emu.NewHeadIn(t, emu.Boot{Mode: v.Mode, Pitch: 700, Freq: v.Freq}, emu.HeadPatches()...), Main: NewBooth(t, v)}
+	patches := emu.HeadPatches()
+	if v.Patches == Stock {
+		patches = []string{string(firmware.Head)}
+	}
+	r := &Radios{Head: emu.NewHeadIn(t, emu.Boot{Mode: v.Mode, Pitch: 700, Freq: v.Freq}, patches...), Main: NewBooth(t, v)}
 	h := r.Head
 	h.Write(emu.MessagesPage, slices.Repeat([]byte{0xFF}, 2048))
 	h.PutByte(0x20007601, 1, 0)
