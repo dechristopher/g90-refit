@@ -747,5 +747,26 @@ V2.0 (both units, from the page of the flasher, as everybody else will do it). I
 422. The head asks the main unit for its number before it does these. TUNE: the window tells the SWR. POW, then the dial: the power goes down to 0.1 W. CW Focus with the decoder on: each letter comes once, and yours are amber, also with a full line. Side Jack, if you use it: the second key sends.
 423. The files of the release, at the very end: the Version page has the hash of the commit for both units, and no "local".
 
+A cable in the side jack (V2.0, the head). Turn Break-In off first: then a cable that keys only makes the sidetone, and nothing is sent.
+
+424. "Side Jack" to Straight. The key works as before, also right after you turn the radio on. The same for Paddle, if you have one for that jack. If it is dead, the radio takes your jack for a cable: tell us.
+425. Unplug the key, and plug in the USB cable, with its other end in the computer: no tone. Pull the other end out of the computer: no tone. Put it back in, and pull it out again: no tone.
+426. Unplug the cable, and plug the key in again: it works a second later.
+427. Flash the head with "Side Jack" still on Straight: no tone when the radio starts again, and none when you pull the cable out, whichever end comes first.
+428. While the head is flashed, the radio on the page has a red power light, and the light above the arrow blinks like the real one.
+
+The page after the transfer that stood still (V2.0, no new firmware; load the page again first):
+
+429. A normal flash of both units: as before. If the page says "Trying again" on the way, it goes on by itself. What happened is in square brackets in "Messages from the radio".
+430. Once, on purpose, with the main unit: pull the DC cable at about 20 %, wait 5 s, connect it, and press POWER. The page starts from the beginning by itself, without a click and without loading it again.
+431. The same with the head unit, and VOL held in when you press POWER.
+432. Once more with the USB cable instead: pull it out of the computer at about 20 %. The page says so. Do what it says, and it works again without loading the page.
+
+Red TX only while the radio transmits (V2.0, the main unit):
+
+433. Each time that you flash the head: afterwards the light is green, and TX is not red. It only happened sometimes, so watch for it for a while.
+434. CW with Break-In on, 1 W, on a clear frequency: press PTT and a paddle at the same moment, and let go of both. The radio goes back to receive. Do that ten times.
+435. USB with VOX on, 1 W, on a clear frequency: press PTT and say your callsign in the same moment, then let go. The radio goes back to receive, a little later than without VOX. Do that ten times.
+
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
-settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.
+settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.

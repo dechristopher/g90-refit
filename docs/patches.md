@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 84,898 bytes
+## Head unit: 39 patches, 85,034 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -48,22 +48,22 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `vfo-head` | 1,818 | 4 |  | filter-head, saved-head, volume-head, dial-head, cwview-head | Separate VFOs in the system menu: RIT, XIT, span, filters and more can be separate for VFO A and B. Needs keyer-head, saved-head, filter-head and notch-head before it, menu-head after it. |
 | `stuck-head` | 700 | 1 |  |  | Stuck Key and TX Limit for the menu, and a window when one of them stops the transmitter. Needs keyer-head and saved-head before it, qsk-head and menu-head after it, and stuck-main. |
 | `qsk-head` | 443 | 3 | `quick_code` in keyer-head | stuck-head | BK Delay, which stock calls QSK Time, with a real 0 besides stock's 50 ms, Break-In for the name of stock's QSK, and RX Delay for the menu. Needs keyer-head and stuck-head before it, menu-head after it, and keyer-main and settle-main. |
-| `jack-head` | 862 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
+| `jack-head` | 998 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
 | `tuner-head` | 453 | 2 |  | define-head, cwview-head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head. |
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
 | `menu-head` | 22,258 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 19 patches, 52,745 bytes
+## Main unit: 19 patches, 52,777 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
 | `zoom-main` | 5,588 | 11 |  |  | Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns. |
-| `keyer-main` | 4,416 | 5 |  |  | Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder. |
-| `stuck-main` | 485 | 1 | `stuck` in keyer-main |  | Stops transmitting when a key or a PTT is stuck. Needs keyer-main before it, and stuck-head for the limits. |
+| `keyer-main` | 4,420 | 5 |  |  | Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder. |
+| `stuck-main` | 481 | 1 | `stuck` in keyer-main |  | Stops transmitting when a key or a PTT is stuck. Needs keyer-main before it, and stuck-head for the limits. |
 | `xit-main` | 61 | 1 |  |  | Transmits at the dial frequency plus the XIT that xit-head sets. |
 | `volume-main` | 222 | 11 |  |  | Volume down to -29 dB instead of -6 dB, in even steps that volume-head sets. |
-| `decoder-main` | 9,268 | 3 | `station` in keyer-main |  | A new CW decoder: finds the signal within 100 Hz of the CW tone and follows its strength and speed, 8 to 47 WPM. Also finds the station for CW Auto Tune. Goes after keyer-main. |
-| `notch-main` | 1,344 |  | `notched` in decoder-main |  | Notch filter in the received audio, ahead of the AGC and the CW decoder, where the head says. Goes after decoder-main. |
+| `decoder-main` | 9,272 | 3 | `station` in keyer-main |  | A new CW decoder: finds the signal within 100 Hz of the CW tone and follows its strength and speed, 8 to 47 WPM. Also finds the station for CW Auto Tune. Goes after keyer-main. |
+| `notch-main` | 1,340 |  | `notched` in decoder-main |  | Notch filter in the received audio, ahead of the AGC and the CW decoder, where the head says. Goes after decoder-main. |
 | `peak-main` | 399 |  | `peak` in decoder-main |  | Peak filter around the CW tone in the received audio, ahead of the AGC, when the head says so. The CW decoder does not see it. Goes after decoder-main. |
 | `noise-main` | 4,169 | 2 | `no_whistles` in decoder-main |  | Noise reduction behind the AGC, and an automatic notch for whistles in SSB ahead of it, when the head says so. Goes after decoder-main. |
 | `settle-main` | 1,596 | 5 |  |  | The receiver is itself again at once after transmitting, and the sound fades in at power-on. |
@@ -71,7 +71,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `clean-main` | 5,050 | 10 |  |  | Cleaner transmitting: curved CW edges of 6 ms, full CW power from the first dit, and for SSB a look-ahead limiter and steady power control, unless clean-head says no. |
 | `sidetone-main` | 850 | 1 |  |  | The sidetone starts and ends softly instead of with a click, and has a warmer sound if sidetone-head says so. Needs keyer-main before it. |
 | `cwvolume-main` | 10 | 2 |  |  | Notices the steps of the CW volume that cwvolume-head adds. Needs sidetone-main, which makes them. |
-| `voice-main` | 4,892 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
+| `voice-main` | 4,924 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
 | `power-main` | 462 | 3 |  |  | When switching off: "dit dit" at the CW tone and the speed of the keyer, and the cut together with the picture, if power-head asks for them. |
 | `meter-main` | 992 | 2 |  |  | The SWR on the screen is right: the sensors' diodes are taken into account. |
 | `tuner-main` | 12,448 | 2 | `other_picture` in zoom-main | meter-main | The antenna tuner searches in a fraction of a second, and aims at the middle of what its sensors take for a match. Works without tuner-head. And it measures the SWR over a whole band if the head asks. |

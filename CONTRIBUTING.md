@@ -16,7 +16,7 @@ Thank you for your interest in Refit. You can help even if you have never writte
 ## Help without code
 
 - **Tell us how Refit works on your radio.** We know only one radio, and its serial number starts with V. [Fill in this form](https://github.com/dechristopher/g90-refit/issues/new?template=radio.yml) with your serial number (the first letters are enough) and the text on your Version page.
-- **Check something that has only run in the emulator.** The status table in [findings.md](docs/findings.md) shows what nobody has tried on a radio yet. [flashing.md](docs/flashing.md) has a short check for almost every function.
+- **Check the functions that you use.** All of them work on that one radio, and we do not know about others. [flashing.md](docs/flashing.md) has a short check for almost every function. The status table in [findings.md](docs/findings.md) shows how each one was tested.
 - **Check the rules of your country.** The tables are in [countries.h](patches/license-head/countries.h). If a band or a license is wrong, send us a link to the official text.
 - **Report a problem.** Tell us what you did, what you expected, and what happened. Also tell us the mode, the band and the settings that are different from the defaults. A photo of the screen helps.
 
