@@ -72,22 +72,32 @@ type picture struct {
 	x, y, width int
 }
 
+// around is the radio of the flasher page, so large that the logo is on its screen. It is a background, so it is dim, and without the words that the logo and the screens would cut.
+// It is there twice: the one below is as dark as the page and hides the lines of the map, which would shine through the other.
+func around(left, top, width int) string {
+	return fmt.Sprintf(`<style>.stage { position: absolute; left: %dpx; top: %dpx; width: %dpx; margin: 0; } .stage svg { position: absolute; inset: 0; } .stage svg + svg { opacity: .65; }
+		.stage svg:first-child * { fill: var(--back) !important; stroke: var(--back) !important; filter: none !important; } .stage .name, .stage .kind, .stage .sdr { display: none; }</style>
+		<div class="stage" data-func="steady"></div>
+		<script type="module">import { front } from "/web/js/drawings.js"; document.querySelector(".stage").innerHTML = front() + front();</script>`, left, top, width)
+}
+
 // banner is the head of the README.
 func banner(ctx context.Context, root string) ([]byte, error) {
 	return shot(ctx, root, "picture.html", page(`<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
-		body::before { height: 420px; mask-image: none; } body > img { position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }
-		div { position: absolute; left: 60px; top: 92px; text-align: left; }
-		.lead { margin: 30px 0 0; font-size: 24px; line-height: 1.45; } .eyebrow { margin-top: 28px; }</style>
-		<div><img src="/web/logo.svg" width="411" height="100"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.0 for OEM 1.81</p><p>by KF1BER</p></div>`+
-		placed([]picture{{"swr-bands", 560, 34, 312}, {"refit-main", 928, 34, 312}, {"cw-focus", 702, 92, 396}})), 1280, 420, 2)
+		body::before { height: 420px; mask-image: none; } body { overflow: hidden; } body > img { position: absolute; border-radius: 12px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }
+		.words { position: absolute; left: 239px; top: 58px; text-align: left; }
+		.lead { margin: 26px 0 0; font-size: 23px; line-height: 1.45; } .eyebrow { margin-top: 24px; }</style>`+around(-243, -74, 1480)+`
+		<div class="words"><img src="/web/logo.svg" width="370" height="90"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.0 for OEM 1.81</p><p>by KF1BER</p></div>`+
+		placed([]picture{{"swr-bands", 772, 66, 262}, {"refit-main", 990, 66, 262}, {"cw-focus", 842, 126, 340}})), 1280, 420, 2)
 }
 
 // share is what a link to the flasher looks like when somebody posts it.
 func share(ctx context.Context, root string) ([]byte, error) {
 	return shot(ctx, root, "picture.html", page(`<!doctype html><link rel="stylesheet" href="/web/style.css"><style>
-		body::before { height: 630px; mask-image: none; } body { overflow: hidden; text-align: center; } .logo { margin: 66px auto 0; } .lead { margin: 28px auto 0; font-size: 28px; }
-		body > img:not(.logo) { position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }</style>
-		<img class="logo" src="/web/logo.svg" width="452" height="110"><p class="lead">An open-source patch set for the Xiegu G90</p>`+
+		body::before { height: 630px; mask-image: none; } body { overflow: hidden; text-align: center; } .logo { position: relative; margin: 70px auto 0; }
+		.lead { position: relative; margin: 22px auto 0; font-size: 22px; }
+		body > img:not(.logo) { position: absolute; border-radius: 13px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }</style>`+around(-158, -50, 1680)+`
+		<img class="logo" src="/web/logo.svg" width="428" height="104"><p class="lead">An open-source patch set for the Xiegu G90</p>`+
 		placed([]picture{{"swr-bands", 92, 330, 330}, {"refit-main", 778, 330, 330}, {"cw-focus", 386, 292, 428}})), 1200, 630, 1)
 }
 
