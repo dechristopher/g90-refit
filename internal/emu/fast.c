@@ -230,16 +230,30 @@ int screen_on(uc_engine *uc, Screen *s)
 }
 
 // ---- the main unit's pins: a closed contact pulls its pin down ----
+//
+// PTT in the socket on the back is one wire for both ways. While the radio transmits for any other reason, it pulls that wire down itself (PC14, high),
+// for an amplifier, and so it reads its own PTT (PC13).
 
-static void paddle(uc_engine *uc, uint64_t at, uint32_t size, const int32_t *closed)
+enum { GPIOC = 0x40020800, PTT_OUT = 1 << 14, PTT_IN = 1 << 13 >> 8, IS_HIGH = 0x08012504, GO_HIGH = 0x08012538, GO_LOW = 0x08012556 };
+
+static void paddle(uc_engine *uc, uint64_t at, uint32_t size, const Contacts *c)
 {
     (void)at, (void)size;
-    leave(uc, !(*closed & (int32_t)(get(uc, UC_ARM_REG_R1) >> 8)));
+    leave(uc, !((c->closed | c->pulled) & (int32_t)(get(uc, UC_ARM_REG_R1) >> 8)));
 }
 
-int paddle_on(uc_engine *uc, int32_t *closed)
+static void pin_is_set(uc_engine *uc, uint64_t at, uint32_t size, Contacts *c)
 {
-    return hook(uc, UC_HOOK_CODE, paddle, closed, 0x08012504, 0x08012504);
+    (void)size;
+    if (get(uc, UC_ARM_REG_R0) == GPIOC && get(uc, UC_ARM_REG_R1) == PTT_OUT)
+        c->pulled = at == GO_HIGH ? PTT_IN : 0;
+}
+
+int paddle_on(uc_engine *uc, Contacts *c)
+{
+    int bad = hook(uc, UC_HOOK_CODE, paddle, c, IS_HIGH, IS_HIGH);
+    bad = bad ? bad : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_HIGH, GO_HIGH);
+    return bad ? bad : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_LOW, GO_LOW);
 }
 
 // ---- a page of hardware registers that the test watches. A memory hook of Unicorn's would do it, too, but as soon as there is one, every access of the

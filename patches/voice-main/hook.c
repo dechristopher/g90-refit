@@ -4,7 +4,8 @@
  * taken as they come, reduced to 8 kHz, packed into 4 bits each (IMA ADPCM), and kept in RAM until the head says SAVE.
  * Sending: they take the place of the microphone, in the first step of stock's code. So everything behind that is as for the live voice:
  * the filter, the compressor, the limiter of clean-main and the power control. The transmitter is switched by stock, as for VOX or a key, which
- * also checks the band. The microphone's key or a paddle stops the message; with the microphone's key held, it just goes on live.
+ * also checks the band. The microphone's key or a paddle stops the message; with the microphone's key held, it just goes on live. PTT in the socket
+ * on the back only counts when the message is over, or in the pause before it repeats.
  * Keeping: each message has a sector of 128 KB in the upper half of the flash, far behind the firmware. Erasing one takes a second or two,
  * and all of the processor waits for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE. */
 #include "../direct.h"
@@ -21,6 +22,7 @@
 #define REPLY (*(volatile unsigned *)0x2000d7f8)              /* third word of the frame to the head */
 #define BY_ITSELF (1u << 30)                                  /* in there: transmitting, and not because of the microphone's key */
 #define HAS_BEGUN (*(const volatile unsigned *)0x2000bcac)    /* 1 from the pass that switches over to transmit to the one that switches back */
+#define BY_SOCKET 4u
 #define BY_VOX 0x20u
 #define BY_ANYONE 0x3eu
 #define BY_OTHERS 0x7cu                                       /* than the microphone's key */
@@ -35,6 +37,12 @@
 #define SIDETONE ((float *)0x20002f9c)
 void to_float(const int *, float *, int) AT(0x0800f24d);
 int pin_is_high(unsigned, unsigned) AT(0x08012505);
+
+/* PTT in the socket on the back is one wire for both ways. While the radio transmits for any other reason, it pulls that wire down itself (PC14), for
+ * an amplifier, and so its pin (PC13) says nothing. Stock only looks at it when nobody else has asked for nine passes of its main loop. Up to V2.0
+ * we looked there ourselves: a message took the radio's own PTT for somebody's, stopped, and kept the transmitter on. So what counts here is what
+ * stock has found. In the middle of a message that cannot change. */
+enum { KEYS = 3, SPEAKS = 4, SOCKET = 8 };                    /* what touched() returns: two contacts, the microphone's key, and that one */
 
 enum { RATE = 8000, MOST = VOICE_SECONDS * RATE, BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
 enum { FULL_POWER = 4600 };                                  /* the loudest sample that this takes. From there on the meter is amber */
@@ -258,11 +266,10 @@ static void rewind(struct voice *v)
 }
 
 unsigned side_contacts(void);                                 /* keyer-main: the key in the head's jack */
-static unsigned touched(void)                                 /* the paddles, and the keys that switch to live speech */
+static unsigned touched(void)
 {
-    int accessory = !pin_is_high(0x40020800, 0x2000);         /* the socket on the back */
     unsigned key = (pin_is_high(0x40020c00, 0x100) ? 0 : 1) | (pin_is_high(0x40020c00, 0x200) ? 0 : 2);
-    return key | side_contacts() | (MICROPHONE_KEY || accessory ? 4 : 0);
+    return ((key | side_contacts()) & KEYS) | (MICROPHONE_KEY ? SPEAKS : 0) | (REQUESTS & BY_SOCKET ? SOCKET : 0);
 }
 
 static void hand_over(struct voice *v, int to_speech)         /* the message is over; to_speech: with no gap */
@@ -279,7 +286,7 @@ static void finish(struct voice *v, int by_key)
     int did = v->does;
     if (did == IDLE || did == WRITING)                        /* the main loop ends that itself */
         return;
-    hand_over(v, touched() & ~v->held & 4);
+    hand_over(v, touched() & ~v->held & SPEAKS);
     if (did == RECORDING) {
         int samples = (v->at - (by_key ? KEY_NOISE : 0)) & ~7;
         for (int i = 0; i < STEPS && !by_key; i++)
@@ -328,7 +335,7 @@ static void send(struct voice *v)                             /* sending, or wai
     v->touched = new ? v->touched + 1 : 0;
     int speaks = v->does == PAUSING && REQUESTS & BY_VOX;
     if (v->touched >= TOUCHED || speaks || !VOICE_MODE(MODE) || !TRANSMIT_ALLOWED || LINK_LOST) {
-        hand_over(v, v->touched >= TOUCHED && new & 4);
+        hand_over(v, v->touched >= TOUCHED && new & SPEAKS);
     } else if (v->does == SENDING) {
         v->ms = v->at < v->end ? 0 : v->ms + 1;
         if (v->ms > TAIL) {
@@ -363,7 +370,7 @@ unsigned voice(unsigned word)                                 /* what keyer-main
         else
             v->in_ram = 0;                                    /* the head has left the page without saving */
     }
-    if (v->live && (touched() & 4) == 0)
+    if (v->live && (!MICROPHONE_KEY || LINK_LOST))            /* without the link we would not hear that it is let go */
         v->live = 0;
     if (v->does == SENDING || v->does == PAUSING)
         send(v);

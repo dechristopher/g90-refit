@@ -37,7 +37,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | A fourth picture at power-on, "Noise" (V1.100) | **radio** (2026-12-31) | `G90_DispUnit_v1.100.xgf`, the head only |
 | Fast Dial, and the frequency in amber outside the segments of a US license (V1.101) | **radio** (2026-12-31) | `G90_DispUnit_v1.101.xgf`, the head only |
 | Digital NR and Auto Notch, on the Audio page and for the held buttons (V1.102) | **radio** (2026-12-31) | `G90_{Main,Disp}Unit_v1.102.xgf`, both units needed |
-| Four voice messages (V1.103) | **radio**: recording and PLAY work, but PLAY was "quite loud". The rest **radio** (2026-12-31) | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
+| Four voice messages (V1.103) | **radio**: recording and PLAY work, but PLAY was "quite loud". Sending one failed up to V2.0, see V2.1 | `G90_{Main,Disp}Unit_v1.103.xgf`, both units needed |
 | PLAY as loud as a station, and quieter if the recording is (V1.104) | **radio** (2026-12-31) | `G90_MainUnit_v1.104.xgf`, only the main unit after V1.103 |
 | Voice messages recorded by holding the microphone's key (V1.105) | **radio** (2026-12-31) | `G90_{Main,Disp}Unit_v1.105.xgf`, both units needed |
 | Dashed lines where the segments of the license end; the light blue line at the receive frequency instead of the middle of the passband (V1.106) | **radio** (2026-12-31) | `G90_DispUnit_v1.106.xgf`, the head only after V1.105 |
@@ -55,6 +55,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **radio**: the owner has flashed both units with the page all through the development, and from 2.0 to stock 1.81 and back, where the main unit's transfer stood still once at 54 % (reported on 2026-12-31). **emulated**: errors on the line | no new firmware |
 | The red light and the red TX only come when the radio transmits (V2.0) | **radio**: gone (2026-12-31). Before this they sometimes stayed on after the head was flashed, with no power going out, until the owner had really sent something. **emulated**: the cause | `G90_MainUnit_v2.0.xgf` |
+| A voice message goes out at the first press, and the transmitter goes off after it (V2.1). Up to V2.0 the radio took its own PTT in the accessory socket for somebody's, see "Voice messages" | **radio**: the fault, in V2.0 (2026-12-31). **emulated**: the cause, and that it is gone | `G90_MainUnit_v2.1.xgf` |
 | PTT and VOX, or PTT and the paddle, at the same moment do not keep the transmitter on (V2.0). Stock's firmware does that | **radio** (2026-12-31). **emulated**: what stock does, with both units | `G90_MainUnit_v2.0.xgf` |
 | A USB cable in the side jack does not key the transmitter while Side Jack is set to Paddle or Straight (V2.0) | **radio** (2026-12-31) | `G90_DispUnit_v2.0.xgf` |
 | The Version page says when the radio was flashed (V1.161, the day as it is now in V1.162). The page of the flasher and `g90fw apply` put the day into the file. The owner's wish | **radio**: the owner has seen the day on the page | `G90_DispUnit_v1.162.xgf` and `G90_MainUnit_v1.162.xgf`; with only the head it shows the head's day |
@@ -103,12 +104,15 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
-Two builds had faults that only the radio showed:
+Three builds had faults that only the radio showed:
 
 - `volume-stuck-2026-12-22`: the volume never changed. `volume-main` read it from the calibration table, `0x2000d754`, instead of the
   settings, `0x2000d968`. The tests had made the same mistake, because they set the main loop's registers by hand. They now start
   the main unit's own loop. A hook and its test must not share an assumed address.
 - The first Simple filter got stuck after the CW tone was lowered; see below.
+- V1.103 to V2.0 could not send a voice message: the radio read its own PTT in the accessory socket. In the emulator the two pins had nothing to do with each other, so
+  all tests passed. Now its contacts have that wire, and 16 tests fail with the old code. Only `stuck-main` reads that pin, too, to see
+  that a PTT which was cut off has been let go. While CW is on the air it hears of that a little later, and that does no harm.
 
 ## What we believed at first
 
@@ -204,7 +208,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x2000d7f0` | frame to the head. Of its third word stock uses bits 30 (transmitting, and not because of the microphone's key; since V2.0 `voice-main` sees to it in every pass, see "Stuck key") and 31; the messages use bits 0 to 26, and an answer to a head that asks for the station bits 4 to 27 (`patches/station.h`). Bits 28 and 29 say whether a key is stuck or the time is up (`patches/stuck.h`). Its fifth word is unused by both stock units: `zoom-main` says there where on the band a picture is |
 | `0x0800e808` | the last step of a picture: copies 160 levels to the frame for the head. The five places that tune the radio, all with the same call through `0x2000bc68`, are `0x0800ba5e`, `0x0800bfb8`, `0x0800c14c`, `0x0800c2f0` and `0x0800c76a` |
 | `0x2000db30` up | heap start; about 130 KB of SRAM above it is free. `meter-main` uses 16 bytes at `0x2000eff0`, `tuner-main` `0x2000f000` to `0x2000fd40` and, for the SWR sweep, `0x20010000` to `0x20011000` (the highest that stock's heap was seen to get is `0x2000e7b4`, while it prints), `noise-main` `0x20014800` to `0x20018000`, the zoom patch `0x20018000` to `0x20021000`, `decoder-main` from there to `0x2002c500`, `tone-main`, `power-main` and `notch-main` up to `0x2002c700`, `clean-main` up to `0x2002cc10`, `peak-main` and `decoder-main`'s station finder up to `0x2002d6c0`, the first dits of `clean-main` `0x2002dc80` to `0x2002dd20` and its power below 1 W `0x2002dd80` to `0x2002ddf0`, `voice-main` `0x2002e000` to `0x2002e400`; `keyer-main` moves the heap up by 288 bytes, to `0x2000dc50`: the last 32 are for `stuck-main`, before them come 24 for `sidetone-main` and 12 for `qsk.h`. The stack, from `0x20030000` down, needs under 2 KB (**emulated**) |
-| `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 the pin of the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
+| `0x2000bca4` | who wants to transmit: bit 1 the microphone's key (bit 7 of settings word `0x24`, it is on the head), 2 PTT in the accessory socket (PC13, low), 4 the keyer, 5 VOX (`0x20002f88`; its level is `0x20002f94`, what is left of its delay `0x20002f8c`). The main loop looks at `0x0800be9e`, and clears it all when bit 17 of word `0x24` (inside a band) is not set. Bit 6 is never set by stock, but counts as well; `voice-main` uses it. PTT in the socket is one wire for both ways: when stock begins to transmit without bit 2, it pulls that wire down itself (PC14, high), for an amplifier. So it only looks at PC13 when none of the bits 1 and 3 to 6 has been set for nine passes of the main loop, and bit 2 stays as it was until then. At `0x0800bf28` all of them are known and nothing has been done yet: `stuck-main` takes some away there |
 | `0x20001eac` | points to the block of samples from the microphone: 32 times left and right, halves swapped. Left is the microphone. The converter samples it all the time, also while receiving, for VOX. Its gain is set in the converter (`0x080056ec`) |
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
 | `0x20003028` | blocks until the sound is let through after switching over, 80 at first |
@@ -1350,9 +1354,14 @@ CW with all that can be on (counted with the same table as before; stock is at 5
 | DEL | Drops what is not saved; else it asks, and a second press erases the message |
 | Dial | The pause before it repeats, 0.5 to 30 s, or no repeat. SAVE keeps this, too |
 
-- While sending, the microphone's key, the key input or paddle, the accessory socket and any button stop it, as do changing mode, leaving the band and losing the link. The microphone's key and
-  the socket go straight on to live speech, without a gap (for the key, `keyer-head` reports it and `voice-main` sees to bit 30 of the reply; stock would do neither). During the pause of a repeat VOX does so, too. While the message is on the air, VOX is deaf, or it would hear the
+- While sending, the microphone's key, the key input or paddle and any button stop it, as do changing mode, leaving the band and losing the link. The microphone's key goes
+  straight on to live speech, without a gap (`keyer-head` reports it and `voice-main` sees to bit 30 of the reply; stock would do neither). During the pause of a repeat VOX does so, too. While the message is on the air, VOX is deaf, or it would hear the
   loudspeaker. The live microphone is never on the air before the message, or in the moment after it until the transmitter is off.
+- PTT in the accessory socket cannot stop a message that is on the air, because the radio pulls the same wire down itself then. It counts as soon as the message is over, and in the pause before a repeat:
+  then the repeats end and one is live. Up to V2.0 `voice-main` read that pin all the time. At the first press the transmitter came on, the radio's own PTT ended the message after 3 ms, before any of it was
+  sent, and the live microphone was on the air instead. That lasted as long as PTT was down, and the radio held it down itself: until TX Limit, or until one left the band or opened the page of a message.
+  At the next press PTT was down already and did not count, so the message came, and then the transmitter stayed on again. The owner found it on the radio (2026-12-31), and with that wire in the emulator all of it
+  comes out the same. Now it goes by bit 2 of `0x2000bca4`, which is what stock has made of the pin. Live speech after a message also ends when the link to the head is lost.
 - The recording takes the place of the microphone at the first step of stock's code. So everything after that is as when one speaks: filter, compressor, Clean TX, power. **Emulated**, the same words live
   and as a message: within 2 dB in every 500 Hz, in all four modes, and the loudness over time within 1.5 dB. One hears the message at the level of the sidetone, with the CW volume.
 - 8 kHz and 4 bits a sample (IMA ADPCM), 0 to 3.3 kHz. The microphone gain is part of the recording.

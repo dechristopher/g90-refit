@@ -81,7 +81,7 @@ func TestOneHearsWhatIsSent(t *testing.T) {
 }
 
 func TestAMessageStopsAtOnce(t *testing.T) {
-	for what, passes := range map[string]int{"key": 8, "left": 3, "right": 3, "socket": 3, "band": 4, "mode": 4, "link": 4, "button": 4} {
+	for what, passes := range map[string]int{"key": 8, "left": 3, "right": 3, "band": 4, "mode": 4, "link": 4, "button": 4} {
 		check.Each(t, what, func(t *testing.T) {
 			b := NewBoothWith(t, RadioView{})
 			b.Clear()
@@ -93,7 +93,7 @@ func TestAMessageStopsAtOnce(t *testing.T) {
 			} else {
 				b.Switch(what, true)
 			}
-			live := what == "key" || what == "socket"
+			live := what == "key"
 			if live {
 				b.Speak(Whistle(1250, 0.2, Rate))
 			}
@@ -123,7 +123,7 @@ func TestAMessageStopsAtOnce(t *testing.T) {
 	}
 }
 
-// A straight key that rests on its contact, or a socket that is wired to ground, and is then let go.
+// A straight key that rests on its contact, and is then let go.
 func TestWhatIsDownAlreadyDoesNotStopIt(t *testing.T) {
 	t.Parallel()
 	b := NewBoothWith(t, RadioView{})
@@ -232,6 +232,144 @@ func TestVOXDoesNotEndTheRepeats(t *testing.T) {
 		b.Until(2000, func() bool { return !b.Transmitting() })
 		b.Spoken = len(b.Speech) // the loudspeaker is silent
 		check.That(t, b.Busy(), "it ends after %d", n+1)
+	}
+}
+
+// ---- PTT in the socket on the back ----
+//
+// It is one wire for both ways: the radio pulls it down itself while it transmits, for an amplifier. Up to V2.0 a message took that for somebody's PTT. It
+// stopped after 3 ms, the microphone was on the air instead, and the transmitter stayed on. The second time the message came, and then it stayed on again.
+
+// transmitsUntil goes on to the end of a transmission, and returns how many passes it took.
+func transmitsUntil(b *Booth) (passes int) {
+	b.T.Helper()
+	b.Until(2000, func() bool { passes++; return !b.Transmitting() })
+	return passes
+}
+
+func TestTheRadioDoesNotTakeItsOwnPTTForSomebodyElses(t *testing.T) {
+	t.Parallel()
+	b := NewBoothWith(t, RadioView{})
+	b.Speak(Whistle(1250, 0.2, 1e6)) // in the room, all the time
+	check.That(t, !b.KeysAmplifier(), "it keys the amplifier")
+	for n := range 3 {
+		b.Clear()
+		b.Do(SendIt, 0)
+		b.Passes(2)
+		check.That(t, b.Busy() && b.Transmitting() && b.KeysAmplifier(), "%d: it does not send: %+v", n, b.Told())
+		b.IsDone()
+		b.Passes(2)
+		check.That(t, !b.Transmitting() && b.Asks() == 0 && !b.KeysAmplifier(), "%d: it stays on, %#x asks for it", n, b.Asks())
+		side, _ := AudioOf(b.Log)
+		check.That(t, UnlikeInShape(side, Short()) < 2, "%d: that is not the message", n)
+		check.Near(t, float64(Block*len(b.OnAir())-len(Short()))/Rate, 0, 0.4, "%d: s too long", n)
+		b.AskNothing()
+		b.Passes(20)
+		check.That(t, !b.Transmitting(), "%d: it comes again", n)
+	}
+}
+
+// On the air nobody can tell. Then it counts, and one is live as long as it is down.
+func TestTheSocketCountsAfterTheMessage(t *testing.T) {
+	t.Parallel()
+	b := NewBoothWith(t, RadioView{})
+	b.Do(SendIt, 0)
+	b.Passes(20)
+	b.Switch("socket", true)
+	b.Speak(Whistle(1250, 0.2, 1e6))
+	b.Passes(20)
+	check.That(t, b.Busy(), "it has stopped")
+	b.IsDone()
+	b.AskNothing()
+	b.Passes(25)
+	b.Clear()
+	b.Passes(20)
+	check.Equal(t, len(b.OnAir()), len(b.Log), "blocks on the air")
+	is1250(t, SentIn(b.OnAir()))
+	b.Switch("socket", false)
+	check.That(t, transmitsUntil(b) < 5, "it goes on")
+	b.Passes(30)
+	check.That(t, !b.Transmitting(), "it comes again")
+}
+
+func TestTheSocketEndsTheRepeats(t *testing.T) {
+	for _, when := range []string{"on the air", "in the pause"} {
+		check.Each(t, when, func(t *testing.T) {
+			b := NewBoothWith(t, RadioView{})
+			b.Ask(SendIt, 0, 2)
+			b.Passes(20)
+			if when == "in the pause" {
+				transmitsUntil(b)
+				b.Passes(15)
+			}
+			b.Switch("socket", true)
+			b.Until(400, func() bool { return !b.Busy() })
+			b.Passes(5)
+			check.That(t, b.Transmitting() && b.Asks()&ByMessage == 0, "it is not live")
+			b.Switch("socket", false)
+			b.Passes(5)
+			check.That(t, !b.Transmitting(), "it goes on")
+			b.Passes(200)
+			check.That(t, !b.Transmitting(), "it comes again")
+		})
+	}
+}
+
+// Stock may find it in the same moment in which the message begins, and looks there again only when that is over.
+func TestTheSocketAndAMessageAtOnce(t *testing.T) {
+	for _, first := range []int{-3, -1, 0, 1, 2} { // passes from the one to the other
+		for _, released := range []bool{false, true} { // while the message is on the air
+			check.Each(t, []any{first, released}, func(t *testing.T) {
+				b := NewBoothWith(t, RadioView{})
+				press, send := func() { b.Switch("socket", true) }, func() { b.Ask(SendIt, 0, 0) }
+				if first < 0 {
+					press, send, first = send, press, -first
+				}
+				send()
+				b.Passes(first)
+				press()
+				b.Passes(20)
+				check.That(t, b.Transmitting(), "it does not transmit")
+				if released {
+					b.Switch("socket", false)
+				}
+				b.IsDone()
+				b.Passes(25)
+				check.Equal(t, b.Transmitting(), !released)
+				b.Switch("socket", false)
+				b.Passes(25)
+				check.That(t, !b.Transmitting() && b.Asks() == 0, "it stays on, %#x asks for it", b.Asks())
+			})
+		}
+	}
+}
+
+// From the message to the microphone there is no gap for the amplifier, either, and then it ends with the key, or if nobody can hear of it any more.
+func TestTheEndOfLiveSpeechAfterAMessage(t *testing.T) {
+	for _, how := range []string{"key", "link"} {
+		check.Each(t, how, func(t *testing.T) {
+			b := NewBoothWith(t, RadioView{})
+			b.Do(SendIt, 0)
+			b.Passes(20)
+			b.Switch("key", true)
+			b.Write(Frame, b.Config) // it comes right after a pass: the message stops before stock has seen the key
+			for range 40 {
+				b.Passes(1)
+				check.That(t, b.Transmitting() && b.KeysAmplifier(), "there is a gap")
+			}
+			check.That(t, !b.Busy(), "the message goes on")
+			b.AskNothing()
+			b.Passes(3)
+			if how == "key" {
+				b.Switch("key", false)
+			} else {
+				b.Switch("link", true)
+			}
+			for range 5 {
+				b.Passes(1) // after each the main unit hears about the link
+			}
+			check.That(t, !b.Transmitting() && !b.KeysAmplifier(), "it stays on, %#x asks for it", b.Asks())
+		})
 	}
 }
 

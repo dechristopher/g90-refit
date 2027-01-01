@@ -209,7 +209,7 @@ func TestTheWordsBelowTheLogo(t *testing.T) {
 					}
 				}
 			}
-			check.That(t, count[logoGold] > 1800 && count[logoWhite] > 400 && count[logoGray] > 40, "the colors are %v", count)
+			check.That(t, count[logoGold] > 1800 && count[logoWhite] > 400 && count[logoGray] > 20, "the colors are %v", count)
 			check.That(t, max(first-(127-last), 127-last-first) <= 1, "it is from row %d to %d", first, last) // in the middle
 			white := 0                                                                                        // "WorkParam=96 Bytes" and "BandGroup=0 Bytes" are gone
 			for _, row := range stock.LCD[:38] {

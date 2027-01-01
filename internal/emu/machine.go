@@ -65,7 +65,7 @@ type Machine struct {
 	syms  map[string]uint32
 	uc    *C.uc_engine
 	end   *C.Stop
-	shut  *C.int32_t // contacts that are closed
+	shut  *C.Contacts
 	pages map[int]*page
 	keep  []unsafe.Pointer
 	calls []cgo.Handle
@@ -89,7 +89,7 @@ func New(t testing.TB, names ...string) *Machine {
 	m.Write(firmware.Base, m.Image)
 	m.Write(0x20000000, m.Image[load:load+size])
 	m.SetReg(int(C.UC_ARM_REG_FPEXC), 0x40000000)
-	m.end, m.shut = own[C.Stop](m), own[C.int32_t](m)
+	m.end, m.shut = own[C.Stop](m), own[C.Contacts](m)
 	m.end.at = stopAt
 	m.must(C.memory_on(m.uc, unsafe.Pointer(m.end)))
 	m.must(C.stop_on(m.uc, m.end))
@@ -578,17 +578,20 @@ func (m *Machine) call(inside bool, stack int, where any, args []int) int {
 
 // ---- the main unit's contacts ----
 
-// Contacts lets the firmware read its pins from Close.
+// Contacts lets the firmware read its pins from Close. Its own PTT in the socket is on one of them while it transmits: see fast.c.
 func (m *Machine) Contacts() {
 	m.must(C.paddle_on(m.uc, m.shut))
 	m.must(C.forget_all(m.uc))
 }
 
 // Close closes these contacts, and opens all others: 1 left, 2 right, and the pins from 8 on in general.
-func (m *Machine) Close(contacts int) { *m.shut = C.int32_t(contacts) }
+func (m *Machine) Close(contacts int) { m.shut.closed = C.int32_t(contacts) }
 
 // Closed are those that are.
-func (m *Machine) Closed() int { return int(*m.shut) }
+func (m *Machine) Closed() int { return int(m.shut.closed) }
+
+// KeysAmplifier says whether the radio pulls PTT in the socket down.
+func (m *Machine) KeysAmplifier() bool { return m.shut.pulled != 0 }
 
 func (m *Machine) String() string { return fmt.Sprintf("machine at %#x", m.Reg(PC)) }
 

@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v2.0.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v2.0.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v2.1.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v2.1.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -772,6 +772,13 @@ The light of FUNC, twice a second (V2.0, the head):
 
 436. Press FUNC and do nothing: its light winks twice a second and is only dark for a moment, until De-FUNC turns it off. Is it easy to see, and even with a busy band on the scope?
 437. Click FUNC on the radio of the page: its light has the same rhythm as the real one.
+
+Voice messages that end (V2.1, only the main unit has changed). Low power, a clear frequency, and a message of a few seconds:
+
+438. Turn the radio on, and hold MODE left for a second. The first press sends the message: you hear it, and afterwards the light is green again. Do it three times.
+439. The same with a repeat of 5 s: the light is green in the pause. Any button ends it.
+440. Press the microphone's PTT in the middle of the message: you are live at once. Let go: the light is green.
+441. Only if you have a PTT switch or an amplifier at the accessory socket. The amplifier is keyed for all of the message. The switch does nothing while the message is on the air, and ends the repeats in the pause.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.

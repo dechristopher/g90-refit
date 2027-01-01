@@ -33,6 +33,10 @@ typedef struct {
     uintptr_t who;
 } Page;
 
+typedef struct {
+    int32_t closed, pulled;                                    // contacts: by somebody, and by the radio itself
+} Contacts;
+
 uint32_t get(uc_engine *uc, int reg);
 void set(uc_engine *uc, int reg, uint32_t v);
 int run(uc_engine *uc, uint32_t start, uint32_t end);
@@ -44,7 +48,7 @@ int interrupt(uc_engine *uc, uint32_t where, const uint32_t *args, int n, uint32
 void clock_add(uc_engine *uc, Clock *c, double us);
 int clock_on(uc_engine *uc, Clock *c);
 int screen_on(uc_engine *uc, Screen *s);
-int paddle_on(uc_engine *uc, int32_t *closed);
+int paddle_on(uc_engine *uc, Contacts *c);
 int page_on(uc_engine *uc, Page *p);
 
 enum { GO_STUB, GO_CODE, GO_READ, GO_WRITE };
