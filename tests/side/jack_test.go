@@ -109,7 +109,7 @@ func TestTheDelayDoesNotGrowWithinAWord(t *testing.T) {
 	for _, phase := range []float64{0, 0.3, 0.6, 0.9} {
 		check.Each(t, phase, func(t *testing.T) {
 			p := NewPair(t, straight(phase))
-			p.Run(400, nil, nil)
+			p.Run(410, nil, nil)
 			marks := dits(6, 34, 41, 20+7*phase)
 			for n := range 24 {
 				p.Run(20, later(marks, -20*float64(n)), nil)
@@ -228,6 +228,7 @@ func TestWhenNobodyKeysThereAreAsManyFramesAsEver(t *testing.T) {
 	var seen [2]map[int]int
 	for n, v := range []PairView{straight(0.3), {Phase: 0.3}} {
 		p := NewPair(t, v)
+		p.Run(1200-p.Now(), nil, nil) // a key has been on for longer
 		p.Started = nil
 		p.Run(2000, nil, nil)
 		seen[n] = sizes(p.Started)
@@ -244,10 +245,10 @@ func TestAMessageGetsLost(t *testing.T) {
 	for which := 1; which <= 4; which++ {
 		check.Each(t, which, func(t *testing.T) {
 			p := NewPair(t, straight(0.3))
-			seen := map[int]bool{}
+			seen, start := map[int]bool{}, p.Now()
 			p.Started = nil
 			p.Loses = func(n int, _ []byte) bool {
-				if n < 0 || p.Started[n].Size != message || p.Started[n].Ms <= 170 {
+				if n < 0 || p.Started[n].Size != message || p.Started[n].Ms <= start+20 {
 					return false
 				}
 				seen[n] = true
@@ -263,10 +264,10 @@ func TestAMessageGetsLost(t *testing.T) {
 func TestAFrameGetsLost(t *testing.T) {
 	t.Parallel()
 	p := NewPair(t, straight(0.3))
-	lost := 0
+	lost, start := 0, p.Now()
 	p.Loses = func(n int, sent []byte) bool {
 		b := p.Started[n]
-		is := b.Size == frame && b.Ms > 200 && b.Ms < 260 && len(sent) == 40
+		is := b.Size == frame && b.Ms > start+50 && b.Ms < start+110 && len(sent) == 40
 		if is {
 			lost++
 		}
@@ -408,6 +409,11 @@ func TestWhatIsClosedFromTheStartDoesNotCount(t *testing.T) {
 				p := NewPair(t, PairView{Side: side, Back: atBack(back, 25), Closed: closed, Phase: 0.3})
 				key, air := p.Run(300, closes(0, 200, closed), nil)
 				check.That(t, len(key) == 0 && len(air) == 0, "it sends")
+				if closed&Tip != 0 { // it could be a cable, so that takes a second
+					key, air = p.Run(890, closes(700, 800, Tip), nil)
+					check.That(t, len(key) == 0 && len(air) == 0, "it sends after %v ms", 900)
+					p.Run(1020, nil, nil)
+				}
 				key, _ = p.Run(300, closes(20, 80, Tip), nil)
 				check.That(t, len(key) > 0, "it is dead")
 			})
@@ -441,7 +447,7 @@ func TestTwoPaddlesAreLikeOne(t *testing.T) {
 
 func TestTwoStraightKeysAreLikeOne(t *testing.T) {
 	t.Parallel()
-	key, _ := NewPair(t, straight(0.3)).Run(600, closes(20, 80, Tip), slices.Concat(closes(140, 200, 1), closes(260, 320, 2)))
+	key, _ := NewPair(t, straight(0.3)).Run(600, closes(30, 90, Tip), slices.Concat(closes(150, 210, 1), closes(270, 330, 2)))
 	has(t, key, 6)
 	areNear(t, Lengths(key), 60, 3)
 }

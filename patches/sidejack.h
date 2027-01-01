@@ -24,7 +24,8 @@ struct jack {
     unsigned char open[2];                                    /* ticks that a contact has been open, 255 at most */
     unsigned char line : 3, news : 1, half : 1, seen_open : 2;           /* line: ticks until something else may be sent; half: of a ms */
     unsigned char told;                                       /* ticks since the last message, 255 at most */
-    unsigned char is_key;                                     /* the pins are inputs, and CAT is off */
+    unsigned char is_key : 1, pulled_down : 1, passed : 2, rest : 4;     /* the pins are inputs, and CAT is off; the test for a USB cable:
+                                                                 it runs; so many in a row without one; ticks until the next */
 };
 #define JACK ((struct jack *)0x20008866)                      /* 0 after power-on; keyer-head makes room here */
 _Static_assert(sizeof(struct jack) <= 0x20008874 - 0x20008866, "peak-head has the next byte");

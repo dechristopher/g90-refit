@@ -54,6 +54,13 @@ const (
 	Tip  = Dah
 )
 
+// What the chip in a USB cable does with a line.
+const (
+	Loose = iota // nothing, as if it was not there
+	High
+	Low
+)
+
 // Of the head.
 const (
 	SideIs     = 0x20008880 + 126 // what is saved about the jack
@@ -73,13 +80,14 @@ const (
 // PairView is how the two are set. Zero values: a computer at the side, a straight key at the back.
 type PairView struct {
 	Side      int
-	Back      KeyerView // 25 WPM if it has no speed
-	Phase     float64   // how far the main unit's clock is behind, in ms of its own
-	Version   int       // of the main unit; ours if it is 0
-	Closed    int       // contacts at the side when it is switched on
-	NotSaved  bool      // there is nothing about the side jack in the settings
-	Hand      int       // what they have about the last paddle, if it is not 0
-	StockHead bool      // it sends with its own function
+	Back      KeyerView            // 25 WPM if it has no speed
+	Phase     float64              // how far the main unit's clock is behind, in ms of its own
+	Version   int                  // of the main unit; ours if it is 0
+	Closed    int                  // contacts at the side when it is switched on
+	NotSaved  bool                 // there is nothing about the side jack in the settings
+	Hand      int                  // what they have about the last paddle, if it is not 0
+	StockHead bool                 // it sends with its own function
+	Cable     func(ms float64) int // a computer at the side, and what it does with contact 2 at this time: Loose, High or Low
 }
 
 // Pair has both units with stock's own code for the link, byte by byte, each with its own clock.
@@ -89,8 +97,11 @@ type Pair struct {
 	Started []Began                       // the frames and messages that the head has sent
 	Frames  []float64                     // when the main unit had a good one, in ms
 	Loses   func(n int, sent []byte) bool // whether the last byte of these gets lost, in the n-th
+	Cable   func(ms float64) int          // as in PairView
 	Stopped bool                          // the head does nothing any more
 	us      float64
+	closed  int  // contacts at the side
+	down    bool // contact 2 is pulled down by the head, and not up
 	atHead  float64
 	atMain  float64
 	wire    *onWire
@@ -141,19 +152,28 @@ func CRC(data []byte) int {
 	return int(c)
 }
 
-// NewPair has been on for 150 ms.
+// NewPair has been on for 150 ms, and a second more with a key at the side.
 func NewPair(t testing.TB, v PairView) *Pair {
 	t.Helper()
 	if v.Back.WPM == 0 {
 		v.Back.WPM, v.Back.Hang = 25, 500
 	}
 	v.Back.QSK = true
-	p := &Pair{Head: emu.NewHead(t, emu.HeadPatches()...), Main: NewKeyer(t, v.Back), atMain: v.Phase * msOfMain, link: "link"}
+	p := &Pair{Head: emu.NewHead(t, emu.HeadPatches()...), Main: NewKeyer(t, v.Back), atMain: v.Phase * msOfMain, link: "link", Cable: v.Cable}
 	p.Loses = func(int, []byte) bool { return false }
 	if v.StockHead {
 		p.link = 0x0800F914
 	}
 	h, m := p.Head, p.Main.Machine
+	h.OnWrite(sidePins+0x10, sidePins+0x14, func(address, _, value int) { // which way the inputs are pulled
+		if address == sidePins+0x14 {
+			value <<= 16
+		}
+		if value&(1<<11|1<<27) != 0 {
+			p.down = value&(1<<11) == 0
+			p.pins11()
+		}
+	})
 	h.Original(pinsOfHead, 0x60)
 	h.Put(SideSerial, 0x202C)
 	h.Call(pinsOfHead, 0) // as at power-on
@@ -190,6 +210,9 @@ func NewPair(t testing.TB, v PairView) *Pair {
 	m.OnWrite(streamWhat+8, streamWhat+8, func(_, _, value int) { m.Put(streamWhat, m.Word(streamWhat)&^value) })
 	p.Main.Switches = true
 	p.Run(150, nil, nil)
+	if v.Side != SidePort {
+		p.Run(1000, nil, nil) // a key counts after a second
+	}
 	return p
 }
 
@@ -197,7 +220,25 @@ func NewPair(t testing.TB, v PairView) *Pair {
 func (p *Pair) Now() float64 { return p.us / 1000 }
 
 // Contacts are those that are closed at the side.
-func (p *Pair) Contacts(closed int) { p.Head.Put(sidePins+8, 0xFFFF&^(closed<<10)) }
+func (p *Pair) Contacts(closed int) {
+	p.closed = closed
+	p.pins11()
+}
+
+// pins11 is what the head reads there: contact 2 (PC11) has what drives it, or goes where it is pulled.
+func (p *Pair) pins11() {
+	closed, line := p.closed, Loose
+	if p.Cable != nil {
+		line = p.Cable(p.Now())
+	}
+	if line == Low || line == Loose && p.down {
+		closed |= Tip
+	}
+	p.Head.Put(sidePins+8, 0xFFFF&^(closed<<10))
+}
+
+// PulledUp says whether contact 2 is, as with stock.
+func (p *Pair) PulledUp() bool { return !p.down }
 
 // IsPort says whether the pins are as stock leaves them, and the serial port listens.
 func (p *Pair) IsPort() bool { return p.pins(0x8B, 0x202C) }
@@ -267,8 +308,9 @@ func (p *Pair) Run(ms float64, side, back []Closes) (key, air []Edge) {
 			p.atHead += halfMsOfHead
 			if !p.Stopped {
 				if side != nil {
-					p.Contacts(closedAt(side, now))
+					p.closed = closedAt(side, now)
 				}
+				p.pins11()
 				h.Call(p.link)
 				h.Put(HalfMs, h.Word(HalfMs)+1)
 			}
