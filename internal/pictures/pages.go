@@ -87,7 +87,7 @@ func banner(ctx context.Context, root string) ([]byte, error) {
 		body::before { height: 420px; mask-image: none; } body { overflow: hidden; } body > img { position: absolute; border-radius: 12px; box-shadow: 0 0 0 1px #4a4a4a, 0 14px 40px #000a; }
 		.words { position: absolute; left: 239px; top: 58px; text-align: left; }
 		.lead { margin: 26px 0 0; font-size: 23px; line-height: 1.45; } .eyebrow { margin-top: 24px; }</style>`+around(-243, -74, 1480)+`
-		<div class="words"><img src="/web/logo.svg" width="370" height="90"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.0 for OEM 1.81</p><p>by KF1BER</p></div>`+
+		<div class="words"><img src="/web/logo.svg" width="370" height="90"><p class="lead">An open-source patch set<br>for the Xiegu G90</p><p class="eyebrow">Refit 2.1 for OEM 1.81</p><p>by KF1BER</p></div>`+
 		placed([]picture{{"swr-bands", 772, 66, 262}, {"refit-main", 990, 66, 262}, {"cw-focus", 842, 126, 340}})), 1280, 420, 2)
 }
 

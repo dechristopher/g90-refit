@@ -94,14 +94,14 @@ You need the two patched files first. The easy way is "Save files" on the flashe
 
 You can also make them without a browser. For that, you need [Go](https://go.dev), a copy of this repository, a [release](https://github.com/dechristopher/g90-refit/releases) and Xiegu's two files:
 
-    go run ./cmd/g90fw apply G90_Refit_v2.0.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
+    go run ./cmd/g90fw apply G90_Refit_v2.1.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
 
-Either way, you get `G90_MainUnit_v2.0.xgf` and `G90_DispUnit_v2.0.xgf`. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.
+Either way, you get `G90_MainUnit_v2.1.xgf` and `G90_DispUnit_v2.1.xgf`. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.
 
 Then flash them with [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above. Do one unit at a time:
 
-    g90updatefw G90_MainUnit_v2.0.xgf PORT
-    g90updatefw G90_DispUnit_v2.0.xgf PORT
+    g90updatefw G90_MainUnit_v2.1.xgf PORT
+    g90updatefw G90_DispUnit_v2.1.xgf PORT
 
 `PORT` is your serial port: something like `COM5` on Windows, `/dev/cu.…` on a Mac, or `/dev/ttyUSB0` on Linux.
 

@@ -1,4 +1,4 @@
-# Guide to Refit 2.0
+# Guide to Refit 2.1
 
 You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.
 
@@ -134,7 +134,7 @@ You have four memories for CW and four for voice, on the same buttons. CW and CW
 | 3 | Hold BAND left | FUNC, then BAND left |
 | 4 | Hold BAND right | FUNC, then BAND right |
 
-A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message.
+A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message. PTT on the ACC socket only works between repeats, because the radio keys that line itself while it transmits.
 
 ### CW messages
 

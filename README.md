@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.0 for OEM 1.81, by KF1BER"></p>
+<p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.1 for OEM 1.81, by KF1BER"></p>
 
 <p align="center">
   <a href="https://g90refit.com/"><b>Install it from your browser</b></a> ·
@@ -12,7 +12,7 @@ Refit is an open-source patch set for the Xiegu G90. It takes Xiegu's own firmwa
 It still feels like a G90. The new screens use Xiegu's fonts, colors and buttons, every button keeps its old function, and most new settings do what the stock firmware does until you change them. Refit changes fewer than 750
 of the 309,520 bytes in Xiegu's firmware, choosing mostly to add on to it.
 
-| Stock 1.81 | Refit 2.0 |
+| Stock 1.81 | Refit 2.1 |
 |:---:|:---:|
 | <img src="docs/images/stock-main.png" width="400" alt="Stock main screen with the 48 kHz scope"> | <img src="docs/images/refit-main.png" width="400" alt="Refit main screen, zoomed in to 3.2 kHz with RIT on"> |
 
@@ -49,7 +49,7 @@ the head unit.
 
 ### A menu that explains itself
 
-| Stock 1.81 | Refit 2.0 |
+| Stock 1.81 | Refit 2.1 |
 |:---:|:---:|
 | <img src="docs/images/stock-menu.png" width="400" alt="Stock system menu with one setting on the screen"> | <img src="docs/images/refit-menu.png" width="400" alt="Refit menu with a list of CW settings, help text and the button that does the same"> |
 
@@ -120,7 +120,7 @@ tells you how to use other programs and the command line, and what to do if some
 KF1BER uses Refit on the air, with a G90 that has a serial number starting with V. More than 4,000 automatic tests also run the real firmware of both units in an emulator. They compare what Refit and the stock firmware
 receive, send and draw.
 
-All functions work on this one radio. We have no reports from other radios yet. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
+All functions work on this one radio, except that sending voice messages did not work before 2.1. The new version of that has only run in the emulator so far. We have no reports from other radios yet. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
 differently, please [open an issue](https://github.com/dechristopher/g90-refit/issues/new/choose) and tell us what the Version page shows.
 
 ## Build it yourself

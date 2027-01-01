@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guide to Refit 2.0 · G90 Refit</title>
+<title>Guide to Refit 2.1 · G90 Refit</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bits.rollstone.net; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#1a1a1a">
 <link rel="icon" href="icon.svg">
@@ -23,7 +23,7 @@
 <nav class="chapters" aria-label="On this page"><details open><summary>On this page<span></span></summary><ul><li><a href="#whats-different-right-away">What's different right away</a></li><li><a href="#five-things-to-try-first">Five things to try first</a></li><li><a href="#knobs-and-buttons">Knobs and buttons</a></li><li><a href="#the-menu">The menu</a></li><li><a href="#cw-focus">CW Focus</a></li><li><a href="#messages">Messages</a></li><li><a href="#swr-sweep">SWR sweep</a></li><li><a href="#all-settings">All settings</a><ul><li><a href="#new-names">New names</a></li><li><a href="#receive">Receive</a></li><li><a href="#noise">Noise</a></li><li><a href="#cw">CW</a></li><li><a href="#voice">Voice</a></li><li><a href="#transmit">Transmit</a></li><li><a href="#tuning">Tuning</a></li><li><a href="#display">Display</a></li><li><a href="#buttons">Buttons</a></li><li><a href="#system">System</a></li></ul></li></ul></details></nav>
 <script src="js/text.js"></script>
 <article id="text">
-<h1>Guide to Refit 2.0</h1>
+<h1>Guide to Refit 2.1</h1>
 <p>You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.</p>
 <h2 id="whats-different-right-away">What's different right away <a class="link-here" href="#whats-different-right-away" aria-label="Link to: What's different right away">#</a></h2>
 <img class="screen right" src="screens/start.webp" width="320" height="256" loading="lazy" alt="The start-up screen with the logo, a callsign and the version">
@@ -206,7 +206,7 @@
 </tr>
 </tbody>
 </table>
-<p>A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message.</p>
+<p>A message can repeat, with a pause of 0.5 to 30 seconds, so it can call CQ for you. Set the pause with -REP and REP+ in the CW editor, or with the dial on the voice page. Your key or any button stops a message. So does PTT, for a voice message. PTT on the ACC socket only works between repeats, because the radio keys that line itself while it transmits.</p>
 <h3 id="cw-messages">CW messages <a class="link-here" href="#cw-messages" aria-label="Link to: CW messages">#</a></h3>
 <p>Just send the text with your key or paddle. While the editor is open, you only hear the sidetone, and nothing goes out. You can also pick characters with the dial and press it to insert them. A message holds 75 characters. <code>=</code> is BT, <code>+</code> is AR, <code>(</code> is KN and <code>&gt;</code> is SK.</p>
 <p>To fix a mistake, move the cursor behind the wrong character with the volume or filter knob, press DEL, and send the right one. The radio puts the spaces between words for you, except inside a word you're fixing. Press the filter knob to insert a space yourself. Press the volume knob to jump to the end of the message, and again to jump to the start.</p>
