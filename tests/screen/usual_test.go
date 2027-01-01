@@ -676,9 +676,10 @@ func (l *winking) passes(ms, busy int) {
 }
 
 func TestTheLightOfFUNCWinks(t *testing.T) {
-	// 1 s on, 50 ms off, for as long as it waits for a key. The main loop can be busy with a picture for as long as that, and the winks stay even.
+	// Twice a second, 470 ms on and 30 ms off, for as long as it waits for a key. The main loop can be busy with a picture for longer than that, and the
+	// winks stay even. The last dark goes over into the light being off, also when the main loop is late to turn FUNC off.
 	t.Parallel()
-	for choice, winks := range []int{13, 2, 4, 9, 28} { // none of them ends in the dark. Off: never, so they are those of 14 s
+	for choice, winks := range []int{28, 5, 9, 19, 59} { // those that end. Off: never, so they are those of 14.2 s
 		for _, busy := range []int{1, 49} {
 			check.Each(t, fmt.Sprint(choice, busy), func(t *testing.T) {
 				l := newWinking(t, FocusView{})
@@ -689,7 +690,7 @@ func TestTheLightOfFUNCWinks(t *testing.T) {
 					l.Press(KeyFunc)
 					check.That(t, l.lit, "it is off")
 					l.Times = nil
-					l.passes([]int{14_000, 4000, 6000, 11_000, 31_000}[choice], busy)
+					l.passes([]int{14_200, 4000, 6000, 11_000, 31_000}[choice], busy)
 					if choice == 0 {
 						l.Press(KeyFunc)
 					}
@@ -697,9 +698,9 @@ func TestTheLightOfFUNCWinks(t *testing.T) {
 					check.Equal(t, len(l.Times), 2*winks+1)
 					for i, ms := range l.Times[:2*winks] {
 						if i == 0 { // from the pass that has seen the key go up
-							check.Between(t, ms, 960, 1000+float64(busy))
+							check.Between(t, ms, 430, 470+float64(busy))
 						} else {
-							check.Equal(t, ms, []float64{1000, 50}[i%2])
+							check.Equal(t, ms, []float64{470, 30}[i%2])
 						}
 					}
 				}
@@ -724,7 +725,7 @@ func TestTheLightOfFUNCIsSteadyWhileSomethingIsOpen(t *testing.T) {
 			for l.passes(1, 1); l.lit && l.ms < 7000; l.passes(1, 1) {
 			}
 			check.That(t, !l.lit, "it does not wink")
-			check.Between(t, l.Times[0]-5000, 0, 1500) // the time that is left of the window, and 1 s
+			check.Between(t, l.Times[0]-5000, 0, 970) // the time that is left of the window, and 470 ms
 		})
 	}
 }
@@ -746,14 +747,14 @@ func TestTheLightOfFUNCIsSteadyWithoutTheWink(t *testing.T) {
 	l.PutByte(Latest+3, d)
 	l.Press(KeyFunc)
 	l.Times = nil
-	l.passes(1500, 20)
+	l.passes(700, 20)
 	check.Equal(t, len(l.Times), 2, "it does not wink")
 }
 
 func TestTheLightOfFUNCIsSteadyOnAPage(t *testing.T) {
 	// A page has a loop of its own, and the timer goes on. Whenever it opens: a wink that is about to begin is over in time, and no other follows.
 	t.Parallel()
-	for before, most := range map[int]float64{100: 0, 850: 0, 950: 50, 1010: 50} {
+	for before, most := range map[int]float64{100: 0, 320: 0, 420: 30, 480: 30} {
 		l := newWinking(t, FocusView{})
 		l.Press(KeyFunc)
 		l.Times = nil
@@ -786,7 +787,7 @@ func TestAKeyBringsTheLightOfFUNCBack(t *testing.T) {
 	l := newWinking(t, FocusView{})
 	l.Press(KeyFunc)
 	for l.passes(1, 1); l.lit; l.passes(1, 1) {
-		check.That(t, l.ms < 1100, "it does not wink")
+		check.That(t, l.ms < 520, "it does not wink")
 	}
 	l.Put(emu.Keys, KeyVM)
 	l.passes(2, 1)

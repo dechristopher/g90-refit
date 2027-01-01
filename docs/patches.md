@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 85,034 bytes
+## Head unit: 39 patches, 85,078 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -40,7 +40,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `daylight-head` | 408 |  |  |  | A dark picture on a light screen, to read it in the sun. Needs saved-head before it, and power-head, which has the way to the screen, and menu-head after it. |
 | `dim-head` | 373 | 1 |  |  | The light goes down when nobody touches the radio for a while. Needs saved-head before it and menu-head after it. |
 | `power-head` | 4,381 | 12 | `beep_code` in keyer-head, `logo_begins` in boot-head | daylight-head | Moving pictures when switching on and off, and "dit dit" for the beep. Needs keyer-head, boot-head and daylight-head before it, menu-head after it, and power-main for the dits. |
-| `dial-head` | 978 | 1 | `dial_speed` in define-head |  | Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. FUNC Wink: its light winks until then. Needs define-head and saved-head before it and menu-head after it. |
+| `dial-head` | 1,022 | 1 | `dial_speed` in define-head |  | Fast Dial: Off, Low, Medium or High. Spun quickly, the dial goes further with each click. Dial Returns: how soon it tunes again. De-FUNC: how soon FUNC goes off by itself. FUNC Wink: its light winks until then. Needs define-head and saved-head before it and menu-head after it. |
 | `license-head` | 3,881 | 7 | `before_digits` in zoom-head, `behind_lines` in zoom-head, `row_made` in decoder-head | xit-head | The frequency turns amber where a license may not transmit in this mode, in ten countries and regions, and dashed lines show where that is. The VFO that is not in use is gray, and the tuned digit has its box only while the dial tunes. Needs zoom-head, xit-head and decoder-head before it and menu-head after it. |
 | `cwview-head` | 13,573 | 13 | `whose_text` in decoder-head | zoom-head, colour-head, define-head, notch-head, volume-head, voltage-head, license-head | CW Focus: a screen of its own for CW, with large decoded text, a tall waterfall, a tuning line, icons, and windows that open over the waterfall. Goes after license-head and the patches whose settings it shows, and before scroll-head and menu-head. |
 | `usual-head` | 1,197 | 14 | `usual_screen_passes` in cwview-head, `usual_screen_window` in cwview-head | colour-head | Details of the usual screen: a sign while it transmits, larger values in the small windows, tidy numbers on the scope. Goes after cwview-head, which asks for them. |

@@ -768,5 +768,10 @@ Red TX only while the radio transmits (V2.0, the main unit):
 434. CW with Break-In on, 1 W, on a clear frequency: press PTT and a paddle at the same moment, and let go of both. The radio goes back to receive. Do that ten times.
 435. USB with VOX on, 1 W, on a clear frequency: press PTT and say your callsign in the same moment, then let go. The radio goes back to receive, a little later than without VOX. Do that ten times.
 
+The light of FUNC, twice a second (V2.0, the head):
+
+436. Press FUNC and do nothing: its light winks twice a second and is only dark for a moment, until De-FUNC turns it off. Is it easy to see, and even with a busy band on the scope?
+437. Click FUNC on the radio of the page: its light has the same rhythm as the real one.
+
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.
