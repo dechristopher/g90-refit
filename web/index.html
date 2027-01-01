@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G90 Refit: flash your Xiegu G90</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bits.rollstone.net; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Install G90 Refit, an open-source patch set for the Xiegu G90, from your browser.">
 <meta property="og:title" content="G90 Refit">
 <meta property="og:description" content="An open-source patch set for the Xiegu G90. Install it from your browser.">
@@ -22,6 +22,7 @@
 <link rel="modulepreload" href="js/lcd.js">
 <link rel="modulepreload" href="js/port.js">
 <link rel="modulepreload" href="js/refit.js">
+<link rel="modulepreload" href="js/stats.js">
 <link rel="modulepreload" href="js/store.js">
 <link rel="modulepreload" href="js/zip.js">
 </head>
@@ -184,6 +185,7 @@
         <details name="before"><summary>Can this damage my radio?</summary><p>If a transfer stops, that unit does not start until you flash it again. You can do this as often as you need, because the flasher never writes to the bootloader. That is the part of the radio that receives new firmware. Refit is a hobby project, and you use it at your own risk.</p></details>
         <details name="before"><summary>Do my settings stay?</summary><p>On the test radio, all settings stayed except the callsign on the start-up screen. The first time, you must enter it again. After that, Refit keeps it through each update. Xiegu recommends a factory reset with each update, so take photos of the settings that you need.</p></details>
         <details name="before"><summary>Where do my files go?</summary><p>They stay on your computer. Your browser keeps a copy of Xiegu's two files for the next time.</p></details>
+        <details name="before"><summary>What does this site count?</summary><p>It counts visits and clicks on links to other sites. When you flash a unit, it also counts which unit it was, if the firmware was Refit, stock or your own file, and how the transfer ended. It uses Plausible, which works without cookies. Your files, your callsign and the messages from your radio are not part of this.</p></details>
       </div>
       <div>
         <h3>With Refit on your radio</h3>

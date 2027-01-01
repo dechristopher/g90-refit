@@ -6,7 +6,7 @@ import { Stall } from './bootloader.js';
 const LINE_ERRORS = new Set(['BreakError', 'FramingError', 'ParityError', 'BufferOverrunError']);             // the line was quiet or noisy for a moment
 
 const TAKES = 3000, LETS_GO = 2000;                           // ms: a block takes 90 to get through; for each step of closing
-const GONE = 'The USB cable was disconnected.';
+const gone = () => Object.assign(new Error('The USB cable was disconnected.'), { code: 'unplugged' });
 const within = (ms, promise, late) => {
   let timer;
   return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(late), ms); })]).finally(() => clearTimeout(timer));
@@ -55,9 +55,9 @@ export class Port {
         }
       }
       if (this.closing) return;
-      throw new Error(GONE);
+      throw gone();
     } catch (error) {
-      this.error = error.name === 'NetworkError' ? new Error(GONE) : error;
+      this.error = error.name === 'NetworkError' ? gone() : error;
       this.wake?.();
     }
   }
@@ -86,7 +86,7 @@ export class Port {
     try {
       await within(TAKES, this.writer.write(Uint8Array.from(bytes)), new Stall());
     } catch (error) {
-      throw error instanceof Stall ? error : this.error ?? new Error(GONE);
+      throw error instanceof Stall ? error : this.error ?? gone();
     }
   }
 

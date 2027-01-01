@@ -124,8 +124,8 @@ func sitePage(name string, markdown []byte) (string, error) {
 	return fmt.Sprintf(sitePageIs, name, html.EscapeString(html.UnescapeString(head[1])), policy, links, chapters, head[1], strings.TrimSpace(text)), nil
 }
 
-// policy is that of all pages: nothing comes from another address, and nothing goes to one.
-const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">`
+// policy is that of all pages: nothing comes from another address, and only what web/js/stats.js counts goes to one.
+const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bits.rollstone.net; base-uri 'none'; form-action 'none'">`
 
 const sitePageIs = `<!doctype html>
 <!-- Made by ` + "`" + Command + "`" + ` from docs/%s.md. Change that, and run it again. -->
@@ -161,6 +161,7 @@ const sitePageIs = `<!doctype html>
   <p class="sign">73 de KF1BER</p>
   <p>Refit is open source under the <a href="https://github.com/dechristopher/g90-refit/blob/HEAD/LICENSE">GPL-3.0</a>. It is not affiliated with Xiegu.</p>
 </footer>
+<script type="module" src="js/stats.js"></script>
 </body>
 </html>
 `

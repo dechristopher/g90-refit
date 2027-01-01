@@ -43,6 +43,15 @@ The site is at [g90refit.com](https://g90refit.com/). It is a Cloudflare Worker 
 
 `master` is what everybody sees, so its guide, pictures and maps describe the latest release. Work on the next version of the firmware on a branch, together with its documentation, and merge it when you release it. If you withdraw a release, open Actions, Site, Run workflow. The site then has the release before it.
 
+**Statistics.** `web/js/stats.js` counts visits, clicks on links to other sites, and how each flash ended, with the Plausible server at bits.rollstone.net. It only does that at g90refit.com, so a copy on your computer or at another address sends nothing. It is the only address that the policy of the pages lets them talk to. No script comes from there. Plausible shows these events when they are goals of the site:
+
+| Goal | Properties |
+|---|---|
+| `Outbound Link: Click` | `url` |
+| `Flash` | `unit`: Main unit, Head unit. `firmware`: Refit, Stock, Own file. `result`: Finished, or what stopped it. The words are in `web/js/app.js` |
+
+A flash that fails and then starts again by itself is two events. To leave out your own browser, open its console on the site and type `localStorage.plausible_ignore = true`.
+
 To try the site with Cloudflare, use Node.js 22.12 or newer:
 
 ```

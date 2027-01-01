@@ -6,6 +6,7 @@ import { gallery } from './gallery.js';
 import { Lcd } from './lcd.js';
 import { canFlash, Port } from './port.js';
 import { dated, putTogether, UNITS, whatIs } from './refit.js';
+import { count } from './stats.js';
 import { keep, kept } from './store.js';
 import { firmwareIn } from './zip.js';
 
@@ -247,13 +248,21 @@ async function connect() {
   try {
     await next.open();
   } catch {
-    throw new Error('Another program is using the USB cable. Close it and try again. If there is no other program, unplug the cable from the computer and plug it in again.');
+    throw Object.assign(new Error('Another program is using the USB cable. Close it and try again. If there is no other program, unplug the cable from the computer and plug it in again.'), { code: 'busy' });
   }
   port = next;
 }
 function halt() {
   if (doing !== 'going' || confirm('If you stop now, this unit has no firmware until you flash it again. Do you want to stop?')) stop = true;
 }
+
+/* For the statistics, and nothing else goes there: which unit, whose firmware, and how it ended. One that fails and then starts again by itself is two. */
+const WHOSE = { refit: 'Refit', stock: 'Stock', own: 'Own file' };
+const ENDED = { finished: 'Finished', unconfirmed: 'Finished, but no "Complete!"', stopped: 'Stopped by the user', failed: 'The radio could not erase or write', cancelled: 'The radio canceled',
+  silent: 'The radio stopped answering', refused: 'The radio refused a block', unfinished: 'The radio did not confirm the end', stalled: 'The cable stalled', unplugged: 'The cable was disconnected',
+  busy: 'Another program uses the cable', file: 'The file was not correct' };
+const ended = (unit, how) => count('Flash', { unit: UNITS[unit], firmware: WHOSE[goal], result: ENDED[how] ?? `Other: ${how}` });
+const codeOf = error => typeof error.code === 'string' ? error.code : error.name;            // the browser's own errors have numbers
 
 async function start() {
   const unit = step;
@@ -270,9 +279,11 @@ async function start() {
         complete = await flash(port, unit, file, watch(unit, file), () => stop), over = true;
       } catch (error) {
         if (!(error instanceof RadioError)) throw error;
+        ended(unit, error.code);
         log(`\n${error.message}\n`);                          // and the page listens at once, however long the radio takes to come back
         doing = '', trouble = `${error.why} Disconnect the DC power cable, wait 5 seconds, and connect it again. Then ${unit === 'main' ? 'press POWER' : 'hold the VOL knob in and press POWER'}. The transfer starts again by itself.`;
       }
+    ended(unit, complete ? 'finished' : 'unconfirmed');
     flashed[unit] = true, doing = '';
     go(unit === 'main' && chosen().head ? 'head' : 'done');
     if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
@@ -281,6 +292,7 @@ async function start() {
     doing = '';
     if (error instanceof Stopped && waited && !trouble) log(`\n${error.message}\n`);                      // nothing has happened: back to the three steps
     else if (error.name !== 'NotFoundError') {                 // else no port was chosen
+      if (!waited || !trouble) ended(unit, codeOf(error));     // else it has been counted when it failed
       trouble = error instanceof Stopped ? 'You stopped the transfer, so this unit has no firmware now. To flash it again, disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.'
         : waited ? error.message : `${error.message} Restart the radio, too: disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.`;
       log(`\n${error.message}\n`);

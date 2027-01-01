@@ -23,9 +23,10 @@ const SILENCE = 4000;                                         // ms: the radio h
 const STARTS = /xg bootloader|normal boot|hit a key|abort boot|1\.\s*update fw/i;               // somebody has switched it off and on
 const GONE = 5, STALLS = 3;                                   // so many blocks without any reply, or so many stalls of the cable in a row: give up
 
-export class Stopped extends Error { constructor() { super('Stopped.'); } }
+/** All errors here have a code, which is for the statistics. */
+export class Stopped extends Error { constructor() { super('Stopped.'); this.code = 'stopped'; } }
 /** The cable does not take any more data. Nothing but opening it again helps, or pulling it out of the computer. */
-export class Stall extends Error { constructor() { super('The USB cable stopped taking data. Unplug it from the computer, and plug it in again.'); } }
+export class Stall extends Error { constructor() { super('The USB cable stopped taking data. Unplug it from the computer, and plug it in again.'); this.code = 'stalled'; } }
 class Restarted extends Error {}                               // the radio, in the middle of a transfer
 /** why: a sentence. The message also has what to do. */
 export class RadioError extends Error { constructor(code, why) { super(`${why} ${AGAIN}`); this.code = code, this.why = why; } }
