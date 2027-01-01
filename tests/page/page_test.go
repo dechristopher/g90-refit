@@ -89,7 +89,7 @@ func TestTheRadioOnThePageCanBeTouched(t *testing.T) {
 	for _, end := range []string{"FUNC", "PRE", "", "POWER"} { // what turns it off. "": it goes off by itself, with what the screen says about FUNC
 		p.click(`[data-key="FUNC"]`)
 		p.wait(lit)
-		check.Equal(t, ask[string](p, light+".animationName"), "wink")
+		check.Equal(t, ask[string](p, light+".animationName+' '+"+light+".animationDuration"), "wink 0.5s") // as on the radio
 		if end == "" {
 			p.shoot("key")
 		} else {
