@@ -251,9 +251,9 @@ static void pin_is_set(uc_engine *uc, uint64_t at, uint32_t size, Contacts *c)
 
 int paddle_on(uc_engine *uc, Contacts *c)
 {
-    int bad = hook(uc, UC_HOOK_CODE, paddle, c, IS_HIGH, IS_HIGH);
-    bad = bad ? bad : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_HIGH, GO_HIGH);
-    return bad ? bad : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_LOW, GO_LOW);
+    uc_err err = hook(uc, UC_HOOK_CODE, paddle, c, IS_HIGH, IS_HIGH);
+    err = err ? err : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_HIGH, GO_HIGH);
+    return err ? err : hook(uc, UC_HOOK_CODE, pin_is_set, c, GO_LOW, GO_LOW);
 }
 
 // ---- a page of hardware registers that the test watches. A memory hook of Unicorn's would do it, too, but as soon as there is one, every access of the
