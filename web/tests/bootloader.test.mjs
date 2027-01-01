@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { crc16, flash, packet, RadioError, Stopped } from '../js/bootloader.js';
+import { crc16, flash, packet, RadioError, Stall, Stopped } from '../js/bootloader.js';
 import { Radio } from './radio.mjs';
 
 const FILE = Uint8Array.from({ length: 40_976 }, (_, i) => i * 7 + (i >> 8) * 13 & 255);       // 41 blocks, the last one short
@@ -69,6 +69,7 @@ const replies = {
   'a block with noise is sent again': { 5: { noise: true } },
   'several of them': { 1: { noise: true }, 2: { noise: true }, 40: { noise: true }, 41: { noise: true } },
   'a lost reply': { 7: { lost: true } },
+  'lost bytes': { 3: { drops: 1 }, 7: { drops: 1 }, 8: { drops: 600 }, 30: { drops: 1029 } },
   'a reply that comes after the block was sent again': { 9: { late: 3200 } },
   'late ones in a row': { 9: { late: 3050 }, 10: { late: 3900 }, 11: { late: 3100 } },
   'other bytes before a reply': { 27: { before: 'CC\r\n' }, 28: { before: 'C' } },
@@ -95,6 +96,63 @@ test('it gives up instead of saying that all is well', async () => {
   radio = new Radio('main', { repeats: 'nak', faults: { 27: { lost: true } } });               // it has the block, and will not hear of it again
   radio.switchOn(500);
   await fails(radio, 'refused');
+});
+
+test('a cable that stalls is opened again, and nothing is lost or twice', async () => {
+  for (const after of [0, 1, 500, 1028]) {
+    const radio = new Radio('head', { faults: { 5: { stall: { after } }, 23: { stall: { after } } } });
+    radio.switchOn(500, { held: true });
+    assert.equal((await done(radio)).complete, true);
+    assert.equal(radio.opened, 2);
+  }
+  const radio = new Radio('head', { faults: { 5: { stall: { after: 9, always: true } } } });      // and if that does not help, it says so
+  radio.switchOn(500, { held: true });
+  await assert.rejects(flash(radio, 'head', FILE, on([])), Stall);
+  assert.ok(radio.opened === 2 && radio.now() < 20_000);
+});
+
+test('a bootloader that waits for the rest of a block for good: the page gets through, or says that it did not', async () => {
+  let through = 0;
+  for (let block = 2; block < 40; block++)
+    for (const fault of [{ drops: 1 }, { drops: 600 }, { stall: { after: 500 } }]) {
+      const radio = new Radio('main', { patience: Infinity, faults: { [block]: fault } });
+      radio.switchOn(500);
+      const end = await flash(radio, 'main', FILE, on([])).catch(error => error);
+      if (end !== true) assert.ok(end instanceof RadioError, end);
+      else assert.deepEqual(Uint8Array.from(radio.memory.slice(0, FILE.length)), FILE), through++;
+      assert.ok(radio.now() < 60_000, `it takes until ${radio.now()} ms`);
+    }
+  assert.ok(through > 20, `only ${through} of 114`);
+});
+
+test('somebody switches the radio off and on in the middle: all begins anew', async () => {
+  for (const [unit, away] of [['main', 700], ['main', 7000], ['head', 700], ['head', 7000]]) {
+    const radio = new Radio(unit), log = [];
+    radio.switchOn(500, { held: true }), radio.switchOff(6000), radio.switchOn(6000 + away, { held: true });
+    assert.equal(await flash(radio, unit, FILE, on(log)), true);
+    assert.deepEqual(Uint8Array.from(radio.memory.slice(0, FILE.length)), FILE);
+    assert.equal(log.filter(one => one === 'writing 0').length, 2);
+    assert.ok(log.filter(one => one === 'waiting').length >= 2);
+  }
+});
+
+test('a radio that goes silent, or never stops talking', async () => {
+  let radio = new Radio('head'), log = [];
+  radio.switchOn(500, { held: true }), radio.switchOff(6000);
+  await assert.rejects(flash(radio, 'head', FILE, on(log)), error => error.code === 'silent' && /stopped answering/.test(error.why));
+  assert.ok(radio.now() < 24_000, `it takes until ${radio.now()} ms`);
+  const talks = () => {
+    const r = new Radio('head'), c = () => { r.say('C'), r.at(r.now() + 100, c); };
+    r.switchOn(500, { held: true }), r.at(6000, () => { r.state = 'hangs', c(); });
+    return r;
+  };
+  await assert.rejects(flash(radio = talks(), 'head', FILE, on([])), error => error.code === 'refused');
+  assert.ok(radio.now() < 80_000, `it takes until ${radio.now()} ms`);
+  for (const make of [talks, () => { const r = new Radio('head'); r.switchOn(500, { held: true }), r.switchOff(6000); return r; }]) {
+    radio = make();                                            // Stop is heard at once
+    await assert.rejects(flash(radio, 'head', FILE, on([]), () => radio.now() > 9000), Stopped);
+    assert.ok(radio.now() < 9700, `it stops at ${radio.now()} ms`);
+  }
 });
 
 test('what the bootloader says when it cannot go on', async () => {

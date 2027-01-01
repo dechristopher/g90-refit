@@ -9,18 +9,26 @@
 // unit's bootloader. Both are licensed under the GPL, version 3, as this is. New here: replies that come late are never taken for the reply to the next
 // block. In g90updatefw one of them uses up all ten tries, and then it says that it is done.
 //
-// port needs: read(ms) => Promise<Uint8Array>, what has come, or nothing after so long; write(bytes); now() in ms. So time can be simulated.
+// port needs: read(ms) => Promise<Uint8Array>, what has come, or nothing after so long; write(bytes), which fails with a Stall if the cable does not take
+// them in time; again(), which opens it anew; now() in ms. So time can be simulated.
 
 const STX = 0x02, EOT = 0x04, ACK = 0x06, NAK = 0x15, CAN = 0x18, PAD = 0x1a;
 export const BLOCK = 1024, TRIES = 10;
+const FILLER = new Uint8Array(BLOCK + 5).fill(PAD);
 
 const FAILED = /flash error|update error|system halted/i;     // the bootloader gives up, and hangs until power-off
 const MENU = /update fw|exit in/i, COUNTDOWN = /hit a key|abort boot/i, ERASING = /erasing[.\s]*(\d+)\s*%/gi, WAITS = /wait fw file/i;
 const KEY = [0x20], UPDATE = [0x31];
 const SILENCE = 4000;                                         // ms: the radio has been switched off, and all begins anew
+const STARTS = /xg bootloader|normal boot|hit a key|abort boot|1\.\s*update fw/i;               // somebody has switched it off and on
+const GONE = 5, STALLS = 3;                                   // so many blocks without any reply, or so many stalls of the cable in a row: give up
 
 export class Stopped extends Error { constructor() { super('Stopped.'); } }
-export class RadioError extends Error { constructor(code, message) { super(message); this.code = code; } }
+/** The cable does not take any more data. Nothing but opening it again helps, or pulling it out of the computer. */
+export class Stall extends Error { constructor() { super('The USB cable stopped taking data. Unplug it from the computer, and plug it in again.'); } }
+class Restarted extends Error {}                               // the radio, in the middle of a transfer
+/** why: a sentence. The message also has what to do. */
+export class RadioError extends Error { constructor(code, why) { super(`${why} ${AGAIN}`); this.code = code, this.why = why; } }
 
 const table = Uint16Array.from({ length: 256 }, (_, n) => {
   let crc = n << 8;
@@ -47,23 +55,53 @@ const AGAIN = 'Disconnect the DC power cable, wait 5 seconds, and connect it aga
 /**
  * Flashes one unit, from the wait for its bootloader to "Complete!". Returns whether that came.
  *   on.state(name, percent)  waiting, running (its firmware runs: it has to be switched off), missed (head: the volume knob was not held),
- *                            erasing, writing, finishing
+ *                            erasing, writing, again (it sends the same block once more), finishing. If somebody switches the radio off and on in
+ *                            the middle, all begins anew: waiting
  *   on.progress(done, all)   blocks
- *   on.text(text)            what the bootloader says
+ *   on.text(text)            what the bootloader says, and in square brackets what went wrong
  *   stopped()                true = give up
  */
 export async function flash(port, unit, file, on, stopped = () => false) {
   const latin1 = new TextDecoder('latin1'), rest = [];
+  let silent = 0, receives = false;                            // blocks since anything has come; the radio waits for blocks
   const hear = async ms => {                                   // text
     if (stopped()) throw new Stopped();
     const bytes = rest.length ? Uint8Array.from(rest.splice(0)) : await port.read(ms), text = latin1.decode(bytes);
     if (text) on.text(text);
     return text;
   };
-  const failure = () => new RadioError('failed', `The radio could not erase or write its memory. ${AGAIN}`);
-  await openMenuAndErase();
-  await sendAll();
-  return await finish();
+  const failure = () => new RadioError('failed', 'The radio could not erase or write its memory.');
+  for (;;)
+    try {
+      receives = false;
+      await openMenuAndErase();
+      receives = true;
+      await sendAll();
+      return await finish();
+    } catch (error) {
+      if (error instanceof Restarted) {                        // what it has said so far is in rest
+        on.text('\n[the radio has started again]\n');
+        continue;
+      }
+      if (error instanceof Stopped && receives) await port.write([CAN, CAN, CAN]).catch(() => {});
+      throw error;
+    }
+
+  function giveUp() {                                          // if somebody wants to
+    if (stopped()) throw new Stopped();
+  }
+  async function send(bytes) {
+    for (let stalls = 1; ; stalls++)
+      try {
+        return await port.write(bytes);
+      } catch (error) {
+        if (!(error instanceof Stall) || stalls === STALLS) throw error;
+        giveUp();
+        on.text('\n[the USB cable took no more data, so the page opens it again]\n');
+        await port.again();
+        if (bytes.length > 1) await quiet(1500);               // the radio has a part of the block. It gets tired of waiting for the rest
+      }
+  }
 
   async function openMenuAndErase() {
     let said = '', state = '', heard = port.now(), asked = -1e9, chose = -1e9, talks = false, chatter = 0, since = 0, erased = false;
@@ -90,12 +128,12 @@ export async function flash(port, unit, file, on, stopped = () => false) {
         talks = true;
         say('waiting');
         if (now - chose > 1500) {
-          await port.write(UPDATE);
+          await send(UPDATE);
           chose = now, said = '';
         }
       } else if (unit === 'main' && COUNTDOWN.test(said)) {
         talks = true;
-        if (now - asked > 300) await port.write(KEY), asked = now;
+        if (now - asked > 300) await send(KEY), asked = now;
       } else if (unit === 'head' && /normal boot/i.test(said)) {
         said = '';
         say('missed');
@@ -104,7 +142,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
         chatter += text.length;
         if (!talks && chatter > 40 && now - since > 1500) say('running');   // more than what a bootloader says before its countdown
       } else if (unit === 'main' && !talks && now - asked > 150) {
-        await port.write(KEY);                                 // its countdown may begin at any moment
+        await send(KEY);                                       // its countdown may begin at any moment
         asked = now;
       }
     }
@@ -113,10 +151,13 @@ export async function flash(port, unit, file, on, stopped = () => false) {
   async function answer(ms) {                                  // ACK, NAK or CAN, or 0 after so long. Anything else is skipped: a late C, or text
     let skipped = '';
     for (const end = port.now() + ms; ;) {
-      const bytes = rest.length ? rest.splice(0) : [...await port.read(Math.max(0, end - port.now()))];
+      giveUp();
+      const bytes = rest.length ? rest.splice(0) : [...await port.read(Math.min(250, Math.max(0, end - port.now())))];
+      if (bytes.length) silent = 0;
       const at = bytes.findIndex(byte => byte === ACK || byte === NAK || byte === CAN);
       skipped += latin1.decode(Uint8Array.from(at < 0 ? bytes : bytes.slice(0, at)));
       if (at >= 0) rest.push(...bytes.slice(at + 1));
+      restarted(skipped);
       if (at >= 0 || port.now() >= end) {
         if (/[^C\s\0]/.test(skipped)) on.text(skipped);
         if (FAILED.test(skipped)) throw failure();
@@ -124,18 +165,27 @@ export async function flash(port, unit, file, on, stopped = () => false) {
       }
     }
   }
-  async function quiet(ms) {                                   // until nothing has come for so long. Returns what did
-    let text = '';
-    for (rest.length = 0; ;) {
+  async function quiet(ms) {                                   // until nothing has come for so long, or too much. Returns what did
+    let text = latin1.decode(Uint8Array.from(rest.splice(0)));
+    for (const end = port.now() + 4 * ms; ;) {
+      giveUp();
       const bytes = await port.read(ms);
-      if (!bytes.length) return text;
+      if (bytes.length) silent = 0;
       text += latin1.decode(bytes);
+      restarted(text);
+      if (!bytes.length || port.now() >= end) return text;
     }
   }
+  function restarted(text) {
+    const at = text.search(STARTS);
+    if (at < 0) return;
+    rest.unshift(...[...text.slice(at)].map(c => c.charCodeAt(0)));
+    throw new Restarted();
+  }
   async function reason() {                                    // it has cancelled: does it say why?
-    const text = latin1.decode(Uint8Array.from(rest)) + await quiet(600);
+    const text = await quiet(600);
     on.text(text);
-    return FAILED.test(text) ? failure() : new RadioError('cancelled', `The radio canceled the transfer. ${AGAIN}`);
+    return FAILED.test(text) ? failure() : new RadioError('cancelled', 'The radio canceled the transfer.');
   }
 
   async function sendAll() {
@@ -145,18 +195,19 @@ export async function flash(port, unit, file, on, stopped = () => false) {
     for (let n = 0; n < all; n++) {
       const block = packet(n + 1, file.subarray(n * BLOCK, (n + 1) * BLOCK));
       for (let tries = 1; ; tries++) {
-        if (stopped()) {
-          await port.write([CAN, CAN, CAN]);
-          throw new Stopped();
-        }
-        await port.write(block);
+        if (tries > 1) on.state('again'), on.text(`\n[block ${n + 1} of ${all}: try ${tries}]\n`);
+        giveUp();
+        if (tries > 3) await send(FILLER), await quiet(300);   // if it does not, this is the rest. Nothing in it looks like the beginning of another block
+        await send(block);
+        silent++;
         const reply = await answer(3000);
         if (reply === ACK) {
           if (tries > 1) await quiet(100);                     // the reply to an earlier copy may still come, and it is not for the next block
           break;
         }
         if (reply === CAN) throw await reason();
-        if (tries === TRIES) throw new RadioError('refused', `The radio did not accept block ${n + 1} of ${all}. ${AGAIN}`);
+        if (silent === GONE) throw new RadioError('silent', 'The radio stopped answering.');
+        if (tries === TRIES) throw new RadioError('refused', `The radio did not accept block ${n + 1} of ${all}.`);
         await quiet(300);                                      // and it may be in the middle of something: let it finish
       }
       on.progress(n + 1, all);
@@ -167,11 +218,11 @@ export async function flash(port, unit, file, on, stopped = () => false) {
     on.state('finishing');
     let reply = 0;
     for (let tries = 0; tries < TRIES && reply !== ACK; tries++) {
-      await port.write([EOT]);
+      await send([EOT]);
       reply = await answer(1000);
       if (reply === CAN) throw await reason();
     }
-    if (reply !== ACK) throw new RadioError('unfinished', `The radio did not confirm the end of the transfer. ${AGAIN}`);
+    if (reply !== ACK) throw new RadioError('unfinished', 'The radio did not confirm the end of the transfer.');
     let said = '';
     for (const end = port.now() + 5000; port.now() < end && !/complete/i.test(said);) {
       said += await hear(200);

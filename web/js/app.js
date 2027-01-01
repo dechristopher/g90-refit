@@ -130,7 +130,8 @@ function unit() {
   const main = step === 'main', stopping = link('stop', 'Stop', halt, true);
   if (shows()) $('view').innerHTML = front(doing !== 'waiting' ? [] : main ? ['power'] : ['volume', 'power']);
   else $('view').innerHTML = main ? back(['comm', 'still']) : side(['head', 'still']);
-  $('panel').replaceChildren(doing === 'waiting' ? notice(sign('wait', POWER), ...WAIT[step].waiting, '', stopping)
+  $('panel').replaceChildren(doing === 'waiting' ? trouble ? notice(el('span', { class: 'num bad' }, '!'), 'Restart your radio', trouble, 'The bootloader still works, so you can try again as often as you need.', stopping)
+    : notice(sign('wait', POWER), ...WAIT[step].waiting, '', stopping)
     : doing ? notice(sign('', PLUG), 'Do not disconnect anything', 'Leave the DC power and the USB cable connected until this unit is finished.', main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.', stopping)
       : trouble ? notice(el('span', { class: 'num bad' }, '!'), 'Not finished', trouble, '', button('start', 'Try again', start))
         : el('div', { class: 'cells' },
@@ -138,8 +139,8 @@ function unit() {
           cell(2, 'now', 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
           cell(3, 'now', 'Start the transfer', `Click Start before you turn on the radio.${main ? ' If the browser asks for a port, select the USB cable.' : ''}`, button('start', 'Start', start))));
   others(...doing ? [] : [
-    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true),
-    trouble && el('a', { href: 'install.html#troubleshooting', target: '_blank', html: `Troubleshooting ${OUT}` })]);
+    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true)],
+    trouble && el('a', { href: 'install.html#troubleshooting', target: '_blank', html: `Troubleshooting ${OUT}` }));
   if (!doing && percent !== null) usual({ ...shown, line: 'Stopped', note: '' });
 }
 /** Is the front in sight? For the cable of a unit it is the back or the side. */
@@ -170,6 +171,7 @@ function render(jump) {
   $('log-box').hidden = !$('log').textContent;
   ({ files, main: unit, head: unit, done })[step]();
   $('stage').classList.toggle('busy', !!UNITS[step] && shows());
+  $('stage').classList.toggle('head-gets', step === 'head' && doing === 'going');            // the lights of the real one while it is flashed
   $('lcd').hidden = !shows(), $('lcd').setAttribute('aria-hidden', doing !== 'going');
   power(shows());                                              // whatever one does on the page brings the screen back
   lcd.draw();
@@ -237,15 +239,17 @@ async function saveFiles() {
 
 // ---- flashing ----
 
+/** Opens it anew each time: nobody can see from here whether the connection from before is still good. */
 async function connect() {
-  if (port && !port.error) return;
-  port = new Port(await Port.known() ?? await Port.choose());
+  const before = port?.port;
+  await port?.close(), port = null;
+  const next = new Port(await Port.known(before) ?? await Port.choose());
   try {
-    await port.open();
+    await next.open();
   } catch {
-    port = null;
-    throw new Error('Another program is using the USB cable. Close it and try again.');
+    throw new Error('Another program is using the USB cable. Close it and try again. If there is no other program, unplug the cable from the computer and plug it in again.');
   }
+  port = next;
 }
 function halt() {
   if (doing !== 'going' || confirm('If you stop now, this unit has no firmware until you flash it again. Do you want to stop?')) stop = true;
@@ -260,18 +264,25 @@ async function start() {
     trouble = '', percent = null, stop = false;
     awake = await navigator.wakeLock?.request('screen').catch(() => null);
     log(`${$('log').textContent ? '\n' : ''}--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
-    const complete = await flash(port, unit, file, watch(unit, file), () => stop);
+    let complete;
+    for (let over = false; !over;)
+      try {
+        complete = await flash(port, unit, file, watch(unit, file), () => stop), over = true;
+      } catch (error) {
+        if (!(error instanceof RadioError)) throw error;
+        log(`\n${error.message}\n`);                          // and the page listens at once, however long the radio takes to come back
+        doing = '', trouble = `${error.why} Disconnect the DC power cable, wait 5 seconds, and connect it again. Then ${unit === 'main' ? 'press POWER' : 'hold the VOL knob in and press POWER'}. The transfer starts again by itself.`;
+      }
     flashed[unit] = true, doing = '';
     go(unit === 'main' && chosen().head ? 'head' : 'done');
     if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
   } catch (error) {
     const waited = doing === 'waiting';
     doing = '';
-    if (error instanceof Stopped && waited) log(`\n${error.message}\n`);                      // nothing has happened: back to the three steps
+    if (error instanceof Stopped && waited && !trouble) log(`\n${error.message}\n`);                      // nothing has happened: back to the three steps
     else if (error.name !== 'NotFoundError') {                 // else no port was chosen
-      if (port?.error) await port.close(), port = null;
       trouble = error instanceof Stopped ? 'You stopped the transfer, so this unit has no firmware now. To flash it again, disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.'
-        : `${error.message}${error instanceof RadioError ? ' The bootloader still works, so you can try again as often as you need.' : ''}`;
+        : waited ? error.message : `${error.message} Restart the radio, too: disconnect the DC power cable, wait 5 seconds, and connect it again. Then click Try again.`;
       log(`\n${error.message}\n`);
     }
     render();
@@ -286,7 +297,7 @@ const WAIT = {                                                 // what to do now
   main: { waiting: ['Press POWER on your radio', 'The transfer starts when the radio turns on.'],
     running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then press POWER again. ${STUCK}`] },
   head: { waiting: ['Hold the VOL knob in and press POWER', 'Release the knob when the screen on this page shows "Erasing".'],
-    missed: ['Turn your radio off and try again', 'It started normally. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again.'],
+    missed: ['Turn your radio off and try again', `It started normally. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}`],
     running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}`] },
 };
 const LINE = { waiting: 'Waiting', running: 'Radio is on', missed: 'Normal start' };
@@ -307,13 +318,14 @@ function watch(unit, file) {
       const wait = WAIT[unit][name];
       if (wait) {
         if (doing !== 'waiting') doing = 'waiting', render();
-        write('todo', wait[0]), write('now', wait[1]);
+        if (!trouble || name !== 'waiting') write('todo', wait[0]), write('now', wait[1]);
         usual({ unit: UNITS[unit], line: LINE[name], big: '', meter: 0, tiles: [USB], note: '' });
         return;
       }
-      if (doing !== 'going') doing = 'going', render();
+      if (doing !== 'going') doing = 'going', trouble = '', render();
       if (name === 'erasing') far('Erasing', erased);
       else if (name === 'writing') began = performance.now();
+      else if (name === 'again') far('Trying again', percent, { tiles: [USB, TX] });
       else if (name === 'finishing') far('Finishing', 100);
     },
     progress(sent) {

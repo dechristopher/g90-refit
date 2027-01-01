@@ -1,13 +1,14 @@
 // A G90 with nothing but its two bootloaders, in simulated time: what they say, how long they take, and what can go wrong on the way.
-import { crc16 } from '../js/bootloader.js';
+import { crc16, Stall } from '../js/bootloader.js';
 
 const BYTE = 10_000 / 115_200;                                 // ms on the line
 const text = s => [...s].map(c => c.charCodeAt(0));
 
 export class Radio {
-  /** make: 'gd32' or 'stm32' for the main unit. repeats: what it answers to a block that it has already: 'ack' or 'nak' */
-  constructor(unit, { make = 'gd32', repeats = 'ack', faults = {} } = {}) {
-    Object.assign(this, { unit, make, repeats, faults, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0 });
+  /** make: 'gd32' or 'stm32' for the main unit. repeats: what it answers to a block that it has already: 'ack' or 'nak'.
+   *  patience: how long it waits for the next byte of a block, in ms. What the real one does in these two cases is not known. */
+  constructor(unit, { make = 'gd32', repeats = 'ack', patience = 1000, faults = {} } = {}) {
+    Object.assign(this, { unit, make, repeats, patience, faults, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0 });
   }
 
   now() { return this.time; }
@@ -38,9 +39,19 @@ export class Radio {
   }
   async write(bytes) {
     if (this.gone) throw new Error('The cable is gone.');
+    const stall = bytes.length > 99 && this.state === 'receiving' && this.faults[this.next]?.stall;
+    if (this.stalled || stall && !stall.used) {                // the cable takes so many bytes of this block, and then nothing until it is opened again
+      if (!this.stalled) this.stalled = true, stall.used = !stall.always, bytes.slice(0, stall.after).forEach(byte => this.hear(byte));
+      this.pass(this.time + 3000);
+      throw new Stall();
+    }
     this.pass(this.time + bytes.length * BYTE);
+    const noise = bytes.length > 99 && this.state === 'receiving' && this.faults[this.next];
+    if (noise?.drops && !noise.used) noise.used = true, bytes = [...bytes].toSpliced(200, noise.drops).slice(0, 1029 - noise.drops);
     for (const byte of bytes) this.hear(byte);
   }
+
+  async again() { this.stalled = false, this.opened = (this.opened ?? 0) + 1; }
 
   // ---- the person at the radio ----
 
@@ -87,6 +98,8 @@ export class Radio {
       return;
     }
     if (this.state !== 'receiving') return;
+    if (this.time - this.last > this.patience) this.input = [];
+    this.last = this.time;
     if (!this.input.length && byte === 0x04) {
       this.say([0x06], this.time + 1);
       this.state = 'done';

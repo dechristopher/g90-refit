@@ -31,7 +31,8 @@ var folder = flag.String("pictures", "", "a `folder` for pictures of the page, t
 
 const faster = 15 // than a radio
 
-// port is what the page finds instead of a real one. window.radio is the radio behind it: web/tests/radio.mjs.
+// port is what the page finds instead of a real one. window.radio is the radio behind it: web/tests/radio.mjs. window.stall: so many blocks from now on, the
+// cable takes half of one, and then the browser waits for it for good, until the port is closed and opened again. As the real one did.
 var port = fmt.Sprintf(`
 window.radio = null;
 class MockPort {
@@ -42,9 +43,14 @@ class MockPort {
       const bytes = await window.radio.read(5 * %d);
       if (bytes.length) c.enqueue(bytes);
     }, 5); }, cancel: () => clearInterval(this.timer) });
-    this.writable = new WritableStream({ async write(bytes) { await window.radio?.write(bytes); if (bytes.length > 99) await new Promise(ok => setTimeout(ok, 15)); } });
+    window.opened = (window.opened ?? 0) + 1;
+    this.writable = new WritableStream({ async write(bytes) {
+      if (bytes.length > 99 && window.stall && !--window.stall) await window.radio.write(bytes.slice(0, 500)), await new Promise(() => {});
+      await window.radio?.write(bytes);
+      if (bytes.length > 99) await new Promise(ok => setTimeout(ok, 15));
+    } });
   }
-  async close() {}
+  async close() { if (this.readable.locked || this.writable.locked) throw new TypeError('The port is in use.'); }
 }
 const ports = [];
 Object.defineProperty(navigator, 'serial', { value: { async requestPort() { ports.push(new MockPort()); return ports[0]; }, async getPorts() { return ports; } } });

@@ -251,6 +251,13 @@ func TestSavingTheFiles(t *testing.T) {
 	}
 }
 
+// The color of the power light, and what the one with the arrow does.
+const (
+	lights = "(() => { const of = name => getComputedStyle(document.querySelector('.lamp.' + name)), up = of('up'); " +
+		"return [of('on').fill, up.animationName, up.animationDuration, up.animationIterationCount].join(' '); })()"
+	usualLights = "rgb(182, 230, 46) none 0s 1"
+)
+
 // From the first file to the last word, and once more the next day.
 func TestFlashingBothUnits(t *testing.T) {
 	t.Parallel()
@@ -269,6 +276,7 @@ func TestFlashingBothUnits(t *testing.T) {
 	p.said("Erasing, ")
 	p.shoot("erasing")
 	p.wait("/^Writing, [5-7][0-9]%$/.test(" + howFar + ")")
+	check.Equal(t, ask[string](p, lights), usualLights) // these are the head's
 	p.click(`[data-key="POWER"]`)
 	check.That(t, !ask[bool](p, isDark), "the screen can be switched off while it tells how far it is")
 	check.That(t, !regexp.MustCompile(`\d|(?i)writing`).MatchString(p.text("#panel")), "the panel tells it, too: %s", p.text("#panel"))
@@ -280,8 +288,16 @@ func TestFlashingBothUnits(t *testing.T) {
 	p.flash(firmware.Head, "r.switchOn(15000); r.switchOff(60000); r.switchOn(90000, { held: true }); r.faults[50] = { noise: true }")
 	p.said("started normally")
 	p.shoot("head-missed")
+	check.Equal(t, ask[string](p, lights), usualLights)
+	p.wait("/^Writing, [2-7][0-9]%$/.test(" + howFar + ")") // as on the real one: red, and the one with the arrow blinks three times a second
+	check.Equal(t, ask[string](p, lights), "rgb(255, 59, 48) blink 0.3333s infinite")
+	for _, color := range []string{"rgb(255, 159, 26)", "rgb(58, 42, 16)"} {
+		p.wait("getComputedStyle(document.querySelector('.lamp.up')).fill === '" + color + "'")
+	}
+	p.shoot("head-writing")
 	p.is("#title", "That's it. 73!")
 	p.received(today(t, firmware.Head))
+	p.wait(lights + " === '" + usualLights + "'")
 	const guide = ".cell a.cta"
 	check.Equal(t, strings.TrimSpace(p.text(guide)), "Open the guide")
 	p.point(guide)
@@ -303,22 +319,65 @@ func TestAnErrorOnTheWayBackToStock(t *testing.T) {
 	p.click("#go")
 	p.flash(firmware.Main, "r.switchOn(3000); r.faults[20] = { error: true }")
 	p.has("#now", "could not erase or write")
-	check.Equal(t, ask[string](p, "document.querySelector('#now').role"), "alert")                // it is read out at once
-	p.wait("/^Writing, [0-9]+%$/.test(" + howFar + ") && !document.querySelector('#lcd').hidden") // and the screen still tells how far it came
-	p.has("#start", "Try again")
+	check.Equal(t, ask[string](p, "document.querySelector('#now').role"), "alert") // it is read out at once
+	check.That(t, strings.HasSuffix(p.text("#now"), "Then press POWER. The transfer starts again by itself."), "it says %s", p.text("#now"))
+	check.Equal(t, p.count("#start"), 0)                                                       // it listens already
 	check.Equal(t, p.count("#other a[href='install.html#troubleshooting'][target=_blank]"), 1) // in a tab of its own, or the files are gone from here
 	p.shoot("error")
 	p.size(390, 1500)
 	p.shoot("phone")
-	p.click("#back")
-	p.shoot("phone-files")
-
-	xgf, err := os.ReadFile(stock("Main", "1.81")) // and the second time it works
+	xgf, err := os.ReadFile(stock("Main", "1.81"))
 	check.That(t, err == nil, "%v", err)
-	p.click("#go")
-	p.flash(firmware.Main, "r.switchOn(3000)")
+	p.radio(firmware.Main, "r.switchOn(3000)") // somebody does what it says, and nothing on the page
 	p.is("#title", "Flash the head unit")
 	p.received(xgf)
+
+	p.flash(firmware.Head, "r.switchOn(3000, { held: true }); r.faults[20] = { error: true }")
+	p.has("#now", "Then hold the VOL knob in and press POWER. The transfer starts again by itself.")
+	p.click("#stop") // or somebody has enough of it
+	p.has("#start", "Try again")
+	p.has("#now", "this unit has no firmware now")
+	p.click("#back")
+	p.shoot("phone-files")
+	p.is("#title", "Flash the main unit")
+}
+
+// On the owner's radio it stood still at 54 %. Stop did nothing, and only loading the page again helped.
+func TestACableThatStalls(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.has("#panel", "Both files verified")
+	p.click("#go")
+	p.flash(firmware.Main, "window.stall = 30; r.switchOn(3000)")
+	p.is("#title", "Flash the head unit") // nobody has to do anything
+	p.received(today(t, firmware.Main))
+	check.Equal(t, ask[int](p, "window.opened"), 2)
+
+	p.flash(firmware.Head, "window.stall = 30; r.switchOn(3000, { held: true })")
+	p.wait("window.stall === 0")
+	ask[bool](p, "(window.confirm = () => true, true)")
+	p.click("#stop")
+	p.has("#start", "Try again")
+	p.click("#start")
+	p.has("#todo", "Hold the VOL knob in and press POWER") // not before the cable is there again
+	p.radio(firmware.Head, "r.switchOn(3000, { held: true })")
+	p.is("#title", "That's it. 73!")
+	p.received(today(t, firmware.Head))
+}
+
+// Somebody pulls the DC cable in the middle, and turns the radio on again before the page has given up.
+func TestTheRadioStartsAgainInTheMiddle(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, usualHigh)
+	p.choose(stock("Main", "1.81"), stock("Disp", "1.81"))
+	p.has("#panel", "Both files verified")
+	p.click("#go")
+	p.flash(firmware.Main, "r.switchOn(3000); r.switchOff(15000); r.switchOn(80000)")
+	p.said("Trying again, ")
+	p.shoot("again")
+	p.is("#title", "Flash the head unit")
+	p.received(today(t, firmware.Main))
 }
 
 func TestTheQuestions(t *testing.T) {

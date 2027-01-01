@@ -75,7 +75,9 @@ You can always do this, even after a transfer that failed. The bootloader is wha
 
 | Problem | What to do |
 |---|---|
-| The transfer stopped | Unplug the DC lead for 5 seconds, plug it back in, and flash the same unit again. Until then that unit won't start, because its old firmware is already erased. The bootloader is still there |
+| The transfer stopped | Unplug the DC lead for 5 seconds, plug it back in, and turn the radio on the way you did before. The page is still listening and starts over by itself. Until then that unit won't start, because its old firmware is already erased. The bootloader is still there |
+| The page says "Trying again" | The radio missed a block, and the page sends it once more. Give it half a minute. If that doesn't help, the page tells you what to do |
+| "The USB cable stopped taking data" | Unplug the cable from the computer, plug it back in, and click Try again |
 | POWER doesn't turn the radio off | This happens when the two units can't talk to each other, for example after a transfer that stopped. Unplug the DC lead for 5 seconds |
 | Nothing happens after you press POWER | Main unit: push the plug all the way into the COMM jack. Head unit: check that you're in the lower jack, and hold VOL before you press POWER |
 | "The radio started normally" | VOL wasn't held in, or you let go too soon. Turn the radio off and try again |
