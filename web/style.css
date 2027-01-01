@@ -78,6 +78,7 @@ h1 { margin-top: 6px; font: 600 clamp(2.25rem, 5.4vw, 3.5rem)/1.08 var(--head); 
 .stage .lamp.up { fill: #3a2a10; transition: none; }
 .stage.head-gets .lamp.on { fill: #ff3b30; filter: drop-shadow(0 0 4px #ff3b3099); }
 .stage.head-gets .lamp.up { fill: #ff9f1a; filter: drop-shadow(0 0 4px #ff9f1a99); animation: blink .3333s step-end infinite; }
+.stage.head-gets.erases .lamp.up { animation-duration: .5s; }
 .stage .touch { fill: transparent; stroke: none; }
 .stage text { fill: #c9ccd1; stroke: none; text-anchor: middle; font: 600 11.5px "Open Sans", sans-serif; }
 .stage text.two { font-size: 9px; text-anchor: start; }
@@ -118,7 +119,7 @@ h1 { margin-top: 6px; font: 600 clamp(2.25rem, 5.4vw, 3.5rem)/1.08 var(--head); 
 @keyframes expand { 0% { transform: scale(0); filter: brightness(0) invert(1); opacity: 0; } 12% { transform: scale(.018); filter: brightness(0) invert(1); opacity: 1; } 42% { transform: scaleY(.018); filter: brightness(0) invert(1); } 70% { transform: none; filter: brightness(.8) invert(.35); } 100% { transform: none; filter: brightness(1) invert(0); } }
 /* twice a second, 470 ms on and 30 ms off, as in the firmware (dial-head) */
 @keyframes wink { 0% { fill: #ff9f1a; filter: drop-shadow(0 0 4px #ff9f1a99); } 94% { fill: #3a2a10; filter: none; } }
-/* three times a second, as the real one does while the head unit is flashed */
+/* while the head unit is flashed: twice a second as long as it erases, then three times a second */
 @keyframes blink { 50% { fill: #3a2a10; filter: none; } }
 @keyframes beckon { 50% { opacity: .55; } }
 

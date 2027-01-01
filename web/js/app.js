@@ -315,6 +315,7 @@ function watch(unit, file) {
   return {
     text: log,
     state(name, erased) {
+      $('stage').classList.toggle('erases', name === 'erasing');   // the light above the arrow is slower then
       const wait = WAIT[unit][name];
       if (wait) {
         if (doing !== 'waiting') doing = 'waiting', render();

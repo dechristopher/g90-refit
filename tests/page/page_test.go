@@ -289,7 +289,8 @@ func TestFlashingBothUnits(t *testing.T) {
 	p.said("started normally")
 	p.shoot("head-missed")
 	check.Equal(t, ask[string](p, lights), usualLights)
-	p.wait("/^Writing, [2-7][0-9]%$/.test(" + howFar + ")") // as on the real one: red, and the one with the arrow blinks three times a second
+	p.wait("/^Erasing, /.test(" + howFar + ") && " + lights + " === 'rgb(255, 59, 48) blink 0.5s infinite'") // red, and the one with the arrow blinks twice a second
+	p.wait("/^Writing, [2-7][0-9]%$/.test(" + howFar + ")")                                                  // and then three times
 	check.Equal(t, ask[string](p, lights), "rgb(255, 59, 48) blink 0.3333s infinite")
 	for _, color := range []string{"rgb(255, 159, 26)", "rgb(58, 42, 16)"} {
 		p.wait("getComputedStyle(document.querySelector('.lamp.up')).fill === '" + color + "'")

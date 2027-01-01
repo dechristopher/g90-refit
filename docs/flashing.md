@@ -753,7 +753,7 @@ A cable in the side jack (V2.0, the head). Turn Break-In off first: then a cable
 425. Unplug the key, and plug in the USB cable, with its other end in the computer: no tone. Pull the other end out of the computer: no tone. Put it back in, and pull it out again: no tone.
 426. Unplug the cable, and plug the key in again: it works a second later.
 427. Flash the head with "Side Jack" still on Straight: no tone when the radio starts again, and none when you pull the cable out, whichever end comes first.
-428. While the head is flashed, the radio on the page has a red power light, and the light above the arrow blinks like the real one.
+428. While the head is flashed, the radio on the page has a red power light, and the light above the arrow blinks like the real one: twice a second while the page says "Erasing", then three times a second.
 
 The page after the transfer that stood still (V2.0, no new firmware; load the page again first):
 
