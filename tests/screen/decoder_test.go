@@ -384,7 +384,7 @@ func TestWhateverComesHasItsColor(t *testing.T) {
 			check.Each(t, fmt.Sprintf("%x %d", version, seed), func(t *testing.T) {
 				r, f, text, own := emu.Rand(seed), withDecoder(t), strings.Repeat(" ", 25), make([]bool, 25)
 				f.Version = version
-				counts, letters := version >= 0x1123, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+				counts, letters := version >= 0x1123 || version >= 0x200 && version < 0x1000, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 				if counts {
 					letters = "EEEEEET5 " // the same again and again: only the count says how many are new
 				}

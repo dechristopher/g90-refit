@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v1.162.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v1.162.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v2.0.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v2.0.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -738,6 +738,14 @@ V1.162 (both units, from the page of the flasher):
 416. System menu, System, Version: the header says FLASHED and today's date, as in 31 Dec 2026. Is the small word easy to read? The region is at the bottom right.
 417. Open the page again after you turn the radio off and on: the same day. The word of the main unit still comes, about half a second later than before.
 418. Another day, flash only one of the units: the header has the new day.
+
+V2.0 (both units, from the page of the flasher, as everybody else will do it). It is V1.162 with another number, so these are about the way there:
+
+419. Write down the settings that matter to you. "Go back to stock 1.81" with both units: does the page do what it says at every step, and does the radio work as stock?
+420. Refit 2.0 from there, the main unit first. The start-up screen says v2.0. System menu, System, Version: 2.0 for both units, the same letters and digits behind both, and FLASHED with today's date.
+421. Your callsign, settings, favorites, CW messages and voice messages: what is still there, and what is not?
+422. The head asks the main unit for its number before it does these. TUNE: the window tells the SWR. POW, then the dial: the power goes down to 0.1 W. CW Focus with the decoder on: each letter comes once, and yours are amber, also with a full line. Side Jack, if you use it: the second key sends.
+423. The files of the release, at the very end: the Version page has the hash of the commit for both units, and no "local".
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). A factory reset has not been tried on the radio.

@@ -9,7 +9,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 39 patches, 84,906 bytes
+## Head unit: 39 patches, 84,898 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -35,7 +35,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `button-head` | 1,732 |  | `button_held` in keyer-head, `press_used_too` in keyer-head, `after_func_pressed` in keyer-head, `is_to_be_changed` in keyer-head | filter-head, define-head, notch-head, peak-head, autotune-head, noise-head | Hold MW, A/B, PRE, CMP or NB: user define 3 to 7. They switch Break-In, the filter mode, the noise blanker, the sideband, the key type, RIT and XIT, a wide span, the notch or the peak filter, tune to a CW station, or open the settings of the notch. FUNC, then hold: choose it. FUNC, then PRE or VM can do the same things. Needs zoom-head, filter-head, keyer-head, xit-head, define-head, notch-head, peak-head and autotune-head before it. |
 | `voltage-head` | 864 | 2 | `power_code` in keyer-head, `news_code` in keyer-head |  | The supply voltage turns amber and then red as the battery runs down, and then less power is sent if wanted. The system menu has the kind of battery. Needs keyer-head and saved-head. |
 | `milliwatt-head` | 476 | 1 | `less_code` in keyer-head | define-head | The power goes down to 0.5, 0.2 and 0.1 W. clean-main does it. And the power that the button function Low Power goes to. Needs keyer-head, define-head and voltage-head before it. |
-| `boot-head` | 1,067 | 3 |  |  | The start-up screen has the logo of G90 Refit instead of Xiegu's, and the version. A saved callsign stays. |
+| `boot-head` | 1,063 | 3 |  |  | The start-up screen has the logo of G90 Refit instead of Xiegu's, and the version. A saved callsign stays. |
 | `knob-head` | 452 | 4 |  |  | A knob with a worn or dirty contact no longer steps the wrong way. Clicks of a good knob count as in stock. |
 | `daylight-head` | 408 |  |  |  | A dark picture on a light screen, to read it in the sun. Needs saved-head before it, and power-head, which has the way to the screen, and menu-head after it. |
 | `dim-head` | 373 | 1 |  |  | The light goes down when nobody touches the radio for a while. Needs saved-head before it and menu-head after it. |
@@ -51,7 +51,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `jack-head` | 862 | 1 |  |  | Side Jack: the CAT port on the side of the head can take a second key, a paddle or a straight key. Needs keyer-head and saved-head before it, menu-head after it, and keyer-main. |
 | `tuner-head` | 453 | 2 |  | define-head, cwview-head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR. Goes after define-head and cwview-head. |
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
-| `menu-head` | 22,262 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
+| `menu-head` | 22,258 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
 ## Main unit: 19 patches, 52,745 bytes
 
