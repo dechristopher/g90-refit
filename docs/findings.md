@@ -29,7 +29,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | No line on the scope when the tuner goes in or out (V1.94) | **radio**: "works great" | `on-radio-2026-12-23-v1.94`, with the head's V1.93 |
 | Filter mode "Edges", Filter Low and High for the knobs, softer CW edges (V1.95) | **radio**: "feels and sounds good" | `on-radio-2026-12-23-v1.95` |
 | Softer sidetone, with a choice of its sound in the system menu (V1.96) | **emulated** only | `G90_{Main,Disp}Unit_v1.96.xgf` |
-| Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **emulated** only | `G90_{Main,Disp}Unit_v1.97.xgf` |
+| Clean TX: limiter and steady power control for SSB, On or Off in the system menu (V1.97) | **radio**: the owner has tried it (reported on 2026-12-31). **emulated**: the numbers for how much it does | `G90_{Main,Disp}Unit_v1.97.xgf` |
 | Peak filter and CW Auto Tune for the held buttons (V1.98) | **emulated** only | `G90_{Main,Disp}Unit_v1.98.xgf`, both units needed |
 | Moving pictures at power-on and power-off, "dit dit" when switching off (V1.99) | pictures **radio**: "look great"; the dits **emulated** only | `on-radio-2026-12-24-v1.99`, the main unit only for the dits |
 | A fourth picture at power-on, "Noise" (V1.100) | **emulated** only | `G90_DispUnit_v1.100.xgf`, the head only |
@@ -79,7 +79,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | CW Focus shows what has just been changed in the corner for 0.75 s, and nothing covers the waterfall any more; the antenna tuner says whether it has matched, and the SWR (V1.137) | **emulated** only | `G90_MainUnit_v1.137.xgf` and `G90_DispUnit_v1.137.xgf`, both units needed for the SWR |
 | In CW Focus every card goes away 1.5 s after the last change, and the corner says what the dial or the volume knob is for as long as it is not for its own; the volume knob is for the volume again after that time (V1.136) | **emulated** only | `G90_DispUnit_v1.136.xgf`; the main unit only has the new number |
 | With "VFO A/B Split" on Full each VFO has its own VFO Scroll; that setting was "VFO A/B" with "Shared", and is "VFO A/B Split" with "Off" now (V1.135) | **emulated** only | `G90_DispUnit_v1.135.xgf`; the main unit only has the new number |
-| 0.5, 0.2 and 0.1 W, and a real 1 W (V1.134) | **emulated** only | `G90_MainUnit_v1.134.xgf` and `G90_DispUnit_v1.134.xgf`, both units needed |
+| 0.5, 0.2 and 0.1 W, and a real 1 W (V1.134) | **radio**: "working nicely" (reported on 2026-12-31) | `G90_MainUnit_v1.134.xgf` and `G90_DispUnit_v1.134.xgf`, both units needed |
 | SWR sweep: hold POW, and the SWR of the antenna is drawn over a whole band, or as a table of all bands (V1.133) | **emulated** only | `G90_MainUnit_v1.133.xgf` and `G90_DispUnit_v1.133.xgf`, both units needed |
 | The ends of the license segments stand still in CW Focus; the SWR as a number; the Version page says which commit a release is from (V1.132) | **emulated** only | `G90_DispUnit_v1.132.xgf`; the main unit only has the new number |
 | The test pages, the tuner's log and the tool for it are gone, and with them 8.5 KB in the main unit and 3.4 KB in the head (V1.131) | **emulated** only | `G90_MainUnit_v1.131.xgf` and `G90_DispUnit_v1.131.xgf` |
@@ -88,13 +88,13 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The tuner calculates with the real parts and sensors, from the log of a radio, and aims at the middle of what the sensors cannot see (V1.128) | **radio**: 0.17 to 0.20 s on seven bands, on five of them clearly better than stock's search. It failed on 80 m, where only stock's found a match | `G90_MainUnit_v1.128.xgf` and `G90_DispUnit_v1.128.xgf`. The search is in the main unit |
 | The tuner has a search of its own, with stock's as a net under it, a page Tuner Test, and a log on the COMM jack (V1.127) | **radio**: seven tunes in 0.12 to 0.57 s, all to where the sensors see nothing any more. The log gave the values for V1.128 | `G90_MainUnit_v1.127.xgf` and `G90_DispUnit_v1.127.xgf`. The search is in the main unit |
 | CW with PTT held is sent again, as on stock (broken in V1.119 to V1.125), and stock's QSK and QSK Time are called Break-In and BK Delay (V1.126) | **emulated** only | `G90_MainUnit_v1.126.xgf` and `G90_DispUnit_v1.126.xgf` |
-| Stuck Key and TX Limit: a key or a PTT that stays down does not keep the transmitter on (V1.125) | **emulated** only | `G90_MainUnit_v1.125.xgf` and `G90_DispUnit_v1.125.xgf`, both units needed |
+| Stuck Key and TX Limit: a key or a PTT that stays down does not keep the transmitter on (V1.125) | **radio**: the owner has tried both (reported on 2026-12-31) | `G90_MainUnit_v1.125.xgf` and `G90_DispUnit_v1.125.xgf`, both units needed |
 | With Straight, Push and Page the scope also fills with what the dial reaches after zooming out (V1.124). The owner saw the waterfall stay empty with Push | **emulated**: both units, before and after | `G90_MainUnit_v1.124.xgf`; the head only has the new number |
 | CW Focus: a screen of its own for CW, with a tall waterfall, two lines of large text, icons for what is on, and small windows and the filter as cards over the waterfall (V1.123) | **emulated** only | `G90_MainUnit_v1.123.xgf` and `G90_DispUnit_v1.123.xgf` |
 | Side Jack: a second key in the head's CAT jack, a paddle or a straight key, next to the one on the back; the test page counts presses and bounces (V1.121) | **radio**: "works perfectly" | `on-radio-2026-12-27-v1.121`, both units needed |
 | A page that shows what a key in the head's CAT jack does, as a test for a second key jack (V1.120) | **radio**: both contacts are detected | `G90_DispUnit_v1.120.xgf`; the main unit only has the new number |
-| BK Delay (stock: QSK Time) has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **emulated** only | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
-| CW has full power from the first dit on (V1.118) | **emulated** only | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
+| BK Delay (stock: QSK Time) has a real 0 ms, RX Delay shortens the mute after CW, and the first element waits for the antenna relay (V1.119) | **radio**: "working nicely" (reported on 2026-12-31) | `G90_MainUnit_v1.119.xgf` and `G90_DispUnit_v1.119.xgf` |
+| CW has full power from the first dit on (V1.118) | **radio**: "working nicely" (reported on 2026-12-31) | `G90_MainUnit_v1.118.xgf`; the head only has the new number |
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 

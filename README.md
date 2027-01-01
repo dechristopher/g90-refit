@@ -120,7 +120,7 @@ tells you how to use other programs and the command line, and what to do if some
 KF1BER uses Refit on the air, with a G90 that has a serial number starting with V. More than 4,000 automatic tests also run the real firmware of both units in an emulator. They compare what Refit and the stock firmware
 receive, send and draw.
 
-Some functions have only run in the emulator so far, for example Clean TX, power below 1 W, the first dit, and the break-in times. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
+Some functions have only run in the emulator so far. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
 differently, please [open an issue](https://github.com/dechristopher/g90-refit/issues/new/choose) and tell us what the Version page shows.
 
 ## Build it yourself
