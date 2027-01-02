@@ -32,6 +32,7 @@ var screens = []struct {
 		return view{span: 8000, frames: 50, letters: inReport + 10, focus: FocusView{View: FocusOn}}.draw(t)
 	}},
 	{"transmit", func(t testing.TB) *emu.Picture { return view{send: true, focus: usual}.draw(t) }},
+	{"fm-repeater", repeater},
 	{"swr-band", func(t testing.TB) *emu.Picture {
 		return sweep(t, NewDipole(7.12e6, DipoleView{Quality: 14, Ohms: 56}), 7_061_500, sweepKey)
 	}},
@@ -62,7 +63,7 @@ var (
 
 // OnPage are those that the site of the flasher shows.
 var OnPage = []string{"stock-main", "refit-main", "contrast-stock", "contrast", "stock-menu", "refit-menu", "dark", "daylight-usual", "cw-focus", "cw-focus-big",
-	"daylight", "start", "swr-band", "swr-bands", "transmit"}
+	"daylight", "start", "swr-band", "swr-bands", "transmit", "fm-repeater"}
 
 // Screens are the names of these pictures.
 func Screens() []string {
@@ -135,6 +136,35 @@ func orElse(v, usual int) int {
 		return usual
 	}
 	return v
+}
+
+// repeater is one on 10 m, which somebody is talking through.
+func repeater(t testing.TB) *emu.Picture {
+	t.Helper()
+	r := onRepeater(t)
+	for n := range 80 {
+		r.Levels = r.band.inFM(r.span, loudness(n))
+		r.Frame()
+	}
+	return r.Look()
+}
+
+// onRepeater is a radio that is ready to talk through one.
+func onRepeater(t testing.TB) radio {
+	t.Helper()
+	const hz = 29_640_000
+	r, tone := newRadio(t, usual), slices.Index(CTCSS, 100)+1
+	r.Version = Version()
+	vfo := Settings + 16*(r.Byte(Settings+0x36)&1)
+	r.Put(vfo+AtFreq, hz)
+	r.PutByte(vfo+AtMode, FM)
+	r.Put(otherVFO, 28_400_000)
+	r.PutHalf(OurSaved+84, tone|WideFM|Shifted)
+	r.palette(0)
+	r.setSpan(48000)
+	r.paint()
+	r.TX, r.Power, r.SWR, r.Signal = false, -1, -1, 256-79
+	return r
 }
 
 // stock is the same band as V1.81 shows it.

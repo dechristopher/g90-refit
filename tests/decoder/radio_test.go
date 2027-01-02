@@ -360,7 +360,7 @@ func TestItRecoversWhenTheMainLoopWasAway(t *testing.T) {
 }
 
 // The notch and the peak filter, which are off here, need the decoder's hook.
-var withoutIt = Without("decoder-main", "notch-main", "peak-main", "noise-main", "voice-main")
+var withoutIt = Without("decoder-main", "notch-main", "peak-main", "noise-main", "voice-main", "comm-main")
 
 // audio_hook stands for two instructions.
 func TestTheAudioIsUndisturbed(t *testing.T) {
@@ -399,7 +399,7 @@ func TestItLeavesTheRAMOfTheOthersAlone(t *testing.T) {
 		check.Each(t, last, func(t *testing.T) {
 			v := AtPaddle(25)
 			if last != "voice-main" {
-				v.Patches = Without("voice-main")
+				v.Patches = Without("voice-main", "comm-main")
 			}
 			a := onAir(t, nil, 0.05, v)
 			check.Equal(t, a.Has("voice"), last == "voice-main")

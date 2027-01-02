@@ -59,9 +59,11 @@ const (
 	MicKey = 0x400 // in emu.Keys
 )
 
-// Cells is the controller of the flash and the memory behind it. Anything the real one would not take ends the test.
+// Cells is the controller of the flash and the memory behind it. Anything the real one would not take ends the test. So does anything that could read the
+// flash while it is busy: a program in there, an interrupt, or the data cache.
 type Cells struct {
 	m       *emu.Machine
+	Hangs   bool  // it stays busy. The program then does not wait for as long as it would, but goes on as if it had
 	Erased  []int // sectors
 	Words   int   // so many were written
 	Sticks  bool  // erasing does nothing
@@ -75,6 +77,7 @@ type Cells struct {
 
 func newCells(m *emu.Machine) *Cells {
 	c := &Cells{m: m, Locked: true}
+	m.RunsIn(VoiceState)
 	m.PutHalf(ChipSize, 0, 1024)
 	m.Put(FlashOption, 0x0FFFAAED)
 	m.Put(controller, 0x705)
@@ -87,7 +90,10 @@ func newCells(m *emu.Machine) *Cells {
 func (c *Cells) read(at, _ int) {
 	switch at - controller {
 	case 0xC:
-		c.m.Put(at, c.status)
+		c.m.Put(at, c.status|b2i(c.Hangs)<<16)
+		if c.Hangs {
+			c.m.SetReg(emu.R6, 1) // the last time that it looks
+		}
 		if c.broken != 0 {
 			c.m.Put(c.broken, 0x12345678)
 		}
@@ -113,6 +119,7 @@ func (c *Cells) register(at, size, value int) {
 		check.That(t, !c.Locked, "the controller is locked")
 		c.Locked, c.control = value>>31 != 0, value&0x7FFFFFFF&^(1<<16)
 		if value&(1<<16) != 0 {
+			c.isAlone()
 			sector := value >> 3 & 15
 			check.That(t, value&^(0xF<<3) == 0x10202 && sector >= 8 && sector <= 11, "it would erase with %#x", value)
 			if !c.Sticks {
@@ -125,7 +132,16 @@ func (c *Cells) register(at, size, value int) {
 	}
 }
 
+// isAlone makes sure that nothing but this piece of program, which is in RAM, can want something from the flash.
+func (c *Cells) isAlone() {
+	pc := c.m.Reg(emu.PC)
+	check.That(c.m.T, pc >= VoiceState && pc < VoiceState+0x400, "the program is at %#x", pc)
+	check.Equal(c.m.T, c.m.Reg(emu.PRIMASK), 1, "the interrupts are on")
+	check.Equal(c.m.T, c.m.Word(controller)&(1<<10), 0, "the data cache is on")
+}
+
 func (c *Cells) program(at, size, _ int) {
+	c.isAlone()
 	check.That(c.m.T, size == 4 && at%4 == 0 && at >= Sectors && !c.Locked && c.control == 0x201, "%d bytes for %#x of the flash", size, at)
 	check.That(c.m.T, c.m.Word(at) == -1, "%#x is written twice", at)
 	if c.Words++; c.Words == c.Fails { // as if this cell were worn out
@@ -168,6 +184,19 @@ func NewBooth(t testing.TB, v RadioView) *Booth {
 	b.Passes(2)
 	b.Clear()
 	return b
+}
+
+// OnReset is what happens when the unit starts again. The bootloader is not here, so then comes the top of the main loop.
+func (b *Booth) OnReset(f func()) {
+	const at = 0xE000ED0C
+	b.PutHalf(0x40020414, 1<<8) // PB8 holds the supply, since power-on. Without it fault-main takes the radio for switched off
+	b.OnWrite(at, at+3, func(_, _, value int) {
+		check.Equal(b.T, value, 0x05FA0004)
+		f()
+		b.SetReg(emu.PRIMASK, 0)
+		b.SetReg(emu.PC, topOfLoop)
+		b.Halt()
+	})
 }
 
 func junk(random func(int) int, size int) []byte {

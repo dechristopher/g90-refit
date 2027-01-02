@@ -54,6 +54,7 @@ int page_on(uc_engine *uc, Page *p);
 enum { GO_STUB, GO_CODE, GO_READ, GO_WRITE };
 int go_hook(uc_engine *uc, uc_hook *handle, int kind, uint32_t first, uint32_t last, uintptr_t who);
 int start(uc_engine **uc);
+int allow(uc_engine *uc, uint32_t page);
 int forget(uc_engine *uc, uint32_t first, uint32_t end);
 int forget_all(uc_engine *uc);
 

@@ -13,8 +13,11 @@ import (
 // The Version page of the system menu, and what the two units tell each other for it.
 
 const (
-	Reply     = 0x2000D7F0 // the first 16 bytes of the frame that the main unit answers with
-	FromMain  = 0x20005678 // where the head has them
+	Reply    = 0x2000D7F0 // the first 16 bytes of the frame that the main unit answers with
+	FromMain = 0x20005678 // where the head has them
+
+	FrameIsHere = 0x20000334 // of the head: 1 = a new one has come
+
 	Asked     = 0x200080E4 // not 0: the head knows what the main unit was built from, or that it does not say
 	BuiltText = 0x20008108 // and this is it
 	BuiltFrom = 0x2000BC80 // the main unit's own text

@@ -673,6 +673,25 @@ func TestEveryMessageHasItsOwnPlace(t *testing.T) {
 	check.That(t, b.Told().State == IsEmpty && !b.Busy() && !b.Transmitting(), "it sends nothing: %+v", b.Told())
 }
 
+// The page can be closed right after SAVE, or the head can ask for something else. Up to 2.1 the message was never written then.
+func TestItIsSavedEvenIfThePageIsClosedAtOnce(t *testing.T) {
+	t.Parallel()
+	for _, closed := range []bool{true, false} {
+		b := NewBooth(t, RadioView{})
+		b.Record(Short(), 2)
+		b.Ask(SaveIt, 2, 0)
+		b.Passes(1)
+		if closed {
+			b.AskNothing()
+		} else {
+			b.Ask(LookAt, 1, 0)
+		}
+		b.Passes(40)
+		b.Do(LookAt, 2)
+		check.Equal(t, b.Told().State, IsSaved, "closed:", closed)
+	}
+}
+
 func TestDeleteDropsANewRecordingFirst(t *testing.T) {
 	t.Parallel()
 	b := NewBoothWith(t, RadioView{})
@@ -741,6 +760,31 @@ func TestAWornOutCellIsNoticed(t *testing.T) {
 	check.Equal(t, b.Told().State, IsEmpty, "half a message is none")
 }
 
+// Cells looks at each word and each erase: this program is in RAM then, the interrupts are off, and so is the data cache. Here is that it ends well.
+func TestAfterWritingAllIsAsBefore(t *testing.T) {
+	t.Parallel()
+	const access = 0x40023C00
+	b := NewBooth(t, RadioView{})
+	for range 2 { // the second time with an erase
+		check.Equal(t, b.Keep(Short(), 0).State, IsSaved)
+		check.Equal(t, []int{b.Reg(emu.PRIMASK), b.Word(access) & 0x1F00}, []int{0, 0x700}, "interrupts, caches")
+		check.That(t, b.Cells.Locked, "the flash is open")
+	}
+	check.Equal(t, b.Cells.Erased, []int{8})
+}
+
+// It cannot stay busy, but the same processor has done that in other radios, and then nothing else can run. Up to the first V2.2 it waited for ever.
+func TestAFlashThatStaysBusy(t *testing.T) {
+	t.Parallel()
+	b, starts := NewBooth(t, RadioView{}), 0
+	b.OnReset(func() { starts++ })
+	b.Record(Short(), 0)
+	b.Cells.Hangs = true
+	b.Ask(SaveIt, 0, 0)
+	b.Until(60, func() bool { return starts > 0 })
+	check.Equal(t, []int{starts, b.Word(VoiceState)}, []int{1, 0}, "and then it knows nothing of a message that it writes")
+}
+
 // The converter goes on playing the last two blocks for the second or two that an erase takes. And the head knows by then.
 func TestTheLoudspeakerIsSilentWhileTheProcessorWaits(t *testing.T) {
 	t.Parallel()
@@ -783,7 +827,7 @@ func TestWithoutAMessageNothingChanges(t *testing.T) {
 				return b.Log, b.Word(KeyReply)
 			}
 			ours, reply := run(refit)
-			before, reply0 := run(Without("voice-main"))
+			before, reply0 := run(Without("voice-main", "comm-main"))
 			check.That(t, len(SentIn(ours)) > 10000 && slices.ContainsFunc(ours, func(row Row) bool { return row.Transmitting }), "nothing is sent")
 			check.Equal(t, len(ours), len(before))
 			for n := range ours {

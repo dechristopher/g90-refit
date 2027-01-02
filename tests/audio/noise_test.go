@@ -20,7 +20,7 @@ const (
 	noiseSize  = 0x3800
 )
 
-var withoutBoth = Without("noise-main", "voice-main")
+var withoutBoth = Without("noise-main", "voice-main", "comm-main")
 
 func TestNoiseGetsQuieter(t *testing.T) {
 	t.Parallel()

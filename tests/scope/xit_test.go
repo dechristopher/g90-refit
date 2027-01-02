@@ -126,6 +126,68 @@ func TestTheMainUnitTransmitsThere(t *testing.T) {
 	}
 }
 
+// For a repeater it is 100 kHz lower. In the byte that says so, an older head has the number of the memory channel.
+func TestTheInputOfARepeater(t *testing.T) {
+	t.Parallel()
+	m := emu.New(t, emu.MainPatches()...)
+	for _, c := range []struct{ less, fm, want int }{{0, 0, 29_640_250}, {0, 0xFF, 29_640_250}, {FMIsOurs, 13 | WideFM, 29_640_250},
+		{FMIsOurs, Shifted, 29_540_250}, {FMIsOurs | 2, Shifted | 13 | WideFM, 29_540_250}} {
+		m.Put(Frame+0x54, 2*250<<16)
+		m.PutByte(Frame+AtLess, c.less)
+		m.PutByte(Frame+AtFM, c.fm)
+		m.SetReg(emu.R5, 29_640_000)
+		m.SetReg(emu.SP, m.Stack-0x100)
+		m.RunCode(0x0800BFAC, 0x0800BFB2)
+		hz := math.Float64frombits(binary.LittleEndian.Uint64(emu.Words(m.Reg(emu.R0), m.Reg(emu.R1))))
+		check.Equal(t, hz, float64(c.want), c)
+	}
+}
+
+// And down to the chip, a VersaClock 5 with a crystal of 26 MHz, which has to run at four times the frequency. Stock's own program sets it.
+func TestTheSynthesizerGetsThere(t *testing.T) {
+	t.Parallel()
+	m, chip := emu.New(t, emu.MainPatches()...), map[int]int{}
+	m.Skip(0x0800DFAC) // a delay
+	m.Stub(0x0800AC68, func(a [4]int) int {
+		check.Equal(t, a[0], 0xD4, "the chip")
+		data := m.Read(a[1], a[2])
+		for n, v := range data[1:] {
+			chip[int(data[0])+n] = int(v)
+		}
+		return 0
+	})
+	m.Put(0x2000BC68, 0x0800ACC1, 0x0800AC95) // what stock does with it at the start, and for a frequency
+	m.Call(0x0800ACC0)
+	for _, c := range []struct{ fm, want int }{{13 | WideFM, 29_640_000}, {13 | WideFM | Shifted, 29_540_000}, {0, 29_640_000}} {
+		m.PutByte(Frame+AtLess, FMIsOurs)
+		m.PutByte(Frame+AtFM, c.fm)
+		m.SetReg(emu.R5, 29_640_000)
+		m.SetReg(emu.SP, m.Stack-0x100)
+		m.RunCode(0x0800BFAC, 0x0800BFBC)
+		up := float64(chip[0x17]<<4|chip[0x18]>>4) + float64(chip[0x19]<<16|chip[0x1A]<<8|chip[0x1B])/(1<<24)
+		down := float64(chip[0x2D]<<4|chip[0x2E]>>4) + float64(chip[0x22]<<22|chip[0x23]<<14|chip[0x24]<<6|chip[0x25]>>2)/(1<<24)
+		check.Near(t, 26e6*up/2/down/4, float64(c.want), 0.1, "Hz")
+	}
+}
+
+// The line for the transmitter is off the scope then, and the one for the receiver is there. While it transmits all is where it would be without a shift.
+func TestTheLineOfARepeater(t *testing.T) {
+	t.Parallel()
+	for _, code := range []int{0, 50} {
+		for _, way := range []int{0, 2, 4, 6} { // VFO Scroll
+			h := zoomed(t, code, FM, 700, emu.HeadPatches()...)
+			h.Main = Version()
+			h.Put(Settings+AtFreq+16*(h.Byte(Settings+0x36)&1), 29_640_000)
+			h.PutByte(More+1, h.Byte(More+1)&^6|way)
+			receiving, sending := LineAt(h, false), LineAt(h, true)
+			check.That(t, receiving != NoLine && sending != NoLine, "there is no line: %d, %d", receiving, sending)
+			h.PutHalf(OurSaved+84, Shifted)
+			check.Equal(t, LineAt(h, false), NoLine, code, way)
+			check.Equal(t, LineAt(h, true), sending, code, way)
+		}
+	}
+}
+
 // The line does not move when the key goes down, and the transmitted carrier appears on it.
 func TestLineAndCarrierAgree(t *testing.T) {
 	t.Parallel()

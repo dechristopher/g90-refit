@@ -70,9 +70,18 @@
 <p>The <a href="guide.html">guide</a> shows what to try next.</p>
 <h2 id="update-refit">Update Refit <a class="link-here" href="#update-refit" aria-label="Link to: Update Refit">#</a></h2>
 <p>Do the same again with the new version, right over the old one. In the same browser, you don't even need Xiegu's files again.</p>
-<p>Your settings, callsign and CW messages stay. We don't know yet about the voice messages, which are in the main unit. A factory reset does erase the callsign.</p>
+<p>Your settings, callsign and CW messages stay. A factory reset does erase the callsign.</p>
+<h3 id="keep-your-voice-messages">Keep your voice messages <a class="link-here" href="#keep-your-voice-messages" aria-label="Link to: Keep your voice messages">#</a></h3>
+<p>They're in the main unit, and flashing it erases them. If your radio already has Refit 2.2 or later, the flasher page can save them first:</p>
+<ol>
+<li>At the main unit, click &quot;Save them first&quot;. Leave the radio on, with the cable in the COMM jack, and click Save. Your radio doesn't change.</li>
+<li>Click &quot;Flash the main unit&quot;. The radio restarts for the update by itself. If it stays off, press POWER.</li>
+<li>When the main unit is done, leave the cable where it is and click Restore. The page waits until the radio is back on, which takes about 15 seconds, and tells you when the messages are in.</li>
+</ol>
+<p>Saving and restoring each take about 6 seconds for a full message. You can also restore them later, because the copy stays in your browser until then, or save them as WAV files.</p>
+<p>Versions 2.0 and 2.1 can't send their messages, so you'll have to record them again. Flashing only the head unit leaves them alone.</p>
 <h2 id="go-back-to-the-stock-firmware">Go back to the stock firmware <a class="link-here" href="#go-back-to-the-stock-firmware" aria-label="Link to: Go back to the stock firmware">#</a></h2>
-<p>Click &quot;Go back to stock 1.81&quot; on the flasher page and go through the same steps. The stock firmware keeps its own settings and ignores the ones that only Refit has.</p>
+<p>Click &quot;Go back to stock 1.81&quot; on the flasher page and go through the same steps. The stock firmware keeps its own settings and ignores the ones that only Refit has. If you save your <a href="#keep-your-voice-messages">voice messages</a> first, you can restore them when you install Refit again.</p>
 <p>You can always do this, even after a transfer that failed. The bootloader is what receives new firmware, and the flasher never writes to it.</p>
 <h2 id="troubleshooting">Troubleshooting <a class="link-here" href="#troubleshooting" aria-label="Link to: Troubleshooting">#</a></h2>
 <table>
@@ -98,6 +107,10 @@
 <tr>
 <td data-is="Problem">POWER doesn't turn the radio off</td>
 <td data-is="What to do">This happens when the two units can't talk to each other, for example after a transfer that stopped. Unplug the DC lead for 5 seconds</td>
+</tr>
+<tr>
+<td data-is="Problem">&quot;Voice messages not saved&quot; or &quot;not restored&quot;</td>
+<td data-is="What to do">Turn the radio off and on, and click Try again. A copy that the page has saved stays in your browser until the radio has the messages</td>
 </tr>
 <tr>
 <td data-is="Problem">Nothing happens after you press POWER</td>
@@ -129,12 +142,12 @@
 <h2 id="use-another-program">Use another program <a class="link-here" href="#use-another-program" aria-label="Link to: Use another program">#</a></h2>
 <p>You need the two patched files first. The easy way is &quot;Save files&quot; on the flasher page.</p>
 <p>You can also make them without a browser. For that, you need <a href="https://go.dev">Go</a>, a copy of this repository, a <a href="https://github.com/dechristopher/g90-refit/releases">release</a> and Xiegu's two files:</p>
-<pre><code>go run ./cmd/g90fw apply G90_Refit_v2.1.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
+<pre><code>go run ./cmd/g90fw apply G90_Refit_v2.2.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
 </code></pre>
-<p>Either way, you get <code>G90_MainUnit_v2.1.xgf</code> and <code>G90_DispUnit_v2.1.xgf</code>. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.</p>
-<p>Then flash them with <a href="https://github.com/DaleFarnsworth/g90updatefw">g90updatefw</a> by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above. Do one unit at a time:</p>
-<pre><code>g90updatefw G90_MainUnit_v2.1.xgf PORT
-g90updatefw G90_DispUnit_v2.1.xgf PORT
+<p>Either way, you get <code>G90_MainUnit_v2.2.xgf</code> and <code>G90_DispUnit_v2.2.xgf</code>. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.</p>
+<p>Then flash them with <a href="https://github.com/DaleFarnsworth/g90updatefw">g90updatefw</a> by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above, but these programs can't save your voice messages. Do one unit at a time:</p>
+<pre><code>g90updatefw G90_MainUnit_v2.2.xgf PORT
+g90updatefw G90_DispUnit_v2.2.xgf PORT
 </code></pre>
 <p><code>PORT</code> is your serial port: something like <code>COM5</code> on Windows, <code>/dev/cu.…</code> on a Mac, or <code>/dev/ttyUSB0</code> on Linux.</p>
 <ul>

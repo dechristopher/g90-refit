@@ -416,6 +416,16 @@ func TestOldCharactersDoNotAppearWhenTheEditorOpens(t *testing.T) {
 	isSaved(h, 1, "K", 0)
 }
 
+// Stock looks at POWER in its main loop, and not while the editor is open. So that closes, as with EXIT, and the main loop switches off.
+func TestPowerClosesTheEditor(t *testing.T) {
+	t.Parallel()
+	const powerTime = 0x200071C2 // stock counts it down while POWER is held
+	h := head(t)
+	EditMessage(h, 1, edits("CQ", EditDo(func() { h.PutHalf(emu.PowerPin, 0); h.PutHalf(powerTime, 20) }), "D", EditDo(func() { h.PutHalf(powerTime, 0) }),
+		EditDial(0))...)
+	check.Equal(t, []int{h.Half(powerTime), h.Word(emu.MessagesPage)}, []int{0, 0}, "nothing is saved")
+}
+
 func TestTheEditor(t *testing.T) {
 	t.Parallel()
 	h := head(t)
@@ -621,7 +631,7 @@ func TestTheStackStaysClearOfOurRAM(t *testing.T) {
 	h.Spectrum(slices.Repeat([]int{5}, 160))
 	data := h.Read(free, end-free)
 	// the light of FUNC; saved-head's clocks; where the scope is; the number for the SWR, and if TX is there; saved-head's again
-	for _, ours := range [][2]int{{0x2000981C, 0x2000981D}, {0x20009898, 0x200098A0}, {0x200098A0, 0x200098AC}, {0x200098B6, 0x200098BB}, {0x200098BC, 0x200098BE}} {
+	for _, ours := range [][2]int{{0x2000981C, 0x2000981D}, {0x20009898, 0x200098A0}, {0x200098A0, 0x200098AC}, {0x200098B6, 0x200098BC}, {0x200098BC, 0x200098BE}} {
 		part := data[ours[0]-free : ours[1]-free]
 		check.That(t, slices.ContainsFunc(part, func(b byte) bool { return b != pattern }), "nothing is at %#x", ours[0])
 		for n := range part {

@@ -27,7 +27,7 @@ enum setting_number {
     IAMBIC, DAH_RATIO, BREAK_IN, BREAK_IN_DELAY, CW_TONE, CW_VOLUME, CW_DECODER, CW_MESSAGE, MIC_GAIN, MIC_INPUT, COMPRESSOR, VOX, VOX_GAIN, ANTI_VOX,
     VOX_DELAY, VOICE_MESSAGE, POWER, SWR_LIMIT, SPLIT, TUNER, RIT, XIT, SPAN, AVERAGING, VFO_A_B, RX_DELAY, WAS_JACK_TEST, SIDE_JACK, DAYLIGHT,
     DIM_AFTER, LOW_POWER, CW_VIEW, STUCK_KEY, TIME_LIMIT, SWR_SWEEP, DIAL_RETURNS, RECENTER, CONTRAST, CW_TEXT, COUNTRY, DE_FUNC, BUTTON_POWER, F_PRE, F_VM,
-    FUNC_WINK, LINES
+    FUNC_WINK, FM_TONE, FM_SHIFT, FM_DEVIATION, LINES
 };
 
 enum part { NAME, PURPOSE, BUTTON, FIRST_CHOICE };
@@ -151,6 +151,12 @@ static const struct line {
     [COUNTRY] = {TEXT("Country" "|Whose bands and licenses\ncount. If yours is not\nthere, take its region."), OURS(country)},
     [LICENSE] = {TEXT("License" "|The frequency turns amber\nwhere this license may not\nsend. It only warns."), OURS(license)},
 
+    [FM_TONE] = {TEXT("FM Tone" "|Opens a repeater (CTCSS).\nUsed in FM from 29 MHz up.\nYou do not hear it."), OURS(fm_tone)},
+    [FM_SHIFT] = {TEXT("FM Shift" "|For FM repeaters on 10 m." "|" "|You send on the dial" "|From 29.61 MHz up you send\n100 kHz below the dial"),
+                  OURS(fm_shift), .says = EACH_CHOICE},
+    [FM_DEVIATION] = {TEXT("FM Deviation" "|How loud others hear you." "|" "|As Xiegu has it, quieter" "|As most repeaters want it.\nOnly from 29 MHz up"),
+                      OURS(fm_deviation), .says = EACH_CHOICE},
+
     [RIT] = {TEXT("RIT" "|Moves what you hear. You\nstill send on the dial." "|Button: hold DIAL"), OURS(offsets[0]), .knob = TURN_RIT, .digits = 3,
             .first = 2},
     [XIT] = {TEXT("XIT" "|Moves what you send. You\nstill hear on the dial." "|Button: FUNC, hold DIAL"), OURS(offsets[1]), .knob = TURN_XIT,
@@ -228,7 +234,8 @@ static const struct topic {
           BREAK_IN, BREAK_IN_DELAY, RX_DELAY, CW_VIEW, CW_DECODER, CW_TEXT, DECODER, KEY_TYPE, IAMBIC, DAH_RATIO, SIDE_JACK, KEY_DEBOUNCE, STUCK_KEY),
     TOPIC("Voice", "Microphone, VOX, messages,\nand sound from a computer.", MIC_GAIN, COMPRESSOR, CLEAN_TX, VOICE_MESSAGE, VOX,
           VOX_GAIN, VOX_DELAY, ANTI_VOX, MIC_INPUT, AUX_IN, AUX_OUT),
-    TOPIC("Transmit", "Power, antenna, and where\nyou may send.", POWER, BUTTON_POWER, TUNER, SWR_SWEEP, SWR_LIMIT, TIME_LIMIT, COUNTRY, LICENSE),
+    TOPIC("Transmit", "Power, antenna, repeaters,\nand where you may send.", POWER, BUTTON_POWER, TUNER, SWR_SWEEP, SWR_LIMIT, TIME_LIMIT, FM_TONE,
+          FM_SHIFT, FM_DEVIATION, COUNTRY, LICENSE),
     TOPIC("Tuning", "The dial, both VFOs, RIT,\nXIT, split, BAND keys.", RIT, XIT, SPLIT, FAST_DIAL, DIAL_RETURNS, BAND_STACK, VFO_A_B),
     TOPIC("Display", "Scope, waterfall, colors,\nbrightness.", SPAN, AVERAGING, CONTRAST, PALETTE, VFO_SCROLL, RECENTER, DAYLIGHT, BACKLIGHT,
           DIM_AFTER),

@@ -14,6 +14,7 @@ type Radios struct {
 	Main  *Booth
 	Now   int  // ms
 	Ticks bool // the head counts its half ms, too, for which the limits of the transmitter and some settings wait
+	Gone  bool // the main unit stands still, and the head only has its last frame
 	wire  []sent
 	at    int // where the head goes on after a delay, or 0
 	left  int // ms of it
@@ -82,12 +83,15 @@ func (r *Radios) Run(ms int) {
 			copy(m.Config, r.wire[0].frame[:len(m.Config)])
 			r.wire = r.wire[1:]
 		}
-		m.runFor(1)
-		if r.Now%10 == 0 {
-			m.PassesOf(1, 0)
-		}
-		if r.Now%40 == 0 {
-			h.Put(FromMain+8, m.Word(KeyReply))
+		if !r.Gone {
+			m.runFor(1)
+			if r.Now%10 == 0 {
+				m.PassesOf(1, 0)
+			}
+			if r.Now%40 == 0 {
+				h.Put(FromMain+8, m.Word(KeyReply))
+				h.PutByte(FrameIsHere, 1)
+			}
 		}
 		if !r.InPage() && r.left <= 0 {
 			r.left = 10

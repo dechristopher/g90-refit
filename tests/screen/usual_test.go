@@ -355,6 +355,72 @@ func TestRITAndXITHaveTheColorsOfTheirLines(t *testing.T) {
 	}
 }
 
+// The shift and the tone for a repeater are below RIT and XIT, and stay there while it transmits.
+func TestTheSignOfARepeater(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		fm, hz, mode, rit, xit, row int
+		said                        string
+	}{{13 | 0x80, 29_640_000, FM, 0, 0, 9, "-100k T100.0"}, {50 | 0x80 | 0x40, 29_700_000, FM, -500, 0, 17, "-100k T254.1"},
+		{0x80, 29_640_000, FM, 10, -10, 25, "-100k"}, {1, 29_640_000, FM, 0, 0, 9, "T67.0"}, {13 | 0x80, 29_600_000, FM, 0, 0, 9, "T100.0"},
+		{0x40, 29_640_000, FM, 0, 0, 9, ""}, {0xFFFF, 29_640_000, FM, 0, 0, 9, ""}, {13 | 0x80, 29_640_000, USB, 0, 0, 9, ""}, {13 | 0x80, 28_400_000, FM, 0, 0, 9, ""}} {
+		check.Each(t, c, func(t *testing.T) {
+			f := usual(t, FocusView{RIT: c.rit, XIT: c.xit})
+			f.Version, f.Levels, f.Power = Version(), Flat(0), 100
+			f.PutHalf(OurSaved+84, c.fm)
+			vfo := Settings + 16*(f.Byte(Settings+0x36)&1)
+			f.Put(vfo+AtFreq, c.hz)
+			f.PutByte(vfo+AtMode, c.mode)
+			f.Frames(3)
+			check.Equal(t, onScope(f, c.row, InAmber), c.said)
+			sendNow(f, 4)
+			check.Equal(t, onScope(f, 17, InAmber), c.said, "while it transmits")
+			check.Equal(t, onScope(f, 1, InGreen), "10.0 W")
+		})
+	}
+}
+
+// NFM has 2.5 kHz of deviation. With 5 kHz it is called FM, and only as long as the radio would send that.
+func TestWideFMIsNotCalledNFM(t *testing.T) {
+	t.Parallel()
+	const narrow, wide = 13 | 0x80, 13 | 0x80 | 0x40
+	f := usual(t, FocusView{})
+	f.Version, f.Levels = Version(), Flat(0)
+	vfo := Settings + 16*(f.Byte(Settings+0x36)&1)
+	for _, c := range []struct {
+		what         string
+		fm, hz, mode int
+		named        string
+	}{{"narrow", narrow, 29_640_000, FM, "NFM"}, {"wide", wide, 29_640_000, FM, "FM"}, {"narrow again", narrow, 29_640_000, FM, "NFM"},
+		{"wide", wide, 29_000_000, FM, "FM"}, {"the dial goes below 29 MHz", wide, 28_999_990, FM, "NFM"}, {"and back", wide, 29_000_000, FM, "FM"},
+		{"another mode", wide, 29_000_000, AM, "AM"}, {"FM again", wide, 29_000_000, FM, "FM"}, {"never saved", 0xFFFF, 29_640_000, FM, "NFM"}} {
+		f.PutHalf(OurSaved+84, c.fm)
+		f.Put(vfo+AtFreq, c.hz)
+		f.PutByte(vfo+AtMode, c.mode)
+		f.Frames(3)
+		check.Equal(t, modeShown(f), c.named, c.what)
+	}
+	sendNow(f, 4)
+	check.Equal(t, modeShown(f), "NFM", "while it transmits")
+	f.PutHalf(OurSaved+84, wide)
+	f.Frames(3)
+	check.Equal(t, modeShown(f), "FM", "while it transmits")
+	f.Version = 0x201 << 16 // the main unit knows nothing about it
+	f.Frames(3)
+	check.Equal(t, modeShown(f), "NFM", "with an older main unit")
+}
+
+func modeShown(f *Focus) string {
+	f.T.Helper()
+	r, said := emu.Reader{Picture: f.LCD, T: f.T}, ""
+	for n := range 3 {
+		c, err := r.TryCell(2+6*n, 14, emu.Small)
+		check.That(f.T, err == nil, "letter %d: %v", n, err)
+		said += string(rune(c.Letter))
+	}
+	return strings.TrimSpace(said)
+}
+
 func TestAStrongSignalDoesNotRunIntoTheNumbers(t *testing.T) {
 	// Each letter has black around it, whatever is behind.
 	t.Parallel()

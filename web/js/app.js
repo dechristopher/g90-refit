@@ -1,6 +1,6 @@
 // The page: which files, then the main unit, then the head. Every step is a title, a view of the radio, and a panel.
 
-import { BLOCK, flash, RadioError, Stopped } from './bootloader.js';
+import { flash, RadioError, Stopped } from './bootloader.js';
 import { back, front, side } from './drawings.js';
 import { gallery } from './gallery.js';
 import { Lcd } from './lcd.js';
@@ -16,6 +16,11 @@ const lcd = new Lcd($('lcd')), STEPS = ['files', 'main', 'head', 'done'], NAME =
 
 let release = null, early = false, goal = 'refit', step = 'files', port = null, stop = false;
 let doing = '', before = '';                                   // with the radio: '' nothing, 'waiting' for it, 'going'; the same when the page was last drawn
+let asks = ['main', 'waiting'];                                // what of it: where in WAIT
+let part = '';                                                 // the voice messages, if the main unit's step is about them: save, saved, none, older, restore, restored
+let home = 'main', fresh = false;                              // the step that they were asked for from; has the main unit just been flashed
+let voices = null;                                             // the copy of them: { chip, messages, waits }. waits: they are not in the radio again yet
+let news = null;                                               // what came of it: { back, newer }, numbers of messages
 let percent = null;                                            // how much of the unit is written, also when it broke off there
 let said = '', trouble = '', fetched = false;                  // about the files; what went wrong with a unit; has Xiegu's page been opened
 const stock = {}, own = {}, flashed = {};                      // unit: { name, bytes }; what is to go in, if it is somebody's own; unit: true
@@ -114,7 +119,7 @@ function files() {
   $('panel').replaceChildren(soon ? notice(sign('', CLOCK), 'Refit is not out yet', 'You will find the first release on this page.', elsewhere ? '' : 'You can already go back to stock 1.81 here, or flash your own files.', el('a', { class: 'cta', href: '#gallery', html: `See what it does ${ARROW}` }))
     : elsewhere ? notice(sign('', LAPTOP), 'Continue on a computer', 'To flash your radio, open this page in Chrome, Edge or Firefox on a computer. This device cannot use the USB cable.', '', button('send', navigator.share ? 'Send the link' : 'Copy the link', send))
     : el('div', { class: 'cells' }, first, second, third));
-  others(refit && !soon && el('a', { href: '#gallery' }, 'See what\'s new'), elsewhere && !soon ? link('here', 'Save the files here', () => { here = true, render(); }, true) : null, ...elsewhere ? [] : Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
+  others(refit && !soon && el('a', { href: '#gallery' }, 'See what\'s new'), voices?.waits && goal !== 'stock' && canFlash() && link('restore-voices', 'Restore your voice messages', () => talk('restore')), elsewhere && !soon ? link('here', 'Save the files here', () => { here = true, render(); }, true) : null, ...elsewhere ? [] : Object.keys(OTHER).filter(key => key !== goal).map(key => link(`goal-${key}`, OTHER[key], () => { goal = key, said = '', render(true); }, true)));
   $('view').innerHTML = front([], true);
   usual({ unit: refit ? 'G90 Refit' : 'Xiegu G90', line: soon ? 'Not out yet' : all ? 'Ready' : count ? `${count} of 2 files` : refit ? 'for OEM 1.81' : goal === 'stock' ? 'OEM firmware' : 'Your files', big: refit ? release?.version ?? '' : goal === 'stock' ? '1.81' : '', meter: null, note: '',
     tiles: Object.keys(UNITS).map(unit => [unit.toUpperCase(), has[unit] ? '#00ff00' : '#6a6a70']) });
@@ -125,27 +130,93 @@ function notice(sign, title, text, note, act) {
   return el('div', { class: 'notice' }, sign, el('div', {}, el('h2', { id: 'todo', role: 'status' }, title), el('p', { class: 'say', id: 'now', role: !!trouble && 'alert' }, text), note && el('p', {}, note)), el('div', { class: 'act' }, act));
 }
 const sign = (name, d) => el('span', { class: `num ${name}`, html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` });
-const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4', LAPTOP = 'M5 5.5h14v10h-14zM2.5 18.5h19', CLOCK = 'M12 7v5.5l3.5 2M12 3.5a8.5 8.5 0 1 0 .01 0';
+const POWER = 'M12 3.5v8M7 6.6a7.5 7.5 0 1 0 10 0', PLUG = 'M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1 -11 0zM12 17v4', LAPTOP = 'M5 5.5h14v10h-14zM2.5 18.5h19', TICK = 'M5 12.5l4.5 4.5 9.5 -10', CLOCK = 'M12 7v5.5l3.5 2M12 3.5a8.5 8.5 0 1 0 .01 0';
+
+const still = until => [sign('', PLUG), 'Do not disconnect anything', `Leave the DC power and the USB cable connected until ${until}.`];
+const wrong = () => el('span', { class: 'num bad' }, '!');
+/** What to do while the page waits for the radio. */
+const waiting = stopping => notice(hot(...asks).length ? sign('wait', POWER) : sign('', CLOCK), ...WAIT[asks[0]][asks[1]], '', stopping);
+const help = () => trouble && el('a', { href: 'install.html#troubleshooting', target: '_blank', html: `Troubleshooting ${OUT}` });
 
 function unit() {
   const main = step === 'main', stopping = link('stop', 'Stop', halt, true);
-  if (shows()) $('view').innerHTML = front(doing !== 'waiting' ? [] : main ? ['power'] : ['volume', 'power']);
+  if (shows()) $('view').innerHTML = front(doing === 'waiting' ? hot(...asks) : []);
   else $('view').innerHTML = main ? back(['comm', 'still']) : side(['head', 'still']);
-  $('panel').replaceChildren(doing === 'waiting' ? trouble ? notice(el('span', { class: 'num bad' }, '!'), 'Restart your radio', trouble, 'The bootloader still works, so you can try again as often as you need.', stopping)
-    : notice(sign('wait', POWER), ...WAIT[step].waiting, '', stopping)
-    : doing ? notice(sign('', PLUG), 'Do not disconnect anything', 'Leave the DC power and the USB cable connected until this unit is finished.', main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.', stopping)
-      : trouble ? notice(el('span', { class: 'num bad' }, '!'), 'Not finished', trouble, '', button('start', 'Try again', start))
+  if (part) return speech(stopping);
+  $('panel').replaceChildren(doing === 'waiting' ? trouble ? notice(wrong(), 'Restart your radio', trouble, 'The bootloader still works, so you can try again as often as you need.', stopping)
+    : waiting(stopping)
+    : doing ? notice(...still('this unit is finished'), main ? 'COMM LOST may blink on the screen of your radio. This is normal.' : 'The screen of your radio stays dark during this step. This is normal.', stopping)
+      : trouble ? notice(wrong(), 'Not finished', trouble, '', button('start', 'Try again', start))
         : el('div', { class: 'cells' },
           cell(1, 'now', 'Turn it off', 'Hold POWER until the radio turns off. If it stays on, disconnect the DC power cable for 5 seconds.'),
           cell(2, 'now', 'Connect the cable', main ? 'Connect the USB cable to the COMM jack on the back.' : 'Move the USB cable to the lower jack on the left side of the head unit.'),
-          cell(3, 'now', 'Start the transfer', `Click Start before you turn on the radio.${main ? ' If the browser asks for a port, select the USB cable.' : ''}`, button('start', 'Start', start))));
+          cell(3, 'now', 'Start the transfer', `Click Start before you turn on the radio.${main ? ' If the browser asks for a port, select the USB cable.' : ''}`, button('start', 'Start', start))),
+  ...main && !doing && !trouble ? [voices?.waits ? strip(`${listed(there(voices.messages), 'saved on this page')} You can restore them after ${goal === 'stock' ? 'you install Refit again' : 'the main unit is flashed'}.`, link('save-voices', 'Save them again', () => talk('save')))
+    : strip('The update erases them. If your radio has Refit 2.2 or later, you can save them first.', link('save-voices', 'Save them first', () => talk('save')))] : []);
   others(...doing ? [] : [
-    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, () => go(main && chosen().head ? 'head' : 'done'), true)],
-    trouble && el('a', { href: 'install.html#troubleshooting', target: '_blank', html: `Troubleshooting ${OUT}` }));
+    link('back', 'Back', () => go(!main && chosen().main ? 'main' : 'files'), true), link('skip', `Skip the ${step} unit`, next, true)], help());
   if (!doing && percent !== null) usual({ ...shown, line: 'Stopped', note: '' });
 }
+const next = () => go(step === 'main' && chosen().head ? 'head' : 'done');
 /** Is the front in sight? For the cable of a unit it is the back or the side. */
-const shows = () => !UNITS[step] || !!doing || percent !== null;
+const shows = () => !UNITS[step] || !!doing || percent !== null || !!RESULT[part];
+
+// ---- the voice messages ----
+
+const theirs = () => import('./messages.js');                  // most people do not need it
+const any = messages => !!messages?.some(Boolean);
+const there = messages => messages.flatMap((one, n) => one ? [n + 1] : []);
+const many = n => `${n} voice message${n === 1 ? '' : 's'}`;
+/** "Messages 1 and 3 are ...", or only the first two words of it. */
+function listed(numbers, are) {
+  const names = `Message${numbers.length === 1 ? '' : 's'} ${numbers.join(', ').replace(/, (?=\d+$)/, ' and ')}`;
+  return are ? `${names} ${numbers.length === 1 ? 'is' : 'are'} ${are}.` : names;
+}
+/** A line below the cells, for who has any. */
+const strip = (text, act) => el('div', { class: 'strip' }, el('p', {}, el('b', {}, 'Voice messages'), text), act);
+/** To their part of the main unit's step: save or restore. */
+function talk(what, flashedNow = false) {
+  home = flashedNow ? 'main' : step, fresh = flashedNow, theirs().catch(() => {});
+  go('main', what);
+}
+const ABOUT_THEM = {
+  save: ['Before the update', 'Save your voice messages', 'The update erases them. This page keeps a copy for you.'],
+  restore: ['After the update', 'Restore your voice messages', 'This page has a copy, and writes it to your radio.'],
+};
+const RESULT = { saved: 'Saved', none: 'None found', older: 'Not possible', restored: 'Restored' };    // on the screen of the radio on the page
+
+/** How it ended, for the panel: the sign, two lines, and the button. */
+const OUTCOME = {
+  saved: () => [sign('good', TICK), `${many(there(voices.messages).length)} saved`, `${listed(there(voices.messages), 'in this browser now')} ${goal === 'stock' ? 'You can restore them when you install Refit again.' : 'When the main unit is flashed, this page asks if you want to restore them.'}`, '', button('start', 'Flash the main unit', start)],
+  none: () => [sign('good', TICK), 'Nothing to save', 'Your radio has no voice messages.', '', button('start', 'Flash the main unit', start)],
+  older: () => [wrong(), 'Your radio cannot send its messages', 'Only Refit 2.2 and later can do this. If you continue, the update erases them.', '', button('on', 'Continue', () => go('main'))],
+  restored: () => {
+    const { back, newer } = news, said = [back.length && listed(back, 'in your radio again'), newer.length && `${listed(newer)} did not change, because your radio has ${newer.length === 1 ? 'a newer one' : 'newer ones'} there.`];
+    return [sign('good', TICK), back.length ? `${many(back.length)} restored` : 'Nothing to restore', said.filter(Boolean).join(' '), '',
+      button('on', fresh && chosen().head ? 'Flash the head unit' : 'Continue', fresh ? next : () => go(home === 'done' ? 'done' : 'files'))];
+  },
+};
+/** The same three cells for both ways. */
+function ways(saves) {
+  return el('div', { class: 'cells' }, ...fresh ? [
+    cell(1, 'done', 'Connect the cable', 'It is still in the COMM jack. Leave it there.'),
+    cell(2, 'done', 'Turn on your radio', 'It starts again by itself after the update.')] : [
+    cell(1, 'now', 'Connect the cable', 'Connect the USB cable to the COMM jack on the back.'),
+    cell(2, 'now', 'Turn on your radio', `It must have Refit 2.2 or later.${saves ? ' Older versions cannot send their messages.' : ''}`)],
+  saves ? cell(3, 'now', 'Save them', 'This changes nothing in your radio. If the browser asks for a port, select the USB cable.', button('start', 'Save', save))
+    : cell(3, 'now', 'Restore them', `This page has ${listed(there(voices.messages)).replace('M', 'm')}. ${fresh ? 'It waits until your radio is on.' : 'If the browser asks for a port, select the USB cable.'}`, button('start', 'Restore', restore)));
+}
+function speech(stopping) {
+  const saves = part === 'save', ended = RESULT[part], wavs = !saves && any(voices?.messages) && link('voices', 'Save them as WAV files', saveVoices, true);
+  if (ended) usual({ unit: 'Voice messages', line: ended, big: part === 'saved' || part === 'restored' ? 'OK' : '', meter: part === 'older' ? 0 : 1, tiles: [USB], note: '' });
+  else if (!doing && percent !== null) usual({ ...shown, line: 'Stopped', note: '' });
+  $('panel').replaceChildren(ended ? notice(...OUTCOME[part]())
+    : doing === 'waiting' ? waiting(stopping)
+      : doing ? notice(...still(saves ? 'this page has your messages' : 'your radio has the messages'), saves ? 'This makes a copy and changes nothing in your radio.' : '', stopping)
+        : trouble ? notice(wrong(), `Voice messages not ${saves ? 'saved' : 'restored'}`, trouble, saves ? 'Nothing has changed in your radio.' : 'The copy stays in this browser until your radio has the messages.', button('start', 'Try again', saves ? save : restore))
+          : ways(saves));
+  others(...doing ? [] : [part === 'restored' ? null : fresh ? link('later', 'Do this later', next, true) : link('back', 'Back', () => go(ended ? 'main' : home), true), part !== 'none' && part !== 'older' && wavs], help());
+}
 
 function done() {
   const all = flashed.main && flashed.head, refit = goal === 'refit' && all;
@@ -153,15 +224,16 @@ function done() {
     cell(1, 'now', 'Disconnect the cable', 'Disconnect the USB cable before you turn on the radio.'),
     cell(2, 'now', 'Turn it on', refit ? 'The start-up screen shows the G90 Refit logo. The first time, the radio asks for your country.' : all ? 'Your radio is ready to use.' : 'You flashed only one unit. The other unit must have the same version.'),
     refit ? cell(3, 'now', 'Open the menu', 'Hold FUNC to open the new menu. Most new functions are off until you turn them on there.', el('a', { class: 'cta', href: 'guide.html', html: `Open the guide ${ARROW}` }))
-      : cell(3, 'now', 'If something is wrong', 'Do a factory reset. Turn off the radio, hold FUNC, press POWER, and press PRE to confirm.')));
-  others(link('again', 'Start over', () => { delete flashed.main, delete flashed.head, go('files'); }, true));
+      : cell(3, 'now', 'If something is wrong', 'Do a factory reset. Turn off the radio, hold FUNC, press POWER, and press PRE to confirm.')),
+  ...voices?.waits ? [strip(`${listed(there(voices.messages), 'saved on this page')} ${goal === 'stock' ? 'You can restore them when you install Refit again.' : 'They are not in your radio yet.'}`, goal !== 'stock' && link('restore-voices', 'Restore them', () => talk('restore')))] : []);
+  others(link('again', 'Start over', () => { delete flashed.main, delete flashed.head, go('files'); }, true), any(voices?.messages) && link('voices', 'Save your voice messages as WAV files', saveVoices, true));
   $('view').innerHTML = front([], true);
   usual({ unit: all ? 'Both units' : 'Done', line: '73 de KF1BER', big: 'OK', meter: 1, tiles: [], note: '' });
 }
 
 /** jump: to the top, for another step. */
 function render(jump) {
-  const [eyebrow, title, lead] = step === 'files' ? GOALS[goal]() : step === 'done' ? ['All done', 'That\'s it. 73!', ''] : ABOUT[step];
+  const [eyebrow, title, lead] = step === 'files' ? GOALS[goal]() : step === 'done' ? ['All done', 'That\'s it. 73!', ''] : part ? ABOUT_THEM[part.startsWith('restore') ? 'restore' : 'save'] : ABOUT[step];
   $('eyebrow').textContent = eyebrow, $('title').textContent = title, $('lead').textContent = lead, $('lead').hidden = !lead;
   for (const li of $('path').children) {
     const at = STEPS.indexOf(li.dataset.step), here = STEPS.indexOf(step);
@@ -182,7 +254,7 @@ function render(jump) {
   before = doing;
 }
 const tab = text => { document.title = text ? `${text} · G90 Refit` : NAME; };
-const go = where => { step = where, trouble = '', percent = null, render(true); };
+const go = (where, what = '') => { step = where, part = what, trouble = doing = '', percent = null, render(true); };
 const begin = () => go(chosen().main ? 'main' : 'head');
 const write = (id, text) => { if ($(id) && $(id).textContent !== text) $(id).textContent = text; };
 const log = text => {
@@ -224,18 +296,23 @@ async function take(list) {
 /** With today in it, which the Version page of the radio shows. Xiegu's files have no place for that and stay as they are. */
 const fileFor = async unit => dated(release, goal === 'refit' ? await putTogether(release, unit, stock[unit].bytes) : chosen()[unit].bytes, new Date());
 
+function download(name, bytes, type) {
+  const save = document.createElement('a');
+  save.href = URL.createObjectURL(new Blob([bytes], { type }));
+  save.download = name;
+  save.click();
+  setTimeout(() => URL.revokeObjectURL(save.href), 60_000);
+}
 async function saveFiles() {
   try {
-    for (const unit of Object.keys(UNITS)) {
-      const save = document.createElement('a');
-      save.href = URL.createObjectURL(new Blob([await fileFor(unit)], { type: 'application/octet-stream' }));
-      save.download = release.units[unit].refit.name;
-      save.click();
-      setTimeout(() => URL.revokeObjectURL(save.href), 60_000);
-    }
+    for (const unit of Object.keys(UNITS)) download(release.units[unit].refit.name, await fileFor(unit), 'application/octet-stream');
   } catch (error) {
     said = error.message, render();
   }
+}
+async function saveVoices() {
+  const { wav } = await theirs();
+  voices.messages.forEach((one, n) => one && download(`G90 voice message ${n + 1}.wav`, wav(one), 'audio/wav'));
 }
 
 // ---- flashing ----
@@ -253,7 +330,7 @@ async function connect() {
   port = next;
 }
 function halt() {
-  if (doing !== 'going' || confirm('If you stop now, this unit has no firmware until you flash it again. Do you want to stop?')) stop = true;
+  if (doing !== 'going' || part || confirm('If you stop now, this unit has no firmware until you flash it again. Do you want to stop?')) stop = true;
 }
 
 /* For the statistics, and nothing else goes there: which unit, whose firmware, and how it ended. One that fails and then starts again by itself is two. */
@@ -265,18 +342,19 @@ const ended = (unit, how) => count('Flash', { unit: UNITS[unit], firmware: WHOSE
 const codeOf = error => typeof error.code === 'string' ? error.code : error.name;            // the browser's own errors have numbers
 
 async function start() {
-  const unit = step;
+  const unit = step, live = part === 'saved' || part === 'none';                              // live: the radio is on, and can start again by itself
   let awake = null;
   try {
     await connect();
     const file = await fileFor(unit);
-    trouble = '', percent = null, stop = false;
-    awake = await navigator.wakeLock?.request('screen').catch(() => null);
+    part = trouble = '', percent = null, stop = false;
+    awake = await stayAwake();
+    const begins = live && await startsAgain() ? 'restarting' : 'waiting';
     log(`${$('log').textContent ? '\n' : ''}--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
     let complete;
     for (let over = false; !over;)
       try {
-        complete = await flash(port, unit, file, watch(unit, file), () => stop), over = true;
+        complete = await flash(port, unit, file, watch(unit), () => stop, trouble ? 'waiting' : begins), over = true;
       } catch (error) {
         if (!(error instanceof RadioError)) throw error;
         ended(unit, error.code);
@@ -284,8 +362,9 @@ async function start() {
         doing = '', trouble = `${error.why} Disconnect the DC power cable, wait 5 seconds, and connect it again. Then ${unit === 'main' ? 'press POWER' : 'hold the VOL knob in and press POWER'}. The transfer starts again by itself.`;
       }
     ended(unit, complete ? 'finished' : 'unconfirmed');
-    flashed[unit] = true, doing = '';
-    go(unit === 'main' && chosen().head ? 'head' : 'done');
+    flashed[unit] = true;
+    if (unit === 'main' && goal !== 'stock' && voices?.waits) talk('restore', true);
+    else next();
     if (!complete) $('lead').hidden = false, $('lead').textContent = `The ${unit} unit received all data, but it did not send "Complete!". If the radio does not start, flash this unit again.`;
   } catch (error) {
     const waited = doing === 'waiting';
@@ -302,49 +381,128 @@ async function start() {
     await awake?.release().catch(() => {});
   }
 }
+const stayAwake = () => navigator.wakeLock?.request('screen').catch(() => null);
+
+/** The messages are saved, so the radio is on, and somebody wants to go on. Without an answer they have to do it by hand. */
+async function startsAgain() {
+  waits('main', 'restarting');
+  const { Messages } = await theirs(), radio = new Messages(port, { text: log, state() {} }, () => stop);
+  return typeof await radio.meet({ patience: 8000 }) === 'object' && radio.restart();
+}
+
+/** Somebody has clicked Save or Restore. */
+async function withRadio(work) {
+  let awake = null;
+  try {
+    const { Messages } = await theirs();
+    await connect();
+    trouble = '', percent = null, stop = false;
+    awake = await stayAwake();
+    await work(new Messages(port, listen(), () => stop));
+    percent = null;
+  } catch (error) {
+    if (error instanceof Stopped) percent = null;              // back to the three steps
+    else if (error.name !== 'NotFoundError') trouble = error.message;
+    log(`\n${error.message}\n`);
+  } finally {
+    doing = '', render();
+    await awake?.release().catch(() => {});
+  }
+}
+const save = () => withRadio(async radio => {
+  const about = await radio.meet();
+  if (about === 'older') return void (part = 'older');
+  const before = voices?.waits && voices.chip === about.chip ? voices.messages : [];           // they have never come back
+  const messages = (await radio.save(about)).map((one, n) => one ?? before[n] ?? null);
+  if (!any(messages)) return void (part = 'none');
+  voices = { chip: about.chip, messages, waits: true }, part = 'saved';
+  await keep('voice', voices);
+  log(`\n[saved voice messages: ${named(messages)}]\n`);
+});
+const restore = () => withRadio(async radio => {
+  const about = await radio.meet({ sure: true, starts: fresh }), { messages } = voices;
+  const put = await radio.restore(about, messages), back = there(messages).filter(n => put.includes(n - 1) || about.messages[n - 1].sum === messages[n - 1].sum);
+  news = { back, newer: there(messages).filter(n => !back.includes(n)) };
+  voices.waits = false, part = 'restored';
+  await keep('voice', null);
+  log(`\n[restored voice messages: ${back.join(', ') || 'none'}]\n`);
+});
+const named = messages => there(messages).map(n => `${n} (${(messages[n - 1].samples / 8000).toFixed(1)} s)`).join(', ');
 
 /* POWER only asks the main unit to cut the supply. It cannot do that while the units do not hear each other, or without its firmware. */
 const STUCK = 'If it does not turn off, disconnect the DC power cable, wait 5 seconds, and connect it again.';
+const ON = 'If it is on already, check that the USB cable is in the COMM jack.';
 const WAIT = {                                                 // what to do now, and more about it
   main: { waiting: ['Press POWER on your radio', 'The transfer starts when the radio turns on.'],
+    restarting: ['Wait until your radio starts again', 'The transfer starts by itself.'],
     running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then press POWER again. ${STUCK}`] },
   head: { waiting: ['Hold the VOL knob in and press POWER', 'Release the knob when the screen on this page shows "Erasing".'],
     missed: ['Turn your radio off and try again', `It started normally. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}`],
     running: ['Turn your radio off first', `It is already on. Hold POWER until it turns off. Then hold the VOL knob in and press POWER again. ${STUCK}`] },
+  save: { looks: ['The page looks for your radio', 'This takes a few seconds.'],
+    off: ['Press POWER on your radio', `The page saves your messages when the radio is on. ${ON}`],
+    starts: ['Wait until your radio is on', 'Then the page saves your messages.'] },
+  restore: { looks: ['The page looks for your radio', 'This takes a few seconds.'],
+    off: ['Press POWER on your radio', `The page restores your messages when the radio is on. ${ON}`],
+    starts: ['Wait until your radio is on', 'This takes about 15 seconds. Then the page restores your messages.'],
+    again: ['Turn your radio off and on again', `The page restores your messages after that. Hold POWER until the radio turns off. Then press POWER again. ${STUCK}`] },
 };
-const LINE = { waiting: 'Waiting', running: 'Radio is on', missed: 'Normal start' };
+const LINE = { waiting: 'Waiting', looks: 'Listening', off: 'Waiting', starts: 'Starting', restarting: 'Restarting', running: 'Radio is on', again: 'Radio is on', missed: 'Normal start' };
+/** What to press on the radio meanwhile. */
+const hot = (where, name) => ['looks', 'starts', 'restarting'].includes(name) ? [] : where === 'head' ? ['volume', 'power'] : ['power'];
+/** The page waits for the radio. */
+function waits(where, name) {
+  const other = doing !== 'waiting' || hot(...asks).length !== hot(where, name).length, stays = document.activeElement?.id === 'stop', [todo, now] = WAIT[where][name];
+  doing = 'waiting', asks = [where, name];
+  if (other) render(), stays && $('stop')?.focus();
+  if (!trouble || name !== 'waiting') write('todo', todo), write('now', now);
+  usual({ unit: part ? 'Voice messages' : UNITS[where], line: LINE[name], big: '', meter: 0, tiles: [USB], note: '' });
+}
 
-function watch(unit, file) {
+const USB = ['USB', '#00ff00'], TX = ['TX', '#ff4040'], RX = ['RX', '#00ff00'];
+/** How far it is, on the screen: for the eye and for the ear. */
+function far(unit, line, n, more) {
+  const big = `${n}%`;
+  percent = n;
+  usual({ unit, line, big, meter: n / 100, tiles: [USB], note: '', ...more });
+  for (const [name, value] of Object.entries({ role: 'progressbar', 'aria-label': unit, 'aria-valuenow': n, 'aria-valuetext': `${line}, ${big}` })) $('lcd').setAttribute(name, value);
+  tab(`${big} ${line.toLowerCase()}`);
+}
+/** So much time is left, if it goes on like this. */
+const left = (began, done, all) => {
+  const s = Math.ceil((performance.now() - began) / done * (all - done) / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`;
+};
+
+/** While the voice messages come or go. */
+function listen() {
+  const to = part, [line, tile] = to === 'save' ? ['Saving', RX] : ['Restoring', TX];
   let began = 0;
-  const all = Math.ceil(file.length / BLOCK), USB = ['USB', '#00ff00'], TX = ['TX', '#ff4040'];
-  const far = (line, n, more) => {                             // the screen, for the eye and for the ear
-    const big = `${n}%`;
-    percent = n;
-    usual({ unit: UNITS[unit], line, big, meter: n / 100, tiles: [USB], note: '', ...more });
-    for (const [name, value] of Object.entries({ role: 'progressbar', 'aria-label': UNITS[unit], 'aria-valuenow': n, 'aria-valuetext': `${line}, ${big}` })) $('lcd').setAttribute(name, value);
-    tab(`${big} ${line.toLowerCase()}`);
+  return {
+    text: log,
+    state: name => waits(to, name),
+    progress(done, all) {
+      if (doing !== 'going') doing = 'going', render();
+      began ||= performance.now();
+      far('Voice messages', line, Math.min(99, Math.floor(100 * done / all)), { tiles: [USB, tile], note: done ? left(began, done, all) : '' });
+    },
   };
+}
+
+function watch(unit) {
+  let began = 0;
   return {
     text: log,
     state(name, erased) {
       $('stage').classList.toggle('erases', name === 'erasing');   // the light above the arrow is slower then
-      const wait = WAIT[unit][name];
-      if (wait) {
-        if (doing !== 'waiting') doing = 'waiting', render();
-        if (!trouble || name !== 'waiting') write('todo', wait[0]), write('now', wait[1]);
-        usual({ unit: UNITS[unit], line: LINE[name], big: '', meter: 0, tiles: [USB], note: '' });
-        return;
-      }
+      if (WAIT[unit][name]) return waits(unit, name);
       if (doing !== 'going') doing = 'going', trouble = '', render();
-      if (name === 'erasing') far('Erasing', erased);
+      if (name === 'erasing') far(UNITS[unit], 'Erasing', erased);
       else if (name === 'writing') began = performance.now();
-      else if (name === 'again') far('Trying again', percent, { tiles: [USB, TX] });
-      else if (name === 'finishing') far('Finishing', 100);
+      else if (name === 'again') far(UNITS[unit], 'Trying again', percent, { tiles: [USB, TX] });
+      else if (name === 'finishing') far(UNITS[unit], 'Finishing', 100);
     },
-    progress(sent) {
-      const left = Math.ceil((performance.now() - began) / sent * (all - sent) / 1000);
-      far('Writing', Math.floor(100 * sent / all), { tiles: [USB, TX], note: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` });
-    },
+    progress(sent, all) { far(UNITS[unit], 'Writing', Math.floor(100 * sent / all), { tiles: [USB, TX], note: left(began, sent, all) }); },
   };
 }
 
@@ -419,6 +577,7 @@ try {
 } catch {
   said = 'The page could not load Refit. Reload the page to try again. You can still flash the stock firmware or your own files.';
 }
+voices = await kept('voice') ?? null;
 for (const unit of Object.keys(UNITS)) {
   const bytes = await kept(unit);
   if (bytes && (await whatIs(bytes, release)).version === '1.81') stock[unit] = { name: 'V1.81, kept from last time', bytes };

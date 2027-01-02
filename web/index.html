@@ -120,12 +120,12 @@
 
   <section id="signal" class="section" aria-labelledby="signal-title">
     <p class="eyebrow">Voice</p>
-    <h2 id="signal-title">Less noise for your neighbors</h2>
+    <h2 id="signal-title">Made for voice, too</h2>
     <div class="card spread">
       <div class="say">
-        <h3>Clean TX</h3>
+        <h3>Less noise for your neighbors</h3>
         <p>When you speak, the stock firmware turns the power up in each pause, so the next word begins too loud. The signal then spreads onto the stations next to you.</p>
-        <p>Refit looks 2&nbsp;ms ahead and keeps the power steady. You see the largest difference when you transmit with less than full power.</p>
+        <p>With Clean TX, Refit looks 2&nbsp;ms ahead and keeps the power steady. You see the largest difference when you transmit with less than full power.</p>
         <dl><div class="was"><dt>Peaks with stock</dt><dd id="peak-was">16.5&nbsp;W</dd></div><div><dt>Peaks with Refit</dt><dd id="peak-is">6.6&nbsp;W</dd></div></dl>
       </div>
       <figure>
@@ -133,6 +133,14 @@
         <div class="plot" id="spectrum"></div>
         <figcaption>A voice in USB. Both firmware versions run in an emulator with a simulated amplifier. Nobody has measured this on a real radio yet.</figcaption>
       </figure>
+    </div>
+    <div class="pairs">
+      <div class="card drawn" id="repeaters" data-fix="repeater"><div class="plot"></div>
+        <h3>FM repeaters on 10&nbsp;m</h3>
+        <p>The stock firmware cannot send a CTCSS tone, so most repeaters stay closed. Refit has 50 tones, the shift of &minus;100&nbsp;kHz, and the deviation of 5&nbsp;kHz that most repeaters on 10&nbsp;m expect. <a href="guide.html#fm-repeaters-on-10-m">How to set it up</a></p></div>
+      <div class="card drawn" id="recordings" data-fix="recording"><div class="plot"></div>
+        <h3>Keep your voice messages</h3>
+        <p>Record four messages with the hand mic, and hold a button to send one. An update of the main unit erases them. From Refit 2.2 on, this page can save them first and restore them after it. <a href="install.html#keep-your-voice-messages">How it works</a></p></div>
     </div>
   </section>
 
@@ -158,6 +166,8 @@
       <div><dt>The filter knob suddenly tunes by 100&nbsp;kHz</dt><dd>The knob controls the filter until you hold it.</dd></div>
       <div><dt>A worn knob jumps in the wrong direction</dt><dd>The clicks go in the direction that you turn the knob.</dd></div>
       <div><dt>You cannot turn off the radio when the screen is off</dt><dd>Hold POWER, and the radio turns off.</dd></div>
+      <div><dt>FM is much quieter than SSB</dt><dd>FM is about as loud as SSB, with every filter width.</dd></div>
+      <div><dt>PTT together with VOX can keep the transmitter on</dt><dd>The radio stops when you let go.</dd></div>
     </dl>
   </section>
 
@@ -165,7 +175,7 @@
     <p class="eyebrow">Inside</p>
     <h2 id="inside-title">Still Xiegu's firmware, with fewer than 750&nbsp;bytes changed</h2>
     <p class="lead">Each gold point is a place where Refit connects to the original program. All other bytes stay as they are, and the new code is behind them.</p>
-    <figure class="card map"><div class="plot" id="map" role="img" aria-label="A map of the 309,520 bytes in both units, with a point for each of the 208 places that Refit changes"></div><figcaption id="map-says">Select a point to see what it does.</figcaption></figure>
+    <figure class="card map"><div class="plot" id="map" role="img" aria-label="A map of the 309,520 bytes in both units, with a point for each of the 218 places that Refit changes"></div><figcaption id="map-says">Select a point to see what it does.</figcaption></figure>
     <div class="facts">
       <div><h3>More than 4,000 tests</h3><p>They run the real firmware of both units in an emulator, and compare what Refit and the stock firmware receive, send and draw.</p></div>
       <div><h3>Open source</h3><p>You can read every line, change it, and <a href="https://github.com/dechristopher/g90-refit#build-it-yourself">build the same files yourself</a>.</p></div>
@@ -184,7 +194,7 @@
         <details name="before"><summary>Does Refit work on my G90?</summary><p>You need Xiegu's firmware V1.81. It runs on a G90 with a serial number that starts with V. We have no reports from other radios yet, so please tell us how it works on yours.</p></details>
         <details name="before"><summary>Can this damage my radio?</summary><p>If a transfer stops, that unit does not start until you flash it again. You can do this as often as you need, because the flasher never writes to the bootloader. That is the part of the radio that receives new firmware. Refit is a hobby project, and you use it at your own risk.</p></details>
         <details name="before"><summary>Do my settings stay?</summary><p>On the test radio, all settings stayed except the callsign on the start-up screen. The first time, you must enter it again. After that, Refit keeps it through each update. Xiegu recommends a factory reset with each update, so take photos of the settings that you need.</p></details>
-        <details name="before"><summary>Where do my files go?</summary><p>They stay on your computer. Your browser keeps a copy of Xiegu's two files for the next time.</p></details>
+        <details name="before"><summary>Where do my files go?</summary><p>They stay on your computer. Your browser keeps a copy of Xiegu's two files for the next time. If you save your voice messages, it keeps them until they are in the radio again.</p></details>
         <details name="before"><summary>What does this site count?</summary><p>It counts visits and clicks on links to other sites. When you flash a unit, it also counts which unit it was, if the firmware was Refit, stock or your own file, and how the transfer ended. It uses Plausible, which works without cookies. Your files, your callsign and the messages from your radio are not part of this.</p></details>
       </div>
       <div>
@@ -192,7 +202,7 @@
         <details name="after" open><summary>Do I have to learn new buttons?</summary><p>No. A short press does the same as before. Some buttons have a second function when you hold them, and the menu explains every setting.</p></details>
         <details name="after"><summary>What about CAT and digital modes?</summary><p>Refit uses the same CAT commands as the stock firmware. In the data modes L-D and U-D, noise reduction stays off, and your signal stays linear. One thing is new: a transmission stops after 10 minutes. You can change this time with TX Limit.</p></details>
         <details name="after"><summary>Can I go back to the stock firmware?</summary><p>Yes, at any time. Click "Go back to stock 1.81" below the three steps at the top of this page.</p></details>
-        <details name="after"><summary>How do I update Refit?</summary><p>Do the same steps with the new version. Your settings, callsign and CW messages stay. We do not know yet if the voice messages stay.</p></details>
+        <details name="after"><summary>How do I update Refit?</summary><p>Do the same steps with the new version. Your settings, callsign and CW messages stay. The update erases the voice messages in the main unit. If your radio has Refit 2.2 or later, you can save them before the update and restore them after it. Click "Save them first" at the main unit.</p></details>
         <details name="after"><summary>Who makes Refit?</summary><p>We all make Refit as a hobby project. The source is open, and Xiegu has no part in it. If something does not work, <a href="https://github.com/dechristopher/g90-refit/issues/new/choose">open an issue</a> and share the info on your Version page readout.</p></details>
       </div>
     </div>

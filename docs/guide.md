@@ -1,4 +1,4 @@
-# Guide to Refit 2.1
+# Guide to Refit 2.2
 
 You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.
 
@@ -8,6 +8,7 @@ You already know the G90, so this guide only covers what Refit adds or changes. 
 - [The menu](#the-menu)
 - [CW Focus](#cw-focus)
 - [Messages](#messages)
+- [FM repeaters on 10 m](#fm-repeaters-on-10-m)
 - [SWR sweep](#swr-sweep)
 - [All settings](#all-settings)
 
@@ -24,6 +25,7 @@ At the first power-up, the radio asks for your country and license class. From t
 - The volume has 39 even steps and finally gets quiet at the bottom. Full volume is the same as before, and your radio keeps the level you had.
 - The CW decoder, the antenna tuner and the SWR meter are new, but you use them the same way.
 - Your CW signal has smoother edges, which means fewer key clicks. The sidetone is softer, too. If you miss the old one, set Sidetone to Stock.
+- FM is about as loud as SSB now, whatever the filter width. In stock it is about 20 dB quieter at the usual 9 kHz, so turn the volume down before your first FM with the squelch open.
 - Clean TX keeps your voice peaks in check, so you splatter less. You can turn it off.
 - If the key stays down for 10 seconds, the radio stops transmitting. In voice and data, it stops after 10 minutes. Stuck Key and TX Limit change these times or turn them off.
 
@@ -144,11 +146,33 @@ To fix a mistake, move the cursor behind the wrong character with the volume or 
 
 ### Voice messages
 
-Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it.
+Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it. The radio stands still for a second or two while it saves.
+
+They stay when you turn the radio off, but an update of the main unit erases them. The flasher page can [save and restore them](install.md#keep-your-voice-messages).
 
 ### Your callsign
 
 Hold VM to set the callsign on the start-up screen. It's the same editor, so you can key it in. There's room for 19 characters.
+
+## FM repeaters on 10 m
+
+<img align="right" hspace="14" src="images/fm-repeater.png" width="260" alt="The main screen in FM on 29.640 MHz, with -100k T100.0 in amber on the scope">
+
+Stock has FM, but it can't send a CTCSS tone, so most repeaters never open for it. With three settings in the [Transmit](#transmit) topic, they do:
+
+1. Set FM Tone to the CTCSS (PL) tone of your repeater.
+2. Set FM Shift to -100 kHz, the usual shift on 10 m.
+3. Set FM Deviation to Wide if the repeater uses 5 kHz, as most on 10 m do. Your audio comes through 3 dB louder. Your signal is then about 16 kHz wide.
+
+Then switch to FM, tune to the repeater's output, such as 29.640 MHz, and key up. The scope shows what you send, in amber: `-100k T100.0` means 100 kHz below the dial, with a 100.0 Hz tone. With Wide, the mode is called FM instead of NFM.
+
+You can leave all three on. They only work in FM from 29 MHz up, and the shift only with the dial between 29.610 and 29.700 MHz, so 29.600 stays simplex. With split on, there's no shift, because the other VFO already says where you transmit. Use that for a repeater with another shift. The tone goes along.
+
+Leave the filter at W9000 for these stations. In FM, it lets through 9 kHz on each side of the carrier, so a 5 kHz signal fits. A narrower filter distorts it.
+
+With a tone set, the radio also filters out the one that the repeater sends. TUNE doesn't use the shift: it puts out its carrier right on the dial, which is the repeater's output. Tune up on a clear frequency first. There's no 1750 Hz tone burst, which some repeaters in Europe want.
+
+<br clear="right">
 
 ## SWR sweep
 
@@ -231,6 +255,9 @@ The small windows on the main screen use these names, too.
 | Low Power | 1 W (0.1 to 20) | Where the button function Low Power takes you |
 | SWR Sweep | | Opens the [SWR sweep](#swr-sweep) |
 | TX Limit | 10 min (1 to 30, or Off) | Time-out timer for voice and data. The screen counts down the last 10 seconds |
+| FM Tone | Off, 67.0 to 254.1 Hz | CTCSS tone for [repeaters](#fm-repeaters-on-10-m) |
+| FM Shift | Off, -100 kHz | Transmits 100 kHz below the dial, from 29.610 MHz up |
+| FM Deviation | Narrow, Wide | Narrow is stock, about 3 kHz on peaks. Wide is for repeaters that expect 5 kHz |
 | Country | USA, Canada, UK, Germany, Australia, New Zealand, Japan, or an IARU region | Not on the list? Take your IARU region: 1 is Europe, Africa, the Middle East and northern Asia, 2 is the Americas, and 3 is the rest of Asia and the Pacific |
 | License | Off, or a class of your country | The frequency turns amber where you can't use this mode, and dashed lines on the scope mark the edges. It counts your whole signal, so LSB on 7.177 is amber for a US General. It never stops you from transmitting, and it doesn't know power limits |
 

@@ -140,7 +140,7 @@ func (r *owner) looks(transmits bool) (out both) {
 	r.PutHalf(0x200056A8, Flat(3)...)
 	r.PutByte(0x20000334, 1)
 	r.PutByte(0x200071C7, sends)
-	r.Put(0x20005678, 0x3000A0C8, 0x01810000|r.jumper<<4, sends<<30)
+	r.Put(0x20005678, 0x3000A0C8, r.FromMain()|r.jumper<<4, sends<<30)
 	r.Call(0x0800C170)
 	for n, rows := range [2][2]int{{12, 36}, {38, 52}} {
 		seen := map[uint16]bool{}
@@ -288,6 +288,36 @@ func TestSplitAndXITCount(t *testing.T) {
 	r.mustLook(white, gray)
 	r.PutHalf(Offsets, -300, -1) // RIT does not move the transmitter
 	r.mustLook(amber, gray)
+}
+
+// Where a repeater listens counts, and not where it sends. Wide FM needs 2.5 kHz more to both sides.
+func TestTheInputOfARepeaterCounts(t *testing.T) {
+	t.Parallel()
+	const shifted, wide, savedFM = 0x80, 0x40, OurSaved + 84
+	r := newOwner(t, general)
+	r.Main = Version()
+	look := func(fm, hz int, want string) {
+		t.Helper()
+		r.PutHalf(savedFM, fm)
+		r.tune(0, hz, FM)
+		r.mustLook(want, gray)
+	}
+	look(0, 29_694_500, white)
+	look(0, 29_696_000, amber)
+	look(wide, 29_692_000, white)
+	look(wide, 29_692_500, amber)
+	look(shifted, 29_696_000, white) // it sends on 29.596
+	look(shifted|wide, 29_700_000, white)
+	for _, where := range []int{region1, region2, region3, japan} { // the inputs of all four repeaters, and no further
+		abroad(r.Head, where, 1)
+		for _, hz := range []int{29_620_000, 29_640_000, 29_660_000, 29_680_000} {
+			look(shifted|wide, hz, white)
+		}
+		if where != region1 { // it has satellites there, but no end of FM
+			look(0, 29_612_000, white)
+			look(shifted, 29_612_000, amber)
+		}
+	}
 }
 
 func TestWithSplitTheTransmittedFrequencyIsRedWhereStockShowsIt(t *testing.T) {

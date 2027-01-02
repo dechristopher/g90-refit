@@ -1,6 +1,7 @@
 package transmitter
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +25,10 @@ const (
 	fromMain  = FromMain + 8
 	popupAt   = 0x08009A54
 	popupLeft = 0x200071BC // ms
+
+	lookAtPower = 0x0800C02C // the end of the main loop
+	powerTime   = 0x200071C2 // stock counts it down while POWER is held
+
 	longPress = 0x200071C1
 )
 
@@ -54,6 +59,7 @@ func (p *page) answer() {
 	number, does := p.Byte(numberAt), p.Byte(pageIs)
 	if p.old { // it takes that for a CW message, and waits for the rest of it
 		p.Put(fromMain, number|8)
+		p.PutByte(FrameIsHere, 1)
 		return
 	}
 	if n := len(p.commands); n == 0 || p.commands[n-1][0] != number {
@@ -68,6 +74,7 @@ func (p *page) answer() {
 			busy = 8
 		}
 		p.Put(fromMain, number|busy|p.what.is<<4|p.what.tenths<<7|p.what.level<<15|VoiceAnswer)
+		p.PutByte(FrameIsHere, 1)
 	}
 }
 
@@ -224,7 +231,7 @@ func TestThePageOfAVoiceMessage(t *testing.T) {
 		p.wait(5)
 		does(keySave, &state{IsWriting, 0, 0}, SaveIt)
 		p.says("ONE MOMENT", "REPEAT AFTER 2.5s", "")
-		does(keyQuit, nil) // wait
+		does(keyRec, nil) // wait
 		p.what = state{IsSaved, 50, 0}
 		p.wait(405)
 	})
@@ -465,6 +472,141 @@ func TestAMainUnitThatCannotDoIt(t *testing.T) {
 	})
 }
 
+// ---- a main unit that is gone. Its last frame stays there, and up to the first V2.2 the page believed that one for ever. ----
+
+func TestTheMainUnitStopsWhileItWrites(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		before int
+		keys   []int
+	}{"save": {IsNotSaved, []int{keySave}}, "delete": {IsSaved, []int{keyDel, keyDel}}} {
+		check.Each(t, name, func(t *testing.T) {
+			p := newPage(t, USB)
+			p.what = state{c.before, 40, 0}
+			p.open(1, func() {
+				p.wait(10)
+				for n, key := range c.keys {
+					if n == len(c.keys)-1 {
+						p.next = &state{IsWriting, 40, 0}
+					}
+					p.press(key)
+				}
+				p.mute = true
+				p.wait(8900) // an erase takes its time
+				check.Equal(t, p.look().State, "ONE MOMENT")
+				p.wait(200)
+				check.Equal(t, []string{p.look().State, p.look().Hint}, []string{"NO ANSWER", "FROM THE MAIN UNIT"})
+				p.press(keyRec)
+				p.press(keySave)
+				check.Equal(t, p.commands[len(p.commands)-1][2], map[string]int{"save": SaveIt, "delete": DeleteIt}[name], "without an answer no key does anything")
+				p.press(keyQuit)
+			})
+			check.That(t, !p.isOpen(), "it is still open")
+		})
+	}
+}
+
+func TestTheMainUnitStopsWhileItRecords(t *testing.T) {
+	t.Parallel()
+	p := newPage(t, USB)
+	p.open(1, func() {
+		p.wait(10)
+		p.next = &state{IsRecording, 12, 9}
+		p.press(keyRec)
+		p.mute = true
+		p.wait(900)
+		check.Equal(t, p.look().State, "RECORDING")
+		p.wait(200)
+		check.Equal(t, p.look().State, "NO ANSWER")
+		p.press(keyQuit)
+	})
+	check.That(t, !p.isOpen(), "it is still open")
+}
+
+// It comes back after a second or two, as after every erase.
+func TestTheMainUnitComesBack(t *testing.T) {
+	t.Parallel()
+	for _, ms := range []int{2000, 12000} {
+		check.Each(t, fmt.Sprint(ms, " ms"), func(t *testing.T) {
+			p := newPage(t, USB)
+			p.what = state{IsNotSaved, 40, 0}
+			p.open(1, func() {
+				p.wait(10)
+				p.next = &state{IsWriting, 40, 0}
+				p.press(keySave)
+				p.mute = true
+				p.wait(ms)
+				p.what, p.mute = state{IsSaved, 40, 0}, false
+				p.wait(405)
+			})
+			check.That(t, !p.isOpen(), "it is still open")
+		})
+	}
+}
+
+// The main unit goes on without the page: TestItIsSavedEvenIfThePageIsClosedAtOnce. But first it has to know.
+func TestLeavingWhileItWrites(t *testing.T) {
+	t.Parallel()
+	p := newPage(t, USB)
+	p.Write(emu.MessagesPage, Messages(nil, [4]byte{}))
+	p.what = state{IsNotSaved, 40, 0}
+	p.open(2, func() {
+		p.wait(10)
+		p.Turn(emu.Dial, 3)
+		p.wait(5)
+		p.next, p.mute = &state{IsWriting, 40, 0}, true
+		p.press(keySave)
+		p.press(keyQuit) // too early
+		check.That(t, p.isOpen() && p.look().State == "ONE MOMENT", "it is %+v", p.look())
+		p.mute = false
+		p.wait(5)
+		p.press(keyQuit)
+	})
+	check.That(t, !p.isOpen(), "it is still open")
+	check.Equal(t, p.Read(emu.MessagesPage, 328), Messages(nil, [4]byte{0, 3}), "the pause is saved, too")
+}
+
+// Stock looks at POWER in its main loop, and not while a page of ours is open.
+func TestPowerAlsoWorksOnThePage(t *testing.T) {
+	t.Parallel()
+	for name, gone := range map[string]bool{"usually": false, "without the main unit": true} {
+		check.Each(t, name, func(t *testing.T) {
+			p, off := newPage(t, USB), 0
+			p.what = state{IsNotSaved, 40, 0}
+			p.Stub(lookAtPower, func([4]int) int {
+				off += b2i(p.Half(powerTime) == 0 && p.Half(emu.PowerPin) == 0)
+				return 0
+			})
+			p.open(1, func() {
+				p.wait(10)
+				if gone {
+					p.next = &state{IsWriting, 40, 0}
+					p.press(keySave)
+					p.mute = true
+				}
+				p.PutHalf(powerTime, 3)
+				p.wait(5)
+				check.Equal(t, p.Half(powerTime), 1500, "nobody holds it")
+				p.PutHalf(emu.PowerPin, 0)
+				for left := 1500; left > 0; left -= 100 { // stock's timer does that
+					p.PutHalf(powerTime, left)
+					p.wait(50)
+					check.That(t, p.isOpen(), "it closes too early")
+				}
+				p.PutHalf(powerTime, 0)
+			})
+			check.Equal(t, off, 1, "the main loop switches off")
+		})
+	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func TestInOtherModesTheKeysBelongToCW(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []int{CW, CWR, LData, UData} {
@@ -694,6 +836,32 @@ func TestFromTheKeyToTheAntenna(t *testing.T) {
 	check.That(t, !main.Transmitting(), "it comes again")
 	live := Abs(main.Live(Short()[:spokenFor]))
 	check.That(t, Unlike(second, live) < 2 && Most(second) > 0.03, "it differs by %g dB, up to %g", Unlike(second, live), Most(second))
+}
+
+// As the owner saw it on the radio, with both units: "ONE MOMENT", and then nothing worked any more, not even POWER.
+func TestTheMainUnitIsGone(t *testing.T) {
+	t.Parallel()
+	r := newRadios(t)
+	r.Run(300)
+	r.Head.PutByte(FuncIsOn, 1)
+	r.Press(MessageKeys[2])
+	r.Run(250)
+	r.Press(keyRec)
+	r.Run(400)
+	r.Main.Speak(Short()[:spokenFor])
+	r.Run(700)
+	r.Press(keyRec)
+	r.Run(100)
+	r.says("NOT SAVED YET")
+	r.Press(keySave)
+	r.Run(20)
+	r.says("ONE MOMENT")
+	r.Gone = true
+	r.Run(9000)
+	r.says("NO ANSWER")
+	check.That(t, r.InPage(), "the page has closed by itself")
+	r.Press(keyQuit)
+	check.That(t, !r.InPage() && r.Head.Byte(pageIs) == 0, "the page is open")
 }
 
 // Its key is on the head, and stock does not look at it while the main unit transmits by itself.

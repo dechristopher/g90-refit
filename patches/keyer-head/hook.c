@@ -9,9 +9,9 @@
 #include "../keyer.h"
 #include "../menu.h"
 #include "../extra.h"
+#include "../fm.h"
 #include "../station.h"
 #include "../messages.h"
-#include "../milliwatt.h"
 #include "../voice.h"
 
 #define SETTINGS ((unsigned char *)0x200057ec)
@@ -22,6 +22,10 @@
 #define POWER_BYTE 0x2c                                       /* of the frame, and of the settings: watts */
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
 #define KEY_USED (*(volatile unsigned char *)0x200071c1)      /* stock: this press has done something, ignore the release */
+#define PORT_A_INPUT (*(const volatile unsigned *)0x40010808)
+#define POWER_IS_UP 4u                                        /* in there */
+#define POWER_TIME (*(volatile unsigned short *)0x200071c2)   /* stock counts it down, and at 0 switches off */
+#define POWER_TICKS 1500                                      /* 0.75 s */
 
 void popup(void *, const char *, const char *, ...) AT(0x08009a55);
 #define POPUP_CTX ((void *)0x20000224)
@@ -182,7 +186,7 @@ unsigned before_keys(void)                                    /* start of every 
     return mic;
 }
 
-/* notch-head, sidetone-head, clean-head, peak-head, autotune-head, power-head, noise-head, scroll-head and qsk-head put branches to their own here.
+/* notch-head, sidetone-head, clean-head, peak-head, autotune-head, power-head, noise-head, scroll-head, fm-head and qsk-head put branches to their own here.
  * Weak, so that the compiler does not reckon with the 0. */
 __attribute__((weak)) unsigned notch_code(void) { return 0; }
 __attribute__((weak)) unsigned sidetone_code(void) { return 0; }
@@ -194,6 +198,7 @@ __attribute__((weak)) unsigned noise_code(void) { return 0; }
 __attribute__((weak)) unsigned scroll_code(void) { return 0; }
 __attribute__((naked)) unsigned less_code(void) { __asm__("movs r0, #0\n bx lr"); }          /* milliwatt-head puts a branch here */
 __attribute__((weak)) unsigned quick_code(void) { return 0; }
+__attribute__((weak)) unsigned repeater_code(void) { return 0; }
 __attribute__((naked)) unsigned power_code(unsigned watts) { __asm__("nop\n bx lr"); }      /* voltage-head's: the same, or less */
 
 void before_crc(void)                                         /* timer interrupt, about 20 times a second */
@@ -220,7 +225,10 @@ void before_crc(void)                                         /* timer interrupt
     *(unsigned *)(FRAME_OUT + ZOOM_WORD) = word;
     FRAME_OUT[EXTRA_BYTE] = (unsigned char)(peak_code() | ask_code() | beep_code() | noise_code());
     FRAME_OUT[SCROLL_BYTE] = (unsigned char)scroll_code();
-    FRAME_OUT[MILLIWATT_BYTE] = (unsigned char)less_code();
+    unsigned fm = repeater_code();
+    FRAME_OUT[MILLIWATT_BYTE] = (unsigned char)(less_code() | (fm ? FM_IS_OURS : 0));
+    if (fm)
+        FRAME_OUT[FM_BYTE] = (unsigned char)fm;
     FRAME_OUT[POWER_BYTE] = (unsigned char)power_code(FRAME_OUT[POWER_BYTE]);
     crc_reset();
 }
@@ -344,6 +352,15 @@ static void draw_page(const struct message *m, int caret, int n)
     draw_status(m, grid[0], n);
 }
 
+/* Stock only looks at POWER in the main loop, which waits while a page of ours is open. So that has to look, and to close. Then the main loop finds the
+ * same 0, and switches off at once. */
+int power_is_held(void)
+{
+    if (PORT_A_INPUT & POWER_IS_UP)
+        POWER_TIME = POWER_TICKS;
+    return !POWER_TIME;
+}
+
 int leave_page(void)
 {
     while (KEYS)                                              /* or the release would switch between VFO and memory */
@@ -389,7 +406,7 @@ static void edit(int n)                                       /* a message, or T
     struct store s;
     struct message *m = &s.message[n ? n - 1 : 0];
     const char *grid = grid_of(n);
-    int cells = length(grid), cell = 0, caret, held = 0, saving = 0;
+    int cells = length(grid), cell = 0, caret, held = 0, saving = 0, off;
     enum hand hand = AT_THE_KEY;
     unsigned last = KEYS, heard = REPLY;                      /* that may still be about a station, see station.h */
     ASKING = 0;
@@ -417,7 +434,8 @@ static void edit(int n)                                       /* a message, or T
             act = key;                                        /* DEL and REP repeat */
         last = key;
         heard = now;
-        if (!act && !dial && !knob && !keyed)
+        off = power_is_held();
+        if (!act && !dial && !knob && !keyed && !off)
             continue;
         if (dial) {
             draw_cell(grid, cell, 0);
@@ -447,7 +465,7 @@ static void edit(int n)                                       /* a message, or T
         if (act == 0x24 && m->pause < 60)
             m->pause++;
         saving = act == 0x14;
-        if (saving || act == 0x22)
+        if (saving || act == 0x22 || off)
             break;
         if (act || knob || keyed)
             draw_text(m, caret, n);

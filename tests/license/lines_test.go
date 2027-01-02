@@ -205,6 +205,23 @@ func TestSplitAndTransmitting(t *testing.T) {
 	must(expected([]int{14_225_000}, 14_227_000, CW, 46))
 }
 
+// The middle of the scope is where the radio is tuned: to the input of the repeater, while it transmits.
+func TestDashedLinesAtTheInputOfARepeater(t *testing.T) {
+	t.Parallel()
+	r := newLines(t, off, 46)
+	abroad(r.Head, region3, 1)
+	r.Main = Version()
+	r.PutHalf(OurSaved+84, 0x80)
+	r.tune(0, 29_612_000, FM)
+	r.frames(1)
+	r.mustEnd(nil, 29_612_000, FM, 46)
+	r.SpectrumAt(Flat(0), true, 0)
+	check.Equal(t, r.dashed(scopeRows), expected([]int{29_510_000}, 29_512_000, FM, 46))
+	r.tune(0, 29_698_000, FM)
+	r.frames(1)
+	r.mustEnd([]int{29_700_000}, 29_698_000, FM, 46)
+}
+
 func TestWithoutALicenseThereAreNone(t *testing.T) {
 	t.Parallel()
 	for _, license := range []int{off, 5, 6, 7} {

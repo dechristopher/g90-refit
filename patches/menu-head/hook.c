@@ -156,7 +156,7 @@ static enum action key(unsigned *before)                      /* when it is let 
 static const struct setting version = {0, 0, version_now, choose_version, version_name, 0};
 extern const struct setting country, filter_mode, key_debounce, battery_type, scope_colours, text_colour, sidetone_sound, cw_volume, clean_tx, power_on, power_off,
     on_off_beep, fast_dial, license, noise_reduction, automatic_notch, vfo_scroll, vfo_a_b, break_in_delay, rx_delay, side_jack, daylight, dim_after,
-    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast, func_off, func_wink, button_power,
+    low_power, cw_view, cw_text, stuck_key, time_limit, sent_power, dial_returns, recenter, contrast, func_off, func_wink, button_power, fm_tone, fm_shift, fm_deviation,
     notch_settings[4], peak_settings[2],
     filter_settings[4];
 void mode_chosen(int);                                        /* filter-head: makes the filters fit a new mode */
@@ -201,7 +201,7 @@ static struct setting setting_of(const struct line *line)     /* stock's have no
 _Static_assert(sizeof ((struct place *)0)->line == TOPICS, "one for each");
 _Static_assert(0x2000891c + sizeof(struct place) <= 0x2000892a, "dial-head has the memory after it");
 
-/* Favorites have room for 78 of them, and more than that cannot be pinned. */
+/* Favorites have room for 76 of them, and more than that cannot be pinned. */
 static int is_line(int n) { return n > NONE && n < LINES && n != WAS_JACK_TEST; }   /* anything else may be there after a firmware without favorites */
 
 static int line_at(int topic, int n)                          /* its number in lines[], NONE behind the last one */

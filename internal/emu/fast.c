@@ -61,15 +61,15 @@ int run_to(uc_engine *uc, uint32_t start, Stop *s)
     return run(uc, start, 0);
 }
 
-// Only flash may hold code. To memory that could, Unicorn writes ten times slower, since it may have to translate it again. It asks once for
+// Only flash may hold code, and the page of RAM that a test has allowed, if any. To memory that could, Unicorn writes ten times slower, since it may have to translate it again. It asks once for
 // each page, and before that sets the bits for conditional instructions (IT) to where it is, though its translated code needs them to be 0:
 // or the next block of code would leave some instructions out.
 static bool rights(uc_engine *uc, uint64_t at, uc_mem_type kind, uc_tlb_entry *entry, void *data)
 {
-    (void)data;
+    const uint32_t *allowed = data;
     if (kind != UC_MEM_FETCH)
         set(uc, UC_ARM_REG_EPSR, 1 << 24);
-    entry->paddr = at, entry->perms = at < 0x20000000 ? UC_PROT_ALL : UC_PROT_READ | UC_PROT_WRITE;
+    entry->paddr = at, entry->perms = at < 0x20000000 || (*allowed && at >> 12 == *allowed >> 12) ? UC_PROT_ALL : UC_PROT_READ | UC_PROT_WRITE;
     return true;
 }
 
@@ -322,6 +322,14 @@ int start(uc_engine **uc)
     uc_err err = uc_open(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS, uc);
     err = err ? err : uc_ctl_set_cpu_model(*uc, UC_CPU_ARM_CORTEX_M4);
     return err ? err : uc_ctl_set_tcg_buffer_size(*uc, CODE);
+}
+
+int allow(uc_engine *uc, uint32_t page)                        // the same as in instead(): 2.1.1 would say that there is no memory
+{
+    uc_err err = uc_ctl_tlb_mode(uc, UC_TLB_CPU);
+    err = err ? err : uc_mem_protect(uc, page, 0x1000, UC_PROT_ALL);
+    err = err ? err : uc_ctl_tlb_mode(uc, UC_TLB_VIRTUAL);
+    return err ? err : uc_ctl_flush_tlb(uc);
 }
 
 int forget(uc_engine *uc, uint32_t first, uint32_t end)

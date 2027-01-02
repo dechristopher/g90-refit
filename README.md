@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.1 for OEM 1.81, by KF1BER"></p>
+<p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.2 for OEM 1.81, by KF1BER"></p>
 
 <p align="center">
   <a href="https://g90refit.com/"><b>Install it from your browser</b></a> ·
@@ -12,7 +12,7 @@ Refit is an open-source patch set for the Xiegu G90. It takes Xiegu's own firmwa
 It still feels like a G90. The new screens use Xiegu's fonts, colors and buttons, every button keeps its old function, and most new settings do what the stock firmware does until you change them. Refit changes fewer than 750
 of the 309,520 bytes in Xiegu's firmware, choosing mostly to add on to it.
 
-| Stock 1.81 | Refit 2.1 |
+| Stock 1.81 | Refit 2.2 |
 |:---:|:---:|
 | <img src="docs/images/stock-main.png" width="400" alt="Stock main screen with the 48 kHz scope"> | <img src="docs/images/refit-main.png" width="400" alt="Refit main screen, zoomed in to 3.2 kHz with RIT on"> |
 
@@ -49,7 +49,7 @@ the head unit.
 
 ### A menu that explains itself
 
-| Stock 1.81 | Refit 2.1 |
+| Stock 1.81 | Refit 2.2 |
 |:---:|:---:|
 | <img src="docs/images/stock-menu.png" width="400" alt="Stock system menu with one setting on the screen"> | <img src="docs/images/refit-menu.png" width="400" alt="Refit menu with a list of CW settings, help text and the button that does the same"> |
 
@@ -75,9 +75,19 @@ The antenna tuner is new as well. It calculates the match from a few measurement
 Daylight gives you dark text on a light screen, so you can read it in the sun. When the battery gets low, the voltage turns amber and then red, at the right levels for your type of battery. From there, the radio can reduce its
 power by itself. Dim After turns down the backlight while you only listen. And if you enjoy QRPp, the power now goes down to 0.5, 0.2 and 0.1 W.
 
+### FM repeaters on 10 m
+
+<img align="right" hspace="14" src="docs/images/fm-repeater.png" width="340" alt="The main screen in FM on 29.640 MHz, with -100k T100.0 in amber on the scope">
+
+The stock firmware has FM, but it cannot send a CTCSS tone, so most repeaters stay closed. Refit has 50 tones, the shift of -100 kHz, and the deviation of 5 kHz that most repeaters on 10 m expect.
+
+You set all three once. They only work in FM from 29 MHz up, and the scope shows in amber what you send. With a tone set, the radio also filters out the hum of the repeater's own tone.
+
+<br clear="right">
+
 ### Voice
 
-- Record up to four voice messages of 15 seconds with the hand mic, and hold a button to call CQ.
+- Record up to four voice messages of 15 seconds with the hand mic, and hold a button to call CQ. An update of the main unit erases them, but the flasher can save them first and restore them after it.
 - With Clean TX, loud words spread less onto the stations next to you.
 - Noise reduction has three levels. An automatic notch removes whistles, and you can set a notch of your own, from 50 to 1500 Hz wide.
 - Set your filter by its width and center, or by its low and high edge. The stock firmware has two fixed filters that overlap.
@@ -89,6 +99,7 @@ power by itself. Dim After turns down the backlight while you only listen. And i
 | At 5 W, the SWR meter shows 1.0 when the real SWR is 1.5 | The meter shows 1.5 |
 | Stations are still easy to hear at the lowest volume | The volume has 39 even steps, and the lowest is 23 dB quieter |
 | After you transmit, a false signal appears on the scope, and the receiver needs time to settle | The false signal is gone, and the receiver is ready immediately |
+| When the radio goes back to receive, it tunes to the receive frequency before the transmitter is off | The transmitter goes off first |
 | The audio can be very loud when you turn on the radio | The audio fades in |
 | The keyer misses dits that you send too early | The keyer remembers them |
 | After a change of power or mode, the first dits are weak. At 20 W, the very first is below 2 W | The radio reaches full power within the first dit |
@@ -98,6 +109,7 @@ power by itself. Dim After turns down the backlight while you only listen. And i
 | A stuck PTT key keeps the radio on the air | The radio stops after a time that you set. It also stops for a stuck Morse key |
 | When the screen is off, you cannot turn off the radio with POWER | Hold POWER, and the radio turns off |
 | Every firmware update erases your callsign | Refit keeps a copy and restores it |
+| In FM, the volume changes with the width of the filter. At the usual 9000 Hz, it is much quieter than SSB | The volume is the same for each width |
 | The CW decoder needs 18 to 22 WPM, exactly on the tone | The decoder copies 8 to 47 WPM, up to 90 Hz off the tone |
 
 The [guide](docs/guide.md) lists all settings and shows where to find them.
@@ -120,7 +132,7 @@ tells you how to use other programs and the command line, and what to do if some
 KF1BER uses Refit on the air, with a G90 that has a serial number starting with V. More than 4,000 automatic tests also run the real firmware of both units in an emulator. They compare what Refit and the stock firmware
 receive, send and draw.
 
-All functions work on this one radio, except that sending voice messages did not work before 2.1. The new version of that has only run in the emulator so far. We have no reports from other radios yet. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
+All functions work on this one radio. FM repeaters are new in 2.2: receivers beside the radio heard the right tone, the shift and the voice, but nobody has opened a repeater with it yet. We have no reports from other radios yet. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
 differently, please [open an issue](https://github.com/dechristopher/g90-refit/issues/new/choose) and tell us what the Version page shows.
 
 ## Build it yourself

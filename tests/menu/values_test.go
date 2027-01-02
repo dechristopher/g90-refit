@@ -45,7 +45,7 @@ func TestNothingIsWrittenIfNothingChanged(t *testing.T) {
 		check.Equal(t, words, 2*settings)
 	}
 	d.System(GoTo("Backlight"), ByDial(5), next, pin, exit, exit)
-	wrote(20) // the first favorite also clears the places of all others
+	wrote(19) // the first favorite also clears the places of all others
 	words = 0
 	d.System(ByDial(3), exit)
 	d.System(stay, Close)
@@ -159,6 +159,10 @@ func TestEveryLineChangesItsOwnSettingAndNothingElse(t *testing.T) {
 		{"Low Power", -9, becomes{Latest + 2: 0x0F, Latest + 3: 0xFE}, "0.1 W"},
 		{"FUNC Wink", -1, becomes{Latest + 3: 0xBF}, "Off"},
 		{"FUNC Wink", 1, becomes{}, "On"},
+		{"FM Tone", 13, becomes{OurSaved + 84: 13, OurSaved + 85: 0}, "100.0 Hz"},
+		{"FM Tone", 99, becomes{OurSaved + 84: 50, OurSaved + 85: 0}, "254.1 Hz"},
+		{"FM Shift", 1, becomes{OurSaved + 84: 0x80, OurSaved + 85: 0}, "-100 kHz"},
+		{"FM Deviation", 1, becomes{OurSaved + 84: 0x40, OurSaved + 85: 0}, "Wide"},
 		{"Peak Width", 1, becomes{ours: 3 << 2}, "150 Hz"},
 		{"Peak Width", -1, becomes{ours: 1 << 2}, "40 Hz"},
 		{"Peak Width", 9, becomes{ours: 3 << 2}, "150 Hz"},

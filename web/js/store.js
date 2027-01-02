@@ -1,4 +1,5 @@
-// Keeps the two stock files in this browser, so that the next update, or the way back to stock, does not ask for them again. They go nowhere else.
+// Keeps the two stock files in this browser, so that the next update, or the way back to stock, does not ask for them again, and the voice messages until
+// they are in the radio again. None of it goes anywhere else.
 
 const open = () => new Promise((resolve, reject) => {
   const asked = indexedDB.open('g90-refit', 1);
@@ -19,6 +20,6 @@ const ask = async (mode, what) => {
   }
 };
 
-/** Without storage, as in some private windows, nothing is kept, and that is all. */
-export const keep = (unit, bytes) => ask('readwrite', store => store.put(bytes, unit)).catch(() => {});
-export const kept = unit => ask('readonly', store => store.get(unit)).catch(() => undefined);
+/** what: a unit, or "voice". Without storage, as in some private windows, nothing is kept, and that is all. */
+export const keep = (what, it) => ask('readwrite', store => store.put(it, what)).catch(() => {});
+export const kept = what => ask('readonly', store => store.get(what)).catch(() => undefined);

@@ -459,7 +459,7 @@ func TestOnlyASCIICanBePacked(t *testing.T) {
 func TestTheRealThing(t *testing.T) {
 	t.Parallel()
 	check.NeedsStock(t)
-	for unit, most := range map[Unit]int{Head: 480, Main: 269} {
+	for unit, most := range map[Unit]int{Head: 469, Main: 280} {
 		check.Each(t, unit, func(t *testing.T) {
 			patches, err := here().Patches(unit)
 			check.That(t, err == nil, "%v", err)

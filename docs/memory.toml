@@ -75,7 +75,7 @@ regions = [
     {to = 0x200098b6, owner = "free", what = ""},
     {to = 0x200098ba, owner = "meter-head", what = "The SWR as a number"},
     {to = 0x200098bb, owner = "usual-head", what = "TX is on the screen"},
-    {to = 0x200098bc, owner = "free", what = ""},
+    {to = 0x200098bc, owner = "usual-head", what = "NFM is called FM there"},
     {to = 0x200098bf, owner = "saved-head", what = "When it has looked at them last, and how often the log was full"},
     {to = 0x200098c0, owner = "free", what = ""},
     {to = 0x20009900, owner = "power-head", what = "The picture, while it moves", sometimes = true},
@@ -90,7 +90,7 @@ name = "Main unit, flash"
 from = 0x08000000
 regions = [
     {to = 0x08004000, owner = "bootloader", what = "Receives new firmware. Nothing of ours ever writes here"},
-    {to = 0x0802f2e0, owner = "Xiegu", what = "The stock firmware V1.81, with about 250 bytes changed"},
+    {to = 0x0802f2e0, owner = "Xiegu", what = "The stock firmware V1.81, with fewer than 300 bytes changed"},
     {to = "end", owner = "Refit", what = "The patches, one behind the other, in the order of `patches/order.toml`"},
     {to = 0x08080000, owner = "free", what = "Room for the image. The build tool refuses a larger one"},
     {to = 0x080a0000, owner = "voice-main", what = "Voice message 1. One sector of 128 KB each, because that is the least that can be erased"},
@@ -115,6 +115,8 @@ regions = [
     {to = 0x2000fd40, owner = "tuner-main", what = "The search for a match"},
     {to = 0x20010000, owner = "free", what = ""},
     {to = 0x20010490, owner = "tuner-main", what = "The SWR sweep"},
+    {to = 0x20010800, owner = "free", what = ""},
+    {to = 0x20012800, owner = "comm-main", what = "What a computer asks for at the COMM jack, and the answers"},
     {to = 0x20014800, owner = "free", what = ""},
     {to = 0x20018000, owner = "noise-main", what = "Noise reduction and the automatic notch"},
     {to = 0x200203a0, owner = "zoom-main", what = "The second FFT, for the zoom"},
@@ -135,8 +137,9 @@ regions = [
     {to = 0x2002dd20, owner = "clean-main", what = "The power of the first dits"},
     {to = 0x2002dd80, owner = "free", what = ""},
     {to = 0x2002ddf0, owner = "clean-main", what = "Power below 1 W"},
+    {to = 0x2002de10, owner = "fm-main", what = "The turn of the CTCSS tone, and its filters"},
     {to = 0x2002e000, owner = "free", what = ""},
-    {to = 0x2002e330, owner = "voice-main", what = "The voice messages: state and buffers"},
+    {to = 0x2002e3b0, owner = "voice-main", what = "The voice messages: state, buffers, and the code that writes the flash"},
     {to = 0x2002f800, owner = "free", what = ""},
     {to = 0x20030000, owner = "stack", what = "2 KB, and the tests have seen less than that in use"},
 ]

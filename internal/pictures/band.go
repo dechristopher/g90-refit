@@ -58,6 +58,23 @@ func (b *band) levels(span, middle int) []int {
 	return Map(level, func(v float64) int { return int(math.Round(min(max(v, 0), loudest))) })
 }
 
+// loudness of somebody who talks, from 0 up to 1.6.
+func loudness(tick int) float64 {
+	return math.Abs(math.Sin(float64(tick)*.7) + .6*math.Sin(float64(tick)*1.9))
+}
+
+// inFM is another band: there is one station, which is as wide as its voice is loud.
+func (b *band) inFM(span int, loud float64) []int {
+	out := make([]int, emu.WIDTH)
+	for x := range out {
+		hz := math.Abs(float64(x-emu.WIDTH/2) * float64(span) / float64(emu.WIDTH))
+		level := min(max(8+1.6*b.random.NormFloat64(), 3), 13)
+		level = max(level, 27-5*math.Pow(hz/(900+2200*loud), 2)-3*b.random.Float64())
+		out[x] = int(math.Round(level))
+	}
+	return out
+}
+
 // KF1BER activates a park, and K4SWL answers. \x02 is the prosign BK.
 var contact = []struct {
 	text string

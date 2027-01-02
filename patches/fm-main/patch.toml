@@ -1,0 +1,15 @@
+name = "fm-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "FM for repeaters, when the head says so: a CTCSS tone under the voice, more deviation, and a filter against the repeater's own tone. And FM has the same volume with every width of the filter, and is no longer 20 dB quieter than SSB."
+src = "hook.c"
+
+[[site]]                # audio interrupt, transmitting in FM: bl 0x08007ad8, the modulator, 32 samples
+addr = 0x0800a5f0
+old = "fdf772fa"
+bl = "to_fm"
+
+[[site]]                # the same, receiving in FM: bl 0x0800793c, the demodulator with its squelch
+addr = 0x0800a056
+old = "fdf771fc"
+bl = "from_fm"

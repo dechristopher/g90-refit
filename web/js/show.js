@@ -216,10 +216,22 @@ const DRAWN = {
     `${named(y + 15, name)}${lcd('KF1BER', 78, y, colour)}<path d="M164 ${y + 10}h22M181 ${y + 5}l5 5l-5 5" stroke="#6a6a70" fill="none" stroke-width="1.5"/><g class="late">${name === 'Stock' ? lcd('------', 206, y, '#4a4a4a') : lcd('KF1BER', 206, y, colour)}</g>`).join('')}`,
   stuck: () => `${named(41, 'Stock')}${named(89, 'Refit')}<linearGradient id="on"><stop offset=".7" stop-color="${RED}"/><stop offset="1" stop-color="${RED}" stop-opacity="0"/></linearGradient>${grows('<rect x="78" y="29" width="222" height="16" rx="2.5" fill="url(#on)"/>')}
     ${grows(`<rect x="78" y="77" width="120" height="16" rx="2.5" fill="${RED}"/>`)}<path d="M199 68v34" stroke="${GOLD}" stroke-width="2"/>${text(208, 89, 'TX Limit', 'class="name"')}`,
+  repeater: () => {
+    const hump = (x, wide, high) => `M${x - 2 * wide} 104C${x - wide} 104 ${x - wide * .7} ${104 - high} ${x} ${104 - high}S${x + wide} 104 ${x + 2 * wide} 104Z`;
+    return `<path d="M20 104H440" stroke="#4a4a4a"/>${[120, 340].map(x => `<path d="M${x} 104v6" stroke="#4a4a4a"/>`).join('')}
+      <path class="late" d="${hump(120, 34, 58)}" fill="${GOLD}"/><path d="${hump(340, 34, 46)}" fill="none" stroke="${GOLD}" stroke-width="1.5"/><path d="M308 30H154M161 24.500l-7 5.500l7 5.500" stroke="#6a6a70" fill="none" stroke-width="1.5"/>
+      <g text-anchor="middle">${text(230, 21, '−100 kHz', 'class="name"')}${text(120, 34, 'You send', 'class="name"')}${text(340, 34, 'You hear', 'class="name"')}${text(120, 128, '29.540 MHz with tone')}${text(340, 128, '29.640 MHz')}</g>`;
+  },
+  recording: () => {
+    const wave = (x, part = 1) => `<path stroke="${GOLD}" stroke-opacity="${part}" stroke-width="2.5" d="${Array.from({ length: 20 }, (_, i) => { const h = 3 + 21 * Math.abs(Math.sin(i * 1.13) * Math.cos(i * .41)); return `M${x + 2 + i * 5} ${(64 - h).toFixed(1)}v${(2 * h).toFixed(1)}`; }).join('')}"/>`;
+    const arrow = x => `<path d="M${x} 64h34M${x + 27} 58.500l7 5.500l-7 5.500" stroke="#6a6a70" fill="none" stroke-width="1.5"/>`;
+    return `${wave(20)}<g class="pop" style="transition-delay:.4s">${arrow(131)}${wave(181, .5)}</g><g class="late">${arrow(292)}${wave(342)}</g>
+      <g text-anchor="middle">${text(69, 21, 'Before the update', 'class="name"')}${text(230, 21, 'Your browser', 'class="name"')}${text(391, 21, 'After it', 'class="name"')}${[69, 391].map(x => text(x, 114, 'Main unit')).join('')}${text(230, 114, 'keeps a copy')}</g>`;
+  },
 };
 function fix(card) {
   const plot = $('.plot', card);
-  plot.innerHTML = `<svg viewBox="0 0 300 118" aria-hidden="true">${DRAWN[card.dataset.fix]()}</svg>`;
+  plot.innerHTML = `<svg viewBox="${card.matches('.drawn') ? '0 0 460 140' : '0 0 300 118'}" aria-hidden="true">${DRAWN[card.dataset.fix]()}</svg>`;
   soon(plot, () => plot.classList.add('go'), '-60px');
   card.onpointerenter = event => { if (event.pointerType === 'mouse' && !calm) plot.classList.remove('go'), void plot.offsetWidth, plot.classList.add('go'); };
 }

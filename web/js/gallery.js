@@ -5,6 +5,7 @@ import { digits } from './lcd.js';
 const FILMS = [
   ['zoom', 'Zoom', 'See 48 kHz of the band, or only 1.6 kHz. Two CW signals that are 50 Hz apart become two separate lines.'],
   ['cw', 'CW Focus', 'A screen for CW operators with a tall waterfall. In the decoded text, what you hear is green, and what you send is amber. The text can also be large.'],
+  ['repeater', 'FM repeaters on 10 m', 'Set the CTCSS tone, the shift and the deviation once. In FM above 29 MHz, the scope then shows in amber what you send.'],
   ['tune', 'A scope that stands still', 'When you tune, the stations stay in place and your filter moves across them. You can also keep the stock behavior.'],
   ['sweep', 'SWR sweep', 'Hold POW and press SWEEP. The radio draws the SWR of one band in less than a second. All ten bands take nine seconds.'],
   ['menu', 'Categorized system menu', 'Every setting has a short explanation and shows the button that does the same thing. Pin the settings that you use most.'],
