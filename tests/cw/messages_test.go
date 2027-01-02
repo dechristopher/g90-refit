@@ -416,6 +416,16 @@ func TestOldCharactersDoNotAppearWhenTheEditorOpens(t *testing.T) {
 	isSaved(h, 1, "K", 0)
 }
 
+// Stock looks at POWER in its main loop, and not while the editor is open. So that closes, as with EXIT, and the main loop switches off.
+func TestPowerClosesTheEditor(t *testing.T) {
+	t.Parallel()
+	const powerTime = 0x200071C2 // stock counts it down while POWER is held
+	h := head(t)
+	EditMessage(h, 1, edits("CQ", EditDo(func() { h.PutHalf(emu.PowerPin, 0); h.PutHalf(powerTime, 20) }), "D", EditDo(func() { h.PutHalf(powerTime, 0) }),
+		EditDial(0))...)
+	check.Equal(t, []int{h.Half(powerTime), h.Word(emu.MessagesPage)}, []int{0, 0}, "nothing is saved")
+}
+
 func TestTheEditor(t *testing.T) {
 	t.Parallel()
 	h := head(t)

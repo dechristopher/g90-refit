@@ -9,16 +9,17 @@ In the order in which the build tool applies them. [architecture.md](architectur
 - **Replaces:** functions of earlier patches that it replaces.
 - **Uses:** patches whose functions it calls. They must come before it.
 
-## Head unit: 40 patches, 86,308 bytes
+## Head unit: 41 patches, 86,556 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
+| `fault-head` | 24 | 1 |  |  | If the program of this unit fails, the unit starts again. In stock the screen stands still then and POWER does nothing. |
 | `zoom-head` | 1,474 | 4 |  |  | FFT Scale becomes SPAN: 16 steps from 48 kHz to 1.6 kHz, each with a grid in round numbers, the passband drawn to scale and moved by RIT, a line at the transmit frequency. Needs zoom-main. |
 | `filter-head` | 3,065 | 8 |  |  | Adds 'Filter Mode: Stock / Simple / Edges' to the system menu. Simple sets width and centre of the filter directly, Edges its low and high end. |
-| `keyer-head` | 5,060 | 9 |  |  | Four CW messages: hold MODE or BAND to send, FUNC then the same key to edit. The same page for the callsign. The system menu has the debounce time for a straight key. Needs keyer-main. |
-| `voice-head` | 3,015 |  | `send_voice` in keyer-head, `edit_voice` in keyer-head, `voice_word` in keyer-head, `voice_trouble` in keyer-head |  | Four voice messages. In LSB, USB, AM and FM, holding MODE or BAND sends one, and FUNC with the same key opens its page: record, listen, save, delete, repeat. Goes after keyer-head, and needs voice-main in the main unit. |
+| `keyer-head` | 5,036 | 9 |  |  | Four CW messages: hold MODE or BAND to send, FUNC then the same key to edit. The same page for the callsign. The system menu has the debounce time for a straight key. Needs keyer-main. |
+| `voice-head` | 3,265 |  | `send_voice` in keyer-head, `edit_voice` in keyer-head, `voice_word` in keyer-head, `voice_trouble` in keyer-head |  | Four voice messages. In LSB, USB, AM and FM, holding MODE or BAND sends one, and FUNC with the same key opens its page: record, listen, save, delete, repeat. Goes after keyer-head, and needs voice-main in the main unit. |
 | `tone-head` | 0 | 1 |  |  | CW tone down to 300 Hz instead of 500. |
-| `sidetone-head` | 122 |  | `sidetone_code` in keyer-head |  | The sound of the sidetone for the system menu: Soft, Warm or Stock. Needs keyer-head before it, menu-head after it, and sidetone-main. |
+| `sidetone-head` | 120 |  | `sidetone_code` in keyer-head |  | The sound of the sidetone for the system menu: Soft, Warm or Stock. Needs keyer-head before it, menu-head after it, and sidetone-main. |
 | `cwvolume-head` | 424 | 7 |  |  | CW volume in percent, finer and down to 15 dB below stock's 1. Needs menu-head after it, cwvolume-main and sidetone-main. |
 | `clean-head` | 103 |  | `clean_code` in keyer-head |  | Clean TX On or Off for the system menu. Needs keyer-head before it, menu-head after it, and clean-main. |
 | `colour-head` | 1,545 | 6 |  |  | System menu: a palette for the scope and the waterfall, and a colour for the decoder's text. Goes before xit-head and decoder-head. |
@@ -54,11 +55,12 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
 | `menu-head` | 22,532 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, fm-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 20 patches, 53,721 bytes
+## Main unit: 21 patches, 54,041 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
-| `zoom-main` | 5,588 | 11 |  |  | Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns. |
+| `fault-main` | 60 | 1 |  |  | If the program of this unit fails, the unit starts again, unless the radio has just been switched off. Stock stands still then, and only without DC does it come back. |
+| `zoom-main` | 5,592 | 11 |  |  | Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns. |
 | `keyer-main` | 4,420 | 5 |  |  | Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder. |
 | `stuck-main` | 481 | 1 | `stuck` in keyer-main |  | Stops transmitting when a key or a PTT is stuck. Needs keyer-main before it, and stuck-head for the limits. |
 | `xit-main` | 113 | 1 |  |  | Transmits at the dial frequency plus the XIT that xit-head sets, and 100 kHz lower if fm-head asks for it. |
@@ -72,7 +74,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `clean-main` | 5,038 | 10 |  |  | Cleaner transmitting: curved CW edges of 6 ms, full CW power from the first dit, and for SSB a look-ahead limiter and steady power control, unless clean-head says no. |
 | `sidetone-main` | 862 | 1 |  |  | The sidetone starts and ends softly instead of with a click, and has a warmer sound if sidetone-head says so. Needs keyer-main before it. |
 | `cwvolume-main` | 10 | 2 |  |  | Notices the steps of the CW volume that cwvolume-head adds. Needs sidetone-main, which makes them. |
-| `voice-main` | 4,672 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
+| `voice-main` | 4,928 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
 | `power-main` | 458 | 3 |  |  | When switching off: "dit dit" at the CW tone and the speed of the keyer, and the cut together with the picture, if power-head asks for them. |
 | `meter-main` | 992 | 2 |  |  | The SWR on the screen is right: the sensors' diodes are taken into account. |
 | `tuner-main` | 12,448 | 2 | `other_picture` in zoom-main | meter-main | The antenna tuner searches in a fraction of a second, and aims at the middle of what its sensors take for a match. Works without tuner-head. And it measures the SWR over a whole band if the head asks. |

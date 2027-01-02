@@ -1,0 +1,10 @@
+name = "fault-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "If the program of this unit fails, the unit starts again, unless the radio has just been switched off. Stock stands still then, and only without DC does it come back."
+src = "hook.c"
+
+[[site]]                # hard fault: b .; nop. Stock never turns the handlers for single kinds of faults on, so all of them come here
+addr = 0x0800d1e4
+old = "fee700bf"
+b = "start_again"

@@ -7,7 +7,7 @@
  * also checks the band. The microphone's key or a paddle stops the message; with the microphone's key held, it just goes on live. PTT in the socket
  * on the back only counts when the message is over, or in the pause before it repeats.
  * Keeping: each message has a sector of 128 KB in the upper half of the flash, far behind the firmware. Erasing one takes a second or two,
- * and all of the processor waits for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE. */
+ * and all of this unit stands still for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE. */
 #include "../direct.h"
 #include "../zoom.h"
 #include "../keyer.h"
@@ -68,6 +68,7 @@ struct voice {
     volatile float level;                                     /* of the microphone, 1 = full scale */
     unsigned short recent[STEPS];                             /* the loudest of every STEP that may still be the noise of a key */
     float in, out, sent[BLOCK], last[TAPS / BY], history[TAPS + BLOCK];
+    unsigned code[28];                                        /* flash_work() */
 };
 enum { IDLE, SENDING, PAUSING, RECORDING, HEARING, WRITING };
 #define ROOM ((unsigned char *)0x10000000)                    /* the 64 KB of RAM that only the processor can reach. Stock does not use them */
@@ -198,7 +199,7 @@ static void sound(struct voice *v, float *out)                /* the next block 
 void after_reception(void)                                    /* the received block is behind the AGC and the squelch: noise-main */
 {
     struct voice *v = S;
-    if (v->magic != MAGIC || (v->quiet == 0 && !v->number))
+    if (v->magic != MAGIC || (v->quiet == 0 && !v->number && v->does != WRITING))
         return;
     float x[BLOCK], goal = v->does >= RECORDING ? 1 : 0;      /* or the microphone would hear the loudspeaker */
     keep(v);
@@ -363,7 +364,7 @@ unsigned voice(unsigned word)                                 /* what keyer-main
     if (number != v->number) {
         finish(v, 1);
         if (v->does == WRITING)                               /* the new command has to wait */
-            return v->number | RUNNING | WRITES << VOICE_STATE | VOICE_ANSWER;
+            return v->ms++, v->number | RUNNING | WRITES << VOICE_STATE | VOICE_ANSWER;
         v->number = (unsigned char)number;
         if (number)
             begin(v, word);
@@ -397,7 +398,7 @@ unsigned voice(unsigned word)                                 /* what keyer-main
 
 struct flash { volatile unsigned access, key, option_key, status, control, options; };
 #define FLASH ((struct flash *)0x40023c00)
-enum { PROGRAM = 1, ERASE = 2, BY_WORDS = 2 << 8, START = 1 << 16, BUSY = 1 << 16, ERRORS = 0xf2, DATA_CACHE = 1 << 10, CLEAR_IT = 1 << 12 };
+enum { PROGRAM = 1, ERASE = 2, BY_WORDS = 2 << 8, START = 1 << 16, ERRORS = 0xf2, DATA_CACHE = 1 << 10, CLEAR_IT = 1 << 12 };
 #define LOCK (1u << 31)
 #define SIZE_KB (*(const volatile unsigned short *)0x1fff7a22)
 #define TWO_BANKS (1u << 30)
@@ -410,20 +411,51 @@ static int blank(const struct sector *s)
     return 1;
 }
 
-static void wait(void) { while (FLASH->status & BUSY) ; }
-
-static void put(volatile void *at, unsigned word)
+/* While the flash erases or takes a word, nobody is to read it, or the processor stands still in the middle of something. Up to the first builds of
+ * V2.2 this program did, and the interrupts did, up to 15,000 times in a message, with the data cache on and with a wait that had no end. Once the
+ * radio stood still for good. Others with this processor have seen that, too (docs/findings.md). So this part runs in RAM, with the interrupts off.
+ *
+ * control: what to do. Then words go from RAM to the flash; 0 = it only erases. An erase takes 2 s at most. If the flash is still busy after twice
+ * that, this unit starts again, because nothing else could run any more. */
+__attribute__((naked, used)) static void flash_work(void)     /* (const unsigned *from, volatile void *to, int words, unsigned control) */
 {
-    *(volatile unsigned *)at = word;
-    wait();
+    __asm__("push {r4, r5, r6, lr}\n movw r4, #0x3c00\n movt r4, #0x4002\n str r3, [r4, #16]\n b 2f\n"
+            "1: ldr r5, [r0], #4\n str r5, [r1], #4\n"
+            "2: dsb\n mov.w r6, #0x6000000\n"                 /* of the next five: 4 s or more */
+            "3: ldr r5, [r4, #12]\n lsls r5, r5, #15\n bpl 4f\n subs r6, #1\n bne 3b\n"
+            "movw r0, #0xe000\n movt r0, #0x2002\n movs r1, #0\n str r1, [r0]\n"             /* S->magic: what was going on is over */
+            "movw r0, #0xed0c\n movt r0, #0xe000\n movw r1, #4\n movt r1, #0x5fa\n str r1, [r0]\n dsb\n b .\n"
+            "4: subs r2, #1\n bpl 1b\n pop {r4, r5, r6, pc}\n"
+            ".globl flash_work_end\n flash_work_end:");
+}
+extern const char flash_work_end[];
+_Static_assert((unsigned)S == 0x2002e000, "flash_work() has this number, too");
+
+#define IN_RAM ((void (*)(const unsigned *, volatile void *, int, unsigned))((unsigned)S->code | 1))
+
+static void put(const unsigned *from, volatile void *to, int words) { IN_RAM(from, to, words, PROGRAM | BY_WORDS); }
+
+static void open_flash(void)                                  /* until close_flash() there are no interrupts, and the data cache is off */
+{
+    const unsigned short *code = (const unsigned short *)((unsigned)flash_work & ~1u), *end = (const unsigned short *)((unsigned)flash_work_end & ~1u);
+    for (unsigned short *to = (unsigned short *)S->code; code < end;)
+        *to++ = *code++;
+    __asm__ volatile("cpsid i\n dsb\n isb");
+    FLASH->access &= ~(unsigned)DATA_CACHE;
+    if (FLASH->control & LOCK) {
+        FLASH->key = 0x45670123;
+        FLASH->key = 0xcdef89ab;
+    }
+    FLASH->status = ERRORS;
 }
 
-static void forget(void)                                      /* the data cache may still hold what was there */
+static void close_flash(void)
 {
-    FLASH->access &= ~(unsigned)DATA_CACHE;
-    FLASH->access |= CLEAR_IT;
+    FLASH->control = LOCK;
+    FLASH->access |= CLEAR_IT;                                /* the data cache may still hold what was there */
     FLASH->access &= ~(unsigned)CLEAR_IT;
     FLASH->access |= DATA_CACHE;
+    __asm__ volatile("dsb\n cpsie i");
 }
 
 static int write(struct voice *v)                             /* 1 = it is in the flash, or, for DELETE, nothing is */
@@ -432,40 +464,30 @@ static int write(struct voice *v)                             /* 1 = it is in th
     struct sector *s = SECTOR(n);
     const unsigned *from = (const unsigned *)ROOM, *to = (const unsigned *)s->sound;
     unsigned sum = 0, control = ERASE | (8 + (unsigned)n) << 3 | BY_WORDS;
+    for (int i = 0; i < words; i++)
+        sum = (sum << 5 | sum >> 27) ^ from[i];
+    unsigned head[] = {MAGIC, (unsigned)v->samples, (unsigned)v->loudest, sum};              /* in RAM, as all that is written */
     if (SIZE_KB < 1024 || (SIZE_KB == 1024 && FLASH->options & TWO_BANKS))     /* then sector 8 is not where it is expected */
         return 0;
     if (!delete && s->magic != MAGIC && !blank(s)) {
         v->strange = 1;
         return 0;
     }
-    FLASH->key = 0x45670123;
-    FLASH->key = 0xcdef89ab;
-    wait();
-    FLASH->status = ERRORS;
+    open_flash();
     if (!blank(s)) {
         FLASH->control = control;
-        FLASH->control = control | START;
-        __asm__ volatile("dsb");
-        wait();
-        forget();
+        IN_RAM(0, 0, 0, control | START);
     }
     if (!delete) {
-        FLASH->control = PROGRAM | BY_WORDS;
-        put(&s->magic, MAGIC);
-        for (int i = 0; i < words; i++) {
-            put(&((volatile unsigned *)s->sound)[i], from[i]);
-            sum = (sum << 5 | sum >> 27) ^ from[i];
-        }
-        put(&s->samples, (unsigned)v->samples);
-        put(&s->loudest, (unsigned)v->loudest);
-        put(&s->sum, sum);
-        forget();
+        put(head, &s->magic, 1);                              /* from here on one can see whose it is */
+        put(from, s->sound, words);
+        put(head + 1, &s->samples, 3);
         for (int i = 0; i < words; i++)
             sum = to[i] == from[i] ? sum : ~sum;
         if (sum == s->sum && !(FLASH->status & ERRORS))
-            put(&s->end, MAGIC);                              /* only now it counts */
+            put(head, &s->end, 1);                            /* only now it counts */
     }
-    FLASH->control = LOCK;
+    close_flash();
     return delete ? blank(s) : stored(n) == v->samples;
 }
 

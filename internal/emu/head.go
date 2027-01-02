@@ -85,6 +85,9 @@ func NewHeadIn(t testing.TB, how Boot, names ...string) *Head {
 	return h
 }
 
+// PowerPin are some contacts of the head. This one is open while nobody presses POWER.
+const PowerPin, PowerIsUp = 0x40010808, 4
+
 func bareHead(t testing.TB, names []string) *Head {
 	m := New(t, names...)
 	h := &Head{Machine: m, OnDelay: func(int) {}, screen: own[C.Screen](m)}
@@ -93,6 +96,7 @@ func bareHead(t testing.TB, names []string) *Head {
 	h.LCD = (*Picture)(unsafe.Pointer(&h.screen.lcd))
 	h.must(C.screen_on(m.uc, h.screen))
 	h.must(C.forget_all(m.uc))
+	h.PutHalf(PowerPin, PowerIsUp)
 	h.Stub(0x0800A464, func(r [4]int) int { h.OnDelay(r[0]); return 0 })
 	h.Stub(0x08005404, func([4]int) int { return 0 }) // flash: unlock, lock, erase page, write word
 	h.Stub(0x0800541C, func([4]int) int { return 0 })

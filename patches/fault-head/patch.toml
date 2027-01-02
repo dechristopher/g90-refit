@@ -1,0 +1,10 @@
+name = "fault-head"
+unit = "head"
+base = "8d48b9f23dbd75453c621cbf49fe50b30ba84d70564a3f97035e33cf4bbeb334"  # G90_DispUnit_Fw_V1.81.xgf
+about = "If the program of this unit fails, the unit starts again. In stock the screen stands still then and POWER does nothing."
+src = "hook.c"
+
+[[site]]                # hard fault: b .; nop. Stock never turns the handlers for single kinds of faults on, so all of them come here
+addr = 0x08011610
+old = "fee700bf"
+b = "start_again"

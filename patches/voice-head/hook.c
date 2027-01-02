@@ -13,6 +13,7 @@
 #define FLAGS_OUT (*(unsigned *)(0x20007604 + 0x24))          /* in the copy of the settings that is about to be sent */
 #define MAY_TRANSMIT 0x30080u                                 /* bits 16 and 17: we are inside a band. 7: the microphone's key is down */
 #define REPLY (*(volatile unsigned *)0x20005680)              /* third word of the last frame from the main unit */
+#define NEW_FRAME (*(volatile unsigned char *)0x20000334)     /* stock sets it with every one. The main loop takes it back, and does not run here */
 #define KEYS (*(volatile unsigned *)0x200081f0)               /* buttons that are down now */
 
 int turned(int) AT(0x08012ea5);                               /* steps since the last call: 0 volume, 1 filter knob, 2 dial */
@@ -95,7 +96,7 @@ static const struct { char name[16]; unsigned colour; char hint[26]; } states[ST
     [TALKS] = {"RECORDING", RED, "LET GO TO STOP"},
 };
 enum { LEFT = 5, WIDTH = 10 * VOICE_SECONDS, STEP = 8, METER = 29 };           /* a pixel for a tenth of a second */
-enum { ANSWER_MS = 1000, WRITING_MS = 9000, SURE_MS = 4000 };                  /* an erase may take 4 s */
+enum { ANSWER_MS = 1000, WRITING_MS = 9000, SURE_MS = 4000 };                  /* while it writes, the main unit says nothing for 1 to 4 s */
 
 static void centred(const char *text, int y, int width, int letters)           /* and spaces around it, up to so many letters */
 {
@@ -200,42 +201,50 @@ int page(int n)
     for (;;) {
         unsigned keys = KEYS, key = keys & ~MICROPHONE_KEY, ptt = keys & MICROPHONE_KEY, act = key != last ? key : 0, reply = REPLY;
         int dial = turned(2) + turned(1) + turned(0), at = (int)(reply >> VOICE_TENTHS & 255), level = 0, shown;
+        int answer = (reply & 7) == PLAY->number;             /* to what we have asked last */
         last = key;
+        if (power_is_held())
+            break;
         delay_ms(1);
         sure -= sure > 0;
-        silent++;
-        if ((reply & 7) == PLAY->number) {
-            silent = 0;
+        /* Only a new frame counts, because the last one stays there. Up to the first V2.2 a main unit that was gone so said for ever that it writes,
+         * and this page waited for it until somebody pulled the DC cable. */
+        silent = answer && NEW_FRAME ? 0 : silent + 1;
+        NEW_FRAME = 0;
+        if (silent >= (saving || state == WRITES ? WRITING_MS : ANSWER_MS)) {
+            state = SILENT;
+            answer = 0;
+        } else if (answer) {
             state = reply & VOICE_ANSWER ? (int)(reply >> VOICE_STATE & 7) : OLDER;
             level = (int)(reply >> VOICE_LEVEL & 15);
             if (state != RECORDS && state != PLAYS && state != WRITES)
                 length = state == OLDER ? 0 : at;
-        } else if (silent < (saving ? WRITING_MS : ANSWER_MS)) {
-            state = saving ? WRITES : state;
-        } else {
-            state = SILENT;
+        } else if (saving) {
+            state = WRITES;
         }
 
         pause += dial;
         pause = pause < 0 ? 0 : pause > 60 ? 60 : pause;
         fresh |= !ptt;
-        if (talking && !silent && state != RECORDS)
+        if (talking && answer && state != RECORDS)
             talking = 0;                                      /* the 15 s are over */
         if (talking) {
             if (!ptt || act)
                 ask(n, STOP), talking = 0;
-        } else if (ptt && fresh && !silent && !saving && state != WRITES) {    /* pressed too early, it counts a moment later */
+        } else if (ptt && fresh && answer && !saving && state != WRITES) {    /* pressed too early, it counts a moment later */
             fresh = 0;
             if (state != STRANGE && state != OLDER)
                 ask(n, RECORD | BY_PTT), talking = by_ptt = 1, sure = 0;
         } else if (state == RECORDS || state == PLAYS) {
             if (act)
                 ask(n, STOP);
+        } else if (act == 0x22 && (answer || !saving || state == SILENT)) {    /* also while it writes: once it knows, it does that anyway */
+            if (saving && pause != kept)
+                keep_voice_pause(n, pause);
+            break;
         } else if (state == WRITES) {
             act = 0;                                          /* it will not take long */
-        } else if (act == 0x22) {
-            break;
-        } else if (act && !silent) {
+        } else if (act && answer) {
             int full = state == SAVED || state == UNSAVED || state == FAILED;
             if (act == 0x12 && (full || state == NOTHING))
                 ask(n, RECORD), by_ptt = 0;
@@ -251,12 +260,12 @@ int page(int n)
                 continue;
             }
         }
-        if (saving && !silent && state != WRITES) {
+        if (saving && answer && state != WRITES) {
             if (state == SAVED)
                 act = 0x14;                                   /* now the pause, and that is all */
             saving = 0;
         }
-        if (act == 0x14 && (state == SAVED || state == NOTHING) && !silent) {
+        if (act == 0x14 && (state == SAVED || state == NOTHING) && answer) {
             int good = pause == kept || keep_voice_pause(n, pause);
             draw_state(good ? KEPT : FAILED, pause);
             delay_ms(good ? 400 : 3000);

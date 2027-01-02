@@ -66,6 +66,7 @@ type Machine struct {
 	uc    *C.uc_engine
 	end   *C.Stop
 	shut  *C.Contacts
+	runs  *C.uint32_t // a page of RAM that may hold code, or 0
 	pages map[int]*page
 	keep  []unsafe.Pointer
 	calls []cgo.Handle
@@ -91,7 +92,8 @@ func New(t testing.TB, names ...string) *Machine {
 	m.SetReg(int(C.UC_ARM_REG_FPEXC), 0x40000000)
 	m.end, m.shut = own[C.Stop](m), own[C.Contacts](m)
 	m.end.at = stopAt
-	m.must(C.memory_on(m.uc, unsafe.Pointer(m.end)))
+	m.runs = own[C.uint32_t](m)
+	m.must(C.memory_on(m.uc, unsafe.Pointer(m.runs)))
 	m.must(C.stop_on(m.uc, m.end))
 	m.must(C.forget_all(m.uc))
 	return m
@@ -111,6 +113,12 @@ func (m *Machine) Map(at, size int) {
 		rights = C.UC_PROT_READ | C.UC_PROT_WRITE
 	}
 	m.must(C.int(C.uc_mem_map(m.uc, C.uint64_t(at), C.uint64_t(size), rights)))
+}
+
+// RunsIn allows code in this page of RAM. Anywhere else it is a mistake, and ends the test.
+func (m *Machine) RunsIn(page int) {
+	*m.runs = C.uint32_t(page)
+	m.must(C.allow(m.uc, *m.runs))
 }
 
 // own is memory for something that C keeps an address of. It is there as long as the machine.

@@ -52,8 +52,8 @@
 <rect x="853.2" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
 <rect x="853.7" y="84.0" width="1.0" height="40.0" rx="0.5" fill="#d28e05"/>
 <rect x="853.8" y="84.0" width="1.5" height="40.0" rx="0.7" fill="#212121"/>
-<rect x="856.0" y="84.0" width="2.4" height="40.0" rx="1.2" fill="#d28e05"/>
-<rect x="859.6" y="84.0" width="21.4" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="856.0" y="84.0" width="2.7" height="40.0" rx="1.4" fill="#d28e05"/>
+<rect x="860.1" y="84.0" width="20.9" height="40.0" rx="3.0" fill="#212121" stroke="#383838"/>
 <rect x="883.0" y="84.0" width="7.0" height="40.0" rx="3.0" fill="#338ced"/>
 <path d="M825.6 124L28 178H892L892.0 124z" fill="#ffffff" fill-opacity=".05"/>
 <path d="M30.3 268V193.0" fill="none" stroke="#565b63" stroke-width="1"/>
@@ -109,8 +109,8 @@
 <rect x="386.8" y="270.0" width="4.4" height="28.0" rx="2.2" fill="#d28e05"/>
 <rect x="393.2" y="270.0" width="1.2" height="28.0" rx="0.6" fill="#d28e05"/>
 <rect x="395.0" y="270.0" width="26.4" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
-<rect x="423.4" y="270.0" width="44.7" height="28.0" rx="3.0" fill="#d28e05"/>
-<rect x="470.1" y="270.0" width="302.8" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
+<rect x="423.4" y="270.0" width="51.1" height="28.0" rx="3.0" fill="#d28e05"/>
+<rect x="476.5" y="270.0" width="296.4" height="28.0" rx="3.0" fill="#212121" stroke="#383838"/>
 <rect x="774.8" y="270.0" width="115.2" height="28.0" rx="3.0" fill="#338ced"/>
 <text x="28.0" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002c500</text>
 <text x="189.1" y="313.0" font-size="10" fill="#9ca3af" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">0x2002d000</text>
