@@ -450,7 +450,7 @@ var sites = []int{0x0800BA5E, 0x0800BFB8, 0x0800C14C, 0x0800C2F0, 0x0800C76A}
 
 func TestTheMainUnitKnowsWhereTheRadioIsTuned(t *testing.T) {
 	t.Parallel()
-	const table, driver, tuned = 0x2000BC68, 0x080057A8, 2*Sent - Received + 4096 + 8
+	const table, driver, tuned = 0x2000BC68, 0x080057A8, 2*Sent - Received + 4096 + 12
 	for _, site := range sites { // the frequency gets to the synthesizer as before, and only then the scope knows it
 		m := emu.New(t, emu.MainPatches()...)
 		type got struct {

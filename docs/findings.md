@@ -58,6 +58,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | FM repeaters on 10 m: CTCSS tones, -100 kHz, more deviation, a filter against the repeater's own tone, and the same FM volume with every filter width (V2.2), see "FM for repeaters". The owner's choice from a list of what people miss | The tone, the shift and the voice work on the owner's radio (2027-01-01, heard on harmonics). No repeater has been opened yet, and the receiving side is only **emulated** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
 | The page of the flasher can save the voice messages before the main unit is flashed, and restore them after it (V2.2), see "The COMM jack". The owner's wish, after an update had erased one. In the first try it did both without being asked, and the owner found that confusing. Now each is a click | **radio** (2027-01-01): "works well". In the first try the messages only came back after another restart, because the page did not wait. **emulated**: why, and that it waits now; the page's own code with the real firmware, and every byte the same | `G90_MainUnit_v2.2.xgf` |
 | SAVE of a voice message cannot lock the radio any more, and POWER works on that page and in the CW editor (V2.2), see "The radio that stood still at ONE MOMENT" | **radio** (2027-01-01): the fault, once in many, and that the fix is "working well" so far. **emulated**: that the head gets out of it. Why the main unit fell silent is **not known** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
+| No short line beside the dial when the relay clicks back to receive (V2.2), see "The line that was still there" | **radio** (2027-01-01): the line, on the G90's own scope with the local build `8eb7b1`, and that it is gone with `6d88c9`, with a CW tone of 500 and of 800 Hz: "nothing in sight". **emulated**: a jolt that fades slowly makes the same line | `G90_MainUnit_v2.2.xgf` |
 | A voice message goes out at the first press, and the transmitter goes off after it (V2.1). Up to V2.0 the radio took its own PTT in the accessory socket for somebody's, see "Voice messages" | **radio**: the fault, in V2.0 (2026-12-31), and that the fixes are "working well" (2027-01-01). **emulated**: the cause | `G90_MainUnit_v2.1.xgf` |
 | PTT and VOX, or PTT and the paddle, at the same moment do not keep the transmitter on (V2.0). Stock's firmware does that | **radio** (2026-12-31). **emulated**: what stock does, with both units | `G90_MainUnit_v2.0.xgf` |
 | A USB cable in the side jack does not key the transmitter while Side Jack is set to Paddle or Straight (V2.0) | **radio** (2026-12-31) | `G90_DispUnit_v2.0.xgf` |
@@ -1055,6 +1056,22 @@ pitch from the dial in CW, whatever XIT is. Stock shows it for one picture; zoom
 `zoom-main` now empties the filter, ignores received samples until 27 ms after stock's own 53 ms mute (`0x20003028`), and shows
 the last picture from before the transmission until it has a whole buffer of new ones: about 0.11 s at 48 kHz, 0.26 s at the
 narrowest spans.
+
+**The line that was still there** (**radio**, 2027-01-01, local build `8eb7b1` of V2.2). When the main unit clicked back to receive, the owner saw a short signal about 500 Hz from the dial, on the G90's own scope: CW with a paddle,
+Break-In on, BK Delay 100 ms, RX Delay 53 ms. With that the amplifier has been off for a while when the relay clicks, and no samples go out. What the scope shows at one pitch from the dial is where the receiver is tuned, so this looks like the jolt of
+switching over, if it fades more slowly than the 80 ms that `zoom-main` leaves out. The tests always let it end with stock's mute. With a slow end (**emulated**, 1 % of full scale):
+
+| It fades to 1/e in | 48 kHz | 16 kHz | 8 kHz | 3.2 kHz |
+|---|---|---|---|---|
+| 20 ms | nothing | nothing | nothing | nothing |
+| 40 ms | nothing | 14 dB, for 20 ms | 18 dB, for 40 ms | 18 dB, for 40 ms |
+| 80 ms | nothing | 19 dB, for 90 ms | 24 dB, for 150 ms | 27 dB, for 170 ms |
+
+- To wait longer, as after the tuner's relays, would let the whole scope stand still after each over. Instead only the bins around the receiver's centre, 3 of them and 40 Hz to each side, keep what they had before the transmission, for 1 s. All the rest is
+  live as early as before. A station in the strip that begins in this second shows when it is over. In a span that had no picture before, nothing is kept.
+- With that nothing is left of a jolt of up to 3 % of full scale that fades in 100 ms, at every span and with VFO Scroll (`tests/scope/jolt_test.go`). On the radio the line is gone as well (**radio**, 2027-01-01, local build `6d88c9`, CW tone 500 and 800 Hz),
+  which speaks for this cause. How strong and how slow the real jolt is, is not known. If a line comes back, it is a little
+  further from the centre than the strip, or later than 1 s (`HIDE_HZ`, `DOUBTFUL`), or something else.
 
 **How stock tunes.** From its code, and by running that against a model of the tuner (**emulated**). The network is 8 coils in series and 8 capacitors to ground, one relay each, and
 a relay that puts the capacitors on the transmitter's or the antenna's side (K19B); a last one takes all of it out (**static**, schematics on the internet, without part values). TUNE sends 5 W

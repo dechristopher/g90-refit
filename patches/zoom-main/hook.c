@@ -10,6 +10,9 @@
  * for 53 ms, and stock's DC filter, which has been running on the microphone, empties itself into them, right where the receiver is
  * tuned. They are left out, and the last picture from before stays until there are enough good ones for a new one.
  *
+ * The end of the jolt can take longer. It is slow, so it looks like a carrier where the receiver is tuned, one pitch from the dial in CW. For a second
+ * those few bins keep what they had before the transmission, and the rest of the picture is live. hidden() says which ones.
+ *
  * The tuner's relays jolt the receiver as well, and that looks like a carrier in the same place. Stock sends them a new word when the tuner
  * goes in or out, and with it in, when the dial gets to another 100 kHz that has a tuning of its own. relays() mutes the receiver then
  * as if it had been transmitting, and the picture waits a little longer, until nothing is left of it even at the narrowest span.
@@ -41,6 +44,8 @@
 #define MUTED (*(volatile int *)0x20003028)                   /* blocks until stock lets received audio through again */
 #define SETTLING (40 * 32)                                    /* samples after that until the last of a jolt has left the DC filter */
 #define SETTLING_RELAYS (300 * 32)                            /* 200 ms: the same after the tuner's relays */
+#define HIDE_HZ 40.0f                                         /* to both sides of there, and 3 bins */
+#define DOUBTFUL 1500                                         /* blocks, 1 s after that: what is where the receiver is tuned may be the jolt */
 #define AFTER_TRANSMITTING STOCKS_MUTE                        /* what stock sets MUTED to */
 #define TRANSMITTING (*(volatile unsigned char *)0x20005ae8)
 #define TUNER 0xc0ffff                                        /* its relays: coils, capacitors, their side, in or out. The rest: band filter */
@@ -89,13 +94,14 @@ struct zoom {
     float mag[1024];
     unsigned relays;                       /* what they were told last */
     int jolted;                            /* muted because of them */
+    int doubtful;                          /* blocks until the jolt of switching over is gone for good */
     int tuned;                             /* the receiver or the transmitter, in 1/8 Hz */
     int placed;                            /* this picture is for a scope at a place, */
     unsigned base;                         /* and bin 0 of first is this one, counted from 0 Hz */
     struct sent { unsigned place; int left, right; } making, made;            /* PLACE of a picture, and the pixels that it has something for */
 };
 #define Z ((struct zoom *)0x20018000)      /* unused SRAM: .bss ends at 0x2000db2c, the stack starts at 0x20030000 */
-#define MAGIC 0x5a4f4f51                   /* change it with the layout: RAM can survive flashing */
+#define MAGIC 0x5a4f4f52                   /* change it with the layout: RAM can survive flashing */
 _Static_assert(sizeof(struct zoom) < 0x9000, "keep clear of the stack");
 
 static struct zoom *ours(void)
@@ -268,9 +274,12 @@ static void feed(int transmit)             /* I/Q interrupt, every 667 us */
         if (settling(MUTED) > 40)          /* of 80. Emptying it is a small jolt too, which needs the rest to die away */
             DC_FILTER[1] = DC_FILTER[3] = 0;
         t->fresh = -(z->jolted ? SETTLING_RELAYS : SETTLING) / rate;
+        z->doubtful = DOUBTFUL;
         return;
     }
     z->jolted = 0;
+    if (!transmit && z->doubtful)
+        z->doubtful--;
     if (t->fresh < 4096)
         t->fresh += 32 / rate;
     if (rate == 1 && !transmit && !placed)                    /* the stock FFT will do */
@@ -341,6 +350,13 @@ static float restore(int rate, float k, float part)
     return gain;
 }
 
+/* Is a bin, away bins from where the receiver is tuned, still as it was before the radio transmitted? */
+static int hidden(const struct tap *t, int transmit, float away)
+{
+    float most = 3 + (float)t->rate * (HIDE_HZ / 46.875f);    /* the window makes a carrier 2 bins wide to both sides, and the jolt is not quite one */
+    return !transmit && Z->doubtful && t->avg_rate == t->rate && away > -most && away < most;
+}
+
 /* Bins of a scope at a place are counted from 0 Hz. bins(): how many there are between a frequency and one nearby, in 1/8 Hz. */
 #define BIN 375                                               /* in 1/8 Hz at a rate of 1 */
 static float bins(int away, int rate) { return (float)away * (float)rate / BIN; }
@@ -366,7 +382,8 @@ static void spectrum(struct tap *t, float scale, int transmit, int middle, struc
     cmplx_mag(buf, mag, 1024);
     if (!t->placed) {
         for (int i = 0; i < 1024; i++)
-            t->avg[i] = a == 1 ? mag[i] : t->avg[i] + a * (mag[i] - t->avg[i]);
+            if (!hidden(t, transmit, (float)(i < 512 ? i : i - 1024)))
+                t->avg[i] = a == 1 ? mag[i] : t->avg[i] + a * (mag[i] - t->avg[i]);
         return;
     }
     unsigned base = bin_at(middle, rate);
@@ -374,10 +391,19 @@ static void spectrum(struct tap *t, float scale, int transmit, int middle, struc
     float from = bins(t->good.from - middle, rate) + over - 1, to = bins(t->good.to - middle, rate) + over + 1;      /* are in avg[] */
     for (int i = -512; i < 512; i++) {
         unsigned bin = -(base + (unsigned)i) & 1023;
+        if (hidden(t, transmit, (float)i - hole) && (float)i >= from && (float)i <= to)
+            continue;
         float now = transmit ? mag[bin] : mag[bin] * restore(rate, (float)i - hole, all > 0 ? 1 - before / all : 1);
         t->avg[bin] = (float)i < from || (float)i > to ? now : t->avg[bin] + a * (now - t->avg[bin]);
     }
     t->good = whole;
+}
+
+static void drawn_anew(struct tap *t, int full)               /* avg[] is for the ring's rate now, if that had a whole buffer */
+{
+    if (full && t->avg_rate != t->rate)                       /* there was nothing to keep, so hidden() has nothing to show */
+        Z->doubtful = 0;
+    t->avg_rate = full ? t->rate : 0;
 }
 
 static void picture_at_a_place(struct zoom *z, struct tap *t, struct view v, int full)
@@ -388,7 +414,7 @@ static void picture_at_a_place(struct zoom *z, struct tap *t, struct view v, int
         for (unsigned i = 0, part = (t->count - 1) / PART; i < 1024 / PART + 2; i++)           /* and what the filters have to settle */
             whole = both(whole, t->heard[(part - i) % PARTS]);
         spectrum(t, z->drawn ? TX_SCALE : 1, z->drawn, v.middle, whole);
-        t->avg_rate = full ? rate : 0;
+        drawn_anew(t, full);
     }
     unsigned base = bin_at(v.middle, rate);
     z->step = bins(step, rate);
@@ -397,6 +423,13 @@ static void picture_at_a_place(struct zoom *z, struct tap *t, struct view v, int
     z->shown = rate;
     int first = 80 - (v.middle - t->good.from) / step, last = 80 + (t->good.to - v.middle) / step;
     z->making = (struct sent){place_word(zoom_of(WORD(ZOOM_WORD) & ZOOM_BITS), v.place), first, last};
+}
+
+static void undo(const struct tap *t, int i)                  /* what stock has just done */
+{
+    STOCK_AVG[i] = t->avg[i];
+    if (i != 512)                                             /* stock never fills display bin 0 */
+        STOCK_BINS[(512 - i) & 1023] = t->avg[i];
 }
 
 static void picture(struct zoom *z)        /* once per spectrum, after the stock FFT has been used */
@@ -421,14 +454,14 @@ static void picture(struct zoom *z)        /* once per spectrum, after the stock
             spectrum(t, transmit ? TX_SCALE : 1, transmit, 0, t->good);
         else
             for (int i = 0; i < 1024; i++)
-                t->avg[i] = STOCK_AVG[i];
-        t->avg_rate = full ? rate : 0;
-    } else if (rate == 1) {                                   /* undo what stock has just done */
-        for (int i = 0; i < 1024; i++) {
-            STOCK_AVG[i] = t->avg[i];
-            if (i != 512)                                     /* stock never fills display bin 0 */
-                STOCK_BINS[(512 - i) & 1023] = t->avg[i];
-        }
+                if (hidden(t, transmit, (float)(i < 512 ? i : i - 1024)))
+                    undo(t, i);
+                else
+                    t->avg[i] = STOCK_AVG[i];
+        drawn_anew(t, full);
+    } else if (rate == 1) {
+        for (int i = 0; i < 1024; i++)
+            undo(t, i);
     }
     if (stock)
         return;

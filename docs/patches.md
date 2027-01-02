@@ -55,13 +55,13 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
 | `menu-head` | 22,532 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, fm-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 22 patches, 55,705 bytes
+## Main unit: 22 patches, 56,217 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
 | `fault-main` | 60 | 1 |  |  | If the program of this unit fails, the unit starts again, unless the radio has just been switched off. Stock stands still then, and only without DC does it come back. |
-| `zoom-main` | 5,592 | 11 |  |  | Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns. |
-| `keyer-main` | 4,420 | 5 |  |  | Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder. |
+| `zoom-main` | 6,112 | 11 |  |  | Fine frequency zoom, 48 kHz to 1.6 kHz. The dial frequency keeps its place when RIT moves and when transmitting, and with VFO Scroll the stations do when the dial turns. |
+| `keyer-main` | 4,412 | 5 |  |  | Plays the CW messages that keyer-head sends. Any touch of the paddle or key stops them. Waits with the first element for the antenna relay. Remembers quick presses of the paddle, and debounces a straight key. Decodes the paddle for the editor, and all sent keying for the CW decoder. |
 | `stuck-main` | 481 | 1 | `stuck` in keyer-main |  | Stops transmitting when a key or a PTT is stuck. Needs keyer-main before it, and stuck-head for the limits. |
 | `xit-main` | 113 | 1 |  |  | Transmits at the dial frequency plus the XIT that xit-head sets, and 100 kHz lower if fm-head asks for it. |
 | `volume-main` | 218 | 11 |  |  | Volume down to -29 dB instead of -6 dB, in even steps that volume-head sets. |

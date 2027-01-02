@@ -816,5 +816,13 @@ SAVE cannot lock the radio any more (V2.2, both units). Once it stayed at "ONE M
 463. Turn the radio off ten times: hold POWER until the screen is dark, and let go. Some of them with the USB cable in the COMM jack. Each time the sound stops, the light of the microphone goes out, and nothing comes back within 15 s. With
      the local build `c8d8a0` the main unit went on or started again. Since `8eb7b1` it "works nicely" (2027-01-01).
 
+No short line beside the dial when the relay clicks back to receive (V2.2, the main unit). With the local build `8eb7b1` the owner saw one about 500 Hz from the dial, on the radio's own scope (2027-01-01).
+With `6d88c9` there is "nothing in sight", with a CW tone of 500 and of 800 Hz (2027-01-01):
+
+464. CW with a paddle, BK Delay 100 ms, RX Delay 53 ms, the span as it was then. Send a few letters at low power on a clear frequency, give your callsign, and watch the place one CW tone below the dial. No line comes up when the relay clicks.
+465. The same at 48 kHz and at a narrow span, and with VFO Scroll if you use it.
+466. The rest of the scope moves again as early as before. Only a narrow strip one CW tone from the dial stands still for a second.
+467. If there is still a line: change CW Tone from 500 to 800 Hz. If the line moves along, it is where the receiver is tuned. Please write down the span, how long it stays, and if it is there in USB, too.
+
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.
