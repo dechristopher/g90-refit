@@ -238,10 +238,10 @@ func TestTheFirstStepIsLight(t *testing.T) {
 	p := open(t, 1366, 700)
 	pause(300)
 	const all = "[...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].filter(r => !r.name.endsWith('/refit.json'))"
-	check.That(t, ask[int](p, all+".reduce((sum, r) => sum + r.encodedBodySize, 0)") < 205_000, "%d bytes", ask[int](p, all+".reduce((sum, r) => sum + r.encodedBodySize, 0)"))
+	check.That(t, ask[int](p, all+".reduce((sum, r) => sum + r.encodedBodySize, 0)") < 218_000, "%d bytes", ask[int](p, all+".reduce((sum, r) => sum + r.encodedBodySize, 0)"))
 	names := ask[[]string](p, all+".map(r => r.name.split('/').pop())")
 	for _, name := range names {
-		check.That(t, (filepath.Ext(name) != ".webp" || name == "cw-focus.webp") && name != "measured.json" && name != "changed.json", "%s is there already", name)
+		check.That(t, (filepath.Ext(name) != ".webp" || name == "cw-focus.webp") && name != "measured.json" && name != "changed.json" && name != "messages.js", "%s is there already", name)
 	}
 	p.through()
 	p.wait("performance.getEntriesByType('resource').some(r => r.name.endsWith('/changed.json'))")

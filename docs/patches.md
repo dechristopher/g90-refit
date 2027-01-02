@@ -55,7 +55,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
 | `menu-head` | 22,532 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, fm-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 21 patches, 54,041 bytes
+## Main unit: 22 patches, 55,705 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -74,8 +74,9 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `clean-main` | 5,038 | 10 |  |  | Cleaner transmitting: curved CW edges of 6 ms, full CW power from the first dit, and for SSB a look-ahead limiter and steady power control, unless clean-head says no. |
 | `sidetone-main` | 862 | 1 |  |  | The sidetone starts and ends softly instead of with a click, and has a warmer sound if sidetone-head says so. Needs keyer-main before it. |
 | `cwvolume-main` | 10 | 2 |  |  | Notices the steps of the CW volume that cwvolume-head adds. Needs sidetone-main, which makes them. |
-| `voice-main` | 4,928 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
-| `power-main` | 458 | 3 |  |  | When switching off: "dit dit" at the CW tone and the speed of the keyer, and the cut together with the picture, if power-head asks for them. |
+| `voice-main` | 5,244 | 2 | `last_in_block` in noise-main, `voice_message` in keyer-main, `add_to_sidetone` in sidetone-main |  | Four voice messages: records the microphone, keeps them in the upper half of the flash, and sends them. Goes after keyer-main, noise-main and sidetone-main. |
+| `comm-main` | 1,340 | 1 | `every_pass` in voice-main | fault-main | Listens on the COMM jack: the page of the flasher saves the voice messages before it erases them, and puts them back. Goes after fault-main and voice-main. |
+| `power-main` | 466 | 3 |  |  | When switching off: "dit dit" at the CW tone and the speed of the keyer, and the cut together with the picture, if power-head asks for them. |
 | `meter-main` | 992 | 2 |  |  | The SWR on the screen is right: the sensors' diodes are taken into account. |
 | `tuner-main` | 12,448 | 2 | `other_picture` in zoom-main | meter-main | The antenna tuner searches in a fraction of a second, and aims at the middle of what its sensors take for a match. Works without tuner-head. And it measures the SWR over a whole band if the head asks. |
 | `fm-main` | 1,164 | 2 |  |  | FM for repeaters, when the head says so: a CTCSS tone under the voice, more deviation, and a filter against the repeater's own tone. And FM has the same volume with every width of the filter, and is no longer 20 dB quieter than SSB. |

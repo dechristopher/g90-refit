@@ -19,7 +19,7 @@ const FILLER = new Uint8Array(BLOCK + 5).fill(PAD);
 const FAILED = /flash error|update error|system halted/i;     // the bootloader gives up, and hangs until power-off
 const MENU = /update fw|exit in/i, COUNTDOWN = /hit a key|abort boot/i, ERASING = /erasing[.\s]*(\d+)\s*%/gi, WAITS = /wait fw file/i;
 const KEY = [0x20], UPDATE = [0x31];
-const SILENCE = 4000;                                         // ms: the radio has been switched off, and all begins anew
+const SILENCE = 4000, RESTARTS = 6000;                        // ms: the radio has been switched off, and all begins anew; so long it may take to start again
 const STARTS = /xg bootloader|normal boot|hit a key|abort boot|1\.\s*update fw/i;               // somebody has switched it off and on
 const GONE = 5, STALLS = 3;                                   // so many blocks without any reply, or so many stalls of the cable in a row: give up
 
@@ -55,14 +55,16 @@ const AGAIN = 'Disconnect the DC power cable, wait 5 seconds, and connect it aga
 
 /**
  * Flashes one unit, from the wait for its bootloader to "Complete!". Returns whether that came.
- *   on.state(name, percent)  waiting, running (its firmware runs: it has to be switched off), missed (head: the volume knob was not held),
+ *   on.state(name, percent)  waiting, restarting (by itself: nobody has to do anything), running (its firmware runs: it has to be switched off),
+ *                            missed (head: the volume knob was not held),
  *                            erasing, writing, again (it sends the same block once more), finishing. If somebody switches the radio off and on in
  *                            the middle, all begins anew: waiting
  *   on.progress(done, all)   blocks
  *   on.text(text)            what the bootloader says, and in square brackets what went wrong
  *   stopped()                true = give up
+ *   begins                   waiting, or restarting
  */
-export async function flash(port, unit, file, on, stopped = () => false) {
+export async function flash(port, unit, file, on, stopped = () => false, begins = 'waiting') {
   const latin1 = new TextDecoder('latin1'), rest = [];
   let silent = 0, receives = false;                            // blocks since anything has come; the radio waits for blocks
   const hear = async ms => {                                   // text
@@ -82,6 +84,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
     } catch (error) {
       if (error instanceof Restarted) {                        // what it has said so far is in rest
         on.text('\n[the radio has started again]\n');
+        begins = 'waiting';
         continue;
       }
       if (error instanceof Stopped && receives) await port.write([CAN, CAN, CAN]).catch(() => {});
@@ -105,17 +108,18 @@ export async function flash(port, unit, file, on, stopped = () => false) {
   }
 
   async function openMenuAndErase() {
-    let said = '', state = '', heard = port.now(), asked = -1e9, chose = -1e9, talks = false, chatter = 0, since = 0, erased = false;
-    const say = (name, percent) => { if (name + percent !== state) on.state(name, percent); state = name + percent; };
-    say('waiting');
+    let said = '', state = '', heard = port.now(), asked = -1e9, chose = -1e9, talks = false, chatter = 0, since = 0, erased = false, idle = begins;
+    const say = (name, percent) => { if (name + percent !== state) on.state(name, percent); state = name + percent; }, until = heard + RESTARTS;
+    say(idle);
     for (;;) {
+      if (idle === 'restarting' && port.now() > until) say(idle = 'waiting');                // it has gone off instead
       const text = await hear(50), now = port.now();
       if (text) {
         said = (said + text).slice(-800);
         heard = now;
       } else if (now - heard > SILENCE && (said || talks)) {
         said = '', talks = false, chatter = 0, erased = false;
-        say('waiting');
+        if (idle !== 'restarting') say(idle = 'waiting');
       }
       if (talks && FAILED.test(said)) throw failure();
       const percents = [...said.matchAll(ERASING)];
@@ -127,7 +131,7 @@ export async function flash(port, unit, file, on, stopped = () => false) {
         if (erased && waits && said.slice(waits.index + waits[0].length).includes('C')) return;
       } else if (MENU.test(said)) {
         talks = true;
-        say('waiting');
+        say(idle === 'restarting' ? idle : 'waiting');
         if (now - chose > 1500) {
           await send(UPDATE);
           chose = now, said = '';

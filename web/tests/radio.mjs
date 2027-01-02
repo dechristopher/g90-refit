@@ -1,14 +1,25 @@
 // A G90 with nothing but its two bootloaders, in simulated time: what they say, how long they take, and what can go wrong on the way.
 import { crc16, Stall } from '../js/bootloader.js';
+import { request, sumOf } from '../js/messages.js';
 
 const BYTE = 10_000 / 115_200;                                 // ms on the line
 const text = s => [...s].map(c => c.charCodeAt(0));
 
+/** A message of so many samples, as the radio keeps it. */
+export function voice(samples, seed = 1) {
+  const sound = Uint8Array.from({ length: (samples >> 1) + 3 >> 2 << 2 }, (_, i) => i * seed * 31 + (i >> 7) & 255);
+  return { samples, loudest: 9000 + seed, sum: sumOf(sound), sound };
+}
+
 export class Radio {
   /** make: 'gd32' or 'stm32' for the main unit. repeats: what it answers to a block that it has already: 'ack' or 'nak'.
-   *  patience: how long it waits for the next byte of a block, in ms. What the real one does in these two cases is not known. */
-  constructor(unit, { make = 'gd32', repeats = 'ack', patience = 1000, faults = {} } = {}) {
-    Object.assign(this, { unit, make, repeats, patience, faults, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0 });
+   *  patience: how long it waits for the next byte of a block, in ms. What the real one does in these two cases is not known.
+   *  voices: the four messages of a Refit that can send them, or nothing for any other firmware. gets: what is flashed into it can do that.
+   *  stock: any other firmware is V1.81, or 2.0 and 2.1, which say the same. Else it is one that says the worst it can.
+   *  faults, besides those of blocks: mute: so many requests get no answer; mutes: this one never gets any; drops: the power goes off when it starts again; hangs: it
+   *  does not start again after an update. */
+  constructor(unit, { make = 'gd32', repeats = 'ack', patience = 1000, faults = {}, voices, gets = false, stock = false, chip = 7 } = {}) {
+    Object.assign(this, { unit, make, repeats, patience, faults, voices, gets, stock, chip, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0, asked: [], room: new Uint8Array(60_000), writes: 0, bare: false });
   }
 
   now() { return this.time; }
@@ -57,7 +68,7 @@ export class Radio {
 
   switchOn(ms, { held = false } = {}) {
     this.at(ms, () => {
-      Object.assign(this, { state: 'starting', input: [], next: 1, memory: [] });
+      Object.assign(this, { state: 'starting', input: [], next: 1, writes: 0 });
       this.say(this.make === 'stm32' ? '\r\nXG Bootloader\r\n' : '\r\nXG Bootloader(v2.0)\r\nCopyright, build 2020\r\n');
       if (this.unit === 'head') return held ? this.menu() : (this.say('Normal boot...\r\n'), this.program());
       this.state = 'countdown';
@@ -65,21 +76,65 @@ export class Radio {
       for (let left = 5; left >= 0; left--)
         this.at(this.time + 1000 * (5 - left), () => {
           if (this.state !== 'countdown' || this.start !== on) return;
-          if (left) this.say(left === 5 ? `Hit a key to abort ${this.make === 'stm32' ? 'bootting..' : 'booting...'} 5` : `\b${left}`);
+          if (left) this.say(`\rHit a key to abort ${this.make === 'stm32' ? 'bootting..' : 'booting...'} ${left}`);           // the whole line, each second
           else this.program();
         });
     });
   }
   switchOff(ms) { this.at(ms, () => { Object.assign(this, { state: 'off', line: [], start: null }); }); }
-  program() {                                                  // its firmware runs. The main unit prints a page of numbers every second
-    this.state = 'program';
+  /** It has been on for so long that its firmware runs. */
+  isOn() { this.at(0, () => this.program()); return this; }
+  program() {                                                  // its firmware runs. The main unit prints a page every second
+    if (this.bare) return void (this.state = 'hangs');
+    Object.assign(this, { state: 'program', input: [] });
     const on = this.start = {};
     const page = () => {
       if (this.state !== 'program' || this.start !== on || this.unit === 'head') return;
-      this.say('VDD: 13.8V  I: 0.52A  T: 31C\r\nFWD: 0.00  REV: 0.00\r\nWait FW file? C 1 1 1\r\n');
+      if (this.voices && this.time - (this.talked ?? -1e9) < 3000) {}                      // Refit is quiet then
+      else if (this.voices) this.say('\rG90 V2.2 Running,   0 day(s), 00:00:07\r\nALC: 0.000000');
+      else if (this.stock) this.say('\rG90 V1.81 Running,   0 day(s), 00:00:07\r\nALC: 0.000000');
+      else this.say('VDD: 13.8V  I: 0.52A  T: 31C\r\nFWD: 0.00  REV: 0.00\r\nWait FW file? C 1 1 1\r\n');         // the text of its bootloader
       this.at(this.time + 1000, page);
     };
-    page();
+    this.at(this.time + 400, page);
+  }
+
+  /** What patches/comm-main does with a byte. */
+  request(byte) {
+    const { input } = this;
+    input.push(byte);
+    while (input.length && !'G90>'.split('').every((c, i) => i >= input.length || input[i] === c.charCodeAt(0))) input.shift();
+    const length = input[6] | input[7] << 8;
+    if (input.length < 16 || input.length < 16 + length) return;
+    const all = Uint8Array.from(input.splice(0, 16 + length)), view = new DataView(all.buffer), what = String.fromCharCode(all[4]), message = all[5], at = view.getUint32(8, true), more = view.getUint16(12, true);
+    const data = all.slice(16), same = request(what, message, at, more, data);
+    if (!all.every((one, i) => one === same[i])) return;
+    this.asked.push(what), this.talked = this.time;
+    if (this.faults.mute > 0) return void this.faults.mute--;
+    if (this.faults.mutes === what) return;
+    const there = this.voices[message];
+    let status = 0, out = new Uint8Array();
+    if (this.inUse && 'PKB'.includes(what)) status = this.inUse-- && 1;
+    else if (what === 'L') {
+      const about = new DataView(new ArrayBuffer(64));
+      about.setUint8(0, 1), about.setUint8(1, this.writes > this.time ? 1 : 0), about.setUint32(4, this.chip, true);
+      this.voices.forEach((one, n) => one && [one.samples, one.loudest, one.sum].forEach((value, i) => about.setUint32(16 + 12 * n + 4 * i, value, true)));
+      out = new Uint8Array(about.buffer);
+    } else if (what === 'G') {
+      if (there && at + more <= there.sound.length) out = there.sound.slice(at, at + more);
+      else status = 2;
+    } else if (what === 'P') this.room.set(data, at);
+    else if (what === 'K') {
+      const [samples, loudest, sum] = [0, 4, 8].map(i => new DataView(data.buffer).getUint32(i, true)), sound = this.room.slice(0, (samples >> 1) + 3 >> 2 << 2);
+      if (sumOf(sound) !== sum) status = 2;
+      else if (this.writes > this.time) status = 1;
+      else this.writes = this.time + 700, this.at(this.writes, () => { if (!this.faults.worn) this.voices[message] = { samples, loudest, sum, sound }; });
+    } else if (what === 'B') this.at(this.time + 20, () => { this.state = 'off', this.start = null; if (!this.faults.drops) this.switchOn(this.time + 50); });
+    const answer = request(what, message, at, status, out);
+    answer[3] = '<'.charCodeAt(0);
+    new DataView(answer.buffer).setUint16(14, crc16([...answer.subarray(0, 14), ...out]), true);
+    if (this.faults.noise?.delete(this.asked.length)) answer[answer.length - 1] ^= 16;
+    this.say(answer, this.time + 8);
   }
   menu() {
     this.state = 'menu';
@@ -97,13 +152,18 @@ export class Radio {
       else if (byte === 0x32) this.program();
       return;
     }
+    if (this.state === 'program' && this.voices) return this.request(byte);
     if (this.state !== 'receiving') return;
     if (this.time - this.last > this.patience) this.input = [];
     this.last = this.time;
     if (!this.input.length && byte === 0x04) {
       this.say([0x06], this.time + 1);
       this.state = 'done';
-      if (!this.faults.silent) this.say('\r\nComplete!\r\n', this.time + 30);
+      this.bare = false, this.voices = this.gets ? [null, null, null, null] : undefined;
+      if (this.unit === 'head') return void (this.faults.silent || this.say('\r\nComplete! Execute user code...\r\n', this.time + 30));
+      const end = this.time;
+      for (let left = 5; left && !this.faults.silent; left--) this.at(end + 1000 * (5 - left), () => this.state === 'done' && this.say(`${left === 5 ? '\r\n' : '\r'}Complete!Reboot in... ${left}`, this.time + 30));
+      if (!this.faults.hangs) this.at(end + 5000, () => this.state === 'done' && this.switchOn(this.time + 600));
       return;
     }
     if (!this.input.length && byte === 0x18) return void (this.state = 'hangs');
@@ -112,7 +172,7 @@ export class Radio {
     if (this.input.length === 1029) this.block(Uint8Array.from(this.input.splice(0)));
   }
   erase() {
-    this.state = 'erasing';
+    Object.assign(this, { state: 'erasing', memory: [], voices: undefined, bare: true });
     for (let i = 0; i <= 10; i++) this.at(this.time + 300 * i, () => this.state === 'erasing' && this.say(`\rErasing..${10 * i}%`));
     this.at(this.time + 3100, () => {
       if (this.faults.erase) return this.say('\r\nFlash error!..40%\r\nPlease reboot rig and try again.'), void (this.state = 'hangs');

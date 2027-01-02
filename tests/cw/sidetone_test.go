@@ -29,7 +29,7 @@ const (
 var sounds = []int{soft, warm, ofStock}
 
 // before is the firmware without it.
-var beforeIt = Without("sidetone-main", "voice-main")
+var beforeIt = Without("sidetone-main", "voice-main", "comm-main")
 
 // Ways to key: the QSK time in units of 0.1 s; or QSK is off, or the editor for messages is open, and these two only make sidetone.
 const (

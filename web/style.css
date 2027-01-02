@@ -140,6 +140,10 @@ h1 { margin-top: 6px; font: 600 clamp(2.25rem, 5.4vw, 3.5rem)/1.08 var(--head); 
 .cell p.bad { color: var(--red); }
 .cell .act { margin-top: auto; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .cell .act:empty { display: none; }
+.panel > .strip { display: flex; align-items: center; justify-content: space-between; gap: 10px 30px; min-height: 0; padding: 15px 30px 16px; border-top: 1px solid #f6bb4659; font-size: .9375rem; line-height: 1.6; }
+.strip p { color: var(--soft); text-wrap: pretty; }
+.strip b { margin-right: 14px; font-weight: 600; color: var(--white); }
+.strip .link { flex: none; }
 .num { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border: 2px solid var(--gold); border-radius: 50%; font: 700 .9375rem/1 "Open Sans", sans-serif; color: var(--gold); }
 .now .num, .done .num { background: var(--gold); color: var(--ink); }
 .num svg { width: 15px; }
@@ -400,6 +404,8 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
   .slot { padding-top: 10px; padding-bottom: 11px; }
   .cell + .cell { border-left: 0; border-top: 1px solid #f6bb4659; }
   .panel > * { min-height: 0; }
+  .panel > .strip { flex-direction: column; align-items: flex-start; padding: 18px 24px; }
+  .strip b { display: block; }
   .notice { grid-template-columns: 1fr; gap: 14px; padding: 26px 24px; }
   .other > * { display: block; margin: 0 auto 6px; }
   .other .dot { display: none; }

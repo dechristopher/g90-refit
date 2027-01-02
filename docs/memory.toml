@@ -115,6 +115,8 @@ regions = [
     {to = 0x2000fd40, owner = "tuner-main", what = "The search for a match"},
     {to = 0x20010000, owner = "free", what = ""},
     {to = 0x20010490, owner = "tuner-main", what = "The SWR sweep"},
+    {to = 0x20010800, owner = "free", what = ""},
+    {to = 0x20012800, owner = "comm-main", what = "What a computer asks for at the COMM jack, and the answers"},
     {to = 0x20014800, owner = "free", what = ""},
     {to = 0x20018000, owner = "noise-main", what = "Noise reduction and the automatic notch"},
     {to = 0x200203a0, owner = "zoom-main", what = "The second FFT, for the zoom"},
@@ -137,7 +139,7 @@ regions = [
     {to = 0x2002ddf0, owner = "clean-main", what = "Power below 1 W"},
     {to = 0x2002de10, owner = "fm-main", what = "The turn of the CTCSS tone, and its filters"},
     {to = 0x2002e000, owner = "free", what = ""},
-    {to = 0x2002e3a0, owner = "voice-main", what = "The voice messages: state, buffers, and the code that writes the flash"},
+    {to = 0x2002e3b0, owner = "voice-main", what = "The voice messages: state, buffers, and the code that writes the flash"},
     {to = 0x2002f800, owner = "free", what = ""},
     {to = 0x20030000, owner = "stack", what = "2 KB, and the tests have seen less than that in use"},
 ]

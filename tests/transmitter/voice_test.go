@@ -827,7 +827,7 @@ func TestWithoutAMessageNothingChanges(t *testing.T) {
 				return b.Log, b.Word(KeyReply)
 			}
 			ours, reply := run(refit)
-			before, reply0 := run(Without("voice-main"))
+			before, reply0 := run(Without("voice-main", "comm-main"))
 			check.That(t, len(SentIn(ours)) > 10000 && slices.ContainsFunc(ours, func(row Row) bool { return row.Transmitting }), "nothing is sent")
 			check.Equal(t, len(ours), len(before))
 			for n := range ours {

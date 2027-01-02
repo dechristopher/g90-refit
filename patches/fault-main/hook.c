@@ -9,7 +9,7 @@
  * as well, may not. So once the supply is cut this stands still, as stock does, until the voltage is gone. */
 
 /* As at power-on: nothing in RAM is to look like something that is going on. Only the stack stays. It is not used here, because it may be what is
- * wrong. */
+ * wrong. Also for comm-main. */
 __attribute__((naked)) void start_again(void)
 {
     __asm__("cpsid i\n ldr r0, =0x40020414\n ldr r0, [r0]\n lsls r0, r0, #23\n 2: bpl 2b\n"                        /* PB8 holds the supply */

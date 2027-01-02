@@ -1,0 +1,15 @@
+name = "comm-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "Listens on the COMM jack: the page of the flasher saves the voice messages before it erases them, and puts them back. Goes after fault-main and voice-main."
+src = "hook.c"
+
+[[site]]                # voice-main, every pass of the main loop: nop; bx lr
+addr = "every_pass"
+old = "00bf7047"
+b = "look_for_requests"
+
+[[site]]                # all that stock prints: bl 0x0800ac24
+addr = 0x080144cc
+old = "f6f7aafb"
+bl = "print_page"

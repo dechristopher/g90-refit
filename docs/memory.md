@@ -92,8 +92,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 |---|---|---:|---|---|
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
 | `0x08004000` | `0x0802f2df` | 176,864 | Xiegu | The stock firmware V1.81, with about 250 bytes changed |
-| `0x0802f2e0` | `0x0803c5ff` | 54,048 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x0803c600` | `0x0807ffff` | 276,992 | free | Room for the image. The build tool refuses a larger one |
+| `0x0802f2e0` | `0x0803cc7f` | 55,712 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
+| `0x0803cc80` | `0x0807ffff` | 275,328 | free | Room for the image. The build tool refuses a larger one |
 | `0x08080000` | `0x0809ffff` | 131,072 | `voice-main` | Voice message 1. One sector of 128 KB each, because that is the least that can be erased |
 | `0x080a0000` | `0x080bffff` | 131,072 | `voice-main` | Voice message 2 |
 | `0x080c0000` | `0x080dffff` | 131,072 | `voice-main` | Voice message 3 |
@@ -117,7 +117,9 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x2000f000` | `0x2000fd3f` | 3,392 | `tuner-main` | The search for a match |
 | `0x2000fd40` | `0x2000ffff` | 704 | free |  |
 | `0x20010000` | `0x2001048f` | 1,168 | `tuner-main` | The SWR sweep |
-| `0x20010490` | `0x200147ff` | 17,264 | free |  |
+| `0x20010490` | `0x200107ff` | 880 | free |  |
+| `0x20010800` | `0x200127ff` | 8,192 | `comm-main` | What a computer asks for at the COMM jack, and the answers |
+| `0x20012800` | `0x200147ff` | 8,192 | free |  |
 | `0x20014800` | `0x20017fff` | 14,336 | `noise-main` | Noise reduction and the automatic notch |
 | `0x20018000` | `0x2002039f` | 33,696 | `zoom-main` | The second FFT, for the zoom |
 | `0x200203a0` | `0x20020fff` | 3,168 | free |  |
@@ -139,8 +141,8 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | `0x2002dd80` | `0x2002ddef` | 112 | `clean-main` | Power below 1 W |
 | `0x2002ddf0` | `0x2002de0f` | 32 | `fm-main` | The turn of the CTCSS tone, and its filters |
 | `0x2002de10` | `0x2002dfff` | 496 | free |  |
-| `0x2002e000` | `0x2002e39f` | 928 | `voice-main` | The voice messages: state, buffers, and the code that writes the flash |
-| `0x2002e3a0` | `0x2002f7ff` | 5,216 | free |  |
+| `0x2002e000` | `0x2002e3af` | 944 | `voice-main` | The voice messages: state, buffers, and the code that writes the flash |
+| `0x2002e3b0` | `0x2002f7ff` | 5,200 | free |  |
 | `0x2002f800` | `0x2002ffff` | 2,048 | stack | 2 KB, and the tests have seen less than that in use |
 
 ## Main unit, RAM that only the processor can reach

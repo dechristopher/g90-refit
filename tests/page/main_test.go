@@ -39,9 +39,10 @@ class MockPort {
   getInfo() { return { usbVendorId: 0x0403, usbProductId: 0x6001 }; }
   async open() {
     this.readable = new ReadableStream({ start: c => { this.timer = setInterval(async () => {
-      if (!window.radio) return;
-      const bytes = await window.radio.read(5 * %d);
-      if (bytes.length) c.enqueue(bytes);
+      const { radio } = window, came = [];
+      if (!radio) return;
+      for (const until = radio.now() + 5 * %d; radio.now() < until;) came.push(...await radio.read(until - radio.now()));
+      if (came.length) c.enqueue(Uint8Array.from(came));
     }, 5); }, cancel: () => clearInterval(this.timer) });
     window.opened = (window.opened ?? 0) + 1;
     this.writable = new WritableStream({ async write(bytes) {

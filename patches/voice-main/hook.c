@@ -7,11 +7,12 @@
  * also checks the band. The microphone's key or a paddle stops the message; with the microphone's key held, it just goes on live. PTT in the socket
  * on the back only counts when the message is over, or in the pause before it repeats.
  * Keeping: each message has a sector of 128 KB in the upper half of the flash, far behind the firmware. Erasing one takes a second or two,
- * and all of this unit stands still for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE. */
+ * and all of this unit stands still for it. Nothing is erased that is neither empty nor ours, unless the head says DELETE.
+ * From a computer: a message can also come over the COMM jack (comm-main), into the same RAM, and from there into the flash as if it had been recorded. */
 #include "../direct.h"
 #include "../zoom.h"
 #include "../keyer.h"
-#include "../voice.h"
+#include "../recording.h"
 
 #define FRAME ((const volatile unsigned char *)0x2000d968)    /* last good frame from the head */
 #define MODE FRAME[(FRAME[0x36] & 1) * 16 + 9]
@@ -44,12 +45,13 @@ int pin_is_high(unsigned, unsigned) AT(0x08012505);
  * stock has found. In the middle of a message that cannot change. */
 enum { KEYS = 3, SPEAKS = 4, SOCKET = 8 };                    /* what touched() returns: two contacts, the microphone's key, and that one */
 
-enum { RATE = 8000, MOST = VOICE_SECONDS * RATE, BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
+enum { BLOCK = 32, BY = 48000 / RATE, TAPS = 96 };
 enum { FULL_POWER = 4600 };                                  /* the loudest sample that this takes. From there on the meter is amber */
 enum { SETTLE = 300, SETTLE_PTT = 60 };                       /* ms, before recording: the click of REC; until the loudspeaker is silent */
 enum { STEP = RATE / 125, STEPS = 18, KEY_NOISE = STEP * STEPS, SHORTEST = RATE / 4, FADE = RATE / 50 };          /* samples */
 enum { HALF_SECOND = 535 };                                   /* "ms": the timer gives 1071 a second */
-enum { TAIL = 60, TOLD = 150, TOUCHED = 3 };                  /* ms: silence at the end; until the head knows that we write; a real touch */
+enum { TAIL = 60, TOLD = 150, TOUCHED = 3, PATIENCE = 3000 };                  /* ms: silence at the end; until the head knows that we write; a real touch;
+                                                               * until the next piece from the computer */
 
 struct coder { int value, index; };
 struct voice {
@@ -58,6 +60,7 @@ struct voice {
     volatile unsigned char shut;                              /* the microphone is, after a message, until the transmitter is off */
     unsigned char number, message, action, held, touched, look, strange, failed, pause;
     unsigned char in_ram;                                     /* the message that ROOM holds, + 1 */
+    unsigned char taken, lost;                                /* the one that comes from a computer, + 1; the last of those is not in the flash */
     volatile int ms, at, end;                                 /* ms left or passed; samples */
     int samples, loudest;                                     /* of the one in RAM */
     const unsigned char *from;
@@ -68,21 +71,16 @@ struct voice {
     volatile float level;                                     /* of the microphone, 1 = full scale */
     unsigned short recent[STEPS];                             /* the loudest of every STEP that may still be the noise of a key */
     float in, out, sent[BLOCK], last[TAPS / BY], history[TAPS + BLOCK];
+    volatile unsigned clock;                                  /* "ms" */
     unsigned code[28];                                        /* flash_work() */
 };
-enum { IDLE, SENDING, PAUSING, RECORDING, HEARING, WRITING };
+enum { IDLE, SENDING, PAUSING, RECORDING, HEARING, WRITING, TAKING };            /* TAKING: what a computer sends, into ROOM */
 #define ROOM ((unsigned char *)0x10000000)                    /* the 64 KB of RAM that only the processor can reach. Stock does not use them */
 #define CLOCKS (*(volatile unsigned *)0x40023830)
 #define CLOCK_OF_ROOM (1u << 20)                              /* on after a reset. We do not rely on it */
 _Static_assert(MOST / 2 <= 0x10000, "64 KB");
 #define S ((struct voice *)0x2002e000)                        /* behind decoder-main's station finder */
 _Static_assert(sizeof(struct voice) <= 0x400, "the stack comes down to 0x2002f800");
-#define MAGIC 0x564f4943u
-
-struct sector { unsigned magic; int samples, loudest; unsigned sum, end; unsigned char sound[]; };
-#define SECTOR(n) ((struct sector *)(0x08080000 + 0x20000 * (n)))              /* numbers 8 to 11 of the chip's 12 */
-#define SECTOR_WORDS 0x8000
-_Static_assert(sizeof(struct sector) + MOST / 2 <= 4 * SECTOR_WORDS, "one message, one sector");
 
 static int limit(int x, int low, int high) { return x < low ? low : x > high ? high : x; }
 
@@ -201,7 +199,7 @@ void after_reception(void)                                    /* the received bl
     struct voice *v = S;
     if (v->magic != MAGIC || (v->quiet == 0 && !v->number && v->does != WRITING))
         return;
-    float x[BLOCK], goal = v->does >= RECORDING ? 1 : 0;      /* or the microphone would hear the loudspeaker */
+    float x[BLOCK], goal = v->does >= RECORDING && v->does != TAKING ? 1 : 0;      /* or the microphone would hear the loudspeaker */
     keep(v);
     if (v->does == HEARING)
         sound(v, x);
@@ -238,12 +236,6 @@ void monitor(void)                                            /* so that one can
 }
 
 /* ---- timer, every ms ---- */
-
-static int stored(int n)                                      /* samples; 0 = there is none */
-{
-    const struct sector *s = SECTOR(n);
-    return s->magic == MAGIC && s->end == MAGIC && s->samples > 0 && s->samples <= MOST ? s->samples : 0;
-}
 
 static void go(struct voice *v, int does)                     /* the audio interrupt may come at any time, so this goes last */
 {
@@ -285,7 +277,7 @@ static void hand_over(struct voice *v, int to_speech)         /* the message is 
 static void finish(struct voice *v, int by_key)
 {
     int did = v->does;
-    if (did == IDLE || did == WRITING)                        /* the main loop ends that itself */
+    if (did == IDLE || did >= WRITING)                        /* the main loop ends that itself */
         return;
     hand_over(v, touched() & ~v->held & SPEAKS);
     if (did == RECORDING) {
@@ -361,9 +353,12 @@ unsigned voice(unsigned word)                                 /* what keyer-main
         __asm__ volatile("dsb");
         v->magic = MAGIC;
     }
+    v->clock++;
+    if (v->does == TAKING && v->ms > PATIENCE)                /* the computer has gone */
+        v->taken = 0, go(v, IDLE);
     if (number != v->number) {
         finish(v, 1);
-        if (v->does == WRITING)                               /* the new command has to wait */
+        if (v->does >= WRITING)                               /* the new command has to wait */
             return v->ms++, v->number | RUNNING | WRITES << VOICE_STATE | VOICE_ANSWER;
         v->number = (unsigned char)number;
         if (number)
@@ -386,7 +381,7 @@ unsigned voice(unsigned word)                                 /* what keyer-main
     state = v->failed ? FAILED : in_ram ? UNSAVED : kept ? SAVED : v->strange ? STRANGE : NOTHING;
     if (v->does == RECORDING || v->does == HEARING)
         state = v->does == RECORDING ? RECORDS : PLAYS, samples = v->at;
-    if (v->does == WRITING)
+    if (v->does >= WRITING)
         state = WRITES;
     for (float x = v->level; level < 15 && x > 0.0055f; x *= 0.7079f)          /* -45 to -3 dB */
         level++;
@@ -458,14 +453,12 @@ static void close_flash(void)
     __asm__ volatile("dsb\n cpsie i");
 }
 
-static int write(struct voice *v)                             /* 1 = it is in the flash, or, for DELETE, nothing is */
+static int write(struct voice *v, int n, int delete)          /* 1 = it is in the flash, or, for DELETE, nothing is */
 {
-    int n = v->message & 3, words = (v->samples / 2 + 3) / 4, delete = v->action != SAVE;
+    int words = words_of(v->samples);
     struct sector *s = SECTOR(n);
     const unsigned *from = (const unsigned *)ROOM, *to = (const unsigned *)s->sound;
-    unsigned sum = 0, control = ERASE | (8 + (unsigned)n) << 3 | BY_WORDS;
-    for (int i = 0; i < words; i++)
-        sum = (sum << 5 | sum >> 27) ^ from[i];
+    unsigned sum = sum_of(from, words), control = ERASE | (8 + (unsigned)n) << 3 | BY_WORDS;
     unsigned head[] = {MAGIC, (unsigned)v->samples, (unsigned)v->loudest, sum};              /* in RAM, as all that is written */
     if (SIZE_KB < 1024 || (SIZE_KB == 1024 && FLASH->options & TWO_BANKS))     /* then sector 8 is not where it is expected */
         return 0;
@@ -491,6 +484,34 @@ static int write(struct voice *v)                             /* 1 = it is in th
     return delete ? blank(s) : stored(n) == v->samples;
 }
 
+/* What comm-main asks for, in the main loop. */
+unsigned char *room_for(int n)                                /* where message n from a computer goes, at any time; 0 = not now */
+{
+    struct voice *v = S;
+    __asm__ volatile("cpsid i");
+    int ready = v->magic == MAGIC && !v->in_ram && (v->does == IDLE || (v->does == TAKING && v->taken == n + 1));
+    if (ready) {
+        v->taken = (unsigned char)(n + 1);
+        v->ms = 0;
+        v->does = TAKING;
+    }
+    __asm__ volatile("cpsie i");
+    return ready ? ROOM : 0;
+}
+void keep_it(int samples, int loudest)                        /* it is there, so into the flash with it */
+{
+    struct voice *v = S;
+    v->samples = samples;
+    v->loudest = loudest;
+    v->lost = 0;
+    v->ms = 0;
+    go(v, WRITING);
+}
+int keeps_it(void) { return S->does >= WRITING ? 1 : S->lost ? 2 : 0; }        /* 1 = it is still at it, 2 = the last one could not be written */
+int makes_sound(void) { return S->magic == MAGIC && S->does != IDLE; }
+unsigned voice_clock(void) { return S->clock; }
+__attribute__((naked, weak)) void every_pass(void) { __asm__("nop\n bx lr"); }              /* comm-main puts a branch to its own here */
+
 unsigned request(void)                                        /* every pass, where stock looks who wants to transmit */
 {
     struct voice *v = S;
@@ -501,12 +522,18 @@ unsigned request(void)                                        /* every pass, whe
             v->strange = SECTOR(v->message)->magic != MAGIC && !blank(SECTOR(v->message));
         }
         if (v->does == WRITING && v->ms > TOLD && !TRANSMITS) {
-            v->failed = !write(v);
-            if (!v->failed)
+            int copy = v->taken, lost = !write(v, copy ? copy - 1 : v->message, !copy && v->action != SAVE);
+            if (copy)
+                v->lost = (unsigned char)lost;
+            else
+                v->failed = (unsigned char)lost;
+            if (!copy && !lost)
                 v->in_ram = v->strange = 0;
+            v->taken = 0;
             v->does = IDLE;
         }
     }
+    every_pass();
     if (v->magic == MAGIC && v->does == SENDING) {            /* VOX hears the message out of the loudspeaker, and would hang on after it */
         VOX_HEARS = 0;
         VOX_LEFT = 0;

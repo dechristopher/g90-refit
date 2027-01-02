@@ -2,7 +2,7 @@
 main = [
     "fault-main", "zoom-main", "keyer-main", "stuck-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main",
     "noise-main", "settle-main", "tone-main", "clean-main", "sidetone-main", "cwvolume-main", "voice-main",
-    "power-main", "meter-main", "tuner-main", "fm-main", "version-main",
+    "comm-main", "power-main", "meter-main", "tuner-main", "fm-main", "version-main",
 ]
 
 head = [
