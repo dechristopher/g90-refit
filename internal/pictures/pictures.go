@@ -13,6 +13,12 @@ import (
 var (
 	sweepKey = Key(KeyOK)
 	exit     = Key(KeyExit)
+	dipole   = NewDipole(7.12e6, DipoleView{Quality: 14, Ohms: 56}) // for 40 m
+)
+
+const (
+	stockMenuAt = 0x08010F18
+	pollKnob    = 0x08012EA4 // it asks for a knob
 )
 
 // screens are the pictures of the radio, by the names that they have in docs/images.
@@ -24,6 +30,7 @@ var screens = []struct {
 	{"refit-main", func(t testing.TB) *emu.Picture {
 		return view{span: 3200, frames: 83, focus: FocusView{View: ViewZero, NoDecoder: true, RIT: -420}}.draw(t) // there is a station
 	}},
+	{"zoom", func(t testing.TB) *emu.Picture { return view{span: 1600, focus: usual}.draw(t) }},
 	{"stock-menu", stockMenu},
 	{"refit-menu", func(t testing.TB) *emu.Picture { return menu(t, GoTo("Break-In")) }},
 	{"refit-menu-topics", func(t testing.TB) *emu.Picture { return menu(t, GoTo("RIT"), exit) }},
@@ -34,7 +41,7 @@ var screens = []struct {
 	{"transmit", func(t testing.TB) *emu.Picture { return view{send: true, focus: usual}.draw(t) }},
 	{"fm-repeater", repeater},
 	{"swr-band", func(t testing.TB) *emu.Picture {
-		return sweep(t, NewDipole(7.12e6, DipoleView{Quality: 14, Ohms: 56}), 7_061_500, sweepKey)
+		return sweep(t, dipole, 7_061_500, sweepKey)
 	}},
 	{"swr-bands", func(t testing.TB) *emu.Picture { return sweep(t, antennaWithTraps, dial, Key(KeyDial), sweepKey) }},
 	{"daylight", func(t testing.TB) *emu.Picture {
@@ -77,7 +84,7 @@ func Screens() []string {
 // Screen draws one of them, in a frame like that of the radio.
 func Screen(t testing.TB, name string) image.Image {
 	t.Helper()
-	return framed(Plain(t, name), 3, 14)
+	return inFrame(Plain(t, name))
 }
 
 // Plain is the same without a frame, a pixel for a pixel.
@@ -170,11 +177,21 @@ func onRepeater(t testing.TB) radio {
 // stock is the same band as V1.81 shows it.
 func stock(t testing.TB) *emu.Picture {
 	t.Helper()
+	look, next := onStock(t)
+	for range 40 {
+		next()
+	}
+	return look()
+}
+
+// onStock is such a radio. next: a frame from the main unit.
+func onStock(t testing.TB) (look func() *emu.Picture, next func()) {
+	t.Helper()
 	h, b := emu.NewHeadIn(t, emu.Boot{Mode: CW, Pitch: 600, Freq: dial}, "head"), newBand()
 	h.Put(otherVFO, other)
 	h.Put(Redraw, 0x3FFF)
 	h.Call(usualScreen)
-	for range 40 {
+	return h.Look, func() {
 		h.PutHalf(0x200056A8, b.levels(48000, 0)...)
 		h.Put(PlaceIn, 0)
 		h.PutByte(FromMain, 256-73, 0, 0, 132)
@@ -184,21 +201,20 @@ func stock(t testing.TB) *emu.Picture {
 		h.PutByte(0x200071C7, 0)
 		h.Call(0x0800C170)
 	}
-	return h.Look()
 }
 
 // stockMenu is the system menu of V1.81, on the line for the backlight.
 func stockMenu(t testing.TB) (seen *emu.Picture) {
 	t.Helper()
 	h, polls := emu.NewHead(t, "head"), 0
-	h.Stub(0x08012EA4, func([4]int) int { // it asks for a knob
+	h.Stub(pollKnob, func([4]int) int {
 		if polls++; polls > 30 && seen == nil {
 			seen = h.Look()
 			h.Halt()
 		}
 		return 0
 	})
-	h.Go(0x08010F18, h.Enter())
+	h.Go(stockMenuAt, h.Enter())
 	return seen
 }
 

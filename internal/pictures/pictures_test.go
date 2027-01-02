@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -183,6 +184,39 @@ func TestTheFrameHasRoundCorners(t *testing.T) {
 	check.Equal(t, p.NRGBAAt(25, 16), bezel)
 }
 
+// GitHub shows the README on white or on black. What is painted into the corners is wrong on one of them.
+func TestNothingIsBehindTheCornersInTheREADME(t *testing.T) {
+	t.Parallel()
+	root := emu.Project().Root
+	text, err := os.ReadFile(filepath.Join(root, "README.md"))
+	check.That(t, err == nil, "%v", err)
+	all := regexp.MustCompile(`<img [^>]*src="(docs/images/[\w-]+\.\w+)" width="(?:340|400)"`).FindAllSubmatch(text, -1)
+	check.That(t, len(all) >= 11, "only %d pictures", len(all))
+	for _, one := range all {
+		check.Each(t, string(one[1]), func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join(root, string(one[1])))
+			check.That(t, err == nil, "%v", err)
+			if bytes.HasPrefix(data, []byte("RIFF")) { // its first picture
+				ctx, stop, err := browser.Start()
+				if errors.Is(err, browser.ErrNone) {
+					t.Skip(err)
+				}
+				check.That(t, err == nil, "%v", err)
+				defer stop()
+				data, err = browser.ToPNG(ctx, data)
+				check.That(t, err == nil, "%v", err)
+			}
+			p, err := png.Decode(bytes.NewReader(data))
+			check.That(t, err == nil, "%v", err)
+			check.Equal(t, p.Bounds(), image.Rect(0, 0, 508, 412))
+			for _, corner := range []image.Point{{0, 0}, {507, 0}, {0, 411}, {507, 411}} {
+				_, _, _, alpha := p.At(corner.X, corner.Y).RGBA()
+				check.Equal(t, alpha, 0, "corner", corner)
+			}
+		})
+	}
+}
+
 func TestWhatHasChanged(t *testing.T) {
 	t.Parallel()
 	a, b := image.NewNRGBA(image.Rect(0, 0, 40, 30)), image.NewNRGBA(image.Rect(0, 0, 40, 30))
@@ -196,7 +230,7 @@ func TestWhatHasChanged(t *testing.T) {
 func TestThePictureOfThePageHasThisVersion(t *testing.T) {
 	t.Parallel()
 	check.NeedsStock(t)
-	text, err := thisVersion(emu.Project().Root)
+	_, text, err := thisVersion(emu.Project().Root)
 	check.That(t, err == nil, "%v", err)
 	var r firmware.Release
 	check.That(t, json.Unmarshal(text, &r) == nil, "it cannot be read")
@@ -222,7 +256,7 @@ func TestTheBrowserKeepsEveryPixel(t *testing.T) {
 	}
 	data, err := PNG(p)
 	check.That(t, err == nil, "%v", err)
-	made, err := browser.WebP(ctx, data)
+	made, err := browser.WebP(ctx, data, 1)
 	check.That(t, err == nil && bytes.HasPrefix(made, []byte("RIFF")) && bytes.Contains(made[:40], []byte("WEBP")), "no WebP: %v", err)
 	back, err := browser.ToPNG(ctx, made)
 	check.That(t, err == nil, "%v", err)

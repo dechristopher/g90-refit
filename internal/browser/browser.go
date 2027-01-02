@@ -100,24 +100,24 @@ func Picture(ctx context.Context, width, height int, scale float64, steps ...chr
 	return chromedp.Run(tab, chromedp.CaptureScreenshot())
 }
 
-// WebP makes such a file of a PNG, without loss, and ToPNG makes a PNG of it again. Go has nothing that writes WebP, but every browser does.
-func WebP(ctx context.Context, png []byte) ([]byte, error) {
-	return convert(ctx, png, "image/png", "image/webp")
+// WebP makes such a file of a PNG, without loss if the quality is 1, and ToPNG makes a PNG of it again. Go has nothing that writes WebP, but every browser does.
+func WebP(ctx context.Context, png []byte, quality float64) ([]byte, error) {
+	return convert(ctx, png, "image/png", "image/webp", quality)
 }
 func ToPNG(ctx context.Context, webp []byte) ([]byte, error) {
-	return convert(ctx, webp, "image/webp", "image/png")
+	return convert(ctx, webp, "image/webp", "image/png", 1)
 }
 
-func convert(ctx context.Context, data []byte, from, to string) ([]byte, error) {
+func convert(ctx context.Context, data []byte, from, to string, quality float64) ([]byte, error) {
 	url, err := chromedp.Run(ctx, chromedp.Evaluate[string](fmt.Sprintf(`(async () => {
 		const picture = new Image();
 		picture.src = 'data:%s;base64,%s';
 		await picture.decode();
 		const canvas = document.createElement('canvas');
 		[canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight];
-		canvas.getContext('2d', { alpha: false }).drawImage(picture, 0, 0);
-		return canvas.toDataURL('%s', 1);
-	})()`, from, base64.StdEncoding.EncodeToString(data), to), chromedp.EvalAwaitPromise))
+		canvas.getContext('2d').drawImage(picture, 0, 0);
+		return canvas.toDataURL('%s', %g);
+	})()`, from, base64.StdEncoding.EncodeToString(data), to, quality), chromedp.EvalAwaitPromise))
 	if err != nil {
 		return nil, err
 	}

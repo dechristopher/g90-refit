@@ -76,11 +76,18 @@ func (b *band) inFM(span int, loud float64) []int {
 }
 
 // KF1BER activates a park, and K4SWL answers. \x02 is the prosign BK.
-var contact = []struct {
+var contact = []over{{"CQ POTA DE KF1BER KF1BER K", true}, {" K4SWL", false}, {" K4SWL GM UR 599 599 \x02", true}, {" \x02 TU UR 579 579 NC NC \x02", false},
+	{" \x02 TU 73 E E", true}, {" E E", false}}
+
+// answer is the other way round: K4SWL activates, and KF1BER hunts.
+var answer = []over{{"CQ POTA DE K4SWL", false}, {" KF1BER", true}, {" KF1BER TU ES GM UR 599 599 \x02", false}, {" \x02 RR TU ES GM TOM UR 599 599 MA \x02", true},
+	{" \x02 R TU MA 73 DE K4SWL EE", false}, {" EE", true}}
+
+// over is what somebody sends at a time.
+type over struct {
 	text string
 	own  bool // this radio sends it
-}{{"CQ POTA DE KF1BER KF1BER K", true}, {" K4SWL", false}, {" K4SWL GM UR 599 599 \x02", true}, {" \x02 TU UR 579 579 NC NC \x02", false},
-	{" \x02 TU 73 E E", true}, {" E E", false}}
+}
 
 // lettersOf the contact, up to this part.
 func lettersOf(parts int) (n int) {
@@ -149,8 +156,11 @@ func (r *radio) receive(frames int) {
 }
 
 // contact is so many letters of it, with some frames for each one. seen: after every frame.
-func (r *radio) contact(letters, each int, seen func()) {
-	for _, part := range contact {
+func (r *radio) contact(letters, each int, seen func()) { r.talk(contact, letters, each, seen) }
+
+// talk is the same with any text. All of it, if letters is -1.
+func (r *radio) talk(parts []over, letters, each int, seen func()) {
+	for _, part := range parts {
 		for _, letter := range strings.Split(part.text, "") {
 			if letters == 0 {
 				return

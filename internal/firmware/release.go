@@ -76,7 +76,7 @@ func infoOf(name string, data []byte) FileInfo { return FileInfo{name, len(data)
 
 // changes are the runs of blocks in which now is another file than old, and what comes after its end.
 func changes(old, now []byte) []Run {
-	var runs []Run
+	runs := []Run{} // and not null, which the page cannot read
 	for at := 0; at < len(now); at += blockSize {
 		block := now[at:min(at+blockSize, len(now))]
 		if at+len(block) <= len(old) && bytes.Equal(block, old[at:at+len(block)]) {

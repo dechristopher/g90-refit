@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"image"
 	"image/color"
-	"image/draw"
 	"image/png"
 	"maps"
 	"math"
@@ -33,6 +32,9 @@ func toImage(p *emu.Picture) *image.NRGBA {
 	}
 	return out
 }
+
+// inFrame is a screen of the radio as the README and the documents show it.
+func inFrame(p image.Image) *image.NRGBA { return framed(p, 3, 14) }
 
 // framed is a picture in a frame like that of the radio, with round corners.
 func framed(p image.Image, zoom, edge int) *image.NRGBA {
@@ -166,12 +168,4 @@ func PNG(p image.Image) ([]byte, error) {
 	var out bytes.Buffer
 	err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, paletted(p))
 	return out.Bytes(), err
-}
-
-// on puts a picture on a color.
-func on(p image.Image, c color.Color) *image.NRGBA {
-	out := image.NewNRGBA(p.Bounds())
-	draw.Draw(out, out.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
-	draw.Draw(out, out.Bounds(), p, p.Bounds().Min, draw.Over)
-	return out
 }

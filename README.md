@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.png" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.2 for OEM 1.81, by KF1BER"></p>
+<p align="center"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/banner.png"><img src="docs/images/banner.webp" alt="G90 Refit, an open-source patch set for the Xiegu G90. Refit 2.2 for OEM 1.81, by KF1BER"></picture></p>
 
 <p align="center">
   <a href="https://g90refit.com/"><b>Install it from your browser</b></a> ·
@@ -14,9 +14,9 @@ of the 309,520 bytes in Xiegu's firmware, choosing mostly to add on to it.
 
 | Stock 1.81 | Refit 2.2 |
 |:---:|:---:|
-| <img src="docs/images/stock-main.png" width="400" alt="Stock main screen with the 48 kHz scope"> | <img src="docs/images/refit-main.png" width="400" alt="Refit main screen, zoomed in to 3.2 kHz with RIT on"> |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/stock-main.png"><img src="docs/images/stock-main.webp" width="400" alt="The stock main screen: the scope shows 48 kHz"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/refit-main.png"><img src="docs/images/refit-main.webp" width="400" alt="The Refit main screen: the scope zooms in to 3.2 kHz, and then RIT goes to -420 Hz"></picture> |
 
-Both screens show the same band. The stock scope on the left always shows 48 kHz of it. On the right, Refit shows 3.2 kHz with RIT on: you transmit on the amber line and listen on the light blue one, 420 Hz lower. The shaded area around it is your filter, drawn to scale.
+Both screens show the same band. The stock scope on the left always shows 48 kHz of it. On the right, Refit zooms in to 3.2 kHz, and then RIT goes on: you transmit on the amber line and listen on the light blue one, 420 Hz lower. The shaded area around it is your filter, drawn to scale.
 
 <sub>The firmware itself drew the radio screens on this page, in an emulator with a simulated band.</sub>
 
@@ -24,7 +24,7 @@ Both screens show the same band. The stock scope on the left always shows 48 kHz
 
 ### Zoom
 
-<img align="right" hspace="14" src="docs/images/zoom.gif" width="340" alt="The scope zooms in from 48 kHz to 1.6 kHz">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/zoom.png"><img align="right" hspace="14" src="docs/images/zoom.webp" width="340" alt="The scope zooms in from 48 kHz to 1.6 kHz"></picture>
 
 The scope now zooms in from 48 kHz to 1.6 kHz, in 16 steps, and the grid lines always fall on round numbers. You see more detail as you zoom in, so two CW signals that are only 50 Hz apart become two separate lines.
 
@@ -36,7 +36,7 @@ There are also ten color palettes, and a contrast setting that brings out weak s
 
 ### CW Focus
 
-<img align="right" hspace="14" src="docs/images/cw-focus.png" width="340" alt="CW Focus: a tall waterfall, and a line of decoded text with both sides of a contact">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/cw-focus.png"><img align="right" hspace="14" src="docs/images/cw-focus.webp" width="340" alt="CW Focus: a tall waterfall, and a line of decoded text with both sides of a contact"></picture>
 
 This is a second main screen, made for CW operators. It has a tall waterfall, a line of decoded text, and icons for the functions that are on. What you hear is green, and what you send is amber. If you like large letters, set Decoder Style to Big.
 
@@ -51,7 +51,7 @@ the head unit.
 
 | Stock 1.81 | Refit 2.2 |
 |:---:|:---:|
-| <img src="docs/images/stock-menu.png" width="400" alt="Stock system menu with one setting on the screen"> | <img src="docs/images/refit-menu.png" width="400" alt="Refit menu with a list of CW settings, help text and the button that does the same"> |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/stock-menu.png"><img src="docs/images/stock-menu.webp" width="400" alt="The stock system menu: one setting on the screen at a time"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/refit-menu.png"><img src="docs/images/refit-menu.webp" width="400" alt="The Refit menu: a list of settings, and help text for each one"></picture> |
 
 Hold FUNC, as before. The settings are now sorted by topic, and each one tells you in a line or two what it does and which button does the same thing. Changes take effect immediately, so there is nothing to save. Pin the
 settings that you use most, and they get a page of their own.
@@ -60,7 +60,7 @@ settings that you use most, and they get a page of their own.
 
 | One band | All bands |
 |:---:|:---:|
-| <img src="docs/images/swr-band.png" width="400" alt="SWR curve of the 40 m band with a cursor"> | <img src="docs/images/swr-bands.png" width="400" alt="The best SWR of each band as colored tiles"> |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/swr-band.png"><img src="docs/images/swr-band.webp" width="400" alt="The SWR curve of the 40 m band, and a cursor that moves along it"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/swr-bands.png"><img src="docs/images/swr-bands.webp" width="400" alt="The radio measures one band after the other and shows the best SWR of each as a colored tile"></picture> |
 
 Hold POW and press SWEEP. In less than a second, with 2 W, the radio draws the SWR curve of the band. It can also check all ten bands in nine seconds. The sweep never leaves the ham bands.
 
@@ -70,14 +70,14 @@ The antenna tuner is new as well. It calculates the match from a few measurement
 
 | Daylight | CW Focus in Daylight |
 |:---:|:---:|
-| <img src="docs/images/daylight-usual.png" width="400" alt="The main screen, dark on light"> | <img src="docs/images/daylight.png" width="400" alt="CW Focus, dark on light"> |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/daylight-usual.png"><img src="docs/images/daylight-usual.webp" width="400" alt="The main screen changes from light on dark to dark on light"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/daylight.png"><img src="docs/images/daylight.webp" width="400" alt="CW Focus, dark on light: a contact with K4SWL, from CQ to the last dits"></picture> |
 
 Daylight gives you dark text on a light screen, so you can read it in the sun. When the battery gets low, the voltage turns amber and then red, at the right levels for your type of battery. From there, the radio can reduce its
 power by itself. Dim After turns down the backlight while you only listen. And if you enjoy QRPp, the power now goes down to 0.5, 0.2 and 0.1 W.
 
 ### FM repeaters on 10 m
 
-<img align="right" hspace="14" src="docs/images/fm-repeater.png" width="340" alt="The main screen in FM on 29.640 MHz, with -100k T100.0 in amber on the scope">
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/fm-repeater.png"><img align="right" hspace="14" src="docs/images/fm-repeater.webp" width="340" alt="The main screen in FM on 29.640 MHz, with -100k T100.0 in amber on the scope"></picture>
 
 The stock firmware has FM, but it cannot send a CTCSS tone, so most repeaters stay closed. Refit has 50 tones, the shift of -100 kHz, and the deviation of 5 kHz that most repeaters on 10 m expect.
 
@@ -116,7 +116,9 @@ The [guide](docs/guide.md) lists all settings and shows where to find them.
 
 ## Install Refit
 
-<p align="center"><a href="https://g90refit.com/"><img src="docs/images/flasher.png" width="760" alt="The flasher: a web page with a G90 on it and three steps"></a></p>
+<p align="center"><a href="https://g90refit.com/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/images/flasher.png"><img src="docs/images/flasher.webp" width="760" alt="The flasher, a web page with a G90 on it. It checks the files, and then updates the main unit and the head unit"></picture></a></p>
+
+<p align="center"><sub>The radio in this film is simulated, and most of the waiting is cut out.</sub></p>
 
 You need the USB cable for G90 updates and a computer with a recent version of Chrome, Edge or Firefox.
 

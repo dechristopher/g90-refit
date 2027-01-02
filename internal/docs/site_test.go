@@ -3,6 +3,7 @@ package docs
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -166,6 +167,19 @@ func TestTheFormsForIssuesAreThere(t *testing.T) {
 	check.That(t, count >= 3, "%d links", count)
 }
 
+// hasFile tells if a release has this file, which may be gone by now. The one that is being made has no tag yet, so that is what is here. A copy of the
+// repository without its tags, as GitHub's checks have it, knows nothing about the older ones.
+func hasFile(t *testing.T, tag, file string) bool {
+	root := project(t).Root
+	if exec.Command("git", "-C", root, "rev-parse", "--verify", "--quiet", "refs/tags/"+tag).Run() == nil {
+		return exec.Command("git", "-C", root, "cat-file", "-e", tag+":"+file).Run() == nil
+	}
+	version, err := project(t).Version()
+	check.That(t, err == nil, "%v", err)
+	_, err = os.Stat(filepath.Join(root, filepath.FromSlash(file)))
+	return err == nil || tag != "v"+version
+}
+
 // GitHub shows the text of a release far from the repository, so its links are complete addresses. The pictures and pages come from its own tag: they stay
 // as they were then.
 func TestTheTextsOfTheReleases(t *testing.T) {
@@ -181,8 +195,7 @@ func TestTheTextsOfTheReleases(t *testing.T) {
 		for _, link := range links.FindAllStringSubmatch(string(text), -1) {
 			check.That(t, strings.HasPrefix(link[1], "https://"), "%s: %s leads nowhere on GitHub", tag, link[1])
 			if file := ours.FindStringSubmatch(link[1]); file != nil {
-				_, err := os.Stat(filepath.Join(project(t).Root, filepath.FromSlash(file[2])))
-				check.That(t, file[1] == tag && err == nil, "%s: %s: %v", tag, link[1], err)
+				check.That(t, file[1] == tag && hasFile(t, tag, file[2]), "%s: %s is not there", tag, link[1])
 				pictures++
 			}
 			if at, onSite := strings.CutPrefix(link[1], flasherAt); onSite {

@@ -21,7 +21,7 @@ import (
 
 const usage = `go run ./cmd/docs maps               docs/memory.md, docs/patches.md, the maps and diagrams in docs/images, and what web/ has of docs/ and patches/
 go run ./cmd/docs guide              web/guide.html and web/install.html, from docs/guide.md and docs/install.md. "maps" does this, too
-go run ./cmd/docs pictures [NAME...] docs/images: the screens of the radio, the film of the README, the banner and the page of the flasher
+go run ./cmd/docs pictures [NAME...] docs/images: the screens of the radio, the banner and the page of the flasher, and the films of them in the README
 go run ./cmd/docs films [NAME...]    web/films, web/screens and web/measured.json: what the page of the flasher shows
 go run ./cmd/docs logo               patches/boot-head/logo.h: the logo on the start-up screen, from logo.svg
 
@@ -122,6 +122,23 @@ func makePictures(p firmware.Project, names []string) error {
 		}
 	}
 	return inBrowser(func(ctx context.Context) error {
+		for _, name := range pictures.Moving() {
+			if !wanted(name) {
+				continue
+			}
+			var film *pictures.Film
+			if err := check.Outside(func(t testing.TB) { film = pictures.Move(t, name) }); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			data, err := film.WebP(ctx)
+			if err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			if err := write(p, "docs/images/"+name+".webp", data); err != nil {
+				return err
+			}
+			fmt.Printf("  %.1f s\n", film.Seconds())
+		}
 		for _, page := range pictures.Pages { // the banner is made of others
 			if !wanted(page.Name) {
 				continue
@@ -166,7 +183,7 @@ func makeFilms(p firmware.Project, names []string) error {
 			if err != nil {
 				return err
 			}
-			if data, err = browser.WebP(ctx, data); err != nil {
+			if data, err = browser.WebP(ctx, data, 1); err != nil {
 				return err
 			}
 			if err := write(p, "web/films/"+name+".webp", data); err != nil {
@@ -192,7 +209,7 @@ func makeOnPage(ctx context.Context, p firmware.Project) error {
 		if err != nil {
 			return err
 		}
-		if data, err = browser.WebP(ctx, data); err != nil {
+		if data, err = browser.WebP(ctx, data, 1); err != nil {
 			return err
 		}
 		if err := write(p, "web/screens/"+name+".webp", data); err != nil {
