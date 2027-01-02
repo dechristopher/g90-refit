@@ -824,5 +824,10 @@ With `6d88c9` there is "nothing in sight", with a CW tone of 500 and of 800 Hz (
 466. The rest of the scope moves again as early as before. Only a narrow strip one CW tone from the dial stands still for a second.
 467. If there is still a line: change CW Tone from 500 to 800 Hz. If the line moves along, it is where the receiver is tuned. Please write down the span, how long it stays, and if it is there in USB, too.
 
+The transmitter is off before the radio tunes back (V2.2, the main unit). Nobody has seen the fault on the air:
+
+468. CW with BK Delay 0 ms, and once with a straight key. You hear the band again as early as before, and there is no new thump or noise. With another receiver, listen one CW tone below the dial: nothing when the relay clicks.
+469. Hold TUNE: it finds a match as before, and the receiver comes back after it.
+
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.

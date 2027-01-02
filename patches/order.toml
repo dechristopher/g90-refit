@@ -1,7 +1,7 @@
 # All patches of a unit, in the order in which they are applied. A patch can only use functions of those before it.
 main = [
     "fault-main", "zoom-main", "keyer-main", "stuck-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main",
-    "noise-main", "settle-main", "tone-main", "clean-main", "sidetone-main", "cwvolume-main", "voice-main",
+    "noise-main", "settle-main", "relay-main", "tone-main", "clean-main", "sidetone-main", "cwvolume-main", "voice-main",
     "comm-main", "power-main", "meter-main", "tuner-main", "fm-main", "version-main",
 ]
 

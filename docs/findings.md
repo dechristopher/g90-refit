@@ -59,6 +59,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | The page of the flasher can save the voice messages before the main unit is flashed, and restore them after it (V2.2), see "The COMM jack". The owner's wish, after an update had erased one. In the first try it did both without being asked, and the owner found that confusing. Now each is a click | **radio** (2027-01-01): "works well". In the first try the messages only came back after another restart, because the page did not wait. **emulated**: why, and that it waits now; the page's own code with the real firmware, and every byte the same | `G90_MainUnit_v2.2.xgf` |
 | SAVE of a voice message cannot lock the radio any more, and POWER works on that page and in the CW editor (V2.2), see "The radio that stood still at ONE MOMENT" | **radio** (2027-01-01): the fault, once in many, and that the fix is "working well" so far. **emulated**: that the head gets out of it. Why the main unit fell silent is **not known** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
 | No short line beside the dial when the relay clicks back to receive (V2.2), see "The line that was still there" | **radio** (2027-01-01): the line, on the G90's own scope with the local build `8eb7b1`, and that it is gone with `6d88c9`, with a CW tone of 500 and of 800 Hz: "nothing in sight". **emulated**: a jolt that fades slowly makes the same line | `G90_MainUnit_v2.2.xgf` |
+| The transmitter is off before the radio is tuned back to receive (V2.2), see "The order of switching back". Stock does it the other way round | **emulated**, and the relay's 5 ms are from its data sheet. Found while looking for the line above, which has another cause | `G90_MainUnit_v2.2.xgf` |
 | A voice message goes out at the first press, and the transmitter goes off after it (V2.1). Up to V2.0 the radio took its own PTT in the accessory socket for somebody's, see "Voice messages" | **radio**: the fault, in V2.0 (2026-12-31), and that the fixes are "working well" (2027-01-01). **emulated**: the cause | `G90_MainUnit_v2.1.xgf` |
 | PTT and VOX, or PTT and the paddle, at the same moment do not keep the transmitter on (V2.0). Stock's firmware does that | **radio** (2026-12-31). **emulated**: what stock does, with both units | `G90_MainUnit_v2.0.xgf` |
 | A USB cable in the side jack does not key the transmitter while Side Jack is set to Paddle or Straight (V2.0) | **radio** (2026-12-31) | `G90_DispUnit_v2.0.xgf` |
@@ -251,6 +252,8 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x2000bd48` | stock CW decoder. Its text goes into a ring of 128 at `+0x1740`; next to read `+0x17c5`, next to write `+0x17c6` |
 | `0x20005ae8` | 1 while transmitting. It decides which half of the receive interrupt runs. Bit 30 in the frame to the head follows up to 0.1 s later |
 | `0x0800b87e` | start of every pass of the main loop |
+| `0x0800c294` to `0x0800c3e4` | back to receiving: PTT of the amplifier off (PC14), the receive frequency as a double (`0x0800c2e6`), tunes the synthesizer (`0x0800c2f2`, 10 bytes over I2C at 100 kHz, about 1 ms), amplifier off (PC1 high), antenna relay off (PD0 low), 9 ms, the front end of the receiver on (PC2, PC15), `0x20005ae8` = 0. After a tune-up the same from `0x0800c142` on |
+| `0x08012538(port, pins)`, `0x08012556` | set pins, clear pins |
 | `0x0800e214` | antenna tuner, once for every frame from the head: bit 5 of settings word `0x24` puts it in or out. For each 100 kHz there is a tuning in the EEPROM |
 | `0x080073d4` | sends the word at `0x20001ed0` to the relays: bits 0 to 7 and 8 to 15 the tuner's two banks, 16 to 21 the band filter, 22 tuner in, 23 its side |
 | `0x0800c05a` | tune-up (TUNE held): transmits at 5 W while `0x0800deb0` tries the relays. Its result goes to the head in the two lowest bits of the frame's second word: 1 done, 2 it tunes, 3 failed. Only 1 is saved, by `0x0800de98` |
@@ -345,6 +348,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `decoder-main` | main | A new CW decoder: follows the frequency, strength and speed of a station. Finds the station for CW Auto Tune |
 | `tone-main` | main | A test tone with the pitch of the CW tone, when the CW volume or the CW tone changes |
 | `settle-main` | main | The receiver is itself again at once after transmitting, and after CW as early as RX Delay says; the sound fades in at power-on |
+| `relay-main` | main | After transmitting, the amplifier and the antenna relay go off before the radio is tuned to receive |
 | `clean-main` | main | CW starts and ends each element along a curve instead of a straight line; full power from the first dit; the limiter for SSB; less than 1 W |
 | `sidetone-main` | main | The sidetone starts and ends along a curve, can have a warmer sound, and can be quieter than the amplifier makes it |
 | `sidetone-head` | head | The choice of it: Soft, Warm or Stock |
@@ -1476,6 +1480,22 @@ V1.119 (`qsk.h`, `keyer-main`, `settle-main`, `qsk-head`):
 - With a straight key below 24 WPM, and with BK Delay 0 at any speed, each element is a transmission of its own. The main loop is not equally quick each time, so the delay only
   gets longer within a word, never shorter, until there has been no transmission for 0.3 s.
 - A CW message stays on the air between its dits, as with a paddle. Before, with BK Delay 0 ms and below 24 WPM, the transmitter went off in each gap.
+
+**The order of switching back.** Going back to receive, stock tunes the radio to where the receiver listens, and only then switches off the amplifier and the antenna relay (**static**, and **emulated** with stock beside ours). Tuning takes about 1 ms
+and the relay up to 5 ms more. So for a moment the transmitter can be on the air in another place:
+
+| | Where it goes | Is the amplifier still on? |
+|---|---|---|
+| CW | one pitch below the dial, and above it in CWR | In stock only with a straight key: the audio interrupt switches it off 68 ms after the last element, and the hang time is mostly longer. With our BK Delay 0 ms it is on with a paddle, too, at 20 and 30 WPM, but not at 10 |
+| SSB | the same frequency | yes, with what is said at that moment |
+| AM, FM | 100 Hz above the dial | yes, with the full carrier |
+| FM with FM Shift | from 100 kHz below the dial up to the dial, where the repeater transmits | yes, with the full carrier |
+
+- In CW no samples are sent any more then, so it can only be what the mixer lets through of its own frequency. How strong that is in the radio is not known. In the emulator it is nothing.
+- `relay-main` switches the amplifier and the relay off first, waits until the relay has opened (6 ms), and then lets stock tune. The time comes out of stock's wait after it, so the radio receives at the same moment as before, within 0.7 ms.
+  A tune-up has its own way back, with the same fix. `tests/transmitter/back_test.go` has all of it beside stock.
+- Nobody has noticed it on the air. It was found while looking for the line on the scope, see "The line that was still there".
+- Not changed: in SSB, AM and FM the amplifier still goes off at once, without a fade, as in stock.
 
 **The name.** Stock calls the switch QSK and the hang time QSK Time. To everyone else QSK is full break-in, where one hears the band between one's own dits, and the switch is called break-in:
 BK-IN at Yaesu, where the manual of the FT-991A also has one switch it off to practise, BKIN and F-BKIN at Icom, and Kenwood's delay goes from 50 to 1000 ms, or FBK (**reported**, manuals). So since

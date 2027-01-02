@@ -90,7 +90,7 @@ name = "Main unit, flash"
 from = 0x08000000
 regions = [
     {to = 0x08004000, owner = "bootloader", what = "Receives new firmware. Nothing of ours ever writes here"},
-    {to = 0x0802f2e0, owner = "Xiegu", what = "The stock firmware V1.81, with about 250 bytes changed"},
+    {to = 0x0802f2e0, owner = "Xiegu", what = "The stock firmware V1.81, with fewer than 300 bytes changed"},
     {to = "end", owner = "Refit", what = "The patches, one behind the other, in the order of `patches/order.toml`"},
     {to = 0x08080000, owner = "free", what = "Room for the image. The build tool refuses a larger one"},
     {to = 0x080a0000, owner = "voice-main", what = "Voice message 1. One sector of 128 KB each, because that is the least that can be erased"},

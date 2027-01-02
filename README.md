@@ -99,6 +99,7 @@ You set all three once. They only work in FM from 29 MHz up, and the scope shows
 | At 5 W, the SWR meter shows 1.0 when the real SWR is 1.5 | The meter shows 1.5 |
 | Stations are still easy to hear at the lowest volume | The volume has 39 even steps, and the lowest is 23 dB quieter |
 | After you transmit, a false signal appears on the scope, and the receiver needs time to settle | The false signal is gone, and the receiver is ready immediately |
+| When the radio goes back to receive, it tunes to the receive frequency before the transmitter is off | The transmitter goes off first |
 | The audio can be very loud when you turn on the radio | The audio fades in |
 | The keyer misses dits that you send too early | The keyer remembers them |
 | After a change of power or mode, the first dits are weak. At 20 W, the very first is below 2 W | The radio reaches full power within the first dit |

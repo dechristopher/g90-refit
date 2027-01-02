@@ -55,7 +55,7 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `meter-head` | 1,076 | 3 |  |  | The SWR as a number above its bar, while the radio transmits and for a moment after that, and red when it is high. The scale that does not count now is dimmed: power and SWR while it receives, signal while it transmits. |
 | `menu-head` | 22,532 | 3 | `define_menu` in define-head, `started` in power-head, `do_later_one` in button-head | filter-head, keyer-head, sidetone-head, cwvolume-head, clean-head, colour-head, saved-head, notch-head, peak-head, noise-head, voltage-head, milliwatt-head, fm-head, daylight-head, dim-head, dial-head, license-head, cwview-head, scroll-head, vfo-head, stuck-head, qsk-head, jack-head | The system menu has ten topics with a list of settings each, an explanation for every setting, and favorites. The menus for User define list all choices. Five of the things that a button can do are here, too. Needs all patches with a setting before it, see topics.h. |
 
-## Main unit: 22 patches, 56,217 bytes
+## Main unit: 23 patches, 56,265 bytes
 
 | Patch | Bytes | Sites | Replaces | Uses | Purpose |
 |---|---:|---:|---|---|---|
@@ -70,7 +70,8 @@ In the order in which the build tool applies them. [architecture.md](architectur
 | `peak-main` | 399 |  | `peak` in decoder-main |  | Peak filter around the CW tone in the received audio, ahead of the AGC, when the head says so. The CW decoder does not see it. Goes after decoder-main. |
 | `noise-main` | 4,169 | 2 | `no_whistles` in decoder-main |  | Noise reduction behind the AGC, and an automatic notch for whistles in SSB ahead of it, when the head says so. Goes after decoder-main. |
 | `settle-main` | 1,596 | 5 |  |  | The receiver is itself again at once after transmitting, and the sound fades in at power-on. |
-| `tone-main` | 360 | 2 |  |  | A test tone with the pitch of the CW tone when the CW volume or the CW tone changes. Stock plays 523 Hz, and only for the volume. |
+| `relay-main` | 52 | 4 |  |  | After transmitting, the amplifier and the antenna relay go off before the radio is tuned to receive. In stock it is the other way round, and for a moment the transmitter is on another frequency. |
+| `tone-main` | 356 | 2 |  |  | A test tone with the pitch of the CW tone when the CW volume or the CW tone changes. Stock plays 523 Hz, and only for the volume. |
 | `clean-main` | 5,038 | 10 |  |  | Cleaner transmitting: curved CW edges of 6 ms, full CW power from the first dit, and for SSB a look-ahead limiter and steady power control, unless clean-head says no. |
 | `sidetone-main` | 862 | 1 |  |  | The sidetone starts and ends softly instead of with a click, and has a warmer sound if sidetone-head says so. Needs keyer-main before it. |
 | `cwvolume-main` | 10 | 2 |  |  | Notices the steps of the CW volume that cwvolume-head adds. Needs sidetone-main, which makes them. |

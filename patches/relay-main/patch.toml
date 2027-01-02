@@ -1,0 +1,25 @@
+name = "relay-main"
+unit = "main"
+base = "deeeece60f0f8091d83e315f1ea95e96e56f594f391d2b3c6e1e60a7fc8d71ac"  # G90_MainUnit_Fw_V1.81.xgf
+about = "After transmitting, the amplifier and the antenna relay go off before the radio is tuned to receive. In stock it is the other way round, and for a moment the transmitter is on another frequency."
+src = "hook.c"
+
+[[site]]                # after transmitting, the frequency as a double: bl 0x080045e4
+addr = 0x0800c2e6
+old = "f8f77df9"
+bl = "receive_frequency"
+
+[[site]]                # the same after a tune-up: bl 0x08004604
+addr = 0x0800c142
+old = "f8f75ffa"
+bl = "receive_frequency"
+
+[[site]]                # how long stock waits for the relay after that: movs r0,#10
+addr = 0x0800c304
+old = "0a20"
+new = "0320"
+
+[[site]]                # and after a tune-up
+addr = 0x0800c166
+old = "0a20"
+new = "0320"

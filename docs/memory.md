@@ -91,9 +91,9 @@ sources. It finds an address that nobody has claimed, and a structure that is la
 | From | To | Size | Owner | What |
 |---|---|---:|---|---|
 | `0x08000000` | `0x08003fff` | 16,384 | bootloader | Receives new firmware. Nothing of ours ever writes here |
-| `0x08004000` | `0x0802f2df` | 176,864 | Xiegu | The stock firmware V1.81, with about 250 bytes changed |
-| `0x0802f2e0` | `0x0803ce7f` | 56,224 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
-| `0x0803ce80` | `0x0807ffff` | 274,816 | free | Room for the image. The build tool refuses a larger one |
+| `0x08004000` | `0x0802f2df` | 176,864 | Xiegu | The stock firmware V1.81, with fewer than 300 bytes changed |
+| `0x0802f2e0` | `0x0803ceaf` | 56,272 | Refit | The patches, one behind the other, in the order of `patches/order.toml` |
+| `0x0803ceb0` | `0x0807ffff` | 274,768 | free | Room for the image. The build tool refuses a larger one |
 | `0x08080000` | `0x0809ffff` | 131,072 | `voice-main` | Voice message 1. One sector of 128 KB each, because that is the least that can be erased |
 | `0x080a0000` | `0x080bffff` | 131,072 | `voice-main` | Voice message 2 |
 | `0x080c0000` | `0x080dffff` | 131,072 | `voice-main` | Voice message 3 |
