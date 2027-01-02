@@ -2,13 +2,13 @@
 main = [
     "zoom-main", "keyer-main", "stuck-main", "xit-main", "volume-main", "decoder-main", "notch-main", "peak-main",
     "noise-main", "settle-main", "tone-main", "clean-main", "sidetone-main", "cwvolume-main", "voice-main",
-    "power-main", "meter-main", "tuner-main", "version-main",
+    "power-main", "meter-main", "tuner-main", "fm-main", "version-main",
 ]
 
 head = [
     "zoom-head", "filter-head", "keyer-head", "voice-head", "tone-head", "sidetone-head", "cwvolume-head",
     "clean-head", "colour-head", "blend-head", "xit-head", "decoder-head", "define-head", "saved-head", "notch-head", "peak-head",
-    "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "milliwatt-head", "boot-head", "knob-head",
+    "autotune-head", "noise-head", "volume-head", "button-head", "voltage-head", "milliwatt-head", "fm-head", "boot-head", "knob-head",
     "daylight-head", "dim-head", "power-head", "dial-head", "license-head", "cwview-head", "usual-head", "scroll-head", "vfo-head",
     "stuck-head", "qsk-head", "jack-head", "tuner-head", "meter-head", "menu-head",
 ]

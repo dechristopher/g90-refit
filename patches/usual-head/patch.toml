@@ -83,3 +83,8 @@ bl = "no_sign_for_empty"
 addr = 0x0800cffc
 old = "09f0f6f8"
 bl = "no_sign_for_empty"
+
+[[site]]                # the mode, when it is NFM: bl 0x08016d94, which prints it
+addr = 0x0800ca50
+old = "0af0a0f9"
+bl = "name_of_fm"

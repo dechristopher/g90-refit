@@ -136,6 +136,26 @@ func TestTheWindowsOfTheKeyButtonHaveTheNewNames(t *testing.T) {
 	}
 }
 
+// As on the main screen: FM with 5 kHz of deviation is not called NFM.
+func TestTheWindowSaysFMWhenItIsWide(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		fm, hz int
+		want   string
+	}{{0x40, 29_600_000, "FM"}, {0, 29_600_000, "NFM"}, {0x40, 28_990_000, "NFM"}} {
+		d := NewButtons(t, TwoView{Mode: FM}, DoSideband)
+		d.Main = Version() // in all frames from now on, and in the last one
+		d.PutHalf(MainNumber, d.Main)
+		d.PutHalf(OurSaved+84, c.fm)
+		for vfo := range 2 {
+			d.Put(Settings+AtFreq+16*vfo, c.hz)
+		}
+		d.Passes(3) // the new name on the main screen comes with the filter's icon, which is where the window is
+		d.Hold(KeyMW)
+		d.MustShow("MODE", c.want)
+	}
+}
+
 func TestSideband(t *testing.T) {
 	t.Parallel()
 	const modeKey = 0x28

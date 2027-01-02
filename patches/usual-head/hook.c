@@ -5,7 +5,9 @@
  *   small windows  the value large and its unit small, a bar that shows where it is between its limits, and amber or red for a warning
  *   filter         what the knob changes is on light blue, instead of a > before it
  *   scope          the numbers on it have a thin black outline, no zeros in front, and end where the scope does. RIT and XIT are there in words, one
- *                  below the other, in the colours of the lines that they are about: light blue where one hears, amber where one sends
+ *                  below the other, in the colours of the lines that they are about: light blue where one hears, amber where one sends. So are the
+ *                  shift and the tone for an FM repeater, also while it transmits
+ *   mode           FM instead of NFM while FM Deviation makes it wide. NFM has 2.5 kHz of deviation, and FM has 5
  *   memories       EMPTY behind the number of one that is free, where stock has a tiny E, on the page for saving
  *   voltage        two columns further to the left, away from the edge, and 9.8V instead of 09.8V
  *
@@ -15,12 +17,14 @@
 #include "../draw.h"
 #include "../colours.h"
 #include "../daylight.h"
-#include "../milliwatt.h"
+#include "../fm.h"
 #include "../window.h"
 #include "../zoom.h"
 
 #define ON_AIR (*(const volatile unsigned char *)0x200071c7)
 #define SHOWN (*(volatile unsigned char *)0x200098ba)         /* unused, after meter-head's: TX is there. Not cleared at start-up */
+#define REDRAW (*(volatile unsigned *)0x200071a4)
+#define DRAW_MODE 4u
 #define SQUELCH (*(const unsigned char *)0x20005819)
 #define SQL ((const void *)0x08020e84)                        /* 18 x 8 */
 #define OFFSETS (*(const unsigned *)(0x200057ec + RIT_WORD))
@@ -52,9 +56,16 @@ __attribute__((used)) static void tx_or_squelch(void)
         draw_bitmap(SQL, 41, 2);
     }
 }
+static int it_is_wide(void) { return (fm_code() & WIDE_FM) != 0; }
+void name_of_fm(const char *stocks, int x, int y) { print(it_is_wide() ? "FM " : stocks, x, y); }
+
 void usual_pass(void)                                         /* cwview-head, every pass, before stock paints its screen */
 {
-    int on = ON_AIR != 0;
+    int on = ON_AIR != 0, wide = it_is_wide();
+    if (CALLED_FM != wide) {                                      /* the dial has got to 29 MHz, for example: stock only looks at the mode itself */
+        CALLED_FM = (unsigned char)wide;
+        REDRAW |= DRAW_MODE;
+    }
     if (SHOWN == on)
         return;
     SHOWN = (unsigned char)on;
@@ -151,6 +162,12 @@ static int offset(const char *name, int hz, int y, unsigned ink)              /*
     return y + ROW_3 - ROW_2;
 }
 
+static void repeater(int y)                                   /* how it transmits in FM, if that is not as in stock: below RIT and XIT */
+{
+    char t[16];
+    outlined(fm_sign(t), END, y, AMBER);
+}
+
 __attribute__((used)) static void numbers(const struct spectrum *s)
 {
     char t[16];
@@ -162,11 +179,12 @@ __attribute__((used)) static void numbers(const struct spectrum *s)
         outlined(t, END, ROW_1, ink);
         format(t, "ALC %d", s->alc * 100 / 255);
         outlined(t, END, ROW_2, ink);
+        repeater(ROW_3);
         return;
     }
     format(t, "%d dBm", s->signal);
     outlined(t, END, ROW_1, ink);
-    offset("XIT", xit_of(OFFSETS), offset("RIT", (short)OFFSETS, ROW_2, LIGHT_BLUE), AMBER);
+    repeater(offset("XIT", xit_of(OFFSETS), offset("RIT", (short)OFFSETS, ROW_2, LIGHT_BLUE), AMBER));
 }
 /* 0x08009774, where stock is about to print them: movs r1,#1; movs r0,#0x74. r4 is what to draw. It goes on behind all of its numbers. */
 __attribute__((naked)) void scope_numbers(void) { __asm__("mov r0, r4\n bl numbers\n ldr pc, =0x0800979b\n .ltorg"); }

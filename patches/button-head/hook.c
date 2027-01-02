@@ -5,6 +5,7 @@
  * it. Later FUNC and holding VM does, and for PRE the menu of FUNC and holding PRE has both. */
 #include "../direct.h"
 #include "../define.h"
+#include "../fm.h"
 #include "../menu.h"
 #include "../zoom.h"
 
@@ -71,7 +72,7 @@ static int sideband(void)                                     /* AM and FM have 
         MODE ^= MODE < 4 ? 2 : 1;
     MODE_SEEN = MODE;                                         /* its other work is for a change to or from a data mode */
     REDRAW |= DRAW_MODE;
-    return say("MODE", names[MODE & 7]);
+    return say("MODE", MODE == 6 && CALLED_FM ? "FM" : names[MODE & 7]);
 }
 
 static int key_type(void)

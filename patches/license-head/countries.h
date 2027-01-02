@@ -99,7 +99,7 @@ static const struct segment plan_2[] = {                      /* AM has its own 
     S(AM, 3875, 3900), S(DATA, 7040, 7300), S(SSB, 7050, 7300), S(AM, 7100, 7300), S(DATA, 10130, 10150), S(DATA, 14070, 14350),
     S(SSB, 14101, 14350), S(AM, 14285, 14300), S(DATA, 18095, 18168), S(SSB, 18111, 18168), S(DATA, 21070, 21450), S(SSB, 21151, 21450),
     S(AM, 21380, 21450), S(DATA, 24915, 24990), S(SSB, 24931, 24990), S(DATA, 28070, 29700), S(SSB, 28225, 29700), S(AM | FM, 29000, 29300),
-    S(FM, 29520, 29700)};
+    S(FM, 29510, 29700)};                                     /* from 29520, but that is the middle of the first channel */
 
 static const struct segment region_3[] = {
     S(1, 1800, 2000), S(1, 3500, 3900), S(1, 5351.5, 5366.5), S(1, 7000, 7200), S(1, 10100, 10150), S(1, 14000, 14350), S(1, 18068, 18168),

@@ -3,6 +3,7 @@
  * 0x0000aa55. An older head leaves it 0, and an older main unit does not know it and sends 1 W. */
 #pragma once
 #define MILLIWATT_BYTE 3
+#define LESS_BITS 0x7f                                       /* fm.h has the other one */
 enum { NOT_LESS, HALF_A_WATT, FIFTH_OF_A_WATT, TENTH_OF_A_WATT, MILLIWATTS };
 static const unsigned char tenths_of_a_watt[MILLIWATTS] = {10, 5, 2, 1};
 

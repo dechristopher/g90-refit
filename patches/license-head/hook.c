@@ -14,6 +14,7 @@
 #include "../direct.h"
 #include "../draw.h"
 #include "../colours.h"
+#include "../fm.h"
 #include "../menu.h"
 #include "../saved.h"
 #include "../zoom.h"
@@ -28,7 +29,7 @@ struct vfo { int hz; unsigned char gap, mode; };
 #define REDRAW (*(volatile unsigned *)0x200071a4)
 #define BOTH_VFOS 3u
 int may_transmit(int hz);                                     /* xit-head: the radio does, XIT included */
-#define XIT xit_of(*(const unsigned *)(SETTINGS + RIT_WORD))
+#define OFFSET (xit_of(*(const unsigned *)(SETTINGS + RIT_WORD)) + shift_now())
 
 void vline(int, int, int) AT(0x080164a5);
 #define HISTORY ((unsigned short (*)[160])0x20005a5c)         /* the waterfall: stock's 15 rows, a ring */
@@ -139,7 +140,8 @@ int licensed(int class, int mode, int hz)
     const struct signal *s = &signals[mode & 7];
     if (c->on_channels && hz > M60_FROM && hz < M60_TO)
         return class >= c->on_channels && on_60_m(hz, s);
-    return covered(c, class, s->kind, hz - s->below, hz + s->above);
+    int more = s->kind == FM && fm_code() & WIDE_FM ? 2500 : 0;
+    return covered(c, class, s->kind, hz - s->below - more, hz + s->above + more);
 }
 
 /* ---- where they end ---- */
@@ -170,7 +172,7 @@ void boundaries(draw *line, int row)                          /* cwview-head has
     const struct country *c = &countries[country_now(0)];
     const struct vfo *v = VFO(VFO_IN_USE ^ (SPLIT ? 1 : 0));  /* the one that transmits */
     const struct signal *s = &signals[v->mode & 7];
-    int dial = TRANSMITTING ? v->hz : VFO(VFO_IN_USE)->hz;
+    int dial = TRANSMITTING ? v->hz + shift_now() : VFO(VFO_IN_USE)->hz;          /* what the middle of the scope is for */
     if (!class)
         return;
     for (unsigned i = 0; i < 2u * (c->bands_count + c->plan_count); i++) {
@@ -224,7 +226,7 @@ void check_license(void)                                      /* with every pass
     unsigned now = 0;
     if (license_now(0)) {
         const struct vfo *v = VFO(VFO_IN_USE ^ (SPLIT ? 1 : 0));
-        if (may_transmit(v->hz) && !licensed(license_now(0), v->mode, v->hz + XIT))
+        if (may_transmit(v->hz) && !licensed(license_now(0), v->mode, v->hz + OFFSET))
             now = (TRANSMITTING ? 2u : 1u) << (SPLIT && !SWAPPED ? 2 : 0);
     }
     now |= (SPLIT ? 0 : SPARE) | (DIAL_FUNCTION ? NOT_TUNING : 0);

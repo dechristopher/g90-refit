@@ -17,7 +17,7 @@ const (
 	Stored     = 0x20007FD8 // 39 words
 	StoredSize = 4 * 39
 	OurSaved   = 0x20008880
-	Favorites  = OurSaved + 8 // 78 bytes
+	Favorites  = OurSaved + 8 // 76 bytes
 	Newer      = 0x20008948   // 8 bytes
 	Latest     = 0x200097FC   // 4 bytes, see define.go
 	More       = Settings + 0x59

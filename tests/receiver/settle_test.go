@@ -222,7 +222,11 @@ func TestOtherwiseTheAudioIsStocks(t *testing.T) {
 	}{{CW, 9, 19, 500}, {CW, 9, 19, 900}, {USB, 2, 54, 200}, {USB, 2, 54, 1000}, {USB, 2, 54, 2500}, {AM, 2, 80, 937}, {FM, 2, 80, -100}} {
 		check.Each(t, c, func(t *testing.T) {
 			var levels []float64
-			for _, patches := range []Patches{Stock, ""} {
+			ours := Patches("")
+			if c.mode == FM { // it has another volume
+				ours = Without("fm-main")
+			}
+			for _, patches := range []Patches{Stock, ours} {
 				r := NewRadio(t, RadioView{Patches: patches, Mode: c.mode, Low: c.low, High: c.high})
 				r.Stations = Hear(1e-3, c.hz)
 				if c.mode == AM {

@@ -48,7 +48,7 @@ static int band_now(void)                                     /* the frame has V
 }
 static int tenths(void)                                       /* of a watt; 10 = as it is. TUNE has its own power */
 {
-    unsigned code = WORD(0) >> 8 * MILLIWATT_BYTE;
+    unsigned code = WORD(0) >> 8 * MILLIWATT_BYTE & LESS_BITS;
     return code < MILLIWATTS && WATTS_SET < 1.2f ? tenths_of_a_watt[code] : 10;
 }
 static float weaker(void) { return root((float)tenths() / 10); }

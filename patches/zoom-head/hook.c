@@ -138,12 +138,15 @@ static void line(int x, unsigned colour)
     vline(x, 0, 35);
 }
 
+__attribute__((weak)) int to_the_input(void) { return 0; }    /* of an FM repeater, in Hz: fm-head puts a branch here */
 void lines(const struct spectrum *s)                          /* both are off the screen if that is where they belong */
 {
     int rit = rit_now(), up = 0;                              /* up: to the transmit frequency */
     if (!s->transmit && *(unsigned *)(SETTINGS + 0x24) & 2) {                 /* split */
         up = *(const int *)(vfo(1) + 4) - *(const int *)(vfo(0) + 4);
         up = up < -48000 ? -48000 : up > 48000 ? 48000 : up;
+    } else if (!s->transmit) {
+        up = to_the_input();                                  /* that is never on the scope */
     }
     up += xit_now();
     set_alpha(0);

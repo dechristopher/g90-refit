@@ -39,6 +39,7 @@ type Head struct {
 	LCD     *Picture
 	OnDelay func(ms int)               // when the firmware waits
 	OnFlash func(at int, words []byte) // when it erases or writes some: see Flash
+	Main    int                        // the version that the main unit has in its frames. 0 = stock
 	screen  *C.Screen
 }
 
@@ -175,6 +176,14 @@ func (h *Head) Turn(knob Knob, clicks int) { h.Put(int(knob), h.Word(int(knob))+
 // Spectrum is one frame from the main unit, then the stock screen update.
 func (h *Head) Spectrum(levels []int) { h.SpectrumAt(levels, false, 0) }
 
+// FromMain is the word of its frame that has the version of the main unit.
+func (h *Head) FromMain() int {
+	if h.Main == 0 {
+		return 0x0181 << 16
+	}
+	return h.Main << 16
+}
+
 // SpectrumAt is one while transmitting, or with the picture for another place.
 func (h *Head) SpectrumAt(levels []int, transmit bool, place int) {
 	h.T.Helper()
@@ -184,7 +193,7 @@ func (h *Head) SpectrumAt(levels []int, transmit bool, place int) {
 	}
 	h.PutHalf(0x200056A8, levels...)
 	h.Put(0x20005688, place)
-	h.Put(0x20005678, 0x3000A0C8, 0x01810010, sends)
+	h.Put(0x20005678, 0x3000A0C8, h.FromMain()|0x10, sends)
 	h.PutByte(0x20000334, 1)
 	h.PutByte(0x200071C7, bit)
 	h.Call(0x0800C170)
@@ -205,7 +214,8 @@ var Topics = []Topic{{"Favorites", nil},
 		"Decoder Style", "Text Color", "Key Type", "Iambic Mode", "Dah Ratio", "Side Jack", "Key Debounce", "Stuck Key"}},
 	{"Voice", []string{"Mic Gain", "Compressor", "Clean TX", "Voice Message", "VOX", "VOX Gain", "VOX Delay", "Anti-VOX", "Mic Input", "AUX IN Volume",
 		"AUX OUT Volume"}},
-	{"Transmit", []string{"Power", "Low Power", "Tuner", "SWR Sweep", "SWR Limit", "TX Limit", "Country", "License"}},
+	{"Transmit", []string{"Power", "Low Power", "Tuner", "SWR Sweep", "SWR Limit", "TX Limit", "FM Tone", "FM Shift",
+		"FM Deviation", "Country", "License"}},
 	{"Tuning", []string{"RIT", "XIT", "Split", "Fast Dial", "Dial Returns", "Band Stack", "Separate VFOs"}},
 	{"Display", []string{"Span", "Averaging", "Contrast", "Palette", "VFO Scroll", "Recenter", "Daylight", "Backlight", "Dim After"}},
 	{"Buttons", []string{"KNOB", "VOL", "MW", "A/B", "PRE", "CMP", "NB", "F+PRE", "F+VM", "Mic Up/Dn", "Mic F1", "Mic F2"}},
