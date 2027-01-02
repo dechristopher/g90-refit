@@ -22,7 +22,7 @@ If your radio isn't on V1.81 yet, flash the stock V1.81 first, with "Go back to 
 
 Take a few photos of your settings. On the test radio, everything survived except the callsign on the start-up screen, but Xiegu recommends a factory reset with every update.
 
-Refit runs on a G90 with a serial number that starts with V. We haven't heard from anyone with a different one yet, so if that's you, please [tell us how it went](https://github.com/dechristopher/g90-refit/issues/new?template=radio.yml).
+Refit runs on a G90 with a serial number that starts with V. The flasher also knows the bootloader of older radios, whose number starts with another letter, such as X. But nobody has told us yet how Refit itself runs on one, so if that's you, please [tell us how it went](https://github.com/dechristopher/g90-refit/issues/new?template=radio.yml).
 
 ## Install from the browser
 
@@ -46,6 +46,8 @@ COMM LOST may blink on the radio while the main unit is being flashed. That's no
 3. Click Start.
 4. Hold the VOL knob in and press POWER.
 5. Let go of the knob when the page says "Erasing".
+
+Do the same if your serial number doesn't start with V. Those radios don't need the knob. They wait for a key from the computer, which is why Xiegu tells you to press the space bar in a terminal program. The page does that for you.
 
 The radio's screen stays dark until the transfer is done.
 
@@ -71,7 +73,7 @@ They're in the main unit, and flashing it erases them. If your radio already has
 
 1. At the main unit, click "Save them first". Leave the radio on, with the cable in the COMM jack, and click Save. Your radio doesn't change.
 2. Click "Flash the main unit". The radio restarts for the update by itself. If it stays off, press POWER.
-3. When the main unit is done, leave the cable where it is and click Restore. The page waits until the radio is back on, which takes about 15 seconds, and tells you when the messages are in.
+3. When the main unit is done, leave the cable where it is and click Restore. The page waits until the radio is back on, which takes about 15 seconds, and tells you when the messages are in. If your serial number doesn't start with V, the radio may not restart by itself. Then the page asks you to unplug the DC lead for 5 seconds.
 
 Saving and restoring each take about 6 seconds for a full message. You can also restore them later, because the copy stays in your browser until then, or save them as WAV files.
 
@@ -118,10 +120,10 @@ Then flash them with [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw
 
 `PORT` is your serial port: something like `COM5` on Windows, `/dev/cu.…` on a Mac, or `/dev/ttyUSB0` on Linux.
 
-- The program always tells you to hold the volume knob. On the G90, that's only for the head unit.
+- The program always tells you to hold the volume knob. On the G90, that's only for the head unit, and only if your serial number starts with V.
 - Wait for `Complete!`, which comes from the radio. `Upload complete.` comes from the program, and it prints that even if the transfer failed.
 - An `R` between the dots means that a block was sent again. If the `R`s don't stop, press Ctrl-C, unplug the DC lead for 5 seconds, and flash that unit again.
 
-A terminal program with XMODEM-1K works, too. Set it to 115200 baud, 8N1, press a key while the bootloader counts down, select 1, and send the file.
+A terminal program with XMODEM-1K works, too. Set it to 115200 baud, 8N1, press a key while the bootloader counts down, select 1, and send the file. With a serial number that starts with V, the head unit doesn't count down. Hold VOL in at power-on instead.
 
 **Careful:** neither the bootloader nor these programs check that a file is for the right unit. The flasher page does.

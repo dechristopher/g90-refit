@@ -381,6 +381,23 @@ func TestTheRadioStartsAgainInTheMiddle(t *testing.T) {
 	p.received(today(t, firmware.Main))
 }
 
+// older is a radio whose serial number does not start with V. Its head has the same bootloader as its main unit, and wants a key instead of the knob. The page
+// presses it, and nobody has to tell the page which radio it is.
+const older = "r.make = 'stm32'; "
+
+func TestAnOlderRadio(t *testing.T) {
+	t.Parallel()
+	p := toMain(t)
+	p.flash(firmware.Main, older+"r.switchOn(3000)")
+	p.is("#title", "Flash the head unit")
+	p.received(today(t, firmware.Main))
+	p.flash(firmware.Head, older+"r.switchOn(3000)")
+	p.is("#title", "That's it. 73!")
+	p.received(today(t, firmware.Head))
+	said := ask[string](p, "document.body.dataset.said")
+	check.That(t, !strings.Contains(said, "already on") && !strings.Contains(said, "started normally"), "it says %s", said)
+}
+
 func TestTheQuestions(t *testing.T) {
 	t.Parallel()
 	p := open(t, usualWide, 2000)

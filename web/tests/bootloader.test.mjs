@@ -28,7 +28,7 @@ for (const make of ['gd32', 'stm32'])
     radio.switchOn(7000);
     const { complete, log } = await done(radio);
     assert.equal(complete, true);
-    assert.deepEqual(states(log), ['waiting', 'writing 0', 'finishing']);
+    assert.deepEqual(states(log), ['waiting', 'writing 0', 'finishing', ...make === 'stm32' ? ['stays'] : []]);
     assert.deepEqual(log.filter(Array.isArray).at(-1), [41, 41]);
     assert.ok(log.includes('erasing 0') && log.includes('erasing 100'));
     assert.equal(radio.menus, 1);
@@ -42,6 +42,28 @@ test('head unit: the volume knob is held', async () => {
   assert.equal(complete, true);
   assert.deepEqual(states(log), ['waiting', 'writing 0', 'finishing']);
   assert.ok(!radio.heard.slice(0, 5).includes(0x20));          // nothing is sent before its menu is there
+});
+
+// Xiegu says that one has to press the space bar there, instead of holding the knob. Here the page presses it, so the steps are the same for everybody.
+for (const asks of ['Hit a key to abort bootting..', 'Hit a key to entering bootloader..'])
+  test(`head unit of an older radio, with or without the knob: "${asks}"`, async () => {
+    for (const held of [true, false]) {
+      const radio = new Radio('head', { make: 'stm32', asks });
+      radio.switchOn(3000, { held });
+      const { complete, log } = await done(radio);
+      assert.equal(complete, true);
+      assert.deepEqual(states(log), ['waiting', 'writing 0', 'finishing']);
+      assert.equal(radio.menus, 1);
+      assert.ok(radio.now() < 3000 + 3500 + 41 * 105 + 700, `it takes ${radio.now()} ms`);
+    }
+  });
+
+test('head unit: a radio that runs hears nothing from the page', async () => {
+  for (const make of ['gd32', 'stm32']) {
+    const radio = new Radio('head', { make });
+    radio.isOn(), radio.at(20_000, () => assert.deepEqual(radio.heard, [])), radio.switchOff(20_001), radio.switchOn(25_000, { held: true });
+    await done(radio);
+  }
 });
 
 test('head unit: the knob is not held the first time', async () => {

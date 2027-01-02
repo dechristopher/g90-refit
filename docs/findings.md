@@ -54,6 +54,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Start-up screen with G90 Refit and the version, and a fade from there to the main screen (V1.117) | **radio**: "ample time to read" it, and "the fade feels right" | `on-radio-2026-12-26-v1.117`; the main unit only has the new number |
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **radio**: the owner has flashed both units with the page all through the development, and from 2.0 to stock 1.81 and back, where the main unit's transfer stood still once at 54 % (reported on 2026-12-31). **emulated**: errors on the line | no new firmware |
+| The page flashes the head unit of older radios, whose serial number does not start with V, see "Older radios" | **reported** (2027-01-01): on a radio with X the page flashed the main unit and did not get into the head's bootloader. **emulated**: the cause, and that the page gets in now. Nobody has tried it on a radio yet, and how Refit runs there is **not known** | no new firmware |
 | The red light and the red TX only come when the radio transmits (V2.0) | **radio**: gone (2026-12-31). Before this they sometimes stayed on after the head was flashed, with no power going out, until the owner had really sent something. **emulated**: the cause | `G90_MainUnit_v2.0.xgf` |
 | FM repeaters on 10 m: CTCSS tones, -100 kHz, more deviation, a filter against the repeater's own tone, and the same FM volume with every filter width (V2.2), see "FM for repeaters". The owner's choice from a list of what people miss | The tone, the shift and the voice work on the owner's radio (2027-01-01, heard on harmonics). No repeater has been opened yet, and the receiving side is only **emulated** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
 | The page of the flasher can save the voice messages before the main unit is flashed, and restore them after it (V2.2), see "The COMM jack". The owner's wish, after an update had erased one. In the first try it did both without being asked, and the owner found that confusing. Now each is a click | **radio** (2027-01-01): "works well". In the first try the messages only came back after another restart, because the page did not wait. **emulated**: why, and that it waits now; the page's own code with the real firmware, and every byte the same | `G90_MainUnit_v2.2.xgf` |
@@ -181,7 +182,7 @@ Four builds had faults that only the radio showed:
 - `web/` is a page without a build step or libraries. `js/bootloader.js` is the only part that talks to the radio, over Web Serial at 115200 baud, 8N1. A stock file or a release only goes to the radio if its SHA-256 is right, and the page knows the units apart by the
   first 16 bytes of the file, which no program before looked at.
 - The dialog of the bootloader, from g90updatefw, xg-flasher and our own logs: the main unit counts down ("Hit a key to abort booting", other builds say "abort bootting.."), and any key opens the menu. The head opens it
-  only if VOL is held at power-on, and says "Normal boot" else. While the head is flashed, its power light is red and the amber one above the arrow blinks three times a second (**radio**). The page shows the same, and twice a second while the head erases. `1` chooses "Update FW", it counts "Erasing", says "Wait FW file", and sends `C` until XMODEM-1K with CRC begins. "Complete!" comes after the end.
+  only if VOL is held at power-on, and says "Normal boot" else. That is for serial numbers with V; for others see "Older radios". While the head is flashed, its power light is red and the amber one above the arrow blinks three times a second (**radio**). The page shows the same, and twice a second while the head erases. `1` chooses "Update FW", it counts "Erasing", says "Wait FW file", and sends `C` until XMODEM-1K with CRC begins. "Complete!" comes after the end.
 - g90updatefw does not throw away late answers before it sends a block again, so one glitch can use up all ten tries (**radio**: once in four transfers). The page empties the line first.
 - `web/tests` has a bootloader in virtual time that loses, repeats and garbles bytes, and `tests/page` flashes both units in a real browser through it and compares every byte (**emulated**). What the real bootloader does with a
   block that it gets twice is taken from the XMODEM rules.
@@ -190,6 +191,23 @@ Four builds had faults that only the radio showed:
   waits for good: after 3 s the page opens the cable again and sends the block once more, and the whole unit if the radio has started again in the meantime. After a failure it listens at once, so nobody has to click before the radio is on.
 - How long the bootloader waits for the rest of a block is not known either. It sends a `C` every second, so it has a clock. The page pauses, sends the block again twice, and only then fills up what the radio may have of it: a bootloader with a
   clock could count that as errors.
+
+### Older radios
+
+The first report from a radio whose serial number starts with X, with the white DC socket (2027-01-01): the page flashed its main unit, but the head "wont enter boot mode". Xiegu's firmware went back in with Tera Term, so the bootloader was the way back, as always.
+
+- The head has the other make of the bootloader, the one that the main unit has, too. It says "Hit a key to abort bootting.. 5" and counts down, and any key opens the menu. Nothing says that the knob does anything there. Sources: Xiegu's
+  [upgrade tutorial](https://media.cdn.ishopastro.com/683272690938793/media/pdf/0aa34793718688102073029.pdf) of 2022 (the space bar for X04, the knob for V7), a dealer's
+  [instructions](https://www.dl7ust.de/download/Xiegu_G90_FW_Update_Instruction.pdf) (the knob only if the number starts with V), and the screenshots in there and in
+  [these](https://files.k9wkd.net/manuals/Portable/Xiegu%20G90/G90_FW_Update_Instructions2020.pdf), which show the countdown while the file for the head is sent.
+- The page heard the countdown and did nothing, because it only pressed a key for the main unit. Then it took the text for that of a running firmware and said that the radio was already on (**emulated**). Now it presses the key wherever
+  it is asked for one. So "Hold the VOL knob in and press POWER" is right for every radio, and the page does not need to know which one it is. To a head that says nothing it still sends nothing: a running one takes what comes there for CAT.
+- Xiegu's [first instructions](https://xiegu.s3.amazonaws.com/G90%20FW%20Update%20Instructions_20200313.pdf) (March 2020) have other words, "Hit a key to entering bootloader.. 10". The page knows them, too. g90updatefw waits for "Hit a key to abort".
+- After an update the main unit says "Please reboot your rig." and stays there, where the newer one restarts. The page tells this from the text, and asks for the DC cable before it restores voice messages.
+- The main unit's counter shows 21 % and 26 % on the way, and the newer one goes in steps of 9 %, one for each of 11 sectors. 23 steps give both numbers, and an STM32F429 with 2 MB has 24 sectors. So it is likely, but **not proven**, that
+  the older radio has the larger chip. Its first 1 MB is divided in the same way, so the voice messages would have their place there.
+- Does Refit run there? **Not known.** Xiegu has one firmware for all radios, and nothing in ours asks for more (**static**): the head's code is for a Cortex-M3 without a floating-point unit and stays within 48 KB of RAM, and the main unit's
+  stays below `0x20030000`, the end of the 192 KB of an STM32F429, where stock has its stack. What another chip's flash does to our times is not known either.
 
 ### The COMM jack
 

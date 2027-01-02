@@ -132,7 +132,7 @@ tells you how to use other programs and the command line, and what to do if some
 KF1BER uses Refit on the air, with a G90 that has a serial number starting with V. More than 4,000 automatic tests also run the real firmware of both units in an emulator. They compare what Refit and the stock firmware
 receive, send and draw.
 
-All functions work on this one radio. FM repeaters are new in 2.2: receivers beside the radio heard the right tone, the shift and the voice, but nobody has opened a repeater with it yet. We have no reports from other radios yet. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
+All functions work on this one radio. FM repeaters are new in 2.2: receivers beside the radio heard the right tone, the shift and the voice, but nobody has opened a repeater with it yet. The flasher also handles older radios, whose serial number starts with another letter, but we do not know yet how Refit runs on them. [findings.md](docs/findings.md) gives the test status of every feature. If your G90 behaves
 differently, please [open an issue](https://github.com/dechristopher/g90-refit/issues/new/choose) and tell us what the Version page shows.
 
 ## Build it yourself

@@ -18,7 +18,7 @@ let release = null, early = false, goal = 'refit', step = 'files', port = null, 
 let doing = '', before = '';                                   // with the radio: '' nothing, 'waiting' for it, 'going'; the same when the page was last drawn
 let asks = ['main', 'waiting'];                                // what of it: where in WAIT
 let part = '';                                                 // the voice messages, if the main unit's step is about them: save, saved, none, older, restore, restored
-let home = 'main', fresh = false;                              // the step that they were asked for from; has the main unit just been flashed
+let home = 'main', fresh = false, stays = false;               // the step that they were asked for from; has the main unit just been flashed, and does it not start again by itself
 let voices = null;                                             // the copy of them: { chip, messages, waits }. waits: they are not in the radio again yet
 let news = null;                                               // what came of it: { back, newer }, numbers of messages
 let percent = null;                                            // how much of the unit is written, also when it broke off there
@@ -200,7 +200,8 @@ const OUTCOME = {
 function ways(saves) {
   return el('div', { class: 'cells' }, ...fresh ? [
     cell(1, 'done', 'Connect the cable', 'It is still in the COMM jack. Leave it there.'),
-    cell(2, 'done', 'Turn on your radio', 'It starts again by itself after the update.')] : [
+    stays ? cell(2, 'now', 'Restart your radio', 'Disconnect the DC power cable, wait 5 seconds, and connect it again. Then press POWER.')
+      : cell(2, 'done', 'Turn on your radio', 'It starts again by itself after the update.')] : [
     cell(1, 'now', 'Connect the cable', 'Connect the USB cable to the COMM jack on the back.'),
     cell(2, 'now', 'Turn on your radio', `It must have Refit 2.2 or later.${saves ? ' Older versions cannot send their messages.' : ''}`)],
   saves ? cell(3, 'now', 'Save them', 'This changes nothing in your radio. If the browser asks for a port, select the USB cable.', button('start', 'Save', save))
@@ -347,7 +348,7 @@ async function start() {
   try {
     await connect();
     const file = await fileFor(unit);
-    part = trouble = '', percent = null, stop = false;
+    part = trouble = '', percent = null, stop = stays = false;
     awake = await stayAwake();
     const begins = live && await startsAgain() ? 'restarting' : 'waiting';
     log(`${$('log').textContent ? '\n' : ''}--- ${UNITS[unit]}, ${file.length} bytes ---\n`);
@@ -420,7 +421,7 @@ const save = () => withRadio(async radio => {
   log(`\n[saved voice messages: ${named(messages)}]\n`);
 });
 const restore = () => withRadio(async radio => {
-  const about = await radio.meet({ sure: true, starts: fresh }), { messages } = voices;
+  const about = await radio.meet({ sure: true, starts: fresh && !stays }), { messages } = voices;
   const put = await radio.restore(about, messages), back = there(messages).filter(n => put.includes(n - 1) || about.messages[n - 1].sum === messages[n - 1].sum);
   news = { back, newer: there(messages).filter(n => !back.includes(n)) };
   voices.waits = false, part = 'restored';
@@ -495,6 +496,7 @@ function watch(unit) {
     text: log,
     state(name, erased) {
       $('stage').classList.toggle('erases', name === 'erasing');   // the light above the arrow is slower then
+      if (name === 'stays') return void (stays = true);
       if (WAIT[unit][name]) return waits(unit, name);
       if (doing !== 'going') doing = 'going', trouble = '', render();
       if (name === 'erasing') far(UNITS[unit], 'Erasing', erased);

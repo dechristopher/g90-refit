@@ -12,16 +12,18 @@ export function voice(samples, seed = 1) {
 }
 
 export class Radio {
-  /** make: 'gd32' or 'stm32' for the main unit. repeats: what it answers to a block that it has already: 'ack' or 'nak'.
+  /** make: 'gd32' for a radio whose serial number starts with V, 'stm32' for an older one, as the screenshots in Xiegu's and its dealers' instructions show it.
+   *  asks: its words while it counts down. repeats: what it answers to a block that it has already: 'ack' or 'nak'.
    *  patience: how long it waits for the next byte of a block, in ms. What the real one does in these two cases is not known.
    *  voices: the four messages of a Refit that can send them, or nothing for any other firmware. gets: what is flashed into it can do that.
    *  stock: any other firmware is V1.81, or 2.0 and 2.1, which say the same. Else it is one that says the worst it can.
    *  faults, besides those of blocks: mute: so many requests get no answer; mutes: this one never gets any; drops: the power goes off when it starts again; hangs: it
    *  does not start again after an update. */
-  constructor(unit, { make = 'gd32', repeats = 'ack', patience = 1000, faults = {}, voices, gets = false, stock = false, chip = 7 } = {}) {
-    Object.assign(this, { unit, make, repeats, patience, faults, voices, gets, stock, chip, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0, asked: [], room: new Uint8Array(60_000), writes: 0, bare: false });
+  constructor(unit, { make = 'gd32', repeats = 'ack', patience = 1000, faults = {}, voices, gets = false, stock = false, chip = 7, asks } = {}) {
+    Object.assign(this, { unit, make, asks, repeats, patience, faults, voices, gets, stock, chip, time: 0, line: [], plans: [], state: 'off', memory: [], next: 1, input: [], heard: [], menus: 0, asked: [], room: new Uint8Array(60_000), writes: 0, bare: false });
   }
 
+  get old() { return this.make === 'stm32'; }
   now() { return this.time; }
   at(ms, what) { this.plans.push([ms, what]), this.plans.sort((a, b) => a[0] - b[0]); }
   say(bytes, ms = this.time) {
@@ -69,14 +71,14 @@ export class Radio {
   switchOn(ms, { held = false } = {}) {
     this.at(ms, () => {
       Object.assign(this, { state: 'starting', input: [], next: 1, writes: 0 });
-      this.say(this.make === 'stm32' ? '\r\nXG Bootloader\r\n' : '\r\nXG Bootloader(v2.0)\r\nCopyright, build 2020\r\n');
-      if (this.unit === 'head') return held ? this.menu() : (this.say('Normal boot...\r\n'), this.program());
+      this.say(this.old ? '\xee\xc5\xb9\xb20\xc7@(\r\n' : '\r\nXG Bootloader(v2.0)\r\nCopyright, build 2020\r\n');               // noise, while its supply comes up
+      if (this.unit === 'head' && !this.old) return held ? this.menu() : (this.say('Normal boot...\r\n'), this.program());
       this.state = 'countdown';
       const on = this.start = {};
       for (let left = 5; left >= 0; left--)
         this.at(this.time + 1000 * (5 - left), () => {
           if (this.state !== 'countdown' || this.start !== on) return;
-          if (left) this.say(`\rHit a key to abort ${this.make === 'stm32' ? 'bootting..' : 'booting...'} ${left}`);           // the whole line, each second
+          if (left) this.say(`\r${this.asks ?? (this.old ? 'Hit a key to abort bootting..' : 'Hit a key to abort booting...')} ${left}`);           // the whole line, each second
           else this.program();
         });
     });
@@ -139,7 +141,7 @@ export class Radio {
   menu() {
     this.state = 'menu';
     this.menus++;
-    this.say('\r\n1.Update FW\r\n2.Exit\r\nExit in 20(s)');
+    this.say(this.old ? '\r\nXG Bootloader\r\n1.Update FW\r\n2.Exit\r\n' : '\r\n1.Update FW\r\n2.Exit\r\nExit in 20(s)');
   }
 
   // ---- the bootloader ----
@@ -161,6 +163,7 @@ export class Radio {
       this.state = 'done';
       this.bare = false, this.voices = this.gets ? [null, null, null, null] : undefined;
       if (this.unit === 'head') return void (this.faults.silent || this.say('\r\nComplete! Execute user code...\r\n', this.time + 30));
+      if (this.old) return void (this.faults.silent || this.say('\r\nComplete!\r\nPlease reboot your rig.\r\n', this.time + 30));         // and there it stays
       const end = this.time;
       for (let left = 5; left && !this.faults.silent; left--) this.at(end + 1000 * (5 - left), () => this.state === 'done' && this.say(`${left === 5 ? '\r\n' : '\r'}Complete!Reboot in... ${left}`, this.time + 30));
       if (!this.faults.hangs) this.at(end + 5000, () => this.state === 'done' && this.switchOn(this.time + 600));

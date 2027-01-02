@@ -3,7 +3,7 @@
 Notes for those who change the firmware: in which order to flash a new build, and what to look at afterwards. How to flash is in [install.md](install.md). The page on this computer (`make serve`, then
 http://localhost:8000) has the version that `make build` made last. Any other build goes in with "Flash files of your own" there, or with g90updatefw.
 
-For radios whose serial number starts with V. The stock bootloader is never touched, which should always leave a way back.
+For radios whose serial number starts with V. The page also flashes older ones, see "Older radios" in [findings.md](findings.md), but nobody has done these checks on one. The stock bootloader is never touched, which should always leave a way back.
 
 ## Order
 
@@ -828,6 +828,12 @@ The transmitter is off before the radio tunes back (V2.2, the main unit). Nobody
 
 468. CW with BK Delay 0 ms, and once with a straight key. You hear the band again as early as before, and there is no new thump or noise. With another receiver, listen one CW tone below the dial: nothing when the relay clicks.
 469. Hold TUNE: it finds a match as before, and the receiver comes back after it.
+
+A radio whose serial number does not start with V (the page only, no new firmware). Not seen on a radio yet:
+
+470. Flash the head unit with the page. Press POWER, with or without VOL held in: the page shows "Erasing" within a second or two, and never says that the radio is already on.
+471. After the main unit, "Messages from the radio" ends with "Please reboot your rig." If you restore voice messages then, the page asks you to disconnect the DC power cable first.
+472. Then the radio itself: the start-up screen shows G90 Refit, Version shows the same number for both units, and the radio receives and transmits.
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.

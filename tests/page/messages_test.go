@@ -185,6 +185,21 @@ func TestTheMessagesCannotBePutBack(t *testing.T) {
 	check.That(t, ask[bool](p, areBack), "they are not as before")
 }
 
+// The main unit of an older radio says "Please reboot your rig." after an update, and then POWER does nothing until the DC cable has been out.
+func TestRestoringTheMessagesOfAnOlderRadio(t *testing.T) {
+	t.Parallel()
+	p := toRestore(t, older)
+	p.wait(cells)
+	p.has("#panel", "Disconnect the DC power cable, wait 5 seconds, and connect it again. Then press POWER.")
+	check.That(t, !strings.Contains(p.text("#panel"), "by itself"), "it says %s", p.text("#panel"))
+	p.shoot("restore-older")
+	p.click("#start")
+	p.is("#todo", "Press POWER on your radio")
+	ask[bool](p, "(radio.switchOff(radio.now()), radio.switchOn(radio.now() + 3000), true)")
+	p.is("#todo", "2 voice messages restored")
+	check.That(t, ask[bool](p, areBack), "they are not as before")
+}
+
 // Another day, and by then there is a new one.
 func TestRestoringTheMessagesLater(t *testing.T) {
 	t.Parallel()

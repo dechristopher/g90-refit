@@ -260,6 +260,7 @@ func (p tab) count(which string) int {
 }
 
 // click presses it as soon as it is there and stands still, and again if the page has put another one in its place between press and release.
+// A browser with a lot to do may draw nothing in this tab for many seconds. Then it tries again, too.
 // chromedp.Click keeps to the element that it has found first: then it waits for good.
 func (p tab) click(which string) {
 	p.t.Helper()
@@ -268,7 +269,7 @@ func (p tab) click(which string) {
 		if (!e || e.disabled) return null;
 		e.scrollIntoViewIfNeeded();
 		const middle = () => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, before = middle();
-		await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+		if (await new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(() => ok(false))), setTimeout(ok, 2000, true); })) return [];
 		const [x, y] = middle();
 		if (x !== before[0] || y !== before[1] || !e.contains(document.elementFromPoint(x, y))) return null;
 		about.pressed = 'no';
@@ -278,6 +279,10 @@ func (p tab) click(which string) {
 	for start := time.Now(); time.Since(start) < time.Minute; pause(20) {
 		at := ask[[]float64](p, place)
 		if at == nil {
+			continue
+		}
+		if len(at) == 0 {
+			p.t.Logf("%s: the browser has drawn nothing for 2 s", which)
 			continue
 		}
 		p.do(chromedp.MouseClickXY(at[0], at[1]))

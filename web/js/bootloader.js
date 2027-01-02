@@ -1,7 +1,8 @@
 // Talks to the G90's bootloader. Both units have one, and it is never overwritten, so a transfer that fails can always be started again.
 //
 //   Main unit   for some seconds after power-on it says "Hit a key to abort booting", and any key opens its menu
-//   Head unit   opens its menu if the volume knob is held in at power-on, else it says "Normal boot"
+//   Head unit   opens its menu if the volume knob is held in at power-on, else it says "Normal boot". In older radios, whose serial number does not start
+//               with V, it does the same as the main unit, without the knob. So the page presses the key wherever it is asked for one
 //   Both        "1.Update FW": the key 1 erases the old firmware ("Erasing..100%"). Then "Wait FW file", a C every second, XMODEM with blocks of
 //               1024 bytes and a CRC, EOT, "Complete!"
 //
@@ -55,7 +56,8 @@ const AGAIN = 'Disconnect the DC power cable, wait 5 seconds, and connect it aga
 
 /**
  * Flashes one unit, from the wait for its bootloader to "Complete!". Returns whether that came.
- *   on.state(name, percent)  waiting, restarting (by itself: nobody has to do anything), running (its firmware runs: it has to be switched off),
+ *   on.state(name, percent)  stays: the main unit is complete, and does not start again by itself. Older ones do not.
+ *                            waiting, restarting (by itself: nobody has to do anything), running (its firmware runs: it has to be switched off),
  *                            missed (head: the volume knob was not held),
  *                            erasing, writing, again (it sends the same block once more), finishing. If somebody switches the radio off and on in
  *                            the middle, all begins anew: waiting
@@ -136,7 +138,7 @@ export async function flash(port, unit, file, on, stopped = () => false, begins 
           await send(UPDATE);
           chose = now, said = '';
         }
-      } else if (unit === 'main' && COUNTDOWN.test(said)) {
+      } else if (COUNTDOWN.test(said)) {
         talks = true;
         if (now - asked > 300) await send(KEY), asked = now;
       } else if (unit === 'head' && /normal boot/i.test(said)) {
@@ -147,7 +149,7 @@ export async function flash(port, unit, file, on, stopped = () => false, begins 
         chatter += text.length;
         if (!talks && chatter > 40 && now - since > 1500) say('running');   // more than what a bootloader says before its countdown
       } else if (unit === 'main' && !talks && now - asked > 150) {
-        await send(KEY);                                       // its countdown may begin at any moment
+        await send(KEY);                                       // its countdown may begin at any moment. A head that runs takes bytes for CAT
         asked = now;
       }
     }
@@ -233,6 +235,9 @@ export async function flash(port, unit, file, on, stopped = () => false, begins 
       said += await hear(200);
       if (FAILED.test(said)) throw failure();
     }
-    return /complete/i.test(said);
+    const complete = /complete/i.test(said);
+    for (const end = port.now() + 300; complete && port.now() < end && !/reboot|execute/i.test(said);) said += await hear(50);
+    if (/please reboot/i.test(said)) on.state('stays');
+    return complete;
   }
 }
