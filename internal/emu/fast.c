@@ -324,9 +324,11 @@ int start(uc_engine **uc)
     return err ? err : uc_ctl_set_tcg_buffer_size(*uc, CODE);
 }
 
-int allow(uc_engine *uc, uint32_t page)
+int allow(uc_engine *uc, uint32_t page)                        // the same as in instead(): 2.1.1 would say that there is no memory
 {
-    uc_err err = uc_mem_protect(uc, page, 0x1000, UC_PROT_ALL);
+    uc_err err = uc_ctl_tlb_mode(uc, UC_TLB_CPU);
+    err = err ? err : uc_mem_protect(uc, page, 0x1000, UC_PROT_ALL);
+    err = err ? err : uc_ctl_tlb_mode(uc, UC_TLB_VIRTUAL);
     return err ? err : uc_ctl_flush_tlb(uc);
 }
 
