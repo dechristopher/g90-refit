@@ -5,7 +5,7 @@ What is known about the official V1.81 images, and what our patches do to them. 
 Evidence labels: **radio** = seen working on the owner's radio; **emulated** = the real routine was run in a Cortex-M4 emulator;
 **static** = read from disassembly; **reported** = someone else's claim.
 
-## Status on 2026-12-31
+## Status on 2027-01-01
 
 **radio** with only the date 2026-12-31: that is when the owner said of everything here that had only been emulated until then that it works on the radio, without going through it one by one. Where a row also says **emulated**, that is where its numbers and its cases come from.
 
@@ -55,7 +55,10 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 | Daylight: dark on a light screen. Dim After: the light goes down when nothing is touched. Low Batt Power: the most that is sent from a low battery (V1.122) | **radio**: "all look great" | `on-radio-2026-12-27-v1.122`; the main unit only has the new number |
 | Releases as a patch for Xiegu's files, and a web page that flashes them (`web/`, in preparation for V2.0) | **radio**: the owner has flashed both units with the page all through the development, and from 2.0 to stock 1.81 and back, where the main unit's transfer stood still once at 54 % (reported on 2026-12-31). **emulated**: errors on the line | no new firmware |
 | The red light and the red TX only come when the radio transmits (V2.0) | **radio**: gone (2026-12-31). Before this they sometimes stayed on after the head was flashed, with no power going out, until the owner had really sent something. **emulated**: the cause | `G90_MainUnit_v2.0.xgf` |
-| A voice message goes out at the first press, and the transmitter goes off after it (V2.1). Up to V2.0 the radio took its own PTT in the accessory socket for somebody's, see "Voice messages" | **radio**: the fault, in V2.0 (2026-12-31). **emulated**: the cause, and that it is gone | `G90_MainUnit_v2.1.xgf` |
+| FM repeaters on 10 m: CTCSS tones, -100 kHz, more deviation, a filter against the repeater's own tone, and the same FM volume with every filter width (V2.2), see "FM for repeaters". The owner's choice from a list of what people miss | The tone, the shift and the voice work on the owner's radio (2027-01-01, heard on harmonics). No repeater has been opened yet, and the receiving side is only **emulated** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
+| The page of the flasher can save the voice messages before the main unit is flashed, and restore them after it (V2.2), see "The COMM jack". The owner's wish, after an update had erased one. In the first try it did both without being asked, and the owner found that confusing. Now each is a click | **radio** (2027-01-01): "works well". In the first try the messages only came back after another restart, because the page did not wait. **emulated**: why, and that it waits now; the page's own code with the real firmware, and every byte the same | `G90_MainUnit_v2.2.xgf` |
+| SAVE of a voice message cannot lock the radio any more, and POWER works on that page and in the CW editor (V2.2), see "The radio that stood still at ONE MOMENT" | **radio** (2027-01-01): the fault, once in many, and that the fix is "working well" so far. **emulated**: that the head gets out of it. Why the main unit fell silent is **not known** | `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf` |
+| A voice message goes out at the first press, and the transmitter goes off after it (V2.1). Up to V2.0 the radio took its own PTT in the accessory socket for somebody's, see "Voice messages" | **radio**: the fault, in V2.0 (2026-12-31), and that the fixes are "working well" (2027-01-01). **emulated**: the cause | `G90_MainUnit_v2.1.xgf` |
 | PTT and VOX, or PTT and the paddle, at the same moment do not keep the transmitter on (V2.0). Stock's firmware does that | **radio** (2026-12-31). **emulated**: what stock does, with both units | `G90_MainUnit_v2.0.xgf` |
 | A USB cable in the side jack does not key the transmitter while Side Jack is set to Paddle or Straight (V2.0) | **radio** (2026-12-31) | `G90_DispUnit_v2.0.xgf` |
 | The Version page says when the radio was flashed (V1.161, the day as it is now in V1.162). The page of the flasher and `g90fw apply` put the day into the file. The owner's wish | **radio**: the owner has seen the day on the page | `G90_DispUnit_v1.162.xgf` and `G90_MainUnit_v1.162.xgf`; with only the head it shows the head's day |
@@ -104,7 +107,7 @@ Evidence labels: **radio** = seen working on the owner's radio; **emulated** = t
 
 The folders are in `build/`, which is not in git. Building the matching commits again gives identical files.
 
-Three builds had faults that only the radio showed:
+Four builds had faults that only the radio showed:
 
 - `volume-stuck-2026-12-22`: the volume never changed. `volume-main` read it from the calibration table, `0x2000d754`, instead of the
   settings, `0x2000d968`. The tests had made the same mistake, because they set the main loop's registers by hand. They now start
@@ -113,6 +116,7 @@ Three builds had faults that only the radio showed:
 - V1.103 to V2.0 could not send a voice message: the radio read its own PTT in the accessory socket. In the emulator the two pins had nothing to do with each other, so
   all tests passed. Now its contacts have that wire, and 16 tests fail with the old code. Only `stuck-main` reads that pin, too, to see
   that a PTT which was cut off has been let go. While CW is on the air it hears of that a little later, and that does no harm.
+- V1.103 to the first V2.2 could stand still for good after SAVE for a voice message. In the tests the head got a fresh frame every 40 ms, whatever happened, and the flash was never busy.
 
 ## What we believed at first
 
@@ -137,7 +141,9 @@ Three builds had faults that only the radio showed:
   reset leave alone (**emulated**). The settings do survive a head flash (**radio**, 2026-12-22), and
   so did a message (**radio**, later that day).
 - What flashing the head erases (**radio**): `0x0803c800` is gone, where the messages were first, and `0x0803d800`, where stock has the callsign. `0x0803e000` with the settings and all behind it stays. So the bootloader seems
-  to erase everything below `0x0803e000`, 232 KB, also in stock: Xiegu put the callsign into the last page of that.
+  to erase everything below `0x0803e000`, 232 KB, also in stock: Xiegu put the callsign into the last page of that. Its counter says the same: "Erasing" goes from 0 to 100 % in 116 steps, and 116 pages of 2 KB are 232 KB (**radio**, 2027-01-01).
+- What flashing the main unit erases (**radio**, 2027-01-01): all of the 1 MB but the bootloader. "Erasing" goes up in 11 equal steps, 9, 18, 27 to 100 %, and behind the bootloader's sector the chip has 11 more, 1 to 11. Sectors 8 to 11 have the
+  voice messages, and one that was saved before was gone. So nothing in this chip's flash outlasts an update, and the page has to take the messages out first, see "The COMM jack". After the last block it says "Complete!Reboot in... 5" and starts by itself, where the head says "Execute user code...".
 - **The callsign** is 7 words at `0x2000587c`: `0xaa`, its length, up to 19 letters. Its editor reads the page `0x0803d800` (`0x0800ff0c`) and writes it (`0x0800fed4`). Deleted is 0, and a factory reset leaves all bits 1, like
   an erased page. V1.149 and V1.150 had a copy at `0x0803e488`, the last words of the settings, and on the **radio** it was gone after the flash from one to the other. Likely, but not proven: the DC cable was pulled while the
   head was running (next point). Then the end of the settings is missing, and stock's part before it is whole, so nothing shows it until the next flash (**emulated**). Since V1.151 the copy is at `0x0803f7e0`, at the end of
@@ -183,6 +189,24 @@ Three builds had faults that only the radio showed:
 - How long the bootloader waits for the rest of a block is not known either. It sends a `C` every second, so it has a clock. The page pauses, sends the block again twice, and only then fills up what the radio may have of it: a bootloader with a
   clock could count that as errors.
 
+### The COMM jack
+
+It is USART1 of the main unit (PA9, PA10), 115200 baud, 8N1. The bootloader takes new firmware here. Stock's own program sets up both directions, but only ever sends: once a second a page that begins with "G90 V1.81 Running", with the time since
+it was turned on, "This is not CI-V port", the I/Q offsets and the ALC (`0x080144cc`, **static**; the text is also in our logs).
+
+- Since V2.2 `comm-main` listens as well. DMA puts all that comes into a ring of 4096 bytes, and the main loop looks for requests in there. The form of a request and of its answer is in `patches/comm-main/hook.c`: look, get, put, keep, and boot.
+  Each has a checksum and a place, so the page can ask twice, and neither noise nor a terminal does anything.
+- Stock's page is silent for 3 s after a request and then comes back. So a program that only reads notices nothing.
+- The page hears from stock's text that the firmware runs. Only then does it send a request, because in the bootloader any byte opens the menu. Without an answer the firmware is older, or stock.
+- After a transfer the bootloader says "Complete!Reboot in... 5", restarts, and counts down for 5 s more, so the firmware runs after some 12 s. In the first try (**radio**, 2027-01-01) the page took that countdown for the text of an
+  old firmware and gave up after 3.4 s (**emulated**, with a bootloader that writes the line again every second, as the real one does with "Hit a key"). Now all words of the bootloader are known to it, and it waits for as long as it takes.
+  If the firmware runs and does not answer, it asks for off and on, and keeps waiting.
+- A message of 15 s is 60 KB, and takes 6 s at this speed. The page checks the sum that the radio keeps for each message. It keeps them in the browser until they are back in a
+  radio, and only fills places that are empty: what is there is newer. The messages do not leave the computer.
+- "Boot" is the processor's own reset (`SYSRESETREQ`). Stock has nothing like it. Before it, `comm-main` turns the amplifier off, and `fault-main` clears our RAM, or what is left in there could look like a message on its way. Whether the supply stays on while PB8 is
+  open for a moment is **not known**: the bootloader restarts the same way after an update, which speaks for it. If the radio goes off, the page notices and asks for POWER.
+- The owner has saved and restored messages this way (**radio**, 2027-01-01). The rest is **emulated**: `tests/transmitter/comm_test.go` has the protocol with errors on the line, `tests/page/comm_test.go` lets the page's own code talk to the firmware, and `web/tests/messages.test.mjs` has radios that fail half-way.
+
 Which part of the memory is whose: [memory.md](memory.md), with maps. How the patches work together: [architecture.md](architecture.md).
 
 ## Main unit V1.81
@@ -199,6 +223,8 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x2000d751` | 1 when a frame from the head has come in. Start-up waits up to 1.2 s for the first one, then goes on without |
 | `0x200003c0` | display reference: smoothed mean of the 160 pixels, used by nothing else |
 | `0x08007618`, `0x080076b8` | load the high-edge and low-edge audio filter from tables: 256 steps of 50 Hz each. `0x0800cff0` does the same for the I/Q low-pass |
+| `0x08007ad8` | FM modulator, called at `0x0800a5f0`: samples from the microphone, I and Q out, how many. Times 10, at most 0.16, through a filter with 38 dB up to 3 kHz (`0x20000054`), then the carrier is turned by 0.0119 of a turn for a 1. So it is phase modulation |
+| `0x0800793c` | FM demodulator with its squelch, called at `0x0800a056`: pointers to I and Q, audio out, how many, the level of the squelch. A low-pass at 390 Hz for the de-emphasis, a soft high-pass at 305 Hz. The result does not go through the AGC |
 | `0x080078bc` | applies the audio filter, once, after demodulation. All the edge-driven filters are receive-only (**static**) |
 | `0x0800add8` | 1 ms timer (TIM2): takes frames, then runs the CW keyer `0x0800e024`. Its registers give 1071 Hz, not 1000, so stock times, the keyer's speed among them, run about 7 % fast (**static**). It has the lowest interrupt priority, below the audio |
 | `0x0800be9e` | main loop: sees that the keyer wants to transmit, and switches. So a long pass of the main loop delays the start of a transmission, but not the keying itself |
@@ -213,7 +239,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `0x08008d6e` | transmitting: turns that block into floats at `0x200057f8`. All that follows works on them: filter, compressor, power control |
 | `0x20003028` | blocks until the sound is let through after switching over, 80 at first |
 | `0x10000000` | 64 KB of RAM that only the processor can reach. Stock does not use them; `voice-main` records there |
-| `0x08080000` to `0x080fffff` | the upper half of the flash, sectors 8 to 11 of 128 KB each. No stock code refers to it (**static**); `voice-main` keeps a message in each. Erasing one stops the processor for 1 to 2 s, and stock has no watchdog that would mind. The link starts itself again (`0x0800709c`) |
+| `0x08080000` to `0x080fffff` | the upper half of the flash, sectors 8 to 11 of 128 KB each. No stock code refers to it (**static**); `voice-main` keeps a message in each. Erasing one stops this unit for 1 to 2 s, and stock has no watchdog that would mind. The link starts itself again (`0x0800709c`) |
 | `0x08008d8c` | takes DC out of the samples for the spectrum, y = x - x' + 0.995 y', and with it 38 Hz to either side. The audio does not pass through it |
 | `0x08008a38`, `0x08008cea` | the two loops in the audio interrupt that make the sidetone, for receiving and for transmitting: a sine (`0x08010ee0`, step `0x20003020`, phase `0x20003024`) while `0x2000301c` is set, times a level (`0x20000178`) that goes up and down in a straight line of 5 ms. 32 samples to `0x20002f9c`. Every tune and beep is made by them, too. The converter gets them at 0.005 of full scale (**emulated**) |
 | `0x2000017c` | factor for the sidetone, 0.005, for receiving and transmitting. Stock sets it once, at power-on (`0x0800f038`) |
@@ -236,7 +262,7 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 |---|---|
 | `0x20005678` | the frame from the main unit, one every 85 ms: 372 bytes at 115200 baud take 32 ms, then there is a pause of 50 (**static**; up to V1.115 this said 43 ms, which is how often a new spectrum is ready). Byte 3 is the supply voltage in tenths, a single sample; bit 30 of the third word = transmitting, and not because of the microphone's key. While it is set, stock's head neither reports that key nor its release |
 | `0x0800c228` | prints the voltage, white, once for each frame |
-| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have what V1.108 saved for the notch in their upper bits; now `saved-head` has it, further up in the same page of the flash. The bytes `0x40` to `0x47` and `0x35` look unused, but are not: stock's head keeps something for each band, and the memory channel, there. The main unit never looks at byte `0x02`, which is always 0; `keyer-head` sends in it where the scope is |
+| `0x200057ec` | settings, saved to flash at `0x0803e000` and sent to the main unit as a 96-byte frame. Stock does not use words `0x58` and `0x5c`; `0x5c` holds the CRC in the sent copy (`0x20007604`). We keep the zoom in `0x58`, and in `0x5c` a byte each for the filter mode (with the peak filter's width and the pictures for power-on and off), the battery (with the sidetone, Clean TX and "dit dit"), the debounce time and the last span (`patches/menu.h`). The last two have what V1.108 saved for the notch in their upper bits; now `saved-head` has it, further up in the same page of the flash. The bytes `0x40` to `0x47` and `0x35` look unused, but are not: stock's head keeps something for each band, and the memory channel, there. The main unit never reads `0x35`, so `keyer-head` sends what `fm-head` asks for in it, and says so with a bit of byte `0x03` (`patches/fm.h`). The main unit never looks at byte `0x02`, which is always 0; `keyer-head` sends in it where the scope is |
 | `0x200071b0` | what the dial does, 0 = tuning; `0x200071bc` = ms until it tunes again, which a 0 there does at once. 10 = the noise blanker, 14 = our notch |
 | `0x0800b73c` | NB button: a press opens the first of three settings, the dial changes it, more presses go on to NB LEVEL and NB WIDTH, and then it closes. So does 15 s without a turn |
 | `0x0800d2b8` | main loop. Looks keys up in the table at `0x08020204`: 40 times `{event, argument, handler}`. Bit 30 = held for 1 s, bit 31 = after FUNC. Holding MODE (`0x18`, `0x28`) or BAND (`0x48`, `0x88`) and FUNC with them were all unused, and so was holding MW (`0x44`), A/B (`0x42`), PRE (`0x14`), CMP (`0x12`) or NB (`0x11`); the handlers that stock has for some of them are empty. Every entry that matches is called, until a handler returns something other than 0. The key and the handler of the first entry, PRE, are also in the code itself (`0x0800daf4`). Nothing is looked up while the keys are locked |
@@ -292,7 +318,8 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `usual-head` | head | Details of the usual screen: TX, the signs in amber, the small windows, the numbers on the scope, the filter's label |
 | `tuner-head` | head | TUNE is over as soon as the main unit has finished, and a window says whether it has matched, and the SWR |
 | `tone-head` | head | CW tone from 300 Hz instead of 500 |
-| `xit-main` | main | Transmits at the dial frequency plus XIT |
+| `xit-main` | main | Transmits at the dial frequency plus XIT, and 100 kHz lower for an FM repeater |
+| `fm-head`, `fm-main` | both | FM Tone, FM Shift and FM Deviation, for repeaters on 10 m (`patches/fm.h`). The same FM volume with every filter width |
 | `xit-head` | head | Sets and shows XIT; checks the band limits with it |
 | `decoder-head` | head | CW decoder line as a ticker, with waterfall above it and a slightly lower spectrum |
 | `volume-main` | main | Volume down to -29 dB |
@@ -306,6 +333,8 @@ Which part of the memory is whose: [memory.md](memory.md), with maps. How the pa
 | `noise-head` | head | Switches both, sets how much, and shows a sign for what is at work |
 | `voice-main` | main | Records, keeps and sends four voice messages |
 | `voice-head` | head | The keys and the page for them |
+| `fault-main`, `fault-head` | both | After a fault of the processor the unit starts again. In stock it stands still until there is no DC |
+| `comm-main` | main | Listens on the COMM jack, so that the page of the flasher can save the voice messages, put them back, and restart this unit |
 | `peak-main` | main | Peak filter at the CW tone, for the ear only: after the CW decoder's tap, ahead of the AGC |
 | `peak-head` | head | Switches it, sets its width, and shows it in the filter icon |
 | `autotune-head` | head | CW Auto Tune: moves the dial, or RIT, to the station |
@@ -1372,9 +1401,31 @@ CW with all that can be on (counted with the same table as before; stock is at 5
   loudspeaker is made silent before. Each message has a sector for itself, far behind the firmware. It counts only when all of it has been written and read back.
   If something else is in that place, the page says "IN USE", and nothing is erased unless one presses DEL twice. If the chip is not the one we expect, it says "FAILED".
 - The pauses are in a spare byte of the head's store of CW messages. Editing one does not touch the other.
-- Not known: whether the bootloader erases the upper half of the flash when it gets a new main unit's firmware. Then the messages are gone, as the CW messages once were.
+- Flashing the main unit erases all four messages (**radio**, 2027-01-01, from 2.2 to 2.2), because its bootloader erases everything but itself, see "Images". Flashing the head does not touch them. The page of the
+  flasher can save them before and restore them after, see "The COMM jack".
+- Up to V2.1 a message was not saved if the page closed in the same moment as SAVE was pressed, because the command that came next took its place (**emulated**).
+- Up to the first builds of V2.2 SAVE could lock the radio, see "The radio that stood still at ONE MOMENT".
 - The protocol is in `patches/voice.h`. A head with V1.103 says "OLD MAIN" with an older main unit; nothing is sent then.
 - The audio interrupt takes 53 % of the time while sending a message, 47 % with live speech; 65 % when listening, and up to 82 % with all of the filters on, no more than the most so far (estimated, as below).
+
+**The radio that stood still at ONE MOMENT** (**radio**, 2027-01-01, once in many, with 2.2 or an earlier version). After SAVE the page said "ONE MOMENT" and stayed there. No key did anything, not even POWER, and only
+pulling the DC cable helped. There are two halves:
+
+- The head, certain (**emulated**, the same picture). It keeps the last frame from the main unit, and the page took it for a new one. So when the main unit fell silent after "I write", the page believed that for ever. The
+  time limit of 9 s was there, but never ran. In that state the page ignored every key. And stock only looks at POWER in the main loop, which waits while a page of ours is open. Now only a new frame counts, EXIT always
+  works, and POWER does, also in the editor of the CW messages.
+- Why the main unit fell silent, **not known**. It could not be seen in the emulator, whose flash is never busy. What speaks for the writing itself: our program ran in the flash while that took up to 15,000 words, one at a time.
+  So did the interrupts, one of which looked into the same sector a thousand times a second. The data cache was on, and the wait for the flash had no end. Radios with EdgeTX, some with the same STM32F429, stood still for good
+  in about one of 30 updates while they wrote their flash, and [got interrupts off, the data cache off and a wait with an end](https://github.com/EdgeTX/edgetx/pull/7415); nobody there has seen the cause itself, either.
+  ST's errata have a fault of the data cache in such moments, though only for chips with two banks.
+
+`voice-main` does the same now, and a little more: the piece that waits is in RAM, so nothing at all reads the flash while it is busy. The benches watch that for every word. The radio stands still for as long as before or less. If the flash
+should stay busy for 4 s, the unit starts again. So it does after a fault of the processor (`fault-main`, `fault-head`), where stock has an endless loop: with the transmitter on, that would be on until somebody pulls the cable.
+
+**The radio that did not go off all the way** (**radio**, 2027-01-01, local build `c8d8a0` of V2.2). After POWER was held, one still heard the radio, and the microphone was lit. The likely cause is the restart after a fault, which was new in
+that build. Stock's main unit cuts the supply (PB8, `0x0800c4c6`) and then goes on in a loop (`0x0800c4cc`) while the voltage falls (**static**). When the voltage is too low for the processor, it fails. Stock stands still then, but `fault-main`
+started the unit again, and the first thing that it does is to switch PB8 on (`0x0800b360`). The head had too little voltage as well, and may have stood still. Now `fault-main` looks at PB8 first and does nothing if the supply is cut
+(**emulated**: a fault before and after the cut, with stock's own code for the pin). With that the radio goes off as it should (**radio**, 2027-01-01, local build `8eb7b1`: "works nicely"), which speaks for this cause. The fault itself has not been seen: the emulator has no voltage.
 
 **Break-in.** From the end of the last element until one hears the band again, with Break-In on (**emulated**, with 5 ms for a pass of the main loop):
 
@@ -1571,6 +1622,59 @@ by 3.4 kHz, mode 7 has a carrier that goes up and down (**emulated**). Up to V1.
 took 3 kHz to each side for FM and 5.5 kHz for AM, so its amber and the dashed lines were off by 2.5 kHz near the end of a segment (V1.101 to V1.110). The marks of the notch
 were on the scope in FM, where they mean nothing, and missing in AM (V1.92 to V1.110). And "Sideband" on a held button said AM in FM (V1.86 to V1.110). The receiver was not
 affected: there the number was right and only its name was wrong.
+
+**FM for repeaters.** (V2.2, **emulated**. On 2027-01-01 the owner tried two repeaters and none opened. CW did not get to receivers nearby on 10 m either, so that says nothing about FM. Then a broadcast receiver beside the radio, on 88.7 MHz, had the owner's voice: the third harmonic of 29.5667 MHz, with the dial at 29.6667 and the shift on. On the fifth harmonic, 147.850 MHz with the dial at 29.6700, the tone squelch of an HT opened with the right tone in the G90, and not with another one close to it. So the tone, the shift and the voice work on the radio. No repeater has been opened yet, and the receiving side is only emulated. The HT's audio on 147.850 was scratchy, with no voice in it: the deviation is five times as much there, and it was close to the transmitter.) Stock has no CTCSS tone and no shift, and its deviation is that of a narrow channel. System
+menu, topic Transmit: FM Tone (50 tones, 67.0 to 254.1 Hz), FM Shift (-100 kHz) and FM Deviation (Narrow or Wide). A radio starts with all three off, and then
+the samples that it sends in FM are stock's, bit for bit.
+
+*Transmitting.* Stock takes the microphone times 10, limits it to 0.16, filters it up to 3 kHz (+38 dB) and turns the carrier by the result: I and Q are 0.25 times its cosine
+and sine (`0x08007ad8`). That is phase modulation, or FM with 6 dB more for each octave, as FM receivers expect it. `fm-main` does the same and adds to the
+turn: a tone of 600 Hz of deviation, right within 0.02 Hz. Below 300 Hz a filter takes the voice away, or the repeater's decoder would hear it too.
+Wide is 1.4 times as much. Measured with speech:
+
+| | Peaks | 99 % of the time below |
+|---|---|---|
+| Narrow, which is stock's | 3.3 kHz | 2.6 kHz |
+| Narrow, with a tone | 3.7 kHz | 2.7 kHz |
+| Wide | 4.6 kHz | 3.6 kHz |
+| Wide, with a tone | 4.9 kHz | 3.7 kHz |
+
+*Receiving.* The gain of stock's audio filter (`0x080078bc`) depends on its upper edge: 46 dB at 3000 Hz, 42 at 4500, 31 at 6000, 23 at 7500 and 16 at 9000. In SSB, CW and AM the AGC
+makes up for it. FM goes around the AGC. The head sends twice the half-width as the edge, so 9000 for the usual 4.5 kHz to each side, and there stock's FM is 20 dB quieter than SSB. With
+a narrow filter it gets up to 30 dB louder. `fm-main` works out the gain from the coefficients that are loaded (`0x20001f7c`, and the factor at `0x2000000c`) and takes it back,
+so the width does not change the volume. A voice of 2.5 kHz deviation is then 6 dB below one in SSB. It is not more because the noise with an open squelch is far louder than a
+voice, in every FM receiver: here 10 dB louder than a voice in SSB. If a tone is set, a filter of fourth order at 300 Hz takes the repeater's own tone away: 100 Hz is 38 dB weaker than in stock, 400 Hz 1 dB at most.
+
+*The width of the filter.* The same number sets the edge of a low-pass for I and Q ahead of the demodulator (`0x0800cff0`), so W9000 lets through 9 kHz to each side of the dial, 18 kHz in all. That is twice
+what the label says and the scope shows. It is also the widest, in stock as in ours. A station with 5 kHz of deviation takes about 16 kHz. Distortion of two tones, 700 and 1900 Hz, with peaks of 5 kHz, from 200 to 3400 Hz:
+
+| Filter | On its frequency | 1 kHz beside it | 2 kHz beside it |
+|---|---|---|---|
+| W4500 | 4.9 % | 63 % | 73 % |
+| W6000 | 3.2 % | 7.1 % | 9.0 % |
+| W7500 | 1.9 % | 4.0 % | 7.1 % |
+| W9000 | 1.2 % | 2.4 % | 4.4 % |
+| 12000, which the knob does not offer | 0.6 % | 1.1 % | 2.3 % |
+
+12000 would let in 1.2 dB more noise, against a distortion that is already hard to hear.
+
+*Down to the chips.* Looked at when no repeater opened, and nothing wrong was found (**emulated** with stock's own drivers, and read from its code):
+
+- The synthesizer is a VersaClock 5 at I2C address `0xD4` with a crystal of 26 MHz. It runs at 2886 MHz, divided down to four times the frequency (`0x0800711c`). With the dial at 29.640
+  and the shift it gets 29,540,000 Hz while transmitting, and is set once for each transmission. In AM and FM stock receives 100 Hz above the dial, and transmits right on it.
+- The audio codec makes the 48 kHz from the same 26 MHz (`0x080053a8`): 26 MHz * 15.1236 / 4 / 2048 = 47,999.7 Hz. A tone is as exact as that, 6 ppm, and the crystal. Repeaters take about 0.5 %.
+- The power comes up as in stock: 4 W after 0.1 s and all of it after 0.5 s in the first transmission after a change of the frequency or the power, and at once in the next one. A short press may be too weak.
+
+*Its name.* While Wide is in effect, the main screen and the window of a button with Sideband say FM instead of NFM. NFM is 2.5 kHz of deviation, and WFM would be that of a broadcast station, 75 kHz.
+
+*Who decides.* The head does, so that what it shows is what happens. It acts only in FM, with the VFO that transmits at 29.000 MHz or higher: below that, 47 CFR 97.307(f)(1)
+does not allow this much deviation. The shift also needs a dial from 29.610 to 29.700 MHz and no split. Then the input, 29.510 to 29.600, is in the band. The head sends the number of the
+tone, "wide" and "shift" in byte `0x35` of its frame. In stock that is the number of the memory channel, which the main unit never reads. Bit 7 of byte 3 says that it is
+ours: that is the byte for the power below 1 W. The head leaves both alone with a main unit before 2.2, which would take that bit for an unknown power. The shift itself is done where XIT is done (`xit-main`), so the receiver stays where it is.
+
+The colors for the license follow the input, with 2.5 kHz more to each side for Wide. The IARU plan for region 2 has the repeater inputs from 29.510 up, so FM is not amber there.
+
+*Not in it:* the 1750 Hz burst that some repeaters in Europe want, a button for listening on the input, and a tone for each memory. TUNE stays on the dial. For another shift there is split, and the tone works with it.
 
 **Lists.** FUNC, then hold VOL, MW, A/B, PRE, CMP or NB, or hold the filter knob while it is user-defined (with Notch Pitch: and the notch is off): all choices for it, in two
 columns. The one so far is green, the marked one has a bar, and the bar is green while both are the same. Any knob

@@ -145,7 +145,8 @@ The headers in `patches/` belong to all patches. Look there before you write a h
 | `define.h` | The functions that you can put on a knob or a button |
 | `messages.h`, `callsign.h` | The pages for messages, and the callsign with its copy |
 | `zoom.h`, `scroll.h`, `filter.h`, `notch.h`, `daylight.h` | What other patches need to know about these functions |
-| `keyer.h`, `voice.h`, `station.h`, `stuck.h`, `sweep.h`, `sidejack.h`, `extra.h` and others | What the two units tell each other. Both units include the same header, so they cannot disagree |
+| `recording.h` | A voice message in the flash of the main unit. `voice-main` writes it, and `comm-main` sends it to the flasher |
+| `keyer.h`, `voice.h`, `fm.h`, `station.h`, `stuck.h`, `sweep.h`, `sidejack.h`, `extra.h` and others | What the two units tell each other. Both units include the same header, so they cannot disagree |
 | `version.h` | The version of the firmware |
 
 ## When your code runs
@@ -162,6 +163,13 @@ Choose the site for the time when your code must run. A site in the wrong place 
 | Main | Main loop, `0x0800b444` | As often as possible | Tuning, and the change between receive and transmit. The tuner and the relays can stop it for a while |
 
 While the flash is erased, the processor stops: for about 30 ms in the head, and for 1 to 2 seconds in the main unit. Never do this during a transmission.
+
+In the main unit, code that writes the flash must not run from the flash, and nothing else may read the flash in the meantime. `flash_work()` in `voice-main` shows how: it runs from the RAM, with the interrupts and the data cache off, and it restarts the unit if the flash stays busy for more than 4 seconds.
+
+A page in the head has its own loop, and Xiegu's main loop waits until that ends. Two things are then up to you:
+
+- **The link.** The last frame of the main unit stays in the memory. If you wait for an answer, only count new frames, and stop after a time limit. Otherwise a main unit that has stopped keeps your page open forever.
+- **POWER.** Only the main loop looks at it. Call `power_is_held()` in `messages.h`, and leave your loop when it says so.
 
 ## Memory
 

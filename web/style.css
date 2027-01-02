@@ -347,6 +347,10 @@ h3 { font: 600 1.1875rem/1.35 var(--head); letter-spacing: -.01em; color: var(--
 .lines dt { font-weight: 600; color: var(--text); }
 .lines dd { margin: 2px 0 0; color: var(--soft); }
 
+.drawn { padding: 0 0 28px; }
+.drawn .plot { aspect-ratio: 460 / 140; margin-bottom: 24px; background: #111; }
+.drawn h3, .drawn p { padding: 0 32px; }
+
 /* the places in the firmware */
 .map { padding: 20px 20px 16px; }
 .map .plot { aspect-ratio: 960 / 324; }
@@ -412,7 +416,7 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
   .section { margin-top: 72px; }
   .show, .faq { grid-template-columns: minmax(0, 1fr); }
   #film { order: -1; padding: 14px 14px 12px; border-left: 0; border-bottom: 1px solid #f6bb4659; }
-  .tabs { justify-content: flex-start; min-height: 450px; padding: 12px 0; }
+  .tabs { justify-content: flex-start; min-height: 498px; padding: 12px 0; }
   .tabs button { padding: 11px 22px 11px 24px; }
   .figures { grid-template-columns: repeat(2, 1fr); gap: 34px 26px; margin-top: 44px; padding: 0 4px; }
   .figures > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -426,7 +430,8 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
   .spread .say { padding: 24px 22px; border-right: 0; border-bottom: 1px solid #f6bb4659; }
   .spread figure { padding: 18px 14px; }
   .fixes { grid-template-columns: repeat(2, 1fr); gap: 16px; }
-  .fixes h3, .fixes p { padding: 0 20px; }
+  .fixes h3, .fixes p, .drawn h3, .drawn p { padding: 0 20px; }
+  .drawn { padding: 0 0 24px; }
   .lines, .facts { grid-template-columns: 1fr; margin-top: 34px; padding: 0 4px; }
   .map { padding: 12px 12px 10px; }
   #dits { margin-top: 36px; }
@@ -439,7 +444,7 @@ footer { margin-top: 84px; padding: 30px 32px 36px; border-top: 1px solid #2b2b2
 @media (max-height: 600px) { .slide > *, #film .glass, .focus .glass { width: 100%; max-width: calc(125svh - 170px); margin-inline: auto; } }
 @media (max-width: 660px) { .map .plot { aspect-ratio: 640 / 485; } }
 @media (max-width: 560px) { .fixes { grid-template-columns: 1fr; } }
-@media (min-width: 600px) and (max-width: 860px) { .tabs { min-height: 364px; } .choices { min-height: 276px; } }
+@media (min-width: 600px) and (max-width: 860px) { .tabs { min-height: 412px; } .choices { min-height: 276px; } }
 @media (pointer: coarse) { .pick button, .path + nav a, .ways a { min-height: 44px; } .slot, .other > * { min-height: 44px; } }
 @media (min-width: 861px) and (max-height: 800px) {
   .panel { min-height: 264px; }

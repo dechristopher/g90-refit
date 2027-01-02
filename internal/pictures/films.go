@@ -78,7 +78,7 @@ func List(order []int) []byte {
 var films = []struct {
 	name string
 	take func(t testing.TB) *Film
-}{{"zoom", zoom}, {"cw", cw}, {"tune", tune}, {"sweep", sweeps}, {"menu", favorites}, {"colors", colors}}
+}{{"zoom", zoom}, {"cw", cw}, {"repeater", repeaters}, {"tune", tune}, {"sweep", sweeps}, {"menu", favorites}, {"colors", colors}}
 
 // Films are their names.
 func Films() []string {
@@ -206,6 +206,47 @@ func sweeps(t testing.TB) *Film {
 		}
 	}
 	s.SweepPage(append(acts, look(900, 255), Key(KeyDial), look(500, 255), sweepKey, look(2200, 85), exit)...)
+	return film
+}
+
+// repeaters: the tone, the shift and the deviation in the menu, and then somebody on a repeater. We answer, and hear that it is open.
+func repeaters(t testing.TB) *Film {
+	const tone = 13 // clicks from Off to 100.0 Hz
+	film := &Film{}
+	for n, picture := range NewSaved(t).System(Acts(GoTo("FM Tone"), Times(tone, ByKnob(1)), ByDial(1), ByKnob(1), ByDial(1), ByKnob(1), Close)...) {
+		ms := 1000
+		switch {
+		case n == 0:
+			ms = 700
+		case n < tone:
+			ms = 90
+		case n == tone+1, n == tone+3:
+			ms = 450
+		}
+		film.add(picture, ms)
+	}
+	r, tick := onRepeater(t), 0
+	roll := func(frames int, loud func(int) float64, camera bool) {
+		r.TX, r.Power, r.SWR = false, -1, -1
+		for range frames {
+			r.Levels, tick = r.band.inFM(r.span, loud(tick)), tick+1
+			if r.Frame(); camera {
+				film.add(r.Look(), perFrame)
+			}
+		}
+	}
+	silent := func(int) float64 { return 0 } // only the carrier of the repeater
+	roll(80, loudness, false)
+	roll(22, loudness, true)
+	roll(8, silent, true)
+	r.TX, r.Power, r.SWR = true, 100, 3
+	for range 24 {
+		r.Levels = carrier(true)
+		r.Frames(1)
+		film.add(r.Look(), perFrame)
+	}
+	roll(9, silent, true)
+	roll(20, loudness, true)
 	return film
 }
 

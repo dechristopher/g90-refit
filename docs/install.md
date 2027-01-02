@@ -63,11 +63,23 @@ The [guide](guide.md) shows what to try next.
 
 Do the same again with the new version, right over the old one. In the same browser, you don't even need Xiegu's files again.
 
-Your settings, callsign and CW messages stay. We don't know yet about the voice messages, which are in the main unit. A factory reset does erase the callsign.
+Your settings, callsign and CW messages stay. A factory reset does erase the callsign.
+
+### Keep your voice messages
+
+They're in the main unit, and flashing it erases them. If your radio already has Refit 2.2 or later, the flasher page can save them first:
+
+1. At the main unit, click "Save them first". Leave the radio on, with the cable in the COMM jack, and click Save. Your radio doesn't change.
+2. Click "Flash the main unit". The radio restarts for the update by itself. If it stays off, press POWER.
+3. When the main unit is done, leave the cable where it is and click Restore. The page waits until the radio is back on, which takes about 15 seconds, and tells you when the messages are in.
+
+Saving and restoring each take about 6 seconds for a full message. You can also restore them later, because the copy stays in your browser until then, or save them as WAV files.
+
+Versions 2.0 and 2.1 can't send their messages, so you'll have to record them again. Flashing only the head unit leaves them alone.
 
 ## Go back to the stock firmware
 
-Click "Go back to stock 1.81" on the flasher page and go through the same steps. The stock firmware keeps its own settings and ignores the ones that only Refit has.
+Click "Go back to stock 1.81" on the flasher page and go through the same steps. The stock firmware keeps its own settings and ignores the ones that only Refit has. If you save your [voice messages](#keep-your-voice-messages) first, you can restore them when you install Refit again.
 
 You can always do this, even after a transfer that failed. The bootloader is what receives new firmware, and the flasher never writes to it.
 
@@ -79,6 +91,7 @@ You can always do this, even after a transfer that failed. The bootloader is wha
 | The page says "Trying again" | The radio missed a block, and the page sends it once more. Give it half a minute. If that doesn't help, the page tells you what to do |
 | "The USB cable stopped taking data" | Unplug the cable from the computer, plug it back in, and click Try again |
 | POWER doesn't turn the radio off | This happens when the two units can't talk to each other, for example after a transfer that stopped. Unplug the DC lead for 5 seconds |
+| "Voice messages not saved" or "not restored" | Turn the radio off and on, and click Try again. A copy that the page has saved stays in your browser until the radio has the messages |
 | Nothing happens after you press POWER | Main unit: push the plug all the way into the COMM jack. Head unit: check that you're in the lower jack, and hold VOL before you press POWER |
 | "The radio started normally" | VOL wasn't held in, or you let go too soon. Turn the radio off and try again |
 | The browser shows no port | Try another USB port. Windows may need a driver for the chip in the cable, usually a CH340, FTDI or Silicon Labs |
@@ -94,14 +107,14 @@ You need the two patched files first. The easy way is "Save files" on the flashe
 
 You can also make them without a browser. For that, you need [Go](https://go.dev), a copy of this repository, a [release](https://github.com/dechristopher/g90-refit/releases) and Xiegu's two files:
 
-    go run ./cmd/g90fw apply G90_Refit_v2.1.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
+    go run ./cmd/g90fw apply G90_Refit_v2.2.json G90_MainUnit_Fw_V1.81.xgf G90_DispUnit_Fw_V1.81.xgf
 
-Either way, you get `G90_MainUnit_v2.1.xgf` and `G90_DispUnit_v2.1.xgf`. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.
+Either way, you get `G90_MainUnit_v2.2.xgf` and `G90_DispUnit_v2.2.xgf`. Please don't share them, because Xiegu's firmware is in there. On the radio's Version page, the date of the last flash will be the day you made the files.
 
-Then flash them with [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above. Do one unit at a time:
+Then flash them with [g90updatefw](https://github.com/DaleFarnsworth/g90updatefw) by Dale Farnsworth, which runs on Linux, macOS and Windows. The steps at the radio are the same as above, but these programs can't save your voice messages. Do one unit at a time:
 
-    g90updatefw G90_MainUnit_v2.1.xgf PORT
-    g90updatefw G90_DispUnit_v2.1.xgf PORT
+    g90updatefw G90_MainUnit_v2.2.xgf PORT
+    g90updatefw G90_DispUnit_v2.2.xgf PORT
 
 `PORT` is your serial port: something like `COM5` on Windows, `/dev/cu.…` on a Mac, or `/dev/ttyUSB0` on Linux.
 

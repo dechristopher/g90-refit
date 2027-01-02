@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guide to Refit 2.1 · G90 Refit</title>
+<title>Guide to Refit 2.2 · G90 Refit</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bits.rollstone.net; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#1a1a1a">
 <link rel="icon" href="icon.svg">
@@ -20,10 +20,10 @@
   <nav aria-label="Site"><a href="./">Flasher</a><a href="guide.html" aria-current="page">Guide</a><a href="install.html">Install</a><a href="https://github.com/dechristopher/g90-refit">GitHub</a></nav>
 </header>
 <main class="text">
-<nav class="chapters" aria-label="On this page"><details open><summary>On this page<span></span></summary><ul><li><a href="#whats-different-right-away">What's different right away</a></li><li><a href="#five-things-to-try-first">Five things to try first</a></li><li><a href="#knobs-and-buttons">Knobs and buttons</a></li><li><a href="#the-menu">The menu</a></li><li><a href="#cw-focus">CW Focus</a></li><li><a href="#messages">Messages</a></li><li><a href="#swr-sweep">SWR sweep</a></li><li><a href="#all-settings">All settings</a><ul><li><a href="#new-names">New names</a></li><li><a href="#receive">Receive</a></li><li><a href="#noise">Noise</a></li><li><a href="#cw">CW</a></li><li><a href="#voice">Voice</a></li><li><a href="#transmit">Transmit</a></li><li><a href="#tuning">Tuning</a></li><li><a href="#display">Display</a></li><li><a href="#buttons">Buttons</a></li><li><a href="#system">System</a></li></ul></li></ul></details></nav>
+<nav class="chapters" aria-label="On this page"><details open><summary>On this page<span></span></summary><ul><li><a href="#whats-different-right-away">What's different right away</a></li><li><a href="#five-things-to-try-first">Five things to try first</a></li><li><a href="#knobs-and-buttons">Knobs and buttons</a></li><li><a href="#the-menu">The menu</a></li><li><a href="#cw-focus">CW Focus</a></li><li><a href="#messages">Messages</a></li><li><a href="#fm-repeaters-on-10-m">FM repeaters on 10 m</a></li><li><a href="#swr-sweep">SWR sweep</a></li><li><a href="#all-settings">All settings</a><ul><li><a href="#new-names">New names</a></li><li><a href="#receive">Receive</a></li><li><a href="#noise">Noise</a></li><li><a href="#cw">CW</a></li><li><a href="#voice">Voice</a></li><li><a href="#transmit">Transmit</a></li><li><a href="#tuning">Tuning</a></li><li><a href="#display">Display</a></li><li><a href="#buttons">Buttons</a></li><li><a href="#system">System</a></li></ul></li></ul></details></nav>
 <script src="js/text.js"></script>
 <article id="text">
-<h1>Guide to Refit 2.1</h1>
+<h1>Guide to Refit 2.2</h1>
 <p>You already know the G90, so this guide only covers what Refit adds or changes. You won't need it in the field: the menu on the radio has a few words about every setting.</p>
 <h2 id="whats-different-right-away">What's different right away <a class="link-here" href="#whats-different-right-away" aria-label="Link to: What's different right away">#</a></h2>
 <img class="screen right" src="screens/start.webp" width="320" height="256" loading="lazy" alt="The start-up screen with the logo, a callsign and the version">
@@ -34,6 +34,7 @@
 <li>The volume has 39 even steps and finally gets quiet at the bottom. Full volume is the same as before, and your radio keeps the level you had.</li>
 <li>The CW decoder, the antenna tuner and the SWR meter are new, but you use them the same way.</li>
 <li>Your CW signal has smoother edges, which means fewer key clicks. The sidetone is softer, too. If you miss the old one, set Sidetone to Stock.</li>
+<li>FM is about as loud as SSB now, whatever the filter width. In stock it is about 20 dB quieter at the usual 9 kHz, so turn the volume down before your first FM with the squelch open.</li>
 <li>Clean TX keeps your voice peaks in check, so you splatter less. You can turn it off.</li>
 <li>If the key stays down for 10 seconds, the radio stops transmitting. In voice and data, it stops after 10 minutes. Stuck Key and TX Limit change these times or turn them off.</li>
 </ul>
@@ -211,9 +212,22 @@
 <p>Just send the text with your key or paddle. While the editor is open, you only hear the sidetone, and nothing goes out. You can also pick characters with the dial and press it to insert them. A message holds 75 characters. <code>=</code> is BT, <code>+</code> is AR, <code>(</code> is KN and <code>&gt;</code> is SK.</p>
 <p>To fix a mistake, move the cursor behind the wrong character with the volume or filter knob, press DEL, and send the right one. The radio puts the spaces between words for you, except inside a word you're fixing. Press the filter knob to insert a space yourself. Press the volume knob to jump to the end of the message, and again to jump to the start.</p>
 <h3 id="voice-messages">Voice messages <a class="link-here" href="#voice-messages" aria-label="Link to: Voice messages">#</a></h3>
-<p>Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it.</p>
+<p>Hold PTT and talk for up to 15 seconds. Nothing goes out while you record. PLAY plays it back, and SAVE keeps it. The radio stands still for a second or two while it saves.</p>
+<p>They stay when you turn the radio off, but an update of the main unit erases them. The flasher page can <a href="install.html#keep-your-voice-messages">save and restore them</a>.</p>
 <h3 id="your-callsign">Your callsign <a class="link-here" href="#your-callsign" aria-label="Link to: Your callsign">#</a></h3>
 <p>Hold VM to set the callsign on the start-up screen. It's the same editor, so you can key it in. There's room for 19 characters.</p>
+<h2 id="fm-repeaters-on-10-m">FM repeaters on 10 m <a class="link-here" href="#fm-repeaters-on-10-m" aria-label="Link to: FM repeaters on 10 m">#</a></h2>
+<img class="screen right" src="screens/fm-repeater.webp" width="320" height="256" loading="lazy" alt="The main screen in FM on 29.640 MHz, with -100k T100.0 in amber on the scope">
+<p>Stock has FM, but it can't send a CTCSS tone, so most repeaters never open for it. With three settings in the <a href="#transmit">Transmit</a> topic, they do:</p>
+<ol>
+<li>Set FM Tone to the CTCSS (PL) tone of your repeater.</li>
+<li>Set FM Shift to -100 kHz, the usual shift on 10 m.</li>
+<li>Set FM Deviation to Wide if the repeater uses 5 kHz, as most on 10 m do. Your audio comes through 3 dB louder. Your signal is then about 16 kHz wide.</li>
+</ol>
+<p>Then switch to FM, tune to the repeater's output, such as 29.640 MHz, and key up. The scope shows what you send, in amber: <code>-100k T100.0</code> means 100 kHz below the dial, with a 100.0 Hz tone. With Wide, the mode is called FM instead of NFM.</p>
+<p>You can leave all three on. They only work in FM from 29 MHz up, and the shift only with the dial between 29.610 and 29.700 MHz, so 29.600 stays simplex. With split on, there's no shift, because the other VFO already says where you transmit. Use that for a repeater with another shift. The tone goes along.</p>
+<p>Leave the filter at W9000 for these stations. In FM, it lets through 9 kHz on each side of the carrier, so a 5 kHz signal fits. A narrower filter distorts it.</p>
+<p>With a tone set, the radio also filters out the one that the repeater sends. TUNE doesn't use the shift: it puts out its carrier right on the dial, which is the repeater's output. Tune up on a clear frequency first. There's no 1750 Hz tone burst, which some repeaters in Europe want.</p>
 <h2 id="swr-sweep">SWR sweep <a class="link-here" href="#swr-sweep" aria-label="Link to: SWR sweep">#</a></h2>
 <p>Hold POW, where stock has its SWR scanner. The radio doesn't transmit until you press SWEEP. The sweep crosses the whole band, so listen first.</p>
 <table>
@@ -459,6 +473,21 @@
 <td data-is="Setting">TX Limit</td>
 <td data-is="Values">10 min (1 to 30, or Off)</td>
 <td data-is="What it does">Time-out timer for voice and data. The screen counts down the last 10 seconds</td>
+</tr>
+<tr>
+<td data-is="Setting">FM Tone</td>
+<td data-is="Values">Off, 67.0 to 254.1 Hz</td>
+<td data-is="What it does">CTCSS tone for <a href="#fm-repeaters-on-10-m">repeaters</a></td>
+</tr>
+<tr>
+<td data-is="Setting">FM Shift</td>
+<td data-is="Values">Off, -100 kHz</td>
+<td data-is="What it does">Transmits 100 kHz below the dial, from 29.610 MHz up</td>
+</tr>
+<tr>
+<td data-is="Setting">FM Deviation</td>
+<td data-is="Values">Narrow, Wide</td>
+<td data-is="What it does">Narrow is stock, about 3 kHz on peaks. Wide is for repeaters that expect 5 kHz</td>
 </tr>
 <tr>
 <td data-is="Setting">Country</td>

@@ -141,6 +141,22 @@ func TestTheSpectrumOfAVoice(t *testing.T) {
 	p.shoot("spectrum")
 }
 
+func TestTheCardsForRepeatersAndMessages(t *testing.T) {
+	t.Parallel()
+	p := open(t, usualWide, 1000)
+	p.to("#repeaters")
+	p.wait("document.querySelectorAll('.drawn .plot.go > svg').length === 2")
+	pause(1500)
+	p.shoot("drawn")
+	links := ask[[]string](p, "[...document.querySelectorAll('.drawn a')].map(a => a.getAttribute('href'))")
+	check.Equal(t, len(links), 2)
+	for _, link := range links {
+		page, chapter, _ := strings.Cut(link, "#")
+		text, err := os.ReadFile(filepath.Join(web(), page))
+		check.That(t, err == nil && strings.Contains(string(text), `id="`+chapter+`"`), "%s leads nowhere", link)
+	}
+}
+
 // It is far down, and one can go there at once.
 func TestTheMapSaysWhatEachPlaceIs(t *testing.T) {
 	t.Parallel()

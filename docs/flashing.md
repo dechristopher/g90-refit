@@ -10,8 +10,8 @@ For radios whose serial number starts with V. The stock bootloader is never touc
 | Step | Flash | Check before going on |
 |---|---|---|
 | 1 | **Stock** V1.81 main, then **stock** V1.81 head | The radio works as before. This proves you can recover |
-| 2 | `build/G90_MainUnit_v2.1.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
-| 3 | `build/G90_DispUnit_v2.1.xgf` | The checks below |
+| 2 | `build/G90_MainUnit_v2.2.xgf` | Spectrum, audio, S-meter, paddle, transmit at low power on a clear frequency |
+| 3 | `build/G90_DispUnit_v2.2.xgf` | The checks below |
 
 Step 1 is only for the first time. Coming from an earlier build of ours, everything should also work between steps 2
 and 3, except that prosigns do not show in the decoder's line until the head is done. The notch, the peak filter, Digital NR and Auto Notch need both: with
@@ -779,6 +779,42 @@ Voice messages that end (V2.1, only the main unit has changed). Low power, a cle
 439. The same with a repeat of 5 s: the light is green in the pause. Any button ends it.
 440. Press the microphone's PTT in the middle of the message: you are live at once. Let go: the light is green.
 441. Only if you have a PTT switch or an amplifier at the accessory socket. The amplifier is keyed for all of the message. The switch does nothing while the message is on the air, and ends the repeats in the pause.
+
+FM for repeaters on 10 m (V2.2, both units). Turn the volume up slowly in FM: it is another level than before.
+
+442. Turn the volume down first. FM on 29.6 MHz without a signal, squelch off: the noise is clearly louder than in stock (14 dB). Make the filter narrower and
+     wider: the volume stays about the same. In stock it gets far louder with a narrow filter.
+443. System menu, Transmit: FM Tone, FM Shift and FM Deviation are Off, Off and Narrow. Set them for a repeater that you can hear. On its frequency the scope says for example "-100k T100.0" in amber. With Wide, the mode is FM instead of NFM.
+444. Turn the dial: at 29.600 and below only the tone is there, at 29.610 the shift comes too. In USB and below 29 MHz there is nothing, and with Wide the mode says NFM again there.
+445. On a repeater, 5 W to begin with: listen, then press PTT and say your callsign. The sign stays on the scope. When you let go, you hear the repeater's carrier for a moment, or its beep. If not, try more power, and check the tone.
+446. Ask for a report: is the voice clear, and is it as loud as the others? Compare Narrow and Wide.
+447. With FM Tone on you do not hear a hum under the repeater's voices. With FM Tone off there may be one, if the repeater sends a tone.
+448. If you have another receiver: 29.54 MHz is where you are heard when the dial is at 29.64, and with FM Shift off it is 29.64. A broadcast radio or an HT for 2 m beside the G90 can do it, too, on a harmonic. Use 1 W, FM Shift on and
+     FM Tone 250.3, and give your callsign. Dial at 29.6667: your voice is on 88.7 MHz, and with FM Shift off it is not. Dial at 29.6700: the HT is on 147.850 MHz with its tone squelch at 250.3. It opens, and stays shut when the G90 has
+     another tone. Its audio is bad there, which does not matter. Good on the owner's radio (2027-01-01), except that FM Shift off was not reported.
+449. An FM voice message, if you have recorded one, opens the repeater as well. Keep it short.
+450. Turn the radio off and on: the three settings are still there.
+
+The page saves and restores the voice messages (V2.2, the main unit, and the page on this computer). The first try, on 2027-01-01, saved them, but the page gave up waiting for the radio after the transfer, and they only came
+back after another restart and "Try again". Since then the page waits, and it only saves and restores when somebody clicks. The owner says that this "works well" (2027-01-01):
+
+451. At the main unit, the three steps are as always. Below them: "The update erases them", with "Save them first". Leave that alone once and flash: nothing about messages comes up. (Only if there are none to lose.)
+452. Record two messages, one short and one of 15 s, and listen to both. Write down where they are.
+453. "Save them first", cable in, radio on, Save. About 6 s for a message of 15 s. Then the page names both. They are still in the radio.
+454. "Flash the main unit". **Does the radio restart by itself, or does the page ask for POWER?** Both are fine, but please write down which it is, and if the speaker clicks.
+455. After the transfer the page offers to restore them. Click Restore at once, while the radio still counts down. The page says "Wait until your radio is on" and goes on by itself, without another restart.
+456. It says "2 voice messages restored". They are in the same places, the others are EMPTY, and both sound as before. Turn the radio off and on and listen to one again.
+457. Once more, with "Do this later". The last page and the first page offer to restore them, also after the page was closed. The WAV files play on the computer.
+458. Nothing else has changed at the jack: with a terminal at 115200 baud the radio still prints its page once a second, and CAT at the CI-V jack works.
+
+SAVE cannot lock the radio any more (V2.2, both units). Once it stayed at "ONE MOMENT", and only without DC did the radio come back. With the fix it is "working well" (2027-01-01):
+
+459. Record and SAVE ten times, short messages and some of 15 s. Each time "ONE MOMENT" for a second or two, and then "SAVED". Listen to the last one.
+460. SAVE, and press EXIT while it says "ONE MOMENT": the page closes. The scope goes on after a second, and the message is there.
+461. On the page of a message, hold POWER: the radio turns off. The same in the editor of a CW message, which does not save then.
+462. If it should stay at "ONE MOMENT" once more: wait. After 9 s it says "NO ANSWER", and EXIT closes the page. Does the scope move then? Does POWER turn the radio off? Is the message there the next time? That says which unit it was.
+463. Turn the radio off ten times: hold POWER until the screen is dark, and let go. Some of them with the USB cable in the COMM jack. Each time the sound stops, the light of the microphone goes out, and nothing comes back within 15 s. With
+     the local build `c8d8a0` the main unit went on or started again. Since `8eb7b1` it "works nicely" (2027-01-01).
 
 Flashing the head erased the messages kept by the builds before `on-radio-2026-12-22-xit`. Later ones keep them next to the
 settings, and there they do survive (seen on 2026-12-22). From 2.0 to stock 1.81 and back to 2.0, all of the owner's settings were still there (seen on 2026-12-31). A factory reset has not been tried on the radio.
